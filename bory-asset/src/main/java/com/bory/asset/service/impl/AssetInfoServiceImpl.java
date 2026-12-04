@@ -118,6 +118,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     private static final String STATUS_REPAIRING = "REPAIRING";
     private static final String STATUS_SCRAPPED = "SCRAPPED";
 
+    private static final Set<String> ALLOWED_ASSET_STATUSES = Set.of(
+            STATUS_IDLE, STATUS_IN_USE, STATUS_REPAIRING, STATUS_SCRAPPED);
+
     private static final String DEFAULT_DEPRECIATION_METHOD = "STRAIGHT_LINE";
     private static final String DEFAULT_UNIT = "台";
     private static final String RULE_CODE_ASSET = "ASSET_INFO";
@@ -229,16 +232,23 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         asset.setUnit(StringUtils.isEmpty(dto.getUnit()) ? DEFAULT_UNIT : dto.getUnit());
         asset.setPurchaseDate(dto.getPurchaseDate());
         asset.setEnableDate(dto.getEnableDate());
+        asset.setAcquisitionType(dto.getAcquisitionType());
         asset.setOriginalValue(dto.getOriginalValue());
         asset.setResidualRate(depreciation.residualRate);
         asset.setResidualValue(calcResidualValue(dto.getOriginalValue(), depreciation.residualRate));
-        asset.setAccumulatedDepreciation(BigDecimal.ZERO);
-        asset.setNetValue(dto.getOriginalValue());
+        // 历史迁移导入可携带累计折旧/净值快照；普通建档不传时维持从零起算、净值按原值
+        BigDecimal accumulated = dto.getAccumulatedDepreciation() == null
+                ? BigDecimal.ZERO : dto.getAccumulatedDepreciation();
+        asset.setAccumulatedDepreciation(accumulated);
+        asset.setNetValue(dto.getNetValue() != null ? dto.getNetValue()
+                : dto.getOriginalValue().subtract(accumulated));
         asset.setUsefulLifeMonths(depreciation.usefulLifeMonths);
         asset.setDepreciationMethod(depreciation.depreciationMethod);
         asset.setDepreciationStartRule(depreciation.depreciationStartRule);
         asset.setDepreciationStartDate(dto.getDepreciationStartDate());
-        asset.setAssetStatus(dto.getCustodianId() != null ? STATUS_IN_USE : STATUS_IDLE);
+        // 历史迁移导入可显式指定状态；普通建档仍按保管人有无推断
+        asset.setAssetStatus(dto.getAssetStatus() != null ? dto.getAssetStatus()
+                : (dto.getCustodianId() != null ? STATUS_IN_USE : STATUS_IDLE));
         applyOwnership(asset, dto);
         // 存放地点用途白名单（design §4.12）：设备只能进生产/设备区，电脑/服务器进办公区，监控进安防/办公区
         if (dto.getSiteId() != null)
@@ -314,6 +324,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                 .set(AssetInfo::getUnit, StringUtils.isEmpty(dto.getUnit()) ? DEFAULT_UNIT : dto.getUnit())
                 .set(AssetInfo::getPurchaseDate, dto.getPurchaseDate())
                 .set(AssetInfo::getEnableDate, dto.getEnableDate())
+                .set(AssetInfo::getAcquisitionType, dto.getAcquisitionType())
                 .set(AssetInfo::getRemark, dto.getRemark())
                 .set(AssetInfo::getUpdateBy, AssetAuditSupport.currentOperator())
                 .set(AssetInfo::getUpdateByName, AssetAuditSupport.currentOperatorName())
@@ -486,16 +497,23 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         dto.setUnit(trimToNull(data.getUnit()));
         dto.setPurchaseDate(parseImportDate(data.getPurchaseDate(), "购置日期"));
         dto.setEnableDate(parseImportDate(data.getEnableDate(), "启用日期"));
+        dto.setAcquisitionType(normalizeAcquisitionType(trimToNull(data.getAcquisitionType())));
         dto.setOriginalValue(data.getOriginalValue());
         dto.setResidualRate(data.getResidualRate());
         dto.setUsefulLifeMonths(data.getUsefulLifeMonths());
         dto.setDepreciationMethod(normalizeDepreciationMethod(trimToNull(data.getDepreciationMethod())));
         dto.setDepreciationStartRule(normalizeStartRule(trimToNull(data.getDepreciationStartRule())));
         applyImportOwnership(dto, data, deptByName, usersByKeyword, siteByCode);
+        dto.setDepreciationStartDate(parseImportDate(data.getDepreciationStartDate(), "折旧开始日期"));
+        // 历史迁移快照：留空时 insertAsset 保持从零起算/按原值，普通模板行为不变
+        dto.setAccumulatedDepreciation(data.getAccumulatedDepreciation());
+        dto.setNetValue(data.getNetValue());
+        dto.setAssetStatus(normalizeAssetStatus(trimToNull(data.getAssetStatus())));
         dto.setRemark(trimToNull(data.getRemark()));
 
         if (code == null)
         {
+            applyImportAcquisitionDefault(dto);
             insertAsset(dto);
             counters[0]++;
             return;
@@ -509,6 +527,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             {
                 throw new ServiceException("资产编号已被已删除资产占用：" + code);
             }
+            applyImportAcquisitionDefault(dto);
             insertAsset(dto);
             counters[0]++;
             return;
@@ -570,6 +589,21 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         if (dto.getRemark() == null)
         {
             dto.setRemark(existing.getRemark());
+        }
+        // 导入更新未填写取得方式时沿用库内值，不把已有口径静默改成内购
+        if (dto.getAcquisitionType() == null)
+        {
+            dto.setAcquisitionType(existing.getAcquisitionType() == null
+                    ? AssetConstants.DEFAULT_ACQUISITION_TYPE : existing.getAcquisitionType());
+        }
+    }
+
+    /** 导入新增：取得方式留空按内购兜底（与存量回填口径一致） */
+    private static void applyImportAcquisitionDefault(AssetInfoSaveDTO dto)
+    {
+        if (dto.getAcquisitionType() == null)
+        {
+            dto.setAcquisitionType(AssetConstants.DEFAULT_ACQUISITION_TYPE);
         }
     }
 
@@ -639,6 +673,31 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             }
         }
         users.add(user);
+    }
+
+    /** 取得方式兼容业务码与字典中文名；空值返回 null，由调用方决定兜底口径 */
+    private static String normalizeAcquisitionType(String value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        String code = value.toUpperCase(Locale.ROOT);
+        if (AssetConstants.ALLOWED_ACQUISITION_TYPES.contains(code))
+        {
+            return code;
+        }
+        switch (value)
+        {
+            case "内购":
+                return "DOMESTIC";
+            case "外购":
+                return "OVERSEAS";
+            case "投入":
+                return "CONTRIBUTED";
+            default:
+                throw new ServiceException("取得方式不合法：" + value);
+        }
     }
 
     /** 大类兼容业务码与字典中文名 */
@@ -715,6 +774,33 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                 return "MANUAL";
             default:
                 throw new ServiceException("折旧起算规则不合法：" + value);
+        }
+    }
+
+    /** 资产状态兼容业务码与字典中文名；空值返回 null，由建档逻辑按保管人推断 */
+    private static String normalizeAssetStatus(String value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        String code = value.toUpperCase(Locale.ROOT);
+        if (ALLOWED_ASSET_STATUSES.contains(code))
+        {
+            return code;
+        }
+        switch (value)
+        {
+            case "闲置":
+                return STATUS_IDLE;
+            case "在用":
+                return STATUS_IN_USE;
+            case "维修中":
+                return STATUS_REPAIRING;
+            case "已报废":
+                return STATUS_SCRAPPED;
+            default:
+                throw new ServiceException("资产状态不合法：" + value);
         }
     }
 
@@ -815,6 +901,10 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             {
                 wrapper.eq(AssetInfo::getAssetStatus, query.getAssetStatus());
             }
+            if (StringUtils.isNotEmpty(query.getAcquisitionType()))
+            {
+                wrapper.eq(AssetInfo::getAcquisitionType, query.getAcquisitionType());
+            }
             if (query.getDeptId() != null)
             {
                 wrapper.eq(AssetInfo::getDeptId, query.getDeptId());
@@ -835,13 +925,16 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             }
         }
         wrapper.orderByDesc(AssetInfo::getGmtCreate).orderByDesc(AssetInfo::getId);
-        return assetInfoMapper.selectPage(page, wrapper);
+        IPage<AssetInfo> result = assetInfoMapper.selectPage(page, wrapper);
+        result.getRecords().forEach(this::applyDepreciationExpiry);
+        return result;
     }
 
     @Override
     public AssetInfoDetailVO selectAssetDetail(Long id)
     {
         AssetInfo asset = requireAsset(id);
+        applyDepreciationExpiry(asset);
         AssetInfoDetailVO vo = new AssetInfoDetailVO();
         vo.setAsset(asset);
         String category = asset.getAssetCategory();
@@ -953,6 +1046,19 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         return assetInfoMapper.selectList(wrapper);
     }
 
+    /**
+     * 填充折旧到期派生字段：到期日 = 折旧开始日期 + 使用寿命(月)，今天不早于到期日视为已到期；
+     * 缺折旧开始日期或使用寿命时两字段置空，前端显示「-」。
+     */
+    private void applyDepreciationExpiry(AssetInfo asset)
+    {
+        LocalDate expireDate = asset.getDepreciationStartDate() == null || asset.getUsefulLifeMonths() == null
+                ? null
+                : asset.getDepreciationStartDate().plusMonths(asset.getUsefulLifeMonths());
+        asset.setDepreciationExpireDate(expireDate);
+        asset.setDepreciationExpired(expireDate == null ? null : !LocalDate.now().isBefore(expireDate));
+    }
+
     /** 主数据必填与取值范围校验（design §4.1 第 1 条） */
     private void validateBaseFields(AssetInfoSaveDTO dto)
     {
@@ -967,6 +1073,14 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         if (!ALLOWED_CATEGORIES.contains(dto.getAssetCategory()))
         {
             throw new ServiceException("资产大类不合法：" + dto.getAssetCategory());
+        }
+        if (StringUtils.isEmpty(dto.getAcquisitionType()))
+        {
+            throw new ServiceException("取得方式不能为空");
+        }
+        if (!AssetConstants.ALLOWED_ACQUISITION_TYPES.contains(dto.getAcquisitionType()))
+        {
+            throw new ServiceException("取得方式不合法：" + dto.getAcquisitionType());
         }
         if (StringUtils.isNotEmpty(dto.getDepreciationMethod())
                 && !ALLOWED_DEPRECIATION_METHODS.contains(dto.getDepreciationMethod()))
@@ -1341,6 +1455,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                 || changed(dto.getUnit(), existing.getUnit())
                 || changed(dto.getPurchaseDate(), existing.getPurchaseDate())
                 || changed(dto.getEnableDate(), existing.getEnableDate())
+                || changed(dto.getAcquisitionType(), existing.getAcquisitionType())
                 || changed(dto.getCategoryId(), existing.getCategoryId());
     }
 

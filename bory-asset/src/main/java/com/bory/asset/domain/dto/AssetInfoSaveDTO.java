@@ -79,6 +79,14 @@ public class AssetInfoSaveDTO
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate enableDate;
 
+    /**
+     * 取得方式：字典 erp_asset_source_type（内购 DOMESTIC/外购 OVERSEAS/投入 CONTRIBUTED）。
+     * <p>建档/编辑必填；导入留空时新增按内购兜底、更新沿用库内值。</p>
+     */
+    @NotBlank(message = "取得方式不能为空")
+    @Size(max = 20, message = "取得方式长度不能超过20个字符")
+    private String acquisitionType;
+
     /** 原值 */
     @NotNull(message = "原值不能为空")
     @DecimalMin(value = "0.00", message = "原值不能为负数")
@@ -119,6 +127,17 @@ public class AssetInfoSaveDTO
     /** 存放地点ID（site.id；建档时回填全路径快照，编辑走变更单） */
     @PositiveOrZero(message = "存放地点ID不能为负数")
     private Long siteId;
+
+    /** 累计折旧（历史迁移导入专用，普通建档忽略，为空时从零起算） */
+    @DecimalMin(value = "0.00", message = "累计折旧不能小于0")
+    private BigDecimal accumulatedDepreciation;
+
+    /** 净值（历史迁移导入专用，普通建档忽略，为空时按 原值-累计折旧） */
+    private BigDecimal netValue;
+
+    /** 资产状态（历史迁移导入专用，普通建档忽略，为空时按保管人推断 IN_USE/IDLE） */
+    @Size(max = 20, message = "资产状态长度不能超过20个字符")
+    private String assetStatus;
 
     /** 备注 */
     @Size(max = 500, message = "备注长度不能超过500个字符")
@@ -175,6 +194,9 @@ public class AssetInfoSaveDTO
     public LocalDate getEnableDate() { return enableDate; }
     public void setEnableDate(LocalDate enableDate) { this.enableDate = enableDate; }
 
+    public String getAcquisitionType() { return acquisitionType; }
+    public void setAcquisitionType(String acquisitionType) { this.acquisitionType = acquisitionType; }
+
     public BigDecimal getOriginalValue() { return originalValue; }
     public void setOriginalValue(BigDecimal originalValue) { this.originalValue = originalValue; }
 
@@ -201,6 +223,15 @@ public class AssetInfoSaveDTO
 
     public Long getSiteId() { return siteId; }
     public void setSiteId(Long siteId) { this.siteId = siteId; }
+
+    public BigDecimal getAccumulatedDepreciation() { return accumulatedDepreciation; }
+    public void setAccumulatedDepreciation(BigDecimal accumulatedDepreciation) { this.accumulatedDepreciation = accumulatedDepreciation; }
+
+    public BigDecimal getNetValue() { return netValue; }
+    public void setNetValue(BigDecimal netValue) { this.netValue = netValue; }
+
+    public String getAssetStatus() { return assetStatus; }
+    public void setAssetStatus(String assetStatus) { this.assetStatus = assetStatus; }
 
     public String getRemark() { return remark; }
     public void setRemark(String remark) { this.remark = remark; }

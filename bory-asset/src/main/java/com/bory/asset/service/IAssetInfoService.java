@@ -8,6 +8,7 @@ import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.domain.dto.AssetInfoQuery;
 import com.bory.asset.domain.dto.AssetInfoSaveDTO;
 import com.bory.asset.domain.vo.AssetInfoDetailVO;
+import com.bory.asset.domain.vo.AssetInfoExcelVO;
 import com.bory.asset.domain.vo.AssetInfoStatsVO;
 import com.bory.asset.domain.vo.AssetTimelineVO;
 
@@ -43,6 +44,19 @@ public interface IAssetInfoService
      * 资产逻辑删除：仅闲置、无折旧、无业务台账记录时允许
      */
     void deleteAsset(Long id);
+
+    /**
+     * 资产台账 Excel 导入：按资产编号匹配，留空自动发号。
+     * <p>
+     * 逐行独立事务，失败行不阻塞其它行；分类编码/部门名称/保管人/地点编码
+     * 在导入时解析为内部 ID，复用建档与编辑的全部业务校验。
+     * </p>
+     *
+     * @param list          Excel 行数据
+     * @param updateSupport 已存在编号是否覆盖更新
+     * @return 导入结果汇总（成功/失败明细）
+     */
+    String importAsset(List<AssetInfoExcelVO> list, boolean updateSupport);
 
     /**
      * 资产分页查询

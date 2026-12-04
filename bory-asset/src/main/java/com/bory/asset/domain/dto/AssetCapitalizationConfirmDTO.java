@@ -32,6 +32,10 @@ public class AssetCapitalizationConfirmDTO
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate enableDate;
 
+    /** 取得方式：字典 erp_asset_source_type（内购 DOMESTIC/外购 OVERSEAS/投入 CONTRIBUTED）；为空按内购兜底 */
+    @Size(max = 20, message = "取得方式长度不能超过20个字符")
+    private String acquisitionType;
+
     /** 使用月限 */
     @NotNull(message = "使用月限不能为空")
     private Integer usefulLifeMonths;
@@ -77,6 +81,9 @@ public class AssetCapitalizationConfirmDTO
 
     public LocalDate getEnableDate() { return enableDate; }
     public void setEnableDate(LocalDate enableDate) { this.enableDate = enableDate; }
+
+    public String getAcquisitionType() { return acquisitionType; }
+    public void setAcquisitionType(String acquisitionType) { this.acquisitionType = acquisitionType; }
 
     public Integer getUsefulLifeMonths() { return usefulLifeMonths; }
     public void setUsefulLifeMonths(Integer usefulLifeMonths) { this.usefulLifeMonths = usefulLifeMonths; }

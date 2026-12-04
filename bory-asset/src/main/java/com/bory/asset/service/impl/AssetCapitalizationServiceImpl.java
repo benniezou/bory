@@ -239,6 +239,9 @@ public class AssetCapitalizationServiceImpl implements IAssetCapitalizationServi
         saveDTO.setUnit(truncate(pool.getUnitName(), 20));
         saveDTO.setPurchaseDate(pool.getReceiptDate());
         saveDTO.setEnableDate(dto.getEnableDate());
+        // 采购收货转固默认按内购（国内采购），转固弹窗可改为外购/投入
+        saveDTO.setAcquisitionType(StringUtils.isEmpty(dto.getAcquisitionType())
+                ? AssetConstants.DEFAULT_ACQUISITION_TYPE : dto.getAcquisitionType());
         saveDTO.setOriginalValue(pool.getUnitPrice());
         saveDTO.setResidualRate(dto.getResidualRate());
         saveDTO.setUsefulLifeMonths(dto.getUsefulLifeMonths());

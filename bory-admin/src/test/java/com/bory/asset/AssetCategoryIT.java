@@ -242,6 +242,7 @@ class AssetCategoryIT
         dto.setAssetName("分类默认值隔离测试资产");
         dto.setAssetCategory("EQUIPMENT");
         dto.setCategoryId(categoryId);
+        dto.setAcquisitionType("DOMESTIC");
         dto.setOriginalValue(new BigDecimal("10000.00"));
         return assetInfoService.insertAsset(dto);
     }

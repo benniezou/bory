@@ -73,6 +73,9 @@ public class AssetInfo extends BaseEntity
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate enableDate;
 
+    /** 取得方式：字典 erp_asset_source_type（内购 DOMESTIC/外购 OVERSEAS/投入 CONTRIBUTED） */
+    private String acquisitionType;
+
     /** 原值 */
     private BigDecimal originalValue;
 
@@ -100,6 +103,15 @@ public class AssetInfo extends BaseEntity
     /** 实际折旧开始日期 */
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate depreciationStartDate;
+
+    /** 折旧到期日（派生：折旧开始日期 + 使用寿命月数，不落库） */
+    @TableField(exist = false)
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate depreciationExpireDate;
+
+    /** 是否到期（派生：今天不早于折旧到期日，不落库） */
+    @TableField(exist = false)
+    private Boolean depreciationExpired;
 
     /** 使用部门ID */
     @JsonSerialize(using = ToStringSerializer.class)
@@ -175,6 +187,9 @@ public class AssetInfo extends BaseEntity
     public LocalDate getEnableDate() { return enableDate; }
     public void setEnableDate(LocalDate enableDate) { this.enableDate = enableDate; }
 
+    public String getAcquisitionType() { return acquisitionType; }
+    public void setAcquisitionType(String acquisitionType) { this.acquisitionType = acquisitionType; }
+
     public BigDecimal getOriginalValue() { return originalValue; }
     public void setOriginalValue(BigDecimal originalValue) { this.originalValue = originalValue; }
 
@@ -201,6 +216,12 @@ public class AssetInfo extends BaseEntity
 
     public LocalDate getDepreciationStartDate() { return depreciationStartDate; }
     public void setDepreciationStartDate(LocalDate depreciationStartDate) { this.depreciationStartDate = depreciationStartDate; }
+
+    public LocalDate getDepreciationExpireDate() { return depreciationExpireDate; }
+    public void setDepreciationExpireDate(LocalDate depreciationExpireDate) { this.depreciationExpireDate = depreciationExpireDate; }
+
+    public Boolean getDepreciationExpired() { return depreciationExpired; }
+    public void setDepreciationExpired(Boolean depreciationExpired) { this.depreciationExpired = depreciationExpired; }
 
     public Long getDeptId() { return deptId; }
     public void setDeptId(Long deptId) { this.deptId = deptId; }

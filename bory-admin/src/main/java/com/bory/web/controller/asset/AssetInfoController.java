@@ -1,13 +1,18 @@
 package com.bory.web.controller.asset;
 
+import java.util.List;
+
 import com.bory.asset.domain.dto.AssetInfoQuery;
 import com.bory.asset.domain.dto.AssetInfoSaveDTO;
+import com.bory.asset.domain.vo.AssetInfoExcelVO;
 import com.bory.asset.service.IAssetInfoService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.utils.poi.ExcelUtil;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -20,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 资产主档Controller
@@ -109,6 +115,30 @@ public class AssetInfoController extends BaseController
     {
         assetInfoService.updateAsset(dto);
         return success();
+    }
+
+    /**
+     * 资产台账导入（按编号匹配、留空自动发号；逐行事务，返回新增/更新/失败汇总）
+     */
+    @PreAuthorize("@ss.hasPermi('asset:info:import')")
+    @Log(title = "资产主档", businessType = BusinessType.IMPORT)
+    @PostMapping("/importData")
+    public AjaxResult importData(MultipartFile file, boolean updateSupport) throws Exception
+    {
+        ExcelUtil<AssetInfoExcelVO> util = new ExcelUtil<>(AssetInfoExcelVO.class);
+        List<AssetInfoExcelVO> list = util.importExcel(file.getInputStream());
+        return success(assetInfoService.importAsset(list, updateSupport));
+    }
+
+    /**
+     * 下载资产台账导入模板
+     */
+    @PreAuthorize("@ss.hasPermi('asset:info:import')")
+    @PostMapping("/importTemplate")
+    public void importTemplate(HttpServletResponse response)
+    {
+        ExcelUtil<AssetInfoExcelVO> util = new ExcelUtil<>(AssetInfoExcelVO.class);
+        util.importTemplateExcel(response, "资产台账");
     }
 
     /**

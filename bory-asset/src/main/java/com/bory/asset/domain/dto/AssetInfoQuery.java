@@ -26,6 +26,9 @@ public class AssetInfoQuery
     /** 资产状态（精确） */
     private String assetStatus;
 
+    /** 取得方式（精确）：字典 erp_asset_source_type */
+    private String acquisitionType;
+
     /** 使用部门ID（精确） */
     private Long deptId;
 
@@ -52,6 +55,9 @@ public class AssetInfoQuery
 
     public String getAssetStatus() { return assetStatus; }
     public void setAssetStatus(String assetStatus) { this.assetStatus = assetStatus; }
+
+    public String getAcquisitionType() { return acquisitionType; }
+    public void setAcquisitionType(String acquisitionType) { this.acquisitionType = acquisitionType; }
 
     public Long getDeptId() { return deptId; }
     public void setDeptId(Long deptId) { this.deptId = deptId; }
