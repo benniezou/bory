@@ -2,7 +2,6 @@ package com.bory.inv.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.inv.domain.InventoryTransferItem;
-import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -18,6 +17,5 @@ public interface InventoryTransferItemMapper extends BaseMapper<InventoryTransfe
     /**
      * 物理删除某调拨单的全部明细行，用于草稿整单替换。
      */
-    @Delete("DELETE FROM inv_transfer_item WHERE transfer_id = #{transferId}")
     int deleteByTransferId(@Param("transferId") Long transferId);
 }

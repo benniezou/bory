@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.inv.mapper.InventoryIssueItemMapper">
+
+    <!-- 物理删除某出库单的全部明细行：唯一键 (issue_id, line_no) 不含 del_flag，草稿替换必须物理删除 -->
+    <delete id="deleteByIssueId">
+        DELETE FROM inv_issue_item WHERE issue_id = #{issueId}
+    </delete>
+
+    <!-- 锁定某出库单的全部明细行（当前读，行级 FOR UPDATE），用于追加式编辑续号 -->
+    <select id="selectByIssueIdForUpdate" resultType="InventoryIssueItem">
+        SELECT * FROM inv_issue_item WHERE issue_id = #{issueId} AND del_flag = '0'
+        ORDER BY line_no FOR UPDATE
+    </select>
+
+</mapper>

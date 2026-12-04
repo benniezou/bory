@@ -2,7 +2,6 @@ package com.bory.inv.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.inv.domain.StockReceiptItem;
-import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -22,6 +21,5 @@ public interface StockReceiptItemMapper extends BaseMapper<StockReceiptItem>
      * 导致同号行无法重新插入，因此草稿替换必须物理删除（草稿行的历史价值由单据日志承担）。
      * </p>
      */
-    @Delete("DELETE FROM inv_receipt_item WHERE receipt_id = #{receiptId}")
     int deleteByReceiptId(@Param("receiptId") Long receiptId);
 }
