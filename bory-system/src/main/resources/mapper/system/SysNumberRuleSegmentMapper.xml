@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.system.number.mapper.SysNumberRuleSegmentMapper">
+
+    <resultMap type="SysNumberRuleSegment" id="SysNumberRuleSegmentResult">
+        <id     property="id"            column="id"             />
+        <result property="ruleId"        column="rule_id"        />
+        <result property="segmentCode"   column="segment_code"   />
+        <result property="segmentName"   column="segment_name"   />
+        <result property="segmentType"   column="segment_type"   />
+        <result property="segmentValue"  column="segment_value"  />
+        <result property="sourceField"   column="source_field"   />
+        <result property="formatPattern" column="format_pattern" />
+        <result property="mappingConfig" column="mapping_config" />
+        <result property="segmentOrder"  column="segment_order"  />
+        <result property="enabled"       column="enabled"        />
+        <result property="remark"        column="remark"         />
+        <result property="gmtCreate"     column="create_time"    />
+    </resultMap>
+
+    <!-- 拼接次序由 segment_order 决定，不依赖数据库自然返回顺序 -->
+    <select id="selectByRuleId" resultMap="SysNumberRuleSegmentResult">
+        select id, rule_id, segment_code, segment_name, segment_type, segment_value,
+               source_field, format_pattern, mapping_config, segment_order, enabled, remark, create_time
+        from sys_number_rule_segment
+        where rule_id = #{ruleId}
+        order by segment_order asc, id asc
+    </select>
+
+    <insert id="batchInsert">
+        insert into sys_number_rule_segment
+            (id, rule_id, segment_code, segment_name, segment_type, segment_value,
+             source_field, format_pattern, mapping_config, segment_order, enabled, remark)
+        values
+        <foreach collection="segments" item="seg" separator=",">
+            (#{seg.id}, #{seg.ruleId}, #{seg.segmentCode}, #{seg.segmentName}, #{seg.segmentType},
+             #{seg.segmentValue}, #{seg.sourceField}, #{seg.formatPattern}, #{seg.mappingConfig},
+             #{seg.segmentOrder}, #{seg.enabled}, #{seg.remark})
+        </foreach>
+    </insert>
+
+    <!-- 物理删除：只用于草稿重存；已发布版本冻结，不提供删除入口 -->
+    <delete id="deleteByRuleId">
+        delete from sys_number_rule_segment where rule_id = #{ruleId}
+    </delete>
+</mapper>

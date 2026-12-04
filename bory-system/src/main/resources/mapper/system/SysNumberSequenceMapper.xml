@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.system.number.mapper.SysNumberSequenceMapper">
+
+    <resultMap type="SysNumberSequence" id="SysNumberSequenceResult">
+        <id     property="id"           column="id"            />
+        <result property="ruleId"       column="rule_id"       />
+        <result property="sequenceKey"  column="sequence_key"  />
+        <result property="periodKey"    column="period_key"    />
+        <result property="currentValue" column="current_value" />
+        <result property="version"      column="version"       />
+        <result property="gmtCreate"    column="create_time"   />
+        <result property="gmtModified"  column="update_time"   />
+    </resultMap>
+
+    <!-- 原子分配（§6.4）：唯一键 uk_rule_sequence_period 冲突时走 UPDATE 分支，
+         行锁把同一 (rule_id, sequence_key, period_key) 的并发请求串行化；
+         首次插入分配的即 sequence_start，后续分配 current_value + step。 -->
+    <insert id="insertOrIncrement">
+        insert into sys_number_sequence
+            (id, rule_id, sequence_key, period_key, current_value, version)
+        values
+            (#{id}, #{ruleId}, #{sequenceKey}, #{periodKey}, #{startValue}, 0)
+        on duplicate key update
+            current_value = current_value + #{step},
+            version = version + 1
+    </insert>
+
+    <!-- 回读本次分配值：本事务的 UPSERT 已持有该行排他锁，SELECT ... FOR UPDATE 读到递增后的值 -->
+    <select id="selectForUpdate" resultMap="SysNumberSequenceResult">
+        select id, rule_id, sequence_key, period_key, current_value, version, create_time, update_time
+        from sys_number_sequence
+        where rule_id = #{ruleId}
+          and sequence_key = #{sequenceKey}
+          and period_key = #{periodKey}
+        for update
+    </select>
+
+    <!-- 预览：不加锁不递增 -->
+    <select id="selectByKey" resultMap="SysNumberSequenceResult">
+        select id, rule_id, sequence_key, period_key, current_value, version, create_time, update_time
+        from sys_number_sequence
+        where rule_id = #{ruleId}
+          and sequence_key = #{sequenceKey}
+          and period_key = #{periodKey}
+        limit 1
+    </select>
+</mapper>

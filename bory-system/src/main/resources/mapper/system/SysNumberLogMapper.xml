@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.system.number.mapper.SysNumberLogMapper">
+
+    <resultMap type="SysNumberLog" id="SysNumberLogResult">
+        <id     property="id"              column="id"               />
+        <result property="ruleId"          column="rule_id"          />
+        <result property="ruleCode"        column="rule_code"        />
+        <result property="ruleVersion"     column="rule_version"     />
+        <result property="businessType"    column="business_type"    />
+        <result property="businessId"      column="business_id"      />
+        <result property="businessCode"    column="business_code"    />
+        <result property="sequenceValue"   column="sequence_value"   />
+        <result property="sequenceKey"     column="sequence_key"     />
+        <result property="periodKey"       column="period_key"       />
+        <result property="contextSnapshot" column="context_snapshot" />
+        <result property="gmtCreate"       column="create_time"      />
+    </resultMap>
+
+    <select id="selectLogPage" resultMap="SysNumberLogResult">
+        select id, rule_id, rule_code, rule_version, business_type, business_id, business_code,
+               sequence_value, sequence_key, period_key, context_snapshot, create_time
+        from sys_number_log
+        <where>
+            <if test="log.ruleCode != null and log.ruleCode != ''">
+                AND rule_code like concat('%', #{log.ruleCode}, '%')
+            </if>
+            <if test="log.businessType != null and log.businessType != ''">
+                AND business_type = #{log.businessType}
+            </if>
+            <if test="log.businessCode != null and log.businessCode != ''">
+                AND business_code like concat('%', #{log.businessCode}, '%')
+            </if>
+            <if test="beginTime != null and beginTime != ''">
+                AND create_time &gt;= #{beginTime}
+            </if>
+            <if test="endTime != null and endTime != ''">
+                AND create_time &lt;= #{endTime}
+            </if>
+        </where>
+        order by create_time desc, id desc
+    </select>
+
+    <!-- 生成量统计：按业务类型 + 规则标识聚合，供日志页顶部概览 -->
+    <select id="selectStatistics" resultType="java.util.LinkedHashMap">
+        select business_type  as businessType,
+               rule_code      as ruleCode,
+               count(1)       as total,
+               max(create_time) as lastCreateTime
+        from sys_number_log
+        <where>
+            <if test="beginTime != null and beginTime != ''">
+                AND create_time &gt;= #{beginTime}
+            </if>
+            <if test="endTime != null and endTime != ''">
+                AND create_time &lt;= #{endTime}
+            </if>
+        </where>
+        group by business_type, rule_code
+        order by total desc
+    </select>
+</mapper>

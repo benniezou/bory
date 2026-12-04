@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.system.number.mapper.SysNumberRuleMapper">
+
+    <resultMap type="SysNumberRule" id="SysNumberRuleResult">
+        <id     property="id"              column="id"               />
+        <result property="ruleCode"        column="rule_code"        />
+        <result property="ruleName"        column="rule_name"        />
+        <result property="businessType"    column="business_type"    />
+        <result property="version"         column="version"          />
+        <result property="priority"        column="priority"         />
+        <result property="conditionConfig" column="condition_config" />
+        <result property="resetType"       column="reset_type"       />
+        <result property="sequenceScope"   column="sequence_scope"   />
+        <result property="scopeFields"     column="scope_fields"     />
+        <result property="sequenceStart"   column="sequence_start"   />
+        <result property="sequenceStep"    column="sequence_step"    />
+        <result property="sequenceLength"  column="sequence_length"  />
+        <result property="sequenceMax"     column="sequence_max"     />
+        <result property="overflowPolicy"  column="overflow_policy"  />
+        <result property="effectiveTime"   column="effective_time"   />
+        <result property="expireTime"      column="expire_time"      />
+        <result property="status"          column="status"           />
+        <result property="remark"          column="remark"           />
+        <result property="createBy"        column="create_by"        />
+        <result property="gmtCreate"       column="create_time"      />
+        <result property="updateBy"        column="update_by"        />
+        <result property="gmtModified"     column="update_time"      />
+        <result property="delFlag"         column="del_flag"         />
+    </resultMap>
+
+    <sql id="selectRuleVo">
+        select id, rule_code, rule_name, business_type, version, priority, condition_config,
+               reset_type, sequence_scope, scope_fields, sequence_start, sequence_step,
+               sequence_length, sequence_max, overflow_policy, effective_time, expire_time,
+               status, remark, create_by, create_time, update_by, update_time, del_flag
+        from sys_number_rule
+    </sql>
+
+    <!-- 取号入口：只认启用且在生效期内的规则；版本降序兜底，正常情况下每个 rule_code 只有一个启用版本 -->
+    <select id="selectEnabledByBusinessType" resultMap="SysNumberRuleResult">
+        <include refid="selectRuleVo"/>
+        where del_flag = '0'
+          and status = 1
+          and business_type = #{businessType}
+          and (effective_time is null or effective_time &lt;= #{now})
+          and (expire_time is null or expire_time &gt;= #{now})
+        order by priority asc, version desc
+    </select>
+
+    <select id="selectByRuleCodeAndVersion" resultMap="SysNumberRuleResult">
+        <include refid="selectRuleVo"/>
+        where del_flag = '0'
+          and rule_code = #{ruleCode}
+          and version = #{version}
+        limit 1
+    </select>
+
+    <!-- 分页：条件引用统一挂 rule 名下（ParamMap 根名） -->
+    <select id="selectRulePage" resultMap="SysNumberRuleResult">
+        <include refid="selectRuleVo"/>
+        <where>
+            and del_flag = '0'
+            <if test="rule.ruleCode != null and rule.ruleCode != ''">
+                AND rule_code like concat('%', #{rule.ruleCode}, '%')
+            </if>
+            <if test="rule.ruleName != null and rule.ruleName != ''">
+                AND rule_name like concat('%', #{rule.ruleName}, '%')
+            </if>
+            <if test="rule.businessType != null and rule.businessType != ''">
+                AND business_type = #{rule.businessType}
+            </if>
+            <if test="rule.status != null">
+                AND status = #{rule.status}
+            </if>
+        </where>
+        order by rule_code, version desc
+    </select>
+
+    <select id="selectMaxVersion" resultType="java.lang.Integer">
+        select max(version) from sys_number_rule where rule_code = #{ruleCode} and del_flag = '0'
+    </select>
+
+    <!-- 发布新版本：停用同标识其他启用版本；历史版本行与片段保留不动 -->
+    <update id="disableOtherVersions">
+        update sys_number_rule
+        set status = 2,
+            update_time = now()
+        where rule_code = #{ruleCode}
+          and id != #{exceptId}
+          and status = 1
+          and del_flag = '0'
+    </update>
+</mapper>
