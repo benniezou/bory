@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Encoding">
+    <file url="file://$PROJECT_DIR$/bory-admin/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-admin/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-asset/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-asset/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-common/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-common/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-customer/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-customer/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-dataproc/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-dataproc/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-framework/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-framework/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-inventory/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-inventory/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-md/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-md/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-outsource/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-outsource/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-production/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-production/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-purchase/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-purchase/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-qc/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-qc/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-quartz/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-quartz/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-system/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/bory-system/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/src/main/resources" charset="UTF-8" />
+  </component>
+</project>

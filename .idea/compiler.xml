@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="bory-qc" />
+        <module name="bory-quartz" />
+        <module name="bory-framework" />
+        <module name="bory-admin" />
+        <module name="bory-common" />
+        <module name="bory-inventory" />
+        <module name="bory-system" />
+        <module name="bory-dataproc" />
+        <module name="bory-asset" />
+        <module name="bory-customer" />
+        <module name="bory-purchase" />
+        <module name="bory-md" />
+        <module name="bory-production" />
+        <module name="bory-outsource" />
+      </profile>
+    </annotationProcessing>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="bory" options="-parameters" />
+      <module name="bory-admin" options="-parameters" />
+      <module name="bory-asset" options="-parameters" />
+      <module name="bory-common" options="-parameters" />
+      <module name="bory-customer" options="-parameters" />
+      <module name="bory-dataproc" options="-parameters" />
+      <module name="bory-framework" options="-parameters" />
+      <module name="bory-inventory" options="-parameters" />
+      <module name="bory-md" options="-parameters" />
+      <module name="bory-outsource" options="-parameters" />
+      <module name="bory-production" options="-parameters" />
+      <module name="bory-purchase" options="-parameters" />
+      <module name="bory-qc" options="-parameters" />
+      <module name="bory-quartz" options="-parameters" />
+      <module name="bory-system" options="-parameters" />
+    </option>
+  </component>
+</project>
