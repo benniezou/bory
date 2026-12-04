@@ -1,0 +1,9 @@
+# 本地环境变量（含密钥，禁止提交）
+.env
+
+# Maven 构建产物
+target/
+/bory-system/src/main/resources/mapper/system/SysNumberLogMapper.xml
+/bory-system/src/main/resources/mapper/system/SysNumberRuleMapper.xml
+/bory-system/src/main/resources/mapper/system/SysNumberRuleSegmentMapper.xml
+/bory-system/src/main/resources/mapper/system/SysNumberSequenceMapper.xml
