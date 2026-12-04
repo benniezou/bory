@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 接口定义Mapper XML文件 -->
+<!-- 所有CRUD操作由MyBatis-Plus BaseMapper自动完成，仅保留自定义SQL -->
+<mapper namespace="com.bory.dataproc.mapper.AuthDefinitionMapper">
+
+    <!-- 根据应用ID和接口名称物理删除（绕过@TableLogic逻辑删除） -->
+    <!-- 用途：在新增接口定义前清除已逻辑删除的同名记录，避免唯一键约束冲突 -->
+    <delete id="physicalDeleteByAppIdAndApiName">
+        DELETE FROM auth_definition WHERE app_id = #{appId} AND api_name = #{apiName}
+    </delete>
+
+</mapper>

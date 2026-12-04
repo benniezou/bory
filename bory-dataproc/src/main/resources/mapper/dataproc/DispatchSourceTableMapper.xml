@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.dataproc.mapper.DispatchSourceTableMapper">
+
+    <resultMap type="com.bory.dataproc.domain.DispatchSourceTable" id="DispatchSourceTableResult">
+        <result property="id"             column="id"              />
+        <result property="sourceId"       column="source_id"       />
+        <result property="targetSourceId" column="target_source_id"/>
+        <result property="code"           column="code"            />
+        <result property="name"           column="name"            />
+        <result property="targetTable"    column="target_table"    />
+        <result property="syncEnabled"    column="sync_enabled"    />
+        <result property="syncDirection"  column="sync_direction"  />
+        <result property="whereCondition" column="where_condition" />
+        <result property="lastSyncTime"   column="last_sync_time"  />
+        <result property="groupId"        column="group_id"        />
+        <result property="stdId"          column="std_id"          />
+        <result property="sourceDatabase" column="source_database" />
+        <result property="syncCron"       column="sync_cron"       />
+        <result property="pkColumn"       column="pk_column"       />
+        <result property="tableComment"   column="table_comment"   />
+        <result property="isDeleted"      column="is_deleted"      />
+        <result property="createBy"       column="create_by"       />
+        <result property="gmtCreate"      column="create_time"      />
+        <result property="updateBy"       column="update_by"       />
+        <result property="gmtModified"    column="update_time"    />
+        <result property="remark"         column="remark"          />
+        <!-- 关联字段：dispatch_source.name，出参键名保持 sourceName 不变 -->
+        <result property="sourceName"     column="source_name"     />
+    </resultMap>
+
+    <sql id="selectDispatchSourceTableJoinVo">
+        select t.id, t.source_id, t.target_source_id, t.code, t.name,
+               t.target_table, t.sync_enabled, t.sync_direction, t.where_condition,
+               t.last_sync_time,
+               t.group_id, t.std_id, t.source_database, t.sync_cron, t.pk_column, t.table_comment,
+               t.is_deleted, t.create_by, t.create_time, t.update_by, t.update_time, t.remark,
+               s.name as source_name
+        from dispatch_source_table t
+        left join dispatch_source s on t.source_id = s.id
+    </sql>
+
+    <select id="selectDispatchSourceTableJoinList" parameterType="com.bory.dataproc.domain.DispatchSourceTable" resultMap="DispatchSourceTableResult">
+        <include refid="selectDispatchSourceTableJoinVo"/>
+        where t.is_deleted = '0'
+        <if test="sourceId != null">and t.source_id = #{sourceId}</if>
+        <if test="code != null and code != ''">and t.code like concat('%', #{code}, '%')</if>
+        <if test="name != null and name != ''">and t.name like concat('%', #{name}, '%')</if>
+        <if test="targetTable != null and targetTable != ''">and t.target_table like concat('%', #{targetTable}, '%')</if>
+        <if test="syncEnabled != null">and t.sync_enabled = #{syncEnabled}</if>
+        <if test="syncDirection != null and syncDirection != ''">and t.sync_direction = #{syncDirection}</if>
+        <if test="groupId != null">and t.group_id = #{groupId}</if>
+        <if test="stdId != null">and t.std_id = #{stdId}</if>
+        <if test="sourceDatabase != null and sourceDatabase != ''">and t.source_database = #{sourceDatabase}</if>
+        <if test="keyword != null and keyword != ''">
+            and (t.code like concat('%', #{keyword}, '%')
+                 or t.target_table like concat('%', #{keyword}, '%')
+                 or t.name like concat('%', #{keyword}, '%'))
+        </if>
+        order by t.create_time desc
+    </select>
+
+</mapper>

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>bory</artifactId>
+        <groupId>com.bory</groupId>
+        <version>3.9.2</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>bory-asset</artifactId>
+
+    <description>
+        资产管理模块（V1）。包名 com.bory.asset，表前缀 asset_，REST 前缀 /asset。
+        十七张表：资产主档/存放区域/采购关联/设备/设备可生产产品关联/电脑/服务器/监控扩展/变更/
+        点检模板与明细/点检记录与明细/维修/折旧批次与明细/报废。
+        模具管理（原 bory-tooling，包名 com.bory.mold，表前缀 mold_，REST 前缀 /tooling）：
+        模具主档/类型配置/适用产品/组件/文件/生产使用/寿命台账/保养与维修/状态与位置历史；
+        生产工单读取通过 IMoldProductionQueryPort 端口由 bory-production 提供，避免模块环。
+        依赖方向：asset → md（物料主档）→ system（编码中心发号）→ common，不反向依赖业务模块。
+    </description>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- 父 POM 的 Boot 4 BOM 把 JUnit 统一管理到 6.0.3，但当前离线仓库没有
+                 对应版本的 junit-platform-launcher；单测栈锁定到完整可用的
+                 JUnit 5.12.2 / Platform 1.12.2（与 bory-qc/bory-production/bory-inventory 同口径） -->
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-api</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-engine</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-params</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-commons</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-engine</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-launcher</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-common</artifactId>
+        </dependency>
+        <!-- 编码规则发号（IBusinessCodeService）与字典服务在 bory-system -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-system</artifactId>
+        </dependency>
+        <!-- 物料主档：设备可生产产品关联引用 material.id 并保存物料编码/名称快照 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-md</artifactId>
+        </dependency>
+        <!-- 库存台账：维修备件领用生成领料草稿（Task 12） -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-inventory</artifactId>
+        </dependency>
+        <!-- 单测（JUnit 5，仅 test 范围）：父 POM 的 Boot BOM 有 spring-boot-starter-test 条目，
+             但离线仓库缺该工件，这里直接引 Jupiter，版本见上方 dependencyManagement -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- surefire 3.x 的 JUnit Platform 提供者需要 launcher -->
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>

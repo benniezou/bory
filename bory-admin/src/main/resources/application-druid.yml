@@ -1,0 +1,48 @@
+# 数据源配置（仅连接定义与连接池参数）
+# 监控页 / Web统计 / SQL过滤器开关一律放在 application.yml 基础层：
+# profile 文档之间是后者覆盖前者（prod 激活时 druid 在其后加载），
+# 开关写在本档会把 application-prod.yml 的关闭覆盖回 true。
+spring:
+    datasource:
+        type: com.alibaba.druid.pool.DruidDataSource
+        driverClassName: com.mysql.cj.jdbc.Driver
+        druid:
+            # 连接信息全部由环境变量提供（本机取自项目根 .env，生产由部署侧注入）：
+            # DB_PASSWORD / DB_SLAVE_PASSWORD 不设默认值，缺失即启动失败（fail-fast），
+            # 避免仓库内出现可直接连库的口令。变量清单见 .env.example。
+            # 主库数据源
+            master:
+                url: "${DB_URL:jdbc:mysql://localhost:3306/aerps?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8}"
+                username: ${DB_USERNAME:root}
+                password: ${DB_PASSWORD}
+            # 从库数据源（sharding.enabled=true 时作为第二分片库 ds1，url/账号/口令按本段配置；
+            # enabled 只控制读写分离的 slaveDataSource bean，不影响分片）
+            slave:
+                # 从数据源开关/默认关闭
+                enabled: false
+                url: "${DB_SLAVE_URL:jdbc:mysql://localhost:3307/aerps?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8}"
+                username: ${DB_SLAVE_USERNAME:root}
+                password: ${DB_SLAVE_PASSWORD:}
+            # 初始连接数
+            initialSize: 5
+            # 最小连接池数量
+            minIdle: 10
+            # 最大连接池数量
+            maxActive: 20
+            # 配置获取连接等待超时的时间
+            maxWait: 60000
+            # 配置连接超时时间
+            connectTimeout: 30000
+            # 配置网络超时时间
+            socketTimeout: 60000
+            # 配置间隔多久才进行一次检测，检测需要关闭的空闲连接，单位是毫秒
+            timeBetweenEvictionRunsMillis: 60000
+            # 配置一个连接在池中最小生存的时间，单位是毫秒
+            minEvictableIdleTimeMillis: 300000
+            # 配置一个连接在池中最大生存的时间，单位是毫秒
+            maxEvictableIdleTimeMillis: 900000
+            # 配置检测连接是否有效
+            validationQuery: SELECT 1 FROM DUAL
+            testWhileIdle: true
+            testOnBorrow: false
+            testOnReturn: false

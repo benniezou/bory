@@ -1,0 +1,127 @@
+package com.bory.production.domain;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.bory.common.core.domain.BaseEntity;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import tools.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.ser.std.ToStringSerializer;
+
+/**
+ * 生产工序报工记录，对应数据库表 production_work_report
+ * <p>
+ * 报工号 RPT-YYYYMM-XXXXX 由编码中心 WORK_REPORT 发号，只追加不修改。
+ * 报工是工序过程数，不直接改写库存，也不累加主档 completed_qty —— 完工入库才是产品入账的事实数；
+ * 但对 RELEASED 工单的首次报工视为开工，会补写 actual_start_time 并把状态推到 IN_PROGRESS。
+ * 工位引用 site 地点树，设备只存 CNERP 口径的设备编码，避免为设备台账再建一张表。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-12-01
+ */
+@TableName("production_work_report")
+public class ProductionWorkReport extends BaseEntity
+{
+    private static final long serialVersionUID = 1L;
+
+    /** 主键ID，雪花算法生成 */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long id;
+
+    /** 报工单号（RPT-YYYYMM-XXXXX，编码中心 WORK_REPORT 发号） */
+    private String reportNo;
+
+    /** 工单ID（production_order.id） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long moId;
+
+    /** 工单号快照 */
+    private String moNo;
+
+    /** 工序序号（同 BOM 行号口径，10 步进） */
+    private Integer operationSeq;
+
+    /** 工序名称 */
+    private String operationName;
+
+    /** 工位/产线地点ID（site.id） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long workstationSiteId;
+
+    /** 工位名称快照 */
+    private String workstationSiteName;
+
+    /** 设备编码（CNERP 设备台账口径，可空） */
+    private String equipmentCode;
+
+    /** 报工人 */
+    private String operatorName;
+
+    /** 本次合格数量 */
+    private BigDecimal qualifiedQty;
+
+    /** 本次报废数量 */
+    private BigDecimal scrapQty;
+
+    /** 实际工时（小时） */
+    private BigDecimal workHours;
+
+    /** 报工时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime reportTime;
+
+    /** 删除标志（0存在 2删除） */
+    @TableLogic
+    private String delFlag;
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getReportNo() { return reportNo; }
+    public void setReportNo(String reportNo) { this.reportNo = reportNo; }
+
+    public Long getMoId() { return moId; }
+    public void setMoId(Long moId) { this.moId = moId; }
+
+    public String getMoNo() { return moNo; }
+    public void setMoNo(String moNo) { this.moNo = moNo; }
+
+    public Integer getOperationSeq() { return operationSeq; }
+    public void setOperationSeq(Integer operationSeq) { this.operationSeq = operationSeq; }
+
+    public String getOperationName() { return operationName; }
+    public void setOperationName(String operationName) { this.operationName = operationName; }
+
+    public Long getWorkstationSiteId() { return workstationSiteId; }
+    public void setWorkstationSiteId(Long workstationSiteId) { this.workstationSiteId = workstationSiteId; }
+
+    public String getWorkstationSiteName() { return workstationSiteName; }
+    public void setWorkstationSiteName(String workstationSiteName) { this.workstationSiteName = workstationSiteName; }
+
+    public String getEquipmentCode() { return equipmentCode; }
+    public void setEquipmentCode(String equipmentCode) { this.equipmentCode = equipmentCode; }
+
+    public String getOperatorName() { return operatorName; }
+    public void setOperatorName(String operatorName) { this.operatorName = operatorName; }
+
+    public BigDecimal getQualifiedQty() { return qualifiedQty; }
+    public void setQualifiedQty(BigDecimal qualifiedQty) { this.qualifiedQty = qualifiedQty; }
+
+    public BigDecimal getScrapQty() { return scrapQty; }
+    public void setScrapQty(BigDecimal scrapQty) { this.scrapQty = scrapQty; }
+
+    public BigDecimal getWorkHours() { return workHours; }
+    public void setWorkHours(BigDecimal workHours) { this.workHours = workHours; }
+
+    public LocalDateTime getReportTime() { return reportTime; }
+    public void setReportTime(LocalDateTime reportTime) { this.reportTime = reportTime; }
+
+    public String getDelFlag() { return delFlag; }
+    public void setDelFlag(String delFlag) { this.delFlag = delFlag; }
+}

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>bory</artifactId>
+        <groupId>com.bory</groupId>
+        <version>3.9.2</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>bory-md</artifactId>
+
+    <description>
+        主数据模块（包名 com.bory.material）。当前承载原 bory-material 的全部内容：物料主档、
+        BOM 五表（主表/子件/替代料/ECN）、多级展开与毛需求引擎、草稿-升版-发布生命周期、图纸管理。
+        物料编码与 BOM 单号走编码中心发号；表名保持 material*，REST 前缀沿用 /material，对外不变。
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-common</artifactId>
+        </dependency>
+        <!-- 建档候选项取系统字典：ISysDictTypeService 在 bory-system，
+             DictUtils 只读缓存不回源，冷缓存会让下拉整片空，故本模块直接引 bory-system -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-system</artifactId>
+        </dependency>
+    </dependencies>
+</project>

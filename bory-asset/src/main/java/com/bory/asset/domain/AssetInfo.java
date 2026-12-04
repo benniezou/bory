@@ -1,0 +1,199 @@
+package com.bory.asset.domain;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.bory.common.core.domain.BaseEntity;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import tools.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.ser.std.ToStringSerializer;
+
+/**
+ * 资产主表，对应数据库表 asset_info
+ *
+ * @author bory
+ * @date 2026-12-02
+ */
+@TableName("asset_info")
+public class AssetInfo extends BaseEntity
+{
+    private static final long serialVersionUID = 1L;
+
+    /** 主键（雪花ID） */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long id;
+
+    /** 公司ID（V1固定1） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long companyId;
+
+    /** 资产编号 */
+    private String assetCode;
+
+    /** 资产名称 */
+    private String assetName;
+
+    /** 资产大类：字典 erp_asset_category */
+    private String assetCategory;
+
+    /** 规格型号 */
+    private String specModel;
+
+    /** 序列号 */
+    private String serialNo;
+
+    /** 品牌 */
+    private String brand;
+
+    /** 计量单位 */
+    private String unit;
+
+    /** 购置日期 */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate purchaseDate;
+
+    /** 启用日期 */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate enableDate;
+
+    /** 原值 */
+    private BigDecimal originalValue;
+
+    /** 预计净残值率(%) */
+    private BigDecimal residualRate;
+
+    /** 预计净残值 */
+    private BigDecimal residualValue;
+
+    /** 累计折旧 */
+    private BigDecimal accumulatedDepreciation;
+
+    /** 净值 */
+    private BigDecimal netValue;
+
+    /** 使用寿命(月) */
+    private Integer usefulLifeMonths;
+
+    /** 折旧方法：字典 erp_asset_depreciation_method */
+    private String depreciationMethod;
+
+    /** 使用部门ID */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long deptId;
+
+    /** 使用部门快照 */
+    private String deptName;
+
+    /** 保管人ID */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long custodianId;
+
+    /** 保管人快照 */
+    private String custodianName;
+
+    /** 存放地点ID（site.id） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long siteId;
+
+    /** 存放地点全路径快照 */
+    private String siteName;
+
+    /** 状态：字典 erp_asset_status */
+    private String assetStatus;
+
+    /** 更新人姓名快照 */
+    @TableField(fill = FieldFill.INSERT_UPDATE)
+    private String updateByName;
+
+    /** 删除标志（0存在 2删除） */
+    @TableLogic
+    private String delFlag;
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Long getCompanyId() { return companyId; }
+    public void setCompanyId(Long companyId) { this.companyId = companyId; }
+
+    public String getAssetCode() { return assetCode; }
+    public void setAssetCode(String assetCode) { this.assetCode = assetCode; }
+
+    public String getAssetName() { return assetName; }
+    public void setAssetName(String assetName) { this.assetName = assetName; }
+
+    public String getAssetCategory() { return assetCategory; }
+    public void setAssetCategory(String assetCategory) { this.assetCategory = assetCategory; }
+
+    public String getSpecModel() { return specModel; }
+    public void setSpecModel(String specModel) { this.specModel = specModel; }
+
+    public String getSerialNo() { return serialNo; }
+    public void setSerialNo(String serialNo) { this.serialNo = serialNo; }
+
+    public String getBrand() { return brand; }
+    public void setBrand(String brand) { this.brand = brand; }
+
+    public String getUnit() { return unit; }
+    public void setUnit(String unit) { this.unit = unit; }
+
+    public LocalDate getPurchaseDate() { return purchaseDate; }
+    public void setPurchaseDate(LocalDate purchaseDate) { this.purchaseDate = purchaseDate; }
+
+    public LocalDate getEnableDate() { return enableDate; }
+    public void setEnableDate(LocalDate enableDate) { this.enableDate = enableDate; }
+
+    public BigDecimal getOriginalValue() { return originalValue; }
+    public void setOriginalValue(BigDecimal originalValue) { this.originalValue = originalValue; }
+
+    public BigDecimal getResidualRate() { return residualRate; }
+    public void setResidualRate(BigDecimal residualRate) { this.residualRate = residualRate; }
+
+    public BigDecimal getResidualValue() { return residualValue; }
+    public void setResidualValue(BigDecimal residualValue) { this.residualValue = residualValue; }
+
+    public BigDecimal getAccumulatedDepreciation() { return accumulatedDepreciation; }
+    public void setAccumulatedDepreciation(BigDecimal accumulatedDepreciation) { this.accumulatedDepreciation = accumulatedDepreciation; }
+
+    public BigDecimal getNetValue() { return netValue; }
+    public void setNetValue(BigDecimal netValue) { this.netValue = netValue; }
+
+    public Integer getUsefulLifeMonths() { return usefulLifeMonths; }
+    public void setUsefulLifeMonths(Integer usefulLifeMonths) { this.usefulLifeMonths = usefulLifeMonths; }
+
+    public String getDepreciationMethod() { return depreciationMethod; }
+    public void setDepreciationMethod(String depreciationMethod) { this.depreciationMethod = depreciationMethod; }
+
+    public Long getDeptId() { return deptId; }
+    public void setDeptId(Long deptId) { this.deptId = deptId; }
+
+    public String getDeptName() { return deptName; }
+    public void setDeptName(String deptName) { this.deptName = deptName; }
+
+    public Long getCustodianId() { return custodianId; }
+    public void setCustodianId(Long custodianId) { this.custodianId = custodianId; }
+
+    public String getCustodianName() { return custodianName; }
+    public void setCustodianName(String custodianName) { this.custodianName = custodianName; }
+
+    public Long getSiteId() { return siteId; }
+    public void setSiteId(Long siteId) { this.siteId = siteId; }
+
+    public String getSiteName() { return siteName; }
+    public void setSiteName(String siteName) { this.siteName = siteName; }
+
+    public String getAssetStatus() { return assetStatus; }
+    public void setAssetStatus(String assetStatus) { this.assetStatus = assetStatus; }
+
+    public String getUpdateByName() { return updateByName; }
+    public void setUpdateByName(String updateByName) { this.updateByName = updateByName; }
+
+    public String getDelFlag() { return delFlag; }
+    public void setDelFlag(String delFlag) { this.delFlag = delFlag; }
+}

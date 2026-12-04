@@ -1,0 +1,507 @@
+package com.bory.purchase.service.impl;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.OptimisticLockUtils;
+import com.bory.common.utils.SecurityUtils;
+import com.bory.common.utils.StringUtils;
+import com.bory.purchase.domain.PurchaseOrder;
+import com.bory.purchase.domain.PurchaseOrderItem;
+import com.bory.purchase.domain.PurchaseReceipt;
+import com.bory.purchase.domain.vo.PurchaseOrderOptionVO;
+import com.bory.purchase.mapper.PurchaseOrderItemMapper;
+import com.bory.purchase.mapper.PurchaseOrderMapper;
+import com.bory.purchase.mapper.PurchaseReceiptMapper;
+import com.bory.purchase.service.IPurchaseOrderService;
+import com.bory.purchase.service.support.PurchaseInfoFiller;
+import com.bory.system.service.IBusinessCodeService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 采购订单 Service 实现
+ * <p>
+ * 金额口径：行含税金额 = 数量 × 含税单价，行不含税金额 = 含税金额 ÷ (1 + 税率/100)，
+ * 行税额为两者之差（差减法，保证三者和恒等于含税金额，不会因四舍五入各算一遍而差一分）。
+ * 执行状态不接受前端入参：新增固定 0（待执行），之后只由收货确认/作废经
+ * {@link #refreshExecutionStatus(Long)} 重算。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-11-29
+ */
+@Service
+public class PurchaseOrderServiceImpl implements IPurchaseOrderService
+{
+    /** 编码规则：采购订单 */
+    private static final String RULE_PO = "PURCHASE_ORDER";
+
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
+    private static final BigDecimal DEFAULT_TAX_RATE = new BigDecimal("13.00");
+
+    private static final String DEFAULT_CURRENCY = "CNY";
+
+    private static final int DEFAULT_PAYMENT_DAYS = 30;
+
+    /** 审批状态：草稿 / 审批中 / 已生效 / 已驳回 */
+    private static final String AUDIT_DRAFT = "0";
+
+    private static final String AUDIT_APPROVED = "2";
+
+    private static final String AUDIT_REJECTED = "3";
+
+    /** 执行状态：待执行 / 部分到货 / 已完成 / 已关闭 */
+    private static final String PO_WAITING = "0";
+
+    private static final String PO_PARTIAL = "1";
+
+    private static final String PO_DONE = "2";
+
+    private static final String PO_CLOSED = "3";
+
+    /** 行状态：待到货 / 部分到货 / 已完成 / 已关闭 */
+    private static final String LINE_WAITING = "0";
+
+    private static final String LINE_PARTIAL = "1";
+
+    private static final String LINE_DONE = "2";
+
+    private static final String LINE_CLOSED = "3";
+
+    /** 选择器最多返回条数 */
+    private static final int OPTION_LIMIT = 50;
+
+    @Autowired
+    private PurchaseOrderMapper purchaseOrderMapper;
+
+    @Autowired
+    private PurchaseOrderItemMapper purchaseOrderItemMapper;
+
+    @Autowired
+    private PurchaseReceiptMapper purchaseReceiptMapper;
+
+    @Autowired
+    private IBusinessCodeService businessCodeService;
+
+    @Autowired
+    private PurchaseInfoFiller infoFiller;
+
+    @Override
+    public List<PurchaseOrder> selectOrderList(PurchaseOrder query)
+    {
+        return purchaseOrderMapper.selectList(buildQuery(query));
+    }
+
+    @Override
+    public IPage<PurchaseOrder> selectOrderPage(Page<PurchaseOrder> page, PurchaseOrder query)
+    {
+        IPage<PurchaseOrder> result = purchaseOrderMapper.selectPage(page, buildQuery(query));
+        infoFiller.fillOrders(result.getRecords());
+        return result;
+    }
+
+    /** 列表条件只此一份：分页与不分页必须同源，避免导出与页面看到不同集合 */
+    private LambdaQueryWrapper<PurchaseOrder> buildQuery(PurchaseOrder query)
+    {
+        PurchaseOrder q = query == null ? new PurchaseOrder() : query;
+        return new LambdaQueryWrapper<PurchaseOrder>()
+                .like(StringUtils.isNotEmpty(q.getPoNo()), PurchaseOrder::getPoNo, q.getPoNo())
+                .eq(q.getSupplierId() != null, PurchaseOrder::getSupplierId, q.getSupplierId())
+                .eq(StringUtils.isNotEmpty(q.getAuditStatus()), PurchaseOrder::getAuditStatus, q.getAuditStatus())
+                .eq(StringUtils.isNotEmpty(q.getPoStatus()), PurchaseOrder::getPoStatus, q.getPoStatus())
+                .orderByDesc(PurchaseOrder::getGmtCreate)
+                .orderByDesc(PurchaseOrder::getId);
+    }
+
+    @Override
+    public PurchaseOrder selectOrderById(Long id)
+    {
+        PurchaseOrder order = purchaseOrderMapper.selectById(id);
+        if (order == null)
+        {
+            throw new ServiceException("采购订单不存在或已删除");
+        }
+        List<PurchaseOrderItem> items = selectItems(id);
+        infoFiller.fillOrderItems(items);
+        order.setItems(items);
+        infoFiller.fillOrder(order);
+        return order;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createOrder(PurchaseOrder order)
+    {
+        if (order == null)
+        {
+            throw new ServiceException("采购订单数据不能为空");
+        }
+        List<PurchaseOrderItem> items = normalize(order);
+
+        order.setId(null);
+        order.setPoNo(businessCodeService.generate(RULE_PO));
+        order.setAuditStatus(AUDIT_DRAFT);
+        order.setPoStatus(PO_WAITING);
+        if (order.getBuyerUserId() == null)
+        {
+            // 采购员缺省取当前登录用户，后续可按采购员筛选
+            order.setBuyerUserId(SecurityUtils.getUserId());
+        }
+        purchaseOrderMapper.insert(order);
+
+        for (PurchaseOrderItem item : items)
+        {
+            item.setId(null);
+            item.setPoId(order.getId());
+            item.setReceivedQty(BigDecimal.ZERO);
+            item.setQualifiedQty(BigDecimal.ZERO);
+            item.setLineStatus(LINE_WAITING);
+            purchaseOrderItemMapper.insert(item);
+        }
+        return order.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int updateOrder(PurchaseOrder order)
+    {
+        if (order == null || order.getId() == null)
+        {
+            throw new ServiceException("采购订单ID不能为空");
+        }
+        PurchaseOrder existing = purchaseOrderMapper.selectById(order.getId());
+        if (existing == null)
+        {
+            throw new ServiceException("采购订单不存在或已删除");
+        }
+        if (!AUDIT_DRAFT.equals(existing.getAuditStatus()) && !AUDIT_REJECTED.equals(existing.getAuditStatus()))
+        {
+            throw new ServiceException("仅草稿或已驳回状态的采购订单允许修改");
+        }
+        // 编辑保存必须带版本号：漏传时拦截器会跳过乐观锁，退化成无保护的整行覆盖（DEF-005）
+        OptimisticLockUtils.requireVersion(order.getVersion(), "采购订单");
+        List<PurchaseOrderItem> items = normalize(order);
+
+        // 单号与两个状态位不接受前端改写：单号已打印进采购合同，状态由审批/收货推进
+        order.setPoNo(existing.getPoNo());
+        order.setAuditStatus(existing.getAuditStatus());
+        order.setPoStatus(existing.getPoStatus());
+        if (order.getBuyerUserId() == null)
+        {
+            order.setBuyerUserId(existing.getBuyerUserId());
+        }
+        int rows = purchaseOrderMapper.updateById(order);
+        // 0 行 = 版本已被别人推进或单据已被删除。必须先判再同步明细，
+        // 否则表头没写进去、明细却按新内容增删了，才是真正的不一致（DEF-005）
+        OptimisticLockUtils.checkUpdated(rows, "采购订单");
+        syncItems(order.getId(), items);
+        return rows;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteOrderByIds(Long[] ids)
+    {
+        if (ids == null || ids.length == 0)
+        {
+            throw new ServiceException("采购订单ID不能为空");
+        }
+        for (Long id : ids)
+        {
+            PurchaseOrder order = purchaseOrderMapper.selectById(id);
+            if (order == null)
+            {
+                continue;
+            }
+            if (!AUDIT_DRAFT.equals(order.getAuditStatus()) && !AUDIT_REJECTED.equals(order.getAuditStatus()))
+            {
+                throw new ServiceException(String.format("采购订单【%s】不是草稿/已驳回状态，不允许删除", order.getPoNo()));
+            }
+            Long receiptCount = purchaseReceiptMapper.selectCount(
+                    new LambdaQueryWrapper<PurchaseReceipt>().eq(PurchaseReceipt::getPoId, id));
+            if (receiptCount != null && receiptCount.longValue() > 0L)
+            {
+                throw new ServiceException(String.format("采购订单【%s】已存在收货单，不允许删除", order.getPoNo()));
+            }
+            purchaseOrderItemMapper.delete(new LambdaQueryWrapper<PurchaseOrderItem>()
+                    .eq(PurchaseOrderItem::getPoId, id));
+            purchaseOrderMapper.deleteById(id);
+        }
+        return ids.length;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int approveOrder(Long id)
+    {
+        PurchaseOrder order = purchaseOrderMapper.selectById(id);
+        if (order == null)
+        {
+            throw new ServiceException("采购订单不存在或已删除");
+        }
+        if (AUDIT_APPROVED.equals(order.getAuditStatus()))
+        {
+            return 1;
+        }
+        if (!AUDIT_DRAFT.equals(order.getAuditStatus()) && !AUDIT_REJECTED.equals(order.getAuditStatus()))
+        {
+            throw new ServiceException("仅草稿或已驳回状态的采购订单允许审批生效");
+        }
+        if (selectItems(id).isEmpty())
+        {
+            throw new ServiceException("采购订单没有明细，不能审批生效");
+        }
+        PurchaseOrder update = new PurchaseOrder();
+        update.setId(id);
+        update.setAuditStatus(AUDIT_APPROVED);
+        return purchaseOrderMapper.updateById(update);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int closeOrder(Long id)
+    {
+        PurchaseOrder order = purchaseOrderMapper.selectById(id);
+        if (order == null)
+        {
+            throw new ServiceException("采购订单不存在或已删除");
+        }
+        if (PO_CLOSED.equals(order.getPoStatus()))
+        {
+            return 1;
+        }
+        PurchaseOrder update = new PurchaseOrder();
+        update.setId(id);
+        update.setPoStatus(PO_CLOSED);
+        return purchaseOrderMapper.updateById(update);
+    }
+
+    @Override
+    public List<PurchaseOrderOptionVO> selectOrderOptions(String poNo)
+    {
+        List<PurchaseOrder> orders = purchaseOrderMapper.selectList(new LambdaQueryWrapper<PurchaseOrder>()
+                .eq(PurchaseOrder::getAuditStatus, AUDIT_APPROVED)
+                .in(PurchaseOrder::getPoStatus, PO_WAITING, PO_PARTIAL)
+                .like(StringUtils.isNotEmpty(poNo), PurchaseOrder::getPoNo, poNo)
+                .orderByDesc(PurchaseOrder::getOrderDate)
+                .last("LIMIT " + OPTION_LIMIT));
+        if (orders.isEmpty())
+        {
+            return new ArrayList<>();
+        }
+        infoFiller.fillOrders(orders);
+        List<PurchaseOrderOptionVO> options = new ArrayList<>(orders.size());
+        for (PurchaseOrder order : orders)
+        {
+            PurchaseOrderOptionVO option = new PurchaseOrderOptionVO();
+            option.setId(order.getId());
+            option.setPoNo(order.getPoNo());
+            option.setSupplierId(order.getSupplierId());
+            option.setSupplierName(order.getSupplierName());
+            option.setOrderDate(order.getOrderDate());
+            options.add(option);
+        }
+        return options;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void refreshExecutionStatus(Long poId)
+    {
+        if (poId == null)
+        {
+            return;
+        }
+        PurchaseOrder order = purchaseOrderMapper.selectById(poId);
+        if (order == null || PO_CLOSED.equals(order.getPoStatus()))
+        {
+            // 已关闭的订单不因收货动作自动重开：关闭是人工决定，不能被一次作废悄悄推翻
+            return;
+        }
+        List<PurchaseOrderItem> items = selectItems(poId);
+        boolean anyReceived = items.stream().anyMatch(item -> nvl(item.getReceivedQty()).signum() > 0);
+        boolean allDone = !items.isEmpty() && items.stream()
+                .allMatch(item -> LINE_DONE.equals(item.getLineStatus()) || LINE_CLOSED.equals(item.getLineStatus()));
+
+        PurchaseOrder update = new PurchaseOrder();
+        update.setId(poId);
+        update.setPoStatus(allDone ? PO_DONE : (anyReceived ? PO_PARTIAL : PO_WAITING));
+        purchaseOrderMapper.updateById(update);
+    }
+
+    /**
+     * 订单明细统一校验与金额重算；返回待落库的明细集合
+     */
+    private List<PurchaseOrderItem> normalize(PurchaseOrder order)
+    {
+        List<PurchaseOrderItem> items = order.getItems();
+        if (items == null || items.isEmpty())
+        {
+            throw new ServiceException("采购订单至少需要一条明细");
+        }
+        if (StringUtils.isEmpty(order.getCurrency()))
+        {
+            order.setCurrency(DEFAULT_CURRENCY);
+        }
+        if (order.getTaxRate() == null)
+        {
+            order.setTaxRate(DEFAULT_TAX_RATE);
+        }
+        if (order.getPaymentDays() == null)
+        {
+            order.setPaymentDays(DEFAULT_PAYMENT_DAYS);
+        }
+        if (order.getOrderDate() == null)
+        {
+            order.setOrderDate(LocalDate.now());
+        }
+
+        BigDecimal totalSum = BigDecimal.ZERO;
+        BigDecimal untaxedSum = BigDecimal.ZERO;
+        BigDecimal taxSum = BigDecimal.ZERO;
+        for (int i = 0; i < items.size(); i++)
+        {
+            PurchaseOrderItem item = items.get(i);
+            if (item == null || item.getMaterialId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行物料不能为空", i + 1));
+            }
+            BigDecimal qty = nvl(item.getOrderQty());
+            if (qty.signum() <= 0)
+            {
+                throw new ServiceException(String.format("第 %d 行订购数量必须大于 0", i + 1));
+            }
+            BigDecimal unitPrice = nvl(item.getUnitPrice());
+            BigDecimal taxRate = item.getTaxRate() == null ? order.getTaxRate() : item.getTaxRate();
+
+            BigDecimal lineTotal = qty.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal divisor = BigDecimal.ONE.add(taxRate.divide(HUNDRED, 6, RoundingMode.HALF_UP));
+            BigDecimal lineUntaxed = lineTotal.divide(divisor, 2, RoundingMode.HALF_UP);
+            BigDecimal lineTax = lineTotal.subtract(lineUntaxed);
+
+            item.setLineNo(item.getLineNo() == null ? (i + 1) * 10 : item.getLineNo());
+            item.setTaxRate(taxRate);
+            item.setTotalAmount(lineTotal);
+            item.setUntaxedAmount(lineUntaxed);
+            item.setTaxAmount(lineTax);
+            // 资产标识归一：只认 '1'，其余一律 '0'；勾选资产类必须选大类，防止绕过前端直接调接口
+            String assetFlag = "1".equals(item.getAssetFlag()) ? "1" : "0";
+            item.setAssetFlag(assetFlag);
+            if ("1".equals(assetFlag))
+            {
+                if (StringUtils.isEmpty(item.getAssetCategory()))
+                {
+                    throw new ServiceException(String.format("第 %d 行勾选资产类后必须选择资产大类", i + 1));
+                }
+            }
+            else
+            {
+                item.setAssetCategory(null);
+            }
+
+            totalSum = totalSum.add(lineTotal);
+            untaxedSum = untaxedSum.add(lineUntaxed);
+            taxSum = taxSum.add(lineTax);
+        }
+        order.setTotalAmount(totalSum.setScale(2, RoundingMode.HALF_UP));
+        order.setUntaxedAmount(untaxedSum.setScale(2, RoundingMode.HALF_UP));
+        order.setTaxAmount(taxSum.setScale(2, RoundingMode.HALF_UP));
+        return items;
+    }
+
+    /**
+     * 明细增量同步：带 ID 且属于本单的行更新，其余插入，缺失行删除
+     * <p>
+     * 收货回写的三个字段（累计到货/合格/行状态）一律以库内旧值为准，
+     * 前端即使篡改也改不动执行进度；已发生收货的行禁止删除。
+     * </p>
+     */
+    private void syncItems(Long poId, List<PurchaseOrderItem> newItems)
+    {
+        List<PurchaseOrderItem> oldItems = selectItems(poId);
+        Map<Long, PurchaseOrderItem> oldMap = new java.util.HashMap<>(oldItems.size());
+        for (PurchaseOrderItem old : oldItems)
+        {
+            if (old.getId() != null)
+            {
+                oldMap.put(old.getId(), old);
+            }
+        }
+
+        Set<Long> keepIds = new HashSet<>();
+        for (PurchaseOrderItem item : newItems)
+        {
+            item.setPoId(poId);
+            PurchaseOrderItem old = item.getId() == null ? null : oldMap.get(item.getId());
+            if (old != null)
+            {
+                BigDecimal received = nvl(old.getReceivedQty());
+                if (item.getOrderQty().compareTo(received) < 0)
+                {
+                    throw new ServiceException(String.format("第 %d 行订购数量不能小于已收货数量", item.getLineNo()));
+                }
+                item.setReceivedQty(received);
+                item.setQualifiedQty(nvl(old.getQualifiedQty()));
+                item.setLineStatus(StringUtils.isNotEmpty(old.getLineStatus()) ? old.getLineStatus() : LINE_WAITING);
+                purchaseOrderItemMapper.updateById(item);
+                keepIds.add(item.getId());
+            }
+            else
+            {
+                item.setId(null);
+                item.setReceivedQty(BigDecimal.ZERO);
+                item.setQualifiedQty(BigDecimal.ZERO);
+                item.setLineStatus(LINE_WAITING);
+                purchaseOrderItemMapper.insert(item);
+                keepIds.add(item.getId());
+            }
+        }
+        for (PurchaseOrderItem old : oldItems)
+        {
+            if (keepIds.contains(old.getId()))
+            {
+                continue;
+            }
+            if (nvl(old.getReceivedQty()).signum() > 0)
+            {
+                throw new ServiceException(
+                        String.format("已发生收货的订单明细行（行号 %d）不允许删除", old.getLineNo()));
+            }
+            purchaseOrderItemMapper.deleteById(old.getId());
+        }
+        // 取消资产类的行不允许残留大类（updateById 不写 null，这里显式清一次）；
+        // asset_flag 在 DDL 里是 NOT NULL DEFAULT '0'，存量行不会命中 NULL 漏网
+        purchaseOrderItemMapper.update(null, new LambdaUpdateWrapper<PurchaseOrderItem>()
+                .eq(PurchaseOrderItem::getPoId, poId)
+                .ne(PurchaseOrderItem::getAssetFlag, "1")
+                .isNotNull(PurchaseOrderItem::getAssetCategory)
+                .set(PurchaseOrderItem::getAssetCategory, null));
+    }
+
+    private List<PurchaseOrderItem> selectItems(Long poId)
+    {
+        return purchaseOrderItemMapper.selectList(new LambdaQueryWrapper<PurchaseOrderItem>()
+                .eq(PurchaseOrderItem::getPoId, poId)
+                .orderByAsc(PurchaseOrderItem::getLineNo)
+                .orderByAsc(PurchaseOrderItem::getId));
+    }
+
+    private BigDecimal nvl(BigDecimal value)
+    {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+}

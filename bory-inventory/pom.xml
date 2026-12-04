@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>bory</artifactId>
+        <groupId>com.bory</groupId>
+        <version>3.9.2</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>bory-inventory</artifactId>
+
+    <description>
+        库存模块（WMS V1）。包名 com.bory.inv，表前缀 inv_，REST 前缀 /inv。
+        五张表：inv_lot 批次档案、inv_balance 即时余额、inv_transaction 变动流水、
+        inv_receipt 入库单主档、inv_receipt_item 入库单明细。
+        仓库/库区/库位不自建表，统一引用 bory-md 的 site 地点树（usage = WAREHOUSE/ZONE/BIN）。
+        采购入库由 bory-purchase 的采购收货单调用本模块台账服务写入，本模块入库单只承接
+        生产/退料/其他三类，避免订单已收数量出现两个写入口。
+        依赖方向：purchase → inventory → md，inventory 不反向依赖 purchase。
+    </description>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- 父 POM 的 Boot 4 BOM 把 JUnit 统一管理到 6.0.3，但当前离线仓库没有
+                 对应版本的 junit-platform-launcher；单测栈锁定到完整可用的
+                 JUnit 5.12.2 / Platform 1.12.2（与 bory-production 同口径） -->
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-api</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-engine</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-params</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-commons</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-engine</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-launcher</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-common</artifactId>
+        </dependency>
+        <!-- 地点树（仓库/库区/库位）与物料主档：库存维度直接引用 site.id / material.id -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-md</artifactId>
+        </dependency>
+        <!-- 编码规则发号（IBusinessCodeService）与字典服务在 bory-system -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-system</artifactId>
+        </dependency>
+        <!-- 过账引擎单测（JUnit 5，仅 test 范围）：父 POM 的 Boot BOM 未提供
+             spring-boot-starter-test 工件，这里直接引 Jupiter，版本见上方 dependencyManagement -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- surefire 3.x 的 JUnit Platform 提供者需要 launcher -->
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>

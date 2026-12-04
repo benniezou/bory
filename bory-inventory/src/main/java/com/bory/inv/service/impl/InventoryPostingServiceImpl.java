@@ -1,0 +1,1285 @@
+package com.bory.inv.service.impl;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.bory.common.exception.ServiceException;
+import com.bory.inv.domain.InventoryBalance;
+import com.bory.inv.domain.InventoryLot;
+import com.bory.inv.domain.InventoryReservation;
+import com.bory.inv.domain.InventoryTransaction;
+import com.bory.inv.domain.dto.CountAdjustCommand;
+import com.bory.inv.domain.dto.CountAdjustLine;
+import com.bory.inv.domain.dto.InboundCommand;
+import com.bory.inv.domain.dto.InboundLine;
+import com.bory.inv.domain.dto.OutboundCommand;
+import com.bory.inv.domain.dto.OutboundLine;
+import com.bory.inv.domain.dto.QcTransitionCommand;
+import com.bory.inv.domain.dto.QcTransitionLine;
+import com.bory.inv.domain.dto.ReserveCommand;
+import com.bory.inv.domain.dto.TransferCommand;
+import com.bory.inv.domain.dto.TransferLine;
+import com.bory.inv.mapper.InventoryBalanceMapper;
+import com.bory.inv.mapper.InventoryLotMapper;
+import com.bory.inv.mapper.InventoryReservationMapper;
+import com.bory.inv.mapper.InventoryTransactionMapper;
+import com.bory.inv.service.IInventoryPostingService;
+import com.bory.site.domain.Site;
+import com.bory.site.mapper.SiteMapper;
+import com.bory.system.service.IBusinessCodeService;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+/**
+ * 库存台账过账实现
+ * <p>
+ * 写路径固定为：批次（按需建档）→ 余额（行锁 or 新建）→ 流水（幂等键唯一）。
+ * 余额行锁用 SELECT ... FOR UPDATE；并发首建同维度余额时靠唯一键兜底，
+ * 捕获 DuplicateKeyException 后重新加锁累加，保证不丢数量。
+ * </p>
+ * <p>
+ * 成本口径：入库/盘盈/调入按移动加权更新 unit_cost；出库/盘亏/冲销按当前 unit_cost
+ * 记账并回填流水 unit_cost + change_amount。只有 AVAILABLE 状态行维护
+ * available_qty = on_hand - reserved - frozen，其余状态行在库即全额可用。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-11-30
+ */
+@Service
+public class InventoryPostingServiceImpl implements IInventoryPostingService
+{
+    /** 库存状态：待检 */
+    private static final String STATUS_IQC_PENDING = "IQC_PENDING";
+
+    /** 库存状态：合格可用 */
+    private static final String STATUS_AVAILABLE = "AVAILABLE";
+
+    /** 地点状态：启用 */
+    private static final String SITE_ENABLED = "ENABLED";
+
+    /** 批次状态：正常 */
+    private static final String LOT_NORMAL = "NORMAL";
+
+    /** 流水方向：入库 */
+    private static final String DIR_IN = "IN";
+
+    /** 流水方向：出库 */
+    private static final String DIR_OUT = "OUT";
+
+    /** 单据类型：仓库出库单 */
+    private static final String DOC_STOCK_ISSUE = "STOCK_ISSUE";
+
+    /** 单据类型：库存调拨单 */
+    private static final String DOC_STOCK_TRANSFER = "STOCK_TRANSFER";
+
+    /** 单据类型：库存盘点单 */
+    private static final String DOC_STOCK_COUNT = "STOCK_COUNT";
+
+    /** 单据类型：采购收货单（冲销按原流水定位） */
+    private static final String DOC_PURCHASE_RECEIPT = "PURCHASE_RECEIPT";
+
+    /** 单据类型：QC 检验批（判定后的状态转换） */
+    private static final String DOC_QC_INSP_LOT = "QC_INSP_LOT";
+
+    /** 业务类型：QC 状态转换 */
+    private static final String BIZ_QC = "QC";
+
+    /** 流水幂等键前缀：QC 检验批 */
+    private static final String KEY_QC_INSP = "QC_INSP";
+
+    /** 业务类型：冲销红字 */
+    private static final String BIZ_REVERSAL = "REVERSAL";
+
+    /** 编码规则：库存预占 */
+    private static final String RULE_RESERVATION = "STOCK_RESERVATION";
+
+    /** 预占状态 */
+    private static final String RES_ACTIVE = "ACTIVE";
+
+    private static final String RES_PARTIAL = "PARTIAL";
+
+    private static final String RES_FULFILLED = "FULFILLED";
+
+    private static final String RES_RELEASED = "RELEASED";
+
+    private final InventoryLotMapper lotMapper;
+
+    private final InventoryBalanceMapper balanceMapper;
+
+    private final InventoryTransactionMapper transactionMapper;
+
+    private final InventoryReservationMapper reservationMapper;
+
+    private final SiteMapper siteMapper;
+
+    private final IBusinessCodeService businessCodeService;
+
+    public InventoryPostingServiceImpl(InventoryLotMapper lotMapper,
+                                       InventoryBalanceMapper balanceMapper,
+                                       InventoryTransactionMapper transactionMapper,
+                                       InventoryReservationMapper reservationMapper,
+                                       SiteMapper siteMapper,
+                                       IBusinessCodeService businessCodeService)
+    {
+        this.lotMapper = lotMapper;
+        this.balanceMapper = balanceMapper;
+        this.transactionMapper = transactionMapper;
+        this.reservationMapper = reservationMapper;
+        this.siteMapper = siteMapper;
+        this.businessCodeService = businessCodeService;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int postInbound(InboundCommand command)
+    {
+        validateCommand(command);
+
+        Site warehouse = requireEnabledSite(command.getWarehouseSiteId(), "入库仓库");
+        Map<Long, Site> siteCache = new HashMap<>();
+        siteCache.put(warehouse.getId(), warehouse);
+
+        int written = 0;
+        for (InboundLine line : command.getLines())
+        {
+            if (line.getQty() == null || line.getQty().signum() <= 0)
+            {
+                continue;
+            }
+            int lineNo = line.getLineNo() == null ? 0 : line.getLineNo();
+            String idempotentKey = command.getDocType() + ":" + command.getDocNo() + ":" + lineNo + ":IN";
+            if (existsTransaction(idempotentKey))
+            {
+                continue;
+            }
+
+            Site zone = requireChildSite(siteCache, line.getZoneSiteId(), warehouse, "目标库区");
+            Site location = requireChildSite(siteCache, line.getLocationSiteId(), zone, "目标库位");
+
+            String lotNo = normalizeLotNo(line.getLotNo());
+            long lotId = ensureLot(command.getDocType(), command.getDocNo(), command.getOperator(),
+                    line.getMaterialId(), line.getMaterialCode(), lotNo, command.getSupplierId(),
+                    line.getSupplierLotNo(), line.getProductionDate(), line.getExpiryDate());
+            String targetStatus = line.isIqcRequired() ? STATUS_IQC_PENDING : STATUS_AVAILABLE;
+            BigDecimal addQty = scale6(line.getQty());
+
+            InventoryBalance balance = lockOrCreateBalance(command.getDocType(), command.getDocNo(), command.getOperator(),
+                    warehouse, zone, location, line.getMaterialId(), line.getMaterialCode(), line.getMaterialName(),
+                    line.getSpecModel(), line.getBaseUnitId(), line.getBaseUom(), lotId, lotNo, targetStatus);
+            BigDecimal beforeQty = nvl(balance.getOnHandQty());
+            BigDecimal afterQty = beforeQty.add(addQty);
+            BigDecimal appliedCost = resolveInboundCost(balance, line.getUnitCost());
+            BigDecimal newCost = weightedUnitCost(beforeQty, nvl(balance.getUnitCost()), addQty, appliedCost);
+
+            balance.setOnHandQty(afterQty);
+            balance.setUnitCost(newCost);
+            refreshAvailable(balance);
+            touchBalance(balance, command.getDocType(), command.getDocNo(), command.getOperator());
+            balanceMapper.updateById(balance);
+
+            transactionMapper.insert(newTransaction(idempotentKey, command.getBizType(), command.getDocType(),
+                    command.getDocId(), command.getDocNo(), line.getDocLineId(), command.getSourceDocNo(), balance,
+                    DIR_IN, beforeQty, addQty, afterQty, appliedCost, command.getOperator()));
+            written++;
+        }
+        return written;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int postOutbound(OutboundCommand command)
+    {
+        validateOutbound(command);
+
+        Site warehouse = requireEnabledSite(command.getWarehouseSiteId(), "出库仓库");
+        Map<Long, Site> siteCache = new HashMap<>();
+        siteCache.put(warehouse.getId(), warehouse);
+
+        int written = 0;
+        for (OutboundLine line : command.getLines())
+        {
+            if (line.getQty() == null || line.getQty().signum() <= 0)
+            {
+                continue;
+            }
+            int lineNo = line.getLineNo() == null ? 0 : line.getLineNo();
+            String idempotentKey = command.getDocType() + ":" + command.getDocNo() + ":" + lineNo + ":OUT";
+            if (existsTransaction(idempotentKey))
+            {
+                continue;
+            }
+
+            Site zone = requireChildSite(siteCache, line.getZoneSiteId(), warehouse, "出库库区");
+            Site location = requireChildSite(siteCache, line.getLocationSiteId(), zone, "出库库位");
+
+            String lotNo = normalizeLotNo(line.getLotNo());
+            String stockStatus = statusOrDefault(line.getStockStatus());
+            BigDecimal qty = scale6(line.getQty());
+
+            InventoryBalance balance = balanceMapper.selectForUpdate(line.getMaterialId(), warehouse.getId(),
+                    zone.getId(), location.getId(), lotNo, stockStatus);
+            if (balance == null)
+            {
+                throw new ServiceException(sizeError("出库", lineNo, line.getMaterialCode(), lotNo));
+            }
+            BigDecimal onHand = nvl(balance.getOnHandQty());
+            BigDecimal reserved = nvl(balance.getReservedQty());
+            BigDecimal settleQty = BigDecimal.ZERO;
+            if (line.getReservationId() != null)
+            {
+                settleQty = settleReservation(line.getReservationId(), balance, qty, command.getOperator());
+                if (onHand.compareTo(qty) < 0)
+                {
+                    throw new ServiceException(sizeError("出库在库量不足", lineNo, line.getMaterialCode(), lotNo));
+                }
+            }
+            else if (effectiveAvailable(balance).compareTo(qty) < 0)
+            {
+                throw new ServiceException("出库可用量不足：第 " + lineNo + " 行物料[" + text(line.getMaterialCode())
+                        + "]可用 " + plain(effectiveAvailable(balance)) + "，本次出库 " + plain(qty)
+                        + "（存在预占/冻结时请先释放或指定预占核销）");
+            }
+
+            BigDecimal unitCost = nvl(balance.getUnitCost());
+            BigDecimal beforeQty = onHand;
+            BigDecimal afterQty = onHand.subtract(qty);
+            balance.setOnHandQty(afterQty);
+            balance.setReservedQty(reserved.subtract(settleQty));
+            refreshAvailable(balance);
+            touchBalance(balance, command.getDocType(), command.getDocNo(), command.getOperator());
+            balanceMapper.updateById(balance);
+
+            transactionMapper.insert(newTransaction(idempotentKey, command.getBizType(), command.getDocType(),
+                    command.getDocId(), command.getDocNo(), line.getDocLineId(), command.getSourceDocNo(), balance,
+                    DIR_OUT, beforeQty, qty, afterQty, unitCost, command.getOperator()));
+            written++;
+        }
+        return written;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int postTransfer(TransferCommand command)
+    {
+        validateTransfer(command);
+
+        Site fromWarehouse = requireEnabledSite(command.getFromWarehouseSiteId(), "调出仓库");
+        Site toWarehouse = requireEnabledSite(command.getToWarehouseSiteId(), "调入仓库");
+        Map<Long, Site> siteCache = new HashMap<>();
+        siteCache.put(fromWarehouse.getId(), fromWarehouse);
+        siteCache.put(toWarehouse.getId(), toWarehouse);
+
+        int written = 0;
+        for (TransferLine line : command.getLines())
+        {
+            if (line.getQty() == null || line.getQty().signum() <= 0)
+            {
+                continue;
+            }
+            int lineNo = line.getLineNo() == null ? 0 : line.getLineNo();
+            String keyOut = DOC_STOCK_TRANSFER + ":" + command.getDocNo() + ":" + lineNo + ":TRANSFER_OUT";
+            String keyIn = DOC_STOCK_TRANSFER + ":" + command.getDocNo() + ":" + lineNo + ":TRANSFER_IN";
+            if (existsTransaction(keyOut) && existsTransaction(keyIn))
+            {
+                continue;
+            }
+
+            Site fromZone = requireChildSite(siteCache, line.getFromZoneSiteId(), fromWarehouse, "调出库区");
+            Site fromLocation = requireChildSite(siteCache, line.getFromLocationSiteId(), fromZone, "调出库位");
+            Site toZone = requireChildSite(siteCache, line.getToZoneSiteId(), toWarehouse, "调入库区");
+            Site toLocation = requireChildSite(siteCache, line.getToLocationSiteId(), toZone, "调入库位");
+            if (fromLocation.getId().equals(toLocation.getId()))
+            {
+                throw new ServiceException(String.format("第 %d 行调出与调入库位不能相同", lineNo));
+            }
+
+            String lotNo = normalizeLotNo(line.getLotNo());
+            String stockStatus = statusOrDefault(line.getStockStatus());
+            BigDecimal qty = scale6(line.getQty());
+
+            InventoryBalance fromBalance = balanceMapper.selectForUpdate(line.getMaterialId(), fromWarehouse.getId(),
+                    fromZone.getId(), fromLocation.getId(), lotNo, stockStatus);
+            if (fromBalance == null)
+            {
+                throw new ServiceException(sizeError("调出", lineNo, line.getMaterialCode(), lotNo));
+            }
+            if (effectiveAvailable(fromBalance).compareTo(qty) < 0)
+            {
+                throw new ServiceException("调出可用量不足：第 " + lineNo + " 行物料[" + text(line.getMaterialCode())
+                        + "]可用 " + plain(effectiveAvailable(fromBalance)) + "，本次调拨 " + plain(qty));
+            }
+
+            // 调出腿：按调出余额当前移动加权价记账
+            BigDecimal unitCost = nvl(fromBalance.getUnitCost());
+            BigDecimal outBefore = nvl(fromBalance.getOnHandQty());
+            BigDecimal outAfter = outBefore.subtract(qty);
+            fromBalance.setOnHandQty(outAfter);
+            refreshAvailable(fromBalance);
+            touchBalance(fromBalance, DOC_STOCK_TRANSFER, command.getDocNo(), command.getOperator());
+            balanceMapper.updateById(fromBalance);
+            transactionMapper.insert(newTransaction(keyOut, command.getBizType(), DOC_STOCK_TRANSFER,
+                    command.getDocId(), command.getDocNo(), line.getDocLineId(), null, fromBalance,
+                    DIR_OUT, outBefore, qty, outAfter, unitCost, command.getOperator()));
+
+            // 调入腿：批次随行复用，余额按需首建，成本沿用调出价
+            long lotId = ensureLot(DOC_STOCK_TRANSFER, command.getDocNo(), command.getOperator(),
+                    line.getMaterialId(), line.getMaterialCode(), lotNo, null, null, null, null);
+            InventoryBalance toBalance = lockOrCreateBalance(DOC_STOCK_TRANSFER, command.getDocNo(),
+                    command.getOperator(), toWarehouse, toZone, toLocation, line.getMaterialId(),
+                    line.getMaterialCode(), line.getMaterialName(), line.getSpecModel(), line.getBaseUnitId(),
+                    line.getBaseUom(), lotId, lotNo, stockStatus);
+            BigDecimal inBefore = nvl(toBalance.getOnHandQty());
+            BigDecimal inAfter = inBefore.add(qty);
+            BigDecimal inCost = weightedUnitCost(inBefore, nvl(toBalance.getUnitCost()), qty, unitCost);
+            toBalance.setOnHandQty(inAfter);
+            toBalance.setUnitCost(inCost);
+            refreshAvailable(toBalance);
+            touchBalance(toBalance, DOC_STOCK_TRANSFER, command.getDocNo(), command.getOperator());
+            balanceMapper.updateById(toBalance);
+            transactionMapper.insert(newTransaction(keyIn, command.getBizType(), DOC_STOCK_TRANSFER,
+                    command.getDocId(), command.getDocNo(), line.getDocLineId(), null, toBalance,
+                    DIR_IN, inBefore, qty, inAfter, unitCost, command.getOperator()));
+            written += 2;
+        }
+        return written;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int postCountAdjust(CountAdjustCommand command)
+    {
+        validateCountAdjust(command);
+
+        Site warehouse = requireEnabledSite(command.getWarehouseSiteId(), "盘点仓库");
+
+        int written = 0;
+        for (CountAdjustLine line : command.getLines())
+        {
+            if (line.getActualQty() == null)
+            {
+                continue;
+            }
+            int lineNo = line.getLineNo() == null ? 0 : line.getLineNo();
+            BigDecimal bookQty = nvl(line.getBookQty());
+            BigDecimal actualQty = scale6(line.getActualQty());
+            BigDecimal diff = actualQty.subtract(bookQty);
+            if (diff.signum() == 0)
+            {
+                continue;
+            }
+            boolean gain = diff.signum() > 0;
+            String idempotentKey = DOC_STOCK_COUNT + ":" + command.getDocNo() + ":" + lineNo
+                    + (gain ? ":COUNT_GAIN" : ":COUNT_LOSS");
+            if (existsTransaction(idempotentKey))
+            {
+                continue;
+            }
+
+            InventoryBalance balance = balanceMapper.selectByIdForUpdate(line.getBalanceId());
+            if (balance == null)
+            {
+                throw new ServiceException(String.format("第 %d 行关联的库存余额已不存在，请重新生成盘点明细", lineNo));
+            }
+            if (!warehouse.getId().equals(balance.getWarehouseSiteId()))
+            {
+                throw new ServiceException(String.format("第 %d 行库存余额不属于盘点仓库", lineNo));
+            }
+
+            BigDecimal qty = diff.abs();
+            BigDecimal beforeQty = nvl(balance.getOnHandQty());
+            BigDecimal afterQty;
+            BigDecimal unitCost;
+            String direction;
+            if (gain)
+            {
+                unitCost = line.getUnitCost() == null ? nvl(balance.getUnitCost()) : scale6(line.getUnitCost());
+                BigDecimal newCost = weightedUnitCost(beforeQty, nvl(balance.getUnitCost()), qty, unitCost);
+                afterQty = beforeQty.add(qty);
+                balance.setUnitCost(newCost);
+                direction = DIR_IN;
+            }
+            else
+            {
+                if (effectiveAvailable(balance).compareTo(qty) < 0)
+                {
+                    throw new ServiceException("盘亏数量超过可用量：第 " + lineNo + " 行可选 " 
+                            + plain(effectiveAvailable(balance)) + "，盘亏 " + plain(qty)
+                            + "（存在预占/冻结时请先释放）");
+                }
+                unitCost = nvl(balance.getUnitCost());
+                afterQty = beforeQty.subtract(qty);
+                direction = DIR_OUT;
+            }
+            balance.setOnHandQty(afterQty);
+            refreshAvailable(balance);
+            touchBalance(balance, DOC_STOCK_COUNT, command.getDocNo(), command.getOperator());
+            balanceMapper.updateById(balance);
+
+            transactionMapper.insert(newTransaction(idempotentKey, command.getBizType(), DOC_STOCK_COUNT,
+                    command.getDocId(), command.getDocNo(), line.getDocLineId(), null, balance,
+                    direction, beforeQty, qty, afterQty, unitCost, command.getOperator()));
+            written++;
+        }
+        return written;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int postQcStatusTransition(QcTransitionCommand command)
+    {
+        validateQcTransition(command);
+
+        int written = 0;
+        for (QcTransitionLine line : command.getLines())
+        {
+            if (line.getQty() == null || line.getQty().signum() <= 0)
+            {
+                continue;
+            }
+            int lineNo = line.getLineNo() == null ? 0 : line.getLineNo();
+            String keyBase = KEY_QC_INSP + ":" + command.getInspNo() + ":" + command.getEventKey()
+                    + ":" + lineNo + ":" + line.getToStatus();
+            if (existsTransaction(keyBase + ":OUT"))
+            {
+                continue;
+            }
+
+            InventoryBalance source = balanceMapper.selectByIdForUpdate(line.getSourceBalanceId());
+            if (source == null)
+            {
+                throw new ServiceException(String.format("QC 过账第 %d 行：来源库存余额不存在或已删除", lineNo));
+            }
+            if (!line.getFromStatus().equals(source.getStockStatus()))
+            {
+                throw new ServiceException(String.format("QC 过账第 %d 行：库存状态已变化，期望[%s]实际[%s]，请刷新后重试",
+                        lineNo, line.getFromStatus(), source.getStockStatus()));
+            }
+            BigDecimal qty = scale6(line.getQty());
+            BigDecimal sourceBefore = nvl(source.getOnHandQty());
+            if (sourceBefore.compareTo(qty) < 0)
+            {
+                throw new ServiceException("QC 过账在库量不足：第 " + lineNo + " 行物料[" + text(source.getMaterialCode())
+                        + "]在库 " + plain(sourceBefore) + "，本次转换 " + plain(qty));
+            }
+            BigDecimal sourceAfter = sourceBefore.subtract(qty);
+            source.setOnHandQty(sourceAfter);
+            refreshAvailable(source);
+            touchBalance(source, DOC_QC_INSP_LOT, command.getInspNo(), command.getOperator());
+            balanceMapper.updateById(source);
+            transactionMapper.insert(newTransaction(keyBase + ":OUT", BIZ_QC, DOC_QC_INSP_LOT,
+                    command.getInspId(), command.getInspNo(), null, null, source,
+                    DIR_OUT, sourceBefore, qty, sourceAfter, nvl(source.getUnitCost()), command.getOperator()));
+
+            InventoryBalance target = lockOrCreateTransitionBalance(source, line.getToStatus(),
+                    command.getInspNo(), command.getOperator());
+            BigDecimal targetBefore = nvl(target.getOnHandQty());
+            BigDecimal targetAfter = targetBefore.add(qty);
+            target.setOnHandQty(targetAfter);
+            target.setUnitCost(weightedUnitCost(targetBefore, nvl(target.getUnitCost()), qty, nvl(source.getUnitCost())));
+            refreshAvailable(target);
+            touchBalance(target, DOC_QC_INSP_LOT, command.getInspNo(), command.getOperator());
+            balanceMapper.updateById(target);
+            transactionMapper.insert(newTransaction(keyBase + ":IN", BIZ_QC, DOC_QC_INSP_LOT,
+                    command.getInspId(), command.getInspNo(), null, null, target,
+                    DIR_IN, targetBefore, qty, targetAfter, nvl(target.getUnitCost()), command.getOperator()));
+            written++;
+        }
+        return written;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int reverseInbound(Long docId, String operator)
+    {
+        if (docId == null)
+        {
+            throw new ServiceException("冲销来源单据不能为空");
+        }
+        List<InventoryTransaction> original = transactionMapper.selectList(
+                new LambdaQueryWrapper<InventoryTransaction>()
+                        .eq(InventoryTransaction::getDocType, DOC_PURCHASE_RECEIPT)
+                        .eq(InventoryTransaction::getDocId, docId)
+                        .eq(InventoryTransaction::getDirection, DIR_IN)
+                        .ne(InventoryTransaction::getBizType, BIZ_REVERSAL));
+        if (original.isEmpty())
+        {
+            // 旧收货单未接入仓储信息时没有入库流水，作废时无库存可冲，直接放行
+            return 0;
+        }
+
+        int written = 0;
+        for (InventoryTransaction source : original)
+        {
+            String idempotentKey = "REVERSE:" + source.getTxNo();
+            if (existsTransaction(idempotentKey))
+            {
+                continue;
+            }
+            InventoryBalance balance = balanceMapper.selectByIdForUpdate(source.getBalanceId());
+            if (balance == null)
+            {
+                throw new ServiceException("原入库结存行已不存在，无法冲销流水[" + source.getTxNo() + "]");
+            }
+            BigDecimal qty = nvl(source.getChangeQty());
+            if (qty.signum() <= 0)
+            {
+                continue;
+            }
+            if (effectiveAvailable(balance).compareTo(qty) < 0)
+            {
+                throw new ServiceException("结存不足无法冲销：物料[" + text(source.getMaterialCode())
+                        + "]需冲销 " + plain(qty) + "，当前可选 " + plain(effectiveAvailable(balance))
+                        + "（库存已被出库/预占/冻结占用）");
+            }
+            BigDecimal unitCost = nvl(source.getUnitCost());
+            BigDecimal beforeQty = nvl(balance.getOnHandQty());
+            BigDecimal afterQty = beforeQty.subtract(qty);
+            balance.setOnHandQty(afterQty);
+            refreshAvailable(balance);
+            touchBalance(balance, source.getDocType(), source.getDocNo(), operator);
+            balanceMapper.updateById(balance);
+
+            transactionMapper.insert(newTransaction(idempotentKey, BIZ_REVERSAL, source.getDocType(),
+                    source.getDocId(), source.getDocNo(), source.getDocLineId(), source.getSourceDocNo(), balance,
+                    DIR_OUT, beforeQty, qty, afterQty, unitCost, operator));
+            written++;
+        }
+        return written;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int reverseOutbound(Long docId, String operator)
+    {
+        if (docId == null)
+        {
+            throw new ServiceException("冲销来源单据不能为空");
+        }
+        List<InventoryTransaction> original = transactionMapper.selectList(
+                new LambdaQueryWrapper<InventoryTransaction>()
+                        .eq(InventoryTransaction::getDocType, DOC_STOCK_ISSUE)
+                        .eq(InventoryTransaction::getDocId, docId)
+                        .eq(InventoryTransaction::getDirection, DIR_OUT)
+                        .ne(InventoryTransaction::getBizType, BIZ_REVERSAL));
+        if (original.isEmpty())
+        {
+            return 0;
+        }
+
+        int written = 0;
+        for (InventoryTransaction source : original)
+        {
+            String idempotentKey = "REVERSE_OUT:" + source.getTxNo();
+            if (existsTransaction(idempotentKey))
+            {
+                continue;
+            }
+            InventoryBalance balance = balanceMapper.selectByIdForUpdate(source.getBalanceId());
+            if (balance == null)
+            {
+                throw new ServiceException("原出库结存行已不存在，无法冲销流水[" + source.getTxNo() + "]");
+            }
+            BigDecimal qty = nvl(source.getChangeQty());
+            if (qty.signum() <= 0)
+            {
+                continue;
+            }
+            // 红字回补按原出库成本入账，移动加权后成本与出库前保持一致
+            BigDecimal unitCost = nvl(source.getUnitCost());
+            BigDecimal beforeQty = nvl(balance.getOnHandQty());
+            BigDecimal afterQty = beforeQty.add(qty);
+            balance.setOnHandQty(afterQty);
+            balance.setUnitCost(weightedUnitCost(beforeQty, nvl(balance.getUnitCost()), qty, unitCost));
+            refreshAvailable(balance);
+            touchBalance(balance, source.getDocType(), source.getDocNo(), operator);
+            balanceMapper.updateById(balance);
+
+            transactionMapper.insert(newTransaction(idempotentKey, BIZ_REVERSAL, source.getDocType(),
+                    source.getDocId(), source.getDocNo(), source.getDocLineId(), source.getSourceDocNo(), balance,
+                    DIR_IN, beforeQty, qty, afterQty, unitCost, operator));
+            written++;
+        }
+        return written;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public InventoryReservation reserve(ReserveCommand command)
+    {
+        if (command == null || command.getBalanceId() == null)
+        {
+            throw new ServiceException("预占库存余额不能为空");
+        }
+        if (!StringUtils.hasText(command.getSourceDocType()) || !StringUtils.hasText(command.getSourceDocNo()))
+        {
+            throw new ServiceException("预占来源单据类型与单据号不能为空");
+        }
+        if (command.getReservedQty() == null || command.getReservedQty().signum() <= 0)
+        {
+            throw new ServiceException("预占数量必须大于 0");
+        }
+
+        InventoryBalance balance = balanceMapper.selectByIdForUpdate(command.getBalanceId());
+        if (balance == null)
+        {
+            throw new ServiceException("库存余额不存在或已删除");
+        }
+        if (!STATUS_AVAILABLE.equals(balance.getStockStatus()))
+        {
+            throw new ServiceException("仅可用(AVAILABLE)状态的库存可以预占");
+        }
+        BigDecimal qty = scale6(command.getReservedQty());
+        if (nvl(balance.getAvailableQty()).compareTo(qty) < 0)
+        {
+            throw new ServiceException("可用库存不足：物料[" + text(balance.getMaterialCode())
+                    + "]可用 " + plain(balance.getAvailableQty()) + "，本次预占 " + plain(qty));
+        }
+
+        balance.setReservedQty(nvl(balance.getReservedQty()).add(qty));
+        refreshAvailable(balance);
+        touchBalance(balance, "STOCK_RESERVATION", command.getSourceDocNo(), command.getOperator());
+        balanceMapper.updateById(balance);
+
+        InventoryReservation reservation = new InventoryReservation();
+        reservation.setReservationNo(businessCodeService.generate(RULE_RESERVATION));
+        reservation.setSourceDocType(command.getSourceDocType());
+        reservation.setSourceDocId(command.getSourceDocId());
+        reservation.setSourceDocNo(command.getSourceDocNo());
+        reservation.setSourceLineId(command.getSourceLineId());
+        reservation.setBalanceId(balance.getId());
+        reservation.setMaterialId(balance.getMaterialId());
+        reservation.setMaterialCode(balance.getMaterialCode());
+        reservation.setWarehouseSiteId(balance.getWarehouseSiteId());
+        reservation.setZoneSiteId(balance.getZoneSiteId());
+        reservation.setLocationSiteId(balance.getLocationSiteId());
+        reservation.setLotNo(balance.getLotNo());
+        reservation.setStockStatus(balance.getStockStatus());
+        reservation.setReservedQty(qty);
+        reservation.setFulfilledQty(BigDecimal.ZERO.setScale(6));
+        reservation.setStatus(RES_ACTIVE);
+        reservation.setRemark(command.getRemark());
+        reservation.setCreateBy(command.getOperator());
+        reservation.setUpdateBy(command.getOperator());
+        reservationMapper.insert(reservation);
+        return reservation;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void restoreReservation(Long reservationId, BigDecimal qty, String operator)
+    {
+        if (reservationId == null || qty == null || qty.signum() <= 0)
+        {
+            return;
+        }
+        InventoryReservation reservation = reservationMapper.selectByIdForUpdate(reservationId);
+        if (reservation == null)
+        {
+            throw new ServiceException("预占记录不存在或已删除");
+        }
+        InventoryBalance balance = balanceMapper.selectByIdForUpdate(reservation.getBalanceId());
+        if (balance == null)
+        {
+            throw new ServiceException("预占关联的库存余额不存在或已删除");
+        }
+
+        // 退回已核销数量：预占额度重新锁定，余额 reserved_qty 同步回补，货回库后仍为该订单保留
+        BigDecimal reserved = nvl(reservation.getReservedQty());
+        BigDecimal fulfilled = nvl(reservation.getFulfilledQty()).subtract(scale6(qty)).max(BigDecimal.ZERO);
+        reservation.setFulfilledQty(fulfilled);
+        reservation.setStatus(fulfilled.signum() <= 0 ? RES_ACTIVE
+                : (fulfilled.compareTo(reserved) >= 0 ? RES_FULFILLED : RES_PARTIAL));
+        reservation.setUpdateBy(operator);
+        reservationMapper.updateById(reservation);
+
+        balance.setReservedQty(nvl(balance.getReservedQty()).add(scale6(qty)));
+        refreshAvailable(balance);
+        touchBalance(balance, "STOCK_RESERVATION", reservation.getReservationNo(), operator);
+        balanceMapper.updateById(balance);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void releaseReservation(Long reservationId, String operator)
+    {
+        if (reservationId == null)
+        {
+            throw new ServiceException("预占ID不能为空");
+        }
+        InventoryReservation reservation = reservationMapper.selectByIdForUpdate(reservationId);
+        if (reservation == null)
+        {
+            throw new ServiceException("预占记录不存在或已删除");
+        }
+        if (RES_RELEASED.equals(reservation.getStatus()))
+        {
+            throw new ServiceException("该预占已释放");
+        }
+        BigDecimal remaining = nvl(reservation.getReservedQty()).subtract(nvl(reservation.getFulfilledQty()));
+        if (remaining.signum() <= 0)
+        {
+            throw new ServiceException("该预占已全部核销，无需释放");
+        }
+
+        InventoryBalance balance = balanceMapper.selectByIdForUpdate(reservation.getBalanceId());
+        if (balance == null)
+        {
+            throw new ServiceException("预占关联的库存余额不存在或已删除");
+        }
+        balance.setReservedQty(nvl(balance.getReservedQty()).subtract(remaining).max(BigDecimal.ZERO));
+        refreshAvailable(balance);
+        touchBalance(balance, "STOCK_RESERVATION", reservation.getReservationNo(), operator);
+        balanceMapper.updateById(balance);
+
+        reservation.setStatus(RES_RELEASED);
+        reservation.setUpdateBy(operator);
+        reservationMapper.updateById(reservation);
+    }
+
+    @Override
+    public BigDecimal sumAvailable(Long materialId, Long warehouseSiteId)
+    {
+        BigDecimal total = balanceMapper.sumAvailableByMaterial(materialId, warehouseSiteId);
+        return total == null ? BigDecimal.ZERO : total;
+    }
+
+    private void validateCommand(InboundCommand command)
+    {
+        if (command == null || !StringUtils.hasText(command.getDocType()) || !StringUtils.hasText(command.getDocNo()))
+        {
+            throw new ServiceException("过账单据类型与单据号不能为空");
+        }
+        if (command.getWarehouseSiteId() == null)
+        {
+            throw new ServiceException("入库仓库不能为空");
+        }
+        if (command.getLines() == null || command.getLines().isEmpty())
+        {
+            throw new ServiceException("入库明细不能为空");
+        }
+        for (int i = 0; i < command.getLines().size(); i++)
+        {
+            InboundLine line = command.getLines().get(i);
+            if (line == null || line.getMaterialId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行物料不能为空", i + 1));
+            }
+            if (line.getLocationSiteId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行目标库位不能为空", i + 1));
+            }
+            if (line.getZoneSiteId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行目标库区不能为空", i + 1));
+            }
+        }
+    }
+
+    private void validateOutbound(OutboundCommand command)
+    {
+        if (command == null || !StringUtils.hasText(command.getDocType()) || !StringUtils.hasText(command.getDocNo()))
+        {
+            throw new ServiceException("过账单据类型与单据号不能为空");
+        }
+        if (command.getWarehouseSiteId() == null)
+        {
+            throw new ServiceException("出库仓库不能为空");
+        }
+        if (command.getLines() == null || command.getLines().isEmpty())
+        {
+            throw new ServiceException("出库明细不能为空");
+        }
+        for (int i = 0; i < command.getLines().size(); i++)
+        {
+            OutboundLine line = command.getLines().get(i);
+            if (line == null || line.getMaterialId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行物料不能为空", i + 1));
+            }
+            if (line.getZoneSiteId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行出库库区不能为空", i + 1));
+            }
+            if (line.getLocationSiteId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行出库库位不能为空", i + 1));
+            }
+        }
+    }
+
+    private void validateTransfer(TransferCommand command)
+    {
+        if (command == null || !StringUtils.hasText(command.getDocNo()))
+        {
+            throw new ServiceException("调拨单号不能为空");
+        }
+        if (command.getFromWarehouseSiteId() == null || command.getToWarehouseSiteId() == null)
+        {
+            throw new ServiceException("调出仓库与调入仓库不能为空");
+        }
+        if (command.getLines() == null || command.getLines().isEmpty())
+        {
+            throw new ServiceException("调拨明细不能为空");
+        }
+        for (int i = 0; i < command.getLines().size(); i++)
+        {
+            TransferLine line = command.getLines().get(i);
+            if (line == null || line.getMaterialId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行物料不能为空", i + 1));
+            }
+            if (line.getFromZoneSiteId() == null || line.getFromLocationSiteId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行调出库区/库位不能为空", i + 1));
+            }
+            if (line.getToZoneSiteId() == null || line.getToLocationSiteId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行调入库区/库位不能为空", i + 1));
+            }
+        }
+    }
+
+    private void validateCountAdjust(CountAdjustCommand command)
+    {
+        if (command == null || !StringUtils.hasText(command.getDocNo()))
+        {
+            throw new ServiceException("盘点单号不能为空");
+        }
+        if (command.getWarehouseSiteId() == null)
+        {
+            throw new ServiceException("盘点仓库不能为空");
+        }
+        if (command.getLines() == null || command.getLines().isEmpty())
+        {
+            throw new ServiceException("盘点明细不能为空");
+        }
+        for (int i = 0; i < command.getLines().size(); i++)
+        {
+            CountAdjustLine line = command.getLines().get(i);
+            if (line == null || line.getBalanceId() == null || line.getBookQty() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行账面余额与账面数量不能为空", i + 1));
+            }
+        }
+    }
+
+    private void validateQcTransition(QcTransitionCommand command)
+    {
+        if (command == null || !StringUtils.hasText(command.getInspNo()))
+        {
+            throw new ServiceException("QC 过账检验单号不能为空");
+        }
+        if (!StringUtils.hasText(command.getEventKey()))
+        {
+            throw new ServiceException("QC 过账动作标识不能为空");
+        }
+        if (command.getLines() == null || command.getLines().isEmpty())
+        {
+            throw new ServiceException("QC 状态转换明细不能为空");
+        }
+        for (int i = 0; i < command.getLines().size(); i++)
+        {
+            QcTransitionLine line = command.getLines().get(i);
+            if (line == null || line.getSourceBalanceId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行来源库存余额不能为空", i + 1));
+            }
+            if (!StringUtils.hasText(line.getFromStatus()) || !StringUtils.hasText(line.getToStatus()))
+            {
+                throw new ServiceException(String.format("第 %d 行转出/转入状态不能为空", i + 1));
+            }
+            if (line.getFromStatus().equals(line.getToStatus()))
+            {
+                throw new ServiceException(String.format("第 %d 行转出状态与转入状态不能相同", i + 1));
+            }
+        }
+    }
+
+    private boolean existsTransaction(String idempotentKey)
+    {
+        Long count = transactionMapper.selectCount(new LambdaQueryWrapper<InventoryTransaction>()
+                .eq(InventoryTransaction::getIdempotentKey, idempotentKey));
+        return count != null && count > 0;
+    }
+
+    /**
+     * 批次按 (material_id, lot_no) 复用；无批次物料返回 0。
+     * 并发首建撞唯一键时回查已存在行。
+     */
+    private long ensureLot(String docType, String docNo, String operator, Long materialId, String materialCode,
+                           String lotNo, Long supplierId, String supplierLotNo,
+                           LocalDate productionDate, LocalDate expiryDate)
+    {
+        if (!StringUtils.hasText(lotNo))
+        {
+            return 0L;
+        }
+        InventoryLot existing = lotMapper.selectOne(new LambdaQueryWrapper<InventoryLot>()
+                .eq(InventoryLot::getMaterialId, materialId)
+                .eq(InventoryLot::getLotNo, lotNo));
+        if (existing != null)
+        {
+            return existing.getId();
+        }
+        InventoryLot lot = new InventoryLot();
+        lot.setLotNo(lotNo);
+        lot.setMaterialId(materialId);
+        lot.setMaterialCode(materialCode);
+        lot.setSupplierId(supplierId);
+        lot.setSupplierLotNo(supplierLotNo);
+        lot.setProductionDate(productionDate);
+        lot.setExpiryDate(expiryDate);
+        lot.setSourceDocType(docType);
+        lot.setSourceDocNo(docNo);
+        lot.setStatus(LOT_NORMAL);
+        lot.setCreateBy(operator);
+        lot.setUpdateBy(operator);
+        try
+        {
+            lotMapper.insert(lot);
+            return lot.getId();
+        }
+        catch (DuplicateKeyException e)
+        {
+            InventoryLot concurrent = lotMapper.selectOne(new LambdaQueryWrapper<InventoryLot>()
+                    .eq(InventoryLot::getMaterialId, materialId)
+                    .eq(InventoryLot::getLotNo, lotNo));
+            if (concurrent == null)
+            {
+                throw e;
+            }
+            return concurrent.getId();
+        }
+    }
+
+    /**
+     * 六维余额：先按行锁取，取不到则新建；并发首建撞唯一键时重新加锁取回。
+     */
+    private InventoryBalance lockOrCreateBalance(String docType, String docNo, String operator,
+                                                 Site warehouse, Site zone, Site location,
+                                                 Long materialId, String materialCode, String materialName,
+                                                 String specModel, Long baseUnitId, String baseUom,
+                                                 long lotId, String lotNo, String stockStatus)
+    {
+        InventoryBalance balance = balanceMapper.selectForUpdate(materialId, warehouse.getId(),
+                zone.getId(), location.getId(), lotNo, stockStatus);
+        if (balance != null)
+        {
+            return balance;
+        }
+
+        InventoryBalance created = new InventoryBalance();
+        created.setMaterialId(materialId);
+        created.setMaterialCode(materialCode);
+        created.setMaterialName(materialName);
+        created.setSpecModel(specModel);
+        created.setBaseUnitId(baseUnitId);
+        created.setBaseUom(baseUom);
+        created.setWarehouseSiteId(warehouse.getId());
+        created.setWarehouseName(warehouse.getSiteName());
+        created.setZoneSiteId(zone.getId());
+        created.setZoneName(zone.getSiteName());
+        created.setLocationSiteId(location.getId());
+        created.setLocationCode(location.getSiteCode());
+        created.setLocationName(location.getSiteName());
+        created.setLotId(lotId);
+        created.setLotNo(lotNo);
+        created.setStockStatus(stockStatus);
+        created.setOnHandQty(BigDecimal.ZERO.setScale(6));
+        created.setReservedQty(BigDecimal.ZERO.setScale(6));
+        created.setFrozenQty(BigDecimal.ZERO.setScale(6));
+        created.setAvailableQty(BigDecimal.ZERO.setScale(6));
+        created.setUnitCost(BigDecimal.ZERO.setScale(6));
+        created.setLastSourceType(docType);
+        created.setLastSourceNo(docNo);
+        created.setVersion(0);
+        created.setCreateBy(operator);
+        created.setUpdateBy(operator);
+        try
+        {
+            balanceMapper.insert(created);
+            return created;
+        }
+        catch (DuplicateKeyException e)
+        {
+            InventoryBalance concurrent = balanceMapper.selectForUpdate(materialId, warehouse.getId(),
+                    zone.getId(), location.getId(), lotNo, stockStatus);
+            if (concurrent == null)
+            {
+                throw e;
+            }
+            return concurrent;
+        }
+    }
+
+    /**
+     * QC 状态转换的目标余额：按源行六维 + 目标状态加锁，不存在则复制源行维度新建。
+     */
+    private InventoryBalance lockOrCreateTransitionBalance(InventoryBalance source, String toStatus,
+                                                           String docNo, String operator)
+    {
+        InventoryBalance target = balanceMapper.selectForUpdate(source.getMaterialId(), source.getWarehouseSiteId(),
+                source.getZoneSiteId(), source.getLocationSiteId(), source.getLotNo(), toStatus);
+        if (target != null)
+        {
+            return target;
+        }
+
+        InventoryBalance created = new InventoryBalance();
+        created.setMaterialId(source.getMaterialId());
+        created.setMaterialCode(source.getMaterialCode());
+        created.setMaterialName(source.getMaterialName());
+        created.setSpecModel(source.getSpecModel());
+        created.setBaseUnitId(source.getBaseUnitId());
+        created.setBaseUom(source.getBaseUom());
+        created.setWarehouseSiteId(source.getWarehouseSiteId());
+        created.setWarehouseName(source.getWarehouseName());
+        created.setZoneSiteId(source.getZoneSiteId());
+        created.setZoneName(source.getZoneName());
+        created.setLocationSiteId(source.getLocationSiteId());
+        created.setLocationCode(source.getLocationCode());
+        created.setLocationName(source.getLocationName());
+        created.setLotId(source.getLotId());
+        created.setLotNo(source.getLotNo());
+        created.setStockStatus(toStatus);
+        created.setOnHandQty(BigDecimal.ZERO.setScale(6));
+        created.setReservedQty(BigDecimal.ZERO.setScale(6));
+        created.setFrozenQty(BigDecimal.ZERO.setScale(6));
+        created.setAvailableQty(BigDecimal.ZERO.setScale(6));
+        created.setUnitCost(nvl(source.getUnitCost()));
+        created.setLastSourceType(DOC_QC_INSP_LOT);
+        created.setLastSourceNo(docNo);
+        created.setVersion(0);
+        created.setCreateBy(operator);
+        created.setUpdateBy(operator);
+        try
+        {
+            balanceMapper.insert(created);
+            return created;
+        }
+        catch (DuplicateKeyException e)
+        {
+            InventoryBalance concurrent = balanceMapper.selectForUpdate(source.getMaterialId(),
+                    source.getWarehouseSiteId(), source.getZoneSiteId(), source.getLocationSiteId(),
+                    source.getLotNo(), toStatus);
+            if (concurrent == null)
+            {
+                throw e;
+            }
+            return concurrent;
+        }
+    }
+
+    /**
+     * 核销预占：锁预占行，累加 fulfilled_qty 并按余量切换 PARTIAL/FULFILLED。
+     *
+     * @return 本次应从余额 reserved_qty 中冲减的数量
+     */
+    private BigDecimal settleReservation(Long reservationId, InventoryBalance balance, BigDecimal qty, String operator)
+    {
+        InventoryReservation reservation = reservationMapper.selectByIdForUpdate(reservationId);
+        if (reservation == null)
+        {
+            throw new ServiceException("关联的库存预占不存在或已删除");
+        }
+        if (!RES_ACTIVE.equals(reservation.getStatus()) && !RES_PARTIAL.equals(reservation.getStatus()))
+        {
+            throw new ServiceException("预占状态[" + reservation.getStatus() + "]不允许核销");
+        }
+        if (!Objects.equals(reservation.getBalanceId(), balance.getId()))
+        {
+            throw new ServiceException("预占关联的库存余额与出库库位/批次不一致");
+        }
+        BigDecimal reserved = nvl(reservation.getReservedQty());
+        BigDecimal fulfilled = nvl(reservation.getFulfilledQty());
+        BigDecimal remaining = reserved.subtract(fulfilled);
+        if (remaining.compareTo(qty) < 0)
+        {
+            throw new ServiceException("核销数量[" + plain(qty) + "]超过预占余量[" + plain(remaining) + "]");
+        }
+        BigDecimal newFulfilled = fulfilled.add(qty);
+        reservation.setFulfilledQty(newFulfilled);
+        reservation.setStatus(newFulfilled.compareTo(reserved) >= 0 ? RES_FULFILLED : RES_PARTIAL);
+        reservation.setUpdateBy(operator);
+        reservationMapper.updateById(reservation);
+        return qty;
+    }
+
+    private InventoryTransaction newTransaction(String idempotentKey, String bizType, String docType, Long docId,
+                                                String docNo, Long docLineId, String sourceDocNo,
+                                                InventoryBalance balance, String direction,
+                                                BigDecimal beforeQty, BigDecimal changeQty, BigDecimal afterQty,
+                                                BigDecimal unitCost, String operator)
+    {
+        InventoryTransaction tx = new InventoryTransaction();
+        tx.setTxNo("TX" + IdWorker.getId());
+        tx.setIdempotentKey(idempotentKey);
+        tx.setBizType(bizType);
+        tx.setDocType(docType);
+        tx.setDocId(docId);
+        tx.setDocNo(docNo);
+        tx.setDocLineId(docLineId);
+        tx.setSourceDocNo(sourceDocNo);
+        tx.setBalanceId(balance.getId());
+        tx.setMaterialId(balance.getMaterialId());
+        tx.setMaterialCode(balance.getMaterialCode());
+        tx.setWarehouseSiteId(balance.getWarehouseSiteId());
+        tx.setZoneSiteId(balance.getZoneSiteId());
+        tx.setLocationSiteId(balance.getLocationSiteId());
+        tx.setLotNo(balance.getLotNo());
+        tx.setStockStatus(balance.getStockStatus());
+        tx.setDirection(direction);
+        tx.setBeforeQty(beforeQty);
+        tx.setChangeQty(changeQty);
+        tx.setAfterQty(afterQty);
+        tx.setBaseUom(balance.getBaseUom());
+        tx.setUnitCost(unitCost);
+        tx.setChangeAmount(changeQty.multiply(unitCost).setScale(2, RoundingMode.HALF_UP));
+        tx.setOperator(operator);
+        tx.setTxTime(LocalDateTime.now());
+        tx.setCreateBy(operator);
+        tx.setUpdateBy(operator);
+        return tx;
+    }
+
+    /**
+     * 入库成本：行上携带有效成本时以行成本入账，否则沿用余额现有成本（不允许把成本冲成 0）。
+     */
+    private BigDecimal resolveInboundCost(InventoryBalance balance, BigDecimal lineCost)
+    {
+        if (lineCost != null && lineCost.signum() > 0)
+        {
+            return scale6(lineCost);
+        }
+        return nvl(balance.getUnitCost());
+    }
+
+    /**
+     * 移动加权成本：(旧量×旧价 + 入量×入价) ÷ (旧量+入量)；旧量为 0 时直接取入价。
+     */
+    private BigDecimal weightedUnitCost(BigDecimal oldQty, BigDecimal oldCost, BigDecimal addQty, BigDecimal addCost)
+    {
+        BigDecimal baseQty = nvl(oldQty);
+        BigDecimal inQty = nvl(addQty);
+        BigDecimal inCost = nvl(addCost);
+        BigDecimal totalQty = baseQty.add(inQty);
+        if (baseQty.signum() <= 0 || totalQty.signum() <= 0)
+        {
+            return inCost.setScale(6, RoundingMode.HALF_UP);
+        }
+        return baseQty.multiply(nvl(oldCost)).add(inQty.multiply(inCost))
+                .divide(totalQty, 6, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 仅 AVAILABLE 状态行维护可用量 = 在库 - 预留 - 冻结；其余状态在库即全额可用。
+     */
+    private BigDecimal effectiveAvailable(InventoryBalance balance)
+    {
+        if (STATUS_AVAILABLE.equals(balance.getStockStatus()))
+        {
+            return nvl(balance.getAvailableQty());
+        }
+        return nvl(balance.getOnHandQty());
+    }
+
+    private void refreshAvailable(InventoryBalance balance)
+    {
+        if (STATUS_AVAILABLE.equals(balance.getStockStatus()))
+        {
+            balance.setAvailableQty(nvl(balance.getOnHandQty())
+                    .subtract(nvl(balance.getReservedQty()))
+                    .subtract(nvl(balance.getFrozenQty())));
+        }
+    }
+
+    private void touchBalance(InventoryBalance balance, String docType, String docNo, String operator)
+    {
+        balance.setLastSourceType(docType);
+        balance.setLastSourceNo(docNo);
+        balance.setUpdateBy(operator);
+        balance.setVersion(balance.getVersion() == null ? 1 : balance.getVersion() + 1);
+    }
+
+    private Site requireEnabledSite(Long siteId, String label)
+    {
+        Site site = siteMapper.selectById(siteId);
+        if (site == null)
+        {
+            throw new ServiceException(label + "不存在或已删除");
+        }
+        if (!SITE_ENABLED.equals(site.getStatus()))
+        {
+            throw new ServiceException(label + "[" + site.getSiteName() + "]已停用");
+        }
+        return site;
+    }
+
+    /**
+     * 子节点必须存在、启用，且位于父节点子树内（node_path 前缀判定）。
+     */
+    private Site requireChildSite(Map<Long, Site> cache, Long siteId, Site parent, String label)
+    {
+        Site site = cache.get(siteId);
+        if (site == null)
+        {
+            site = requireEnabledSite(siteId, label);
+            cache.put(siteId, site);
+        }
+        String parentPath = parent.getNodePath();
+        String childPath = site.getNodePath();
+        if (parentPath == null || childPath == null || !childPath.startsWith(parentPath))
+        {
+            throw new ServiceException(label + "[" + site.getSiteName() + "]不在上级地点["
+                    + parent.getSiteName() + "]下，请检查地点树层级");
+        }
+        return site;
+    }
+
+    private String sizeError(String action, int lineNo, String materialCode, String lotNo)
+    {
+        return action + "库存不足：第 " + lineNo + " 行物料[" + text(materialCode) + "]"
+                + (StringUtils.hasText(lotNo) ? "批次[" + lotNo + "]" : "") + "在指定库位无结存";
+    }
+
+    private String normalizeLotNo(String lotNo)
+    {
+        return StringUtils.hasText(lotNo) ? lotNo.trim() : "";
+    }
+
+    private String statusOrDefault(String stockStatus)
+    {
+        return StringUtils.hasText(stockStatus) ? stockStatus : STATUS_AVAILABLE;
+    }
+
+    private String text(String value)
+    {
+        return StringUtils.hasText(value) ? value : "-";
+    }
+
+    private String plain(BigDecimal value)
+    {
+        return value == null ? "0" : value.stripTrailingZeros().toPlainString();
+    }
+
+    private BigDecimal scale6(BigDecimal value)
+    {
+        return value.setScale(6, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal nvl(BigDecimal value)
+    {
+        return value == null ? BigDecimal.ZERO.setScale(6) : value;
+    }
+}

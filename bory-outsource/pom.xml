@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>bory</artifactId>
+        <groupId>com.bory</groupId>
+        <version>3.9.2</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>bory-outsource</artifactId>
+
+    <description>
+        委外加工模块（V1）。包名 com.bory.outsource，表前缀 os_ + inv_outside_，REST 前缀 /outsource。
+        双委外模式、双边供料、外协仓独立台账、IQC 判定/免检统一放行、三清结案、月度对账、模具模次与预警。
+        依赖方向：outsource → common/system/md/inventory/qc/asset/purchase/production；不反向依赖。
+    </description>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- 父 POM 的 Boot 4 BOM 把 JUnit 统一管理到 6.0.3，但当前离线仓库没有
+                 对应版本的 junit-platform-launcher；单测栈锁定到完整可用的
+                 JUnit 5.12.2 / Platform 1.12.2（与 bory-production/bory-inventory/bory-qc 同口径） -->
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-api</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-engine</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-params</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-commons</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-engine</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-launcher</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-common</artifactId>
+        </dependency>
+        <!-- 编码规则发号（IBusinessCodeService）与字典服务在 bory-system -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-system</artifactId>
+        </dependency>
+        <!-- 物料主档与地点树（仓库/库位）：订单与台账的维度快照引用 material.id / site.id -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-md</artifactId>
+        </dependency>
+        <!-- 库存动作复用 bory-inventory：领料/收货/退料走既有库存过账与余额行锁 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-inventory</artifactId>
+        </dependency>
+        <!-- IQC 判定与免检放行复用 bory-qc 的检验批状态转换 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-qc</artifactId>
+        </dependency>
+        <!-- 模具主档与资产台账 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-asset</artifactId>
+        </dependency>
+        <!-- 委外工序可回溯采购协议/供应商价格 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-purchase</artifactId>
+        </dependency>
+        <!-- 委外订单可下推生产工单（工序外协） -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-production</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,36 @@
+
+package com.bory.weaver.pojo.mainline.res.vo;
+
+import java.io.Serializable;
+
+public class FormData
+implements Serializable {
+    private String id;
+    private boolean newLayout;
+    private boolean delete;
+
+    public String getId() {
+        return this.id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public boolean isNewLayout() {
+        return this.newLayout;
+    }
+
+    public void setNewLayout(boolean newLayout) {
+        this.newLayout = newLayout;
+    }
+
+    public boolean isDelete() {
+        return this.delete;
+    }
+
+    public void setDelete(boolean delete) {
+        this.delete = delete;
+    }
+}
+

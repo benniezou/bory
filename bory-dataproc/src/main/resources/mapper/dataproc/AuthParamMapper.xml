@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 接口参数Mapper XML文件 -->
+<!-- 包含批量查询和批量插入的自定义SQL，其余操作由MyBatis-Plus BaseMapper完成 -->
+<mapper namespace="com.bory.dataproc.mapper.AuthParamMapper">
+
+    <!-- 根据ID物理删除接口参数（绕过@TableLogic，用于先删后插场景） -->
+    <delete id="physicalDeleteById">
+        DELETE FROM auth_param WHERE id = #{id}
+    </delete>
+
+    <!-- 根据接口定义ID物理删除所有关联参数（绕过@TableLogic，用于先删后插场景） -->
+    <delete id="deleteByDefinitionId">
+        DELETE FROM auth_param WHERE api_id = #{definitionId}
+    </delete>
+
+    <!-- 根据接口定义ID列表批量查询参数（用于列表查询时批量填充参数，避免N+1问题） -->
+    <!-- deleted = 0 必须自己写：MyBatis-Plus 的 @TableLogic 只给自动生成 SQL 加过滤，
+         手写 XML 不会自动带上。少了这一句，同一个接口的参数在「列表页」（走这条 SQL）和
+         「编辑页」（走 LambdaQueryWrapper）会看到不同的行——已删参数在列表页当幽灵参数显示。 -->
+    <select id="selectParamsByApiIds" resultType="AuthParam">
+        SELECT id, api_id, param_name, param_location, default_value, param_type, sort_order, required, deleted
+        FROM auth_param
+        WHERE deleted = 0
+        AND api_id IN
+        <foreach item="apiId" collection="apiIds" open="(" separator="," close=")">
+            #{apiId}
+        </foreach>
+    </select>
+
+    <!-- 批量插入接口参数（用于新增/更新接口定义时保存参数列表） -->
+    <insert id="insertBatch">
+        INSERT INTO auth_param (id, api_id, param_name, param_location, default_value, param_type, sort_order, required)
+        VALUES
+        <foreach item="item" collection="list" separator=",">
+            (#{item.id}, #{item.apiId}, #{item.paramName}, #{item.paramLocation},
+             #{item.defaultValue}, #{item.paramType}, #{item.sortOrder}, #{item.required})
+        </foreach>
+    </insert>
+
+</mapper>

@@ -1,0 +1,148 @@
+package com.bory.web.controller.md;
+
+import java.util.List;
+
+import com.bory.common.annotation.Log;
+import com.bory.common.core.controller.BaseController;
+import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.core.page.TableDataInfo;
+import com.bory.common.enums.BusinessType;
+import com.bory.common.utils.poi.ExcelUtil;
+import com.bory.material.domain.Material;
+import com.bory.material.service.IMaterialService;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 物料主档Controller
+ * <p>
+ * 提供物料主档的 RESTful API 接口，包括：
+ * - 分页列表查询（GET /material/info/list）
+ * - 详情查询（GET /material/info/{id}）
+ * - 新增（POST /material/info，物料编码由服务端发号）
+ * - 修改（PUT /material/info，编码不可变更）
+ * - 状态修改（PUT /material/info/changeStatus）
+ * - 删除（DELETE /material/info/{ids}，被 BOM 引用的物料拒绝删除）
+ * - 导出（POST /material/info/export）
+ * - 选择器（GET /material/info/options，供 BOM 成品/子件下拉使用）
+ * - 分类选择器（GET /material/info/categoryOptions，value=dict_code）
+ * </p>
+ *
+ * @author bory
+ * @date 2026-11-29
+ */
+@RestController
+@RequestMapping("/material/info")
+public class MaterialController extends BaseController
+{
+    @Autowired
+    private IMaterialService materialService;
+
+    /**
+     * 查询物料列表（分页）
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:list')")
+    @GetMapping("/list")
+    public TableDataInfo list(Material material)
+    {
+        return getDataTable(materialService.selectMaterialPage(startPage(), material));
+    }
+
+    /**
+     * 导出物料列表为 Excel 文件
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:export')")
+    @Log(title = "物料信息", businessType = BusinessType.EXPORT)
+    @PostMapping("/export")
+    public void export(HttpServletResponse response, Material material)
+    {
+        List<Material> list = materialService.selectMaterialPage(startExport(), material).getRecords();
+        checkExportRows(list, "物料信息数据");
+        ExcelUtil<Material> util = new ExcelUtil<>(Material.class);
+        util.exportExcel(response, list, "物料信息数据");
+    }
+
+    /**
+     * 获取物料详情
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:query')")
+    @GetMapping("/{id}")
+    public AjaxResult getInfo(@PathVariable Long id)
+    {
+        return success(materialService.selectMaterialById(id));
+    }
+
+    /**
+     * 新增物料（物料编码由编码中心发号）
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:add')")
+    @Log(title = "物料信息", businessType = BusinessType.INSERT)
+    @PostMapping
+    public AjaxResult add(@Valid @RequestBody Material material)
+    {
+        return toAjax(materialService.insertMaterial(material));
+    }
+
+    /**
+     * 修改物料（支持部分字段更新，未提交字段保持原值）
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:edit')")
+    @Log(title = "物料信息", businessType = BusinessType.UPDATE)
+    @PutMapping
+    public AjaxResult edit(@RequestBody Material material)
+    {
+        return toAjax(materialService.updateMaterial(material));
+    }
+
+    /**
+     * 修改物料状态（0正常 1停用 2淘汰）
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:edit')")
+    @Log(title = "物料信息", businessType = BusinessType.UPDATE)
+    @PutMapping("/changeStatus")
+    public AjaxResult changeStatus(@RequestBody Material material)
+    {
+        return toAjax(materialService.changeStatus(material));
+    }
+
+    /**
+     * 删除物料（被 BOM 作为成品料号/子件/替代料引用时拒绝删除）
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:remove')")
+    @Log(title = "物料信息", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{ids}")
+    public AjaxResult remove(@PathVariable Long[] ids)
+    {
+        return toAjax(materialService.deleteMaterialByIds(ids));
+    }
+
+    /**
+     * 获取物料选择器列表（仅正常状态，供 BOM 成品/子件下拉使用）
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:list')")
+    @GetMapping("/options")
+    public AjaxResult options(Material material)
+    {
+        return success(materialService.selectMaterialOptions(material));
+    }
+
+    /**
+     * 获取物料分类选择器（字典 erp_material_category，value=dict_code，label=dict_label）
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:list')")
+    @GetMapping("/categoryOptions")
+    public AjaxResult categoryOptions()
+    {
+        return success(materialService.selectCategoryOptions());
+    }
+}

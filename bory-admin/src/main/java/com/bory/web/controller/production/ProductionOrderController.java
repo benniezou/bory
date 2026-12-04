@@ -1,0 +1,195 @@
+package com.bory.web.controller.production;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import com.bory.common.annotation.Log;
+import com.bory.common.core.controller.BaseController;
+import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.core.page.TableDataInfo;
+import com.bory.common.enums.BusinessType;
+import com.bory.production.domain.ProductionOrder;
+import com.bory.production.domain.ProductionWorkReport;
+import com.bory.production.domain.dto.MoCompleteRequest;
+import com.bory.production.domain.dto.MoPickRequest;
+import com.bory.production.service.IMrpLinkageQueryService;
+import com.bory.production.service.IProductionOrderService;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 生产工单Controller
+ * <p>
+ * 单据动线：建单（BOM 展开）→ 下达锁料 → 领料 → 报工 → 完工入库，任一步可作废（未领料时）。
+ * 库存侧只通过 bory-inventory 的预占/出库/入库单据落地，本控制器不暴露库存细节，
+ * 下达返回齐套结论与缺口建议，领料与完工返回生成的库存单号/单据ID。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-12-01
+ */
+@RestController
+@RequestMapping("/production/order")
+public class ProductionOrderController extends BaseController
+{
+    @Autowired
+    private IProductionOrderService moService;
+
+    @Autowired
+    private IMrpLinkageQueryService linkageQueryService;
+
+    /**
+     * 工单分页列表（工单号/产品模糊，状态/类型/齐套/车间精确）
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:list')")
+    @GetMapping("/list")
+    public TableDataInfo list(ProductionOrder query)
+    {
+        return getDataTable(moService.selectMoPage(startPage(), query));
+    }
+
+    /**
+     * 工单详情（主档 + 用料行含未领量 + 工序报工记录）
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:query')")
+    @GetMapping("/{id}")
+    public AjaxResult getInfo(@PathVariable Long id)
+    {
+        return success(moService.selectMoById(id));
+    }
+
+    /**
+     * 工单 MRP 溯源：来源建议明细、父工单链与直接子工单
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:query')")
+    @GetMapping("/{id}/trace")
+    public AjaxResult trace(@PathVariable Long id)
+    {
+        return success(linkageQueryService.selectOrderTrace(id));
+    }
+
+    /**
+     * 工单状态流转日志（倒序，含 MRP 重算触发标记）
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:query')")
+    @GetMapping("/{id}/state-logs")
+    public AjaxResult stateLogs(@PathVariable Long id)
+    {
+        return success(linkageQueryService.selectStateLogs(id));
+    }
+
+    /**
+     * 新建草稿工单：未传用料行时按已发布默认 BOM 单层展开，工单号由编码中心发号
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:add')")
+    @Log(title = "生产工单", businessType = BusinessType.INSERT)
+    @PostMapping
+    public AjaxResult add(@RequestBody ProductionOrder mo)
+    {
+        return success(moService.createMo(mo, getUsername()));
+    }
+
+    /**
+     * 修改草稿工单
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:edit')")
+    @Log(title = "生产工单", businessType = BusinessType.UPDATE)
+    @PutMapping
+    public AjaxResult edit(@RequestBody ProductionOrder mo)
+    {
+        moService.updateMo(mo, getUsername());
+        return success();
+    }
+
+    /**
+     * 批量删除草稿工单
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:remove')")
+    @Log(title = "生产工单", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{ids}")
+    public AjaxResult remove(@PathVariable Long[] ids)
+    {
+        return toAjax(moService.deleteMoByIds(ids));
+    }
+
+    /**
+     * 下达工单并按发料仓库 FIFO 预占库存，返回齐套结论与缺口建议；可重复调用补锁
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:release')")
+    @Log(title = "生产工单下达", businessType = BusinessType.UPDATE)
+    @PutMapping("/release/{id}")
+    public AjaxResult release(@PathVariable Long id,
+            @RequestParam(required = false) Long warehouseSiteId)
+    {
+        return success(moService.releaseMo(id, warehouseSiteId, getUsername()));
+    }
+
+    /**
+     * 生产领料：按发料仓库分组生成 PRODUCTION_PICK 出库单并立即过账
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:pick')")
+    @Log(title = "生产领料", businessType = BusinessType.INSERT)
+    @PostMapping("/pick")
+    public AjaxResult pick(@RequestBody @Valid MoPickRequest request)
+    {
+        List<String> issueNos = moService.pickMaterials(request, getUsername());
+        return success(issueNos);
+    }
+
+    /**
+     * 工序报工：追加报工记录并把已下达工单推进为生产中
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:report')")
+    @Log(title = "工序报工", businessType = BusinessType.INSERT)
+    @PostMapping("/report")
+    public AjaxResult report(@RequestBody ProductionWorkReport report)
+    {
+        return success(moService.reportWork(report, getUsername()));
+    }
+
+    /**
+     * 完工入库：生成 PRODUCTION 入库单并走完提交→审核→过账，返回入库单ID
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:complete')")
+    @Log(title = "生产完工入库", businessType = BusinessType.INSERT)
+    @PostMapping("/complete")
+    public AjaxResult complete(@RequestBody @Valid MoCompleteRequest request)
+    {
+        return success(moService.completeMo(request, getUsername()));
+    }
+
+    /**
+     * 作废工单：释放有效预占并忽略本单 MRP 建议
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:cancel')")
+    @Log(title = "生产工单作废", businessType = BusinessType.UPDATE)
+    @PutMapping("/cancel/{id}")
+    public AjaxResult cancel(@PathVariable Long id)
+    {
+        moService.cancelMo(id, getUsername());
+        return success();
+    }
+
+    /**
+     * 车间负荷汇总（按计划日期区间过滤，返回完成率）
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:list')")
+    @GetMapping("/workshop-load")
+    public AjaxResult workshopLoad(@RequestParam(required = false) Long workshopSiteId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate beginDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate)
+    {
+        return success(moService.selectWorkshopLoadSummary(workshopSiteId, beginDate, endDate));
+    }
+}

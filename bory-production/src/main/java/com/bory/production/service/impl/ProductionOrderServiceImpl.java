@@ -1,0 +1,1675 @@
+package com.bory.production.service.impl;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.exception.ServiceException;
+import com.bory.inv.domain.InventoryBalance;
+import com.bory.inv.domain.InventoryIssue;
+import com.bory.inv.domain.InventoryIssueItem;
+import com.bory.inv.domain.InventoryReservation;
+import com.bory.inv.domain.StockReceipt;
+import com.bory.inv.domain.StockReceiptItem;
+import com.bory.inv.domain.dto.ReceiptPostRequest;
+import com.bory.inv.domain.dto.ReserveCommand;
+import com.bory.inv.mapper.InventoryBalanceMapper;
+import com.bory.inv.mapper.InventoryReservationMapper;
+import com.bory.inv.service.IInventoryIssueService;
+import com.bory.inv.service.IInventoryPostingService;
+import com.bory.inv.service.IInventoryReservationService;
+import com.bory.inv.service.IStockReceiptService;
+import com.bory.material.domain.Material;
+import com.bory.material.domain.MaterialBom;
+import com.bory.material.domain.MaterialBomItem;
+import com.bory.material.service.IMaterialBomService;
+import com.bory.material.service.MaterialInfoFiller;
+import com.bory.production.domain.MrpProductionSuggestion;
+import com.bory.production.domain.MrpPurchaseSuggestion;
+import com.bory.production.domain.ProductionOrder;
+import com.bory.production.domain.ProductionOrderMaterial;
+import com.bory.production.domain.ProductionOrderMrpRel;
+import com.bory.production.domain.ProductionWorkReport;
+import com.bory.production.domain.dto.MoCompleteRequest;
+import com.bory.production.domain.dto.MoPickRequest;
+import com.bory.production.domain.vo.MoReleaseResultVO;
+import com.bory.production.domain.vo.WorkshopLoadVO;
+import com.bory.production.mapper.MrpProductionSuggestionMapper;
+import com.bory.production.mapper.MrpPurchaseSuggestionMapper;
+import com.bory.production.mapper.ProductionOrderMaterialMapper;
+import com.bory.production.mapper.ProductionOrderMapper;
+import com.bory.production.mapper.ProductionOrderMrpRelMapper;
+import com.bory.production.mapper.ProductionWorkReportMapper;
+import com.bory.production.service.IProductionOrderService;
+import com.bory.production.service.MrpLinkedRecalcService;
+import com.bory.production.service.ProductionOrderStateLogWriter;
+import com.bory.site.domain.Site;
+import com.bory.site.mapper.SiteMapper;
+import com.bory.system.service.IBusinessCodeService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+/**
+ * 生产工单服务实现
+ * <p>
+ * 本类只做两件事：维护工单自身的数量与状态，以及把库存动作翻译成 bory-inventory 的
+ * 预占/出库/入库单据，绝不直接写 inv_balance / inv_transaction。锁料按「先锁余额行再取
+ * 权威可用量」分配，避免快照读超锁后预占服务抛异常连带整个事务回滚；缺口同步落
+ * mrp_purchase_suggestion，让计划员在一个入口就能看到齐套结论与待采购量。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-12-01
+ */
+@Service
+public class ProductionOrderServiceImpl implements IProductionOrderService
+{
+    /** 工单状态（字典 erp_mo_status） */
+    private static final String MO_DRAFT = "DRAFT";
+
+    private static final String MO_RELEASED = "RELEASED";
+
+    private static final String MO_IN_PROGRESS = "IN_PROGRESS";
+
+    private static final String MO_PARTIAL = "PARTIAL_COMPLETED";
+
+    private static final String MO_COMPLETED = "COMPLETED";
+
+    private static final String MO_CANCELLED = "CANCELLED";
+
+    /** 齐套状态（字典 erp_mo_reserve_status） */
+    private static final String KIT_UNRESERVED = "UNRESERVED";
+
+    private static final String KIT_PARTIAL = "PARTIAL";
+
+    private static final String KIT_RESERVED = "RESERVED";
+
+    private static final String KIT_RELEASED = "RELEASED";
+
+    /** 工单类型 / 来源类型默认值（字典 erp_mo_type、erp_mo_source_type） */
+    private static final String MO_TYPE_STANDARD = "STANDARD";
+
+    private static final String SOURCE_MANUAL = "MANUAL";
+
+    /** 供料方式（字典 erp_mo_supply_type） */
+    private static final String SUPPLY_PICK = "PICK";
+
+    private static final String SUPPLY_BACKFLUSH = "BACKFLUSH";
+
+    /** BOM 供应方式（字典 erp_bom_supply_type）：2 倒冲扣料、3 虚拟件展开 */
+    private static final String BOM_SUPPLY_BACKFLUSH = "2";
+
+    private static final String BOM_SUPPLY_PHANTOM = "3";
+
+    /** 编码规则：工单 / 报工 / MRP 建议 */
+    private static final String RULE_MO = "PRODUCTION_ORDER";
+
+    private static final String RULE_REPORT = "WORK_REPORT";
+
+    private static final String RULE_MRP = "MRP_SUGGESTION";
+
+    /** 库存单据与预占统一的来源单据类型 */
+    private static final String SOURCE_DOC_TYPE = "PRODUCTION_ORDER";
+
+    /** 出库类型：生产领料；入库类型：生产入库 */
+    private static final String ISSUE_TYPE_PICK = "PRODUCTION_PICK";
+
+    private static final String RECEIPT_TYPE_PRODUCTION = "PRODUCTION";
+
+    /** 预占状态 */
+    private static final String RES_ACTIVE = "ACTIVE";
+
+    private static final String RES_PARTIAL = "PARTIAL";
+
+    /** MRP 建议状态（字典 erp_mrp_status） */
+    private static final String MRP_OPEN = "OPEN";
+
+    private static final String MRP_IGNORED = "IGNORED";
+
+    /** MRP 生产建议状态：已下推（字典 erp_mrp_status） */
+    private static final String MPS_CONVERTED = "CONVERTED";
+
+    private static final String STOCK_AVAILABLE = "AVAILABLE";
+
+    private static final String SITE_ENABLED = "ENABLED";
+
+    private static final String MATERIAL_NORMAL = "0";
+
+    private static final String DEL_EXIST = "0";
+
+    private static final String YES = "1";
+
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
+    /** 数量统一保留 4 位小数（与表列 decimal(18,4) 对齐），单耗保留 6 位 */
+    private static final int QTY_SCALE = 4;
+
+    private static final int USAGE_SCALE = 6;
+
+    /** 联动重算溯源时最多携带的受影响物料编码个数 */
+    private static final int AFFECTED_ITEM_LIMIT = 20;
+
+    private static final BigDecimal ZERO_QTY = BigDecimal.ZERO.setScale(QTY_SCALE);
+
+    @Autowired
+    private ProductionOrderMapper moMapper;
+
+    @Autowired
+    private ProductionOrderMaterialMapper moMaterialMapper;
+
+    @Autowired
+    private ProductionWorkReportMapper reportMapper;
+
+    @Autowired
+    private MrpPurchaseSuggestionMapper suggestionMapper;
+
+    @Autowired
+    private InventoryBalanceMapper balanceMapper;
+
+    @Autowired
+    private InventoryReservationMapper reservationMapper;
+
+    @Autowired
+    private SiteMapper siteMapper;
+
+    @Autowired
+    private MaterialInfoFiller materialInfoFiller;
+
+    @Autowired
+    private IBusinessCodeService businessCodeService;
+
+    @Autowired
+    private IMaterialBomService materialBomService;
+
+    @Autowired
+    private IInventoryReservationService reservationService;
+
+    @Autowired
+    private IInventoryIssueService issueService;
+
+    @Autowired
+    private IStockReceiptService receiptService;
+
+    @Autowired
+    private IInventoryPostingService postingService;
+
+    @Autowired
+    private ProductionOrderStateLogWriter stateLogWriter;
+
+    @Autowired
+    private MrpLinkedRecalcService linkedRecalcService;
+
+    @Autowired
+    private ProductionOrderMrpRelMapper relMapper;
+
+    @Autowired
+    private MrpProductionSuggestionMapper productionSuggestionMapper;
+
+    @Override
+    public IPage<ProductionOrder> selectMoPage(Page<ProductionOrder> page, ProductionOrder query)
+    {
+        ProductionOrder q = query == null ? new ProductionOrder() : query;
+        LambdaQueryWrapper<ProductionOrder> wrapper = new LambdaQueryWrapper<ProductionOrder>()
+                .like(StringUtils.hasText(q.getMoNo()), ProductionOrder::getMoNo, q.getMoNo())
+                .eq(StringUtils.hasText(q.getMoType()), ProductionOrder::getMoType, q.getMoType())
+                .eq(StringUtils.hasText(q.getSourceType()), ProductionOrder::getSourceType, q.getSourceType())
+                .eq(StringUtils.hasText(q.getMoStatus()), ProductionOrder::getMoStatus, q.getMoStatus())
+                .eq(StringUtils.hasText(q.getMaterialReserveStatus()),
+                        ProductionOrder::getMaterialReserveStatus, q.getMaterialReserveStatus())
+                .eq(q.getProductId() != null, ProductionOrder::getProductId, q.getProductId())
+                .like(StringUtils.hasText(q.getProductCode()), ProductionOrder::getProductCode, q.getProductCode())
+                .like(StringUtils.hasText(q.getProductName()), ProductionOrder::getProductName, q.getProductName())
+                .eq(q.getWorkshopSiteId() != null, ProductionOrder::getWorkshopSiteId, q.getWorkshopSiteId())
+                .orderByDesc(ProductionOrder::getGmtCreate)
+                .orderByDesc(ProductionOrder::getId);
+        return moMapper.selectPage(page, wrapper);
+    }
+
+    @Override
+    public ProductionOrder selectMoById(Long id)
+    {
+        ProductionOrder mo = moMapper.selectById(id);
+        if (mo == null)
+        {
+            throw new ServiceException("生产工单不存在或已删除");
+        }
+        mo.setMaterials(loadLines(mo.getId()));
+        mo.setReports(reportMapper.selectList(new LambdaQueryWrapper<ProductionWorkReport>()
+                .eq(ProductionWorkReport::getMoId, mo.getId())
+                .orderByAsc(ProductionWorkReport::getOperationSeq)
+                .orderByAsc(ProductionWorkReport::getId)));
+        return mo;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createMo(ProductionOrder mo, String operator)
+    {
+        if (mo == null)
+        {
+            throw new ServiceException("生产工单不能为空");
+        }
+        if (mo.getProductId() == null)
+        {
+            throw new ServiceException("产出物料不能为空");
+        }
+        if (mo.getPlanQty() == null || mo.getPlanQty().signum() <= 0)
+        {
+            throw new ServiceException("计划数量必须大于 0");
+        }
+        // 排程日期允许缺省：开工默认今天、完工默认开工当天（库列为非空）
+        if (mo.getPlanStartDate() == null)
+        {
+            mo.setPlanStartDate(LocalDate.now());
+        }
+        if (mo.getPlanEndDate() == null)
+        {
+            mo.setPlanEndDate(mo.getPlanStartDate());
+        }
+        assertPlanDates(mo);
+
+        Material product = loadMaterial(mo.getProductId(), "产出物料");
+        if (!MATERIAL_NORMAL.equals(product.getStatus()))
+        {
+            throw new ServiceException("产出物料【" + product.getMaterialCode() + "】已停用或淘汰，不能下达生产");
+        }
+        fillProductSnapshot(mo, product);
+        fillSiteSnapshot(mo);
+
+        if (!StringUtils.hasText(mo.getMoType()))
+        {
+            mo.setMoType(MO_TYPE_STANDARD);
+        }
+        if (!StringUtils.hasText(mo.getSourceType()))
+        {
+            mo.setSourceType(SOURCE_MANUAL);
+        }
+        if (mo.getPriority() == null)
+        {
+            mo.setPriority(5);
+        }
+        mo.setMoStatus(MO_DRAFT);
+        mo.setMaterialReserveStatus(KIT_UNRESERVED);
+        mo.setCompletedQty(ZERO_QTY);
+        mo.setScrapQty(ZERO_QTY);
+        mo.setActualStartTime(null);
+        mo.setActualEndTime(null);
+
+        List<ProductionOrderMaterial> lines = mo.getMaterials();
+        if (lines == null || lines.isEmpty())
+        {
+            lines = expandDefaultBom(mo, product);
+        }
+        else
+        {
+            normalizeLines(mo, lines);
+        }
+
+        mo.setId(null);
+        mo.setDelFlag(DEL_EXIST);
+        mo.setMoNo(businessCodeService.generate(RULE_MO));
+        mo.setCreateBy(operator);
+        mo.setUpdateBy(operator);
+        moMapper.insert(mo);
+        saveLines(mo.getId(), lines, operator);
+        if (mo.getMrpSuggestionId() != null)
+        {
+            // MRP 下推建单留痕：批次号与来源建议写进日志，详情页可直接溯源
+            stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_MRP_PUSH_CREATE, null, MO_DRAFT,
+                    null, KIT_UNRESERVED, 0, mo.getMrpBatchNo(),
+                    "{\"mrpSuggestionId\":\"" + mo.getMrpSuggestionId() + "\"}", operator);
+        }
+        return mo.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateMo(ProductionOrder mo, String operator)
+    {
+        if (mo == null || mo.getId() == null)
+        {
+            throw new ServiceException("生产工单ID不能为空");
+        }
+        ProductionOrder existing = lockMo(mo.getId());
+        if (!MO_DRAFT.equals(existing.getMoStatus()))
+        {
+            throw new ServiceException("仅草稿状态的工单允许修改，已下达工单请作废后重建");
+        }
+        if (mo.getProductId() == null)
+        {
+            mo.setProductId(existing.getProductId());
+        }
+        if (mo.getPlanQty() == null || mo.getPlanQty().signum() <= 0)
+        {
+            throw new ServiceException("计划数量必须大于 0");
+        }
+        if (mo.getPlanStartDate() == null)
+        {
+            mo.setPlanStartDate(existing.getPlanStartDate());
+        }
+        if (mo.getPlanEndDate() == null)
+        {
+            mo.setPlanEndDate(existing.getPlanEndDate());
+        }
+        assertPlanDates(mo);
+
+        Material product = loadMaterial(mo.getProductId(), "产出物料");
+        if (!MATERIAL_NORMAL.equals(product.getStatus()))
+        {
+            throw new ServiceException("产出物料【" + product.getMaterialCode() + "】已停用或淘汰，不能下达生产");
+        }
+        fillProductSnapshot(mo, product);
+        fillSiteSnapshot(mo);
+        // 单号、状态与数量台账不接受前端改写
+        mo.setMoNo(existing.getMoNo());
+        mo.setMoStatus(existing.getMoStatus());
+        mo.setMaterialReserveStatus(existing.getMaterialReserveStatus());
+        mo.setCompletedQty(existing.getCompletedQty());
+        mo.setScrapQty(existing.getScrapQty());
+        mo.setActualStartTime(existing.getActualStartTime());
+        mo.setActualEndTime(existing.getActualEndTime());
+        if (mo.getBomId() == null)
+        {
+            mo.setBomId(existing.getBomId());
+            mo.setBomVersion(existing.getBomVersion());
+        }
+        if (mo.getPriority() == null)
+        {
+            mo.setPriority(existing.getPriority());
+        }
+        mo.setCreateBy(null);
+        mo.setUpdateBy(operator);
+        moMapper.updateById(mo);
+
+        List<ProductionOrderMaterial> lines = mo.getMaterials();
+        if (lines == null || lines.isEmpty())
+        {
+            // 未传用料行时只按新计划数量重算存量需求，单耗与损耗率保持不变
+            recalcExistingLines(mo.getId(), mo.getPlanQty(), operator);
+            return;
+        }
+        normalizeLines(mo, lines);
+        // 唯一键 uk_mom_line(mo_id, line_no) 含逻辑删除行，整单替换必须物理删旧行
+        moMaterialMapper.deleteByMoIdPhysical(mo.getId());
+        saveLines(mo.getId(), lines, operator);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteMoByIds(Long[] ids)
+    {
+        if (ids == null || ids.length == 0)
+        {
+            throw new ServiceException("请选择要删除的生产工单");
+        }
+        int count = 0;
+        for (Long id : ids)
+        {
+            if (id == null)
+            {
+                continue;
+            }
+            ProductionOrder mo = lockMo(id);
+            if (!MO_DRAFT.equals(mo.getMoStatus()))
+            {
+                throw new ServiceException("工单【" + mo.getMoNo() + "】已下达，不允许删除");
+            }
+            moMaterialMapper.deleteByMoIdPhysical(id);
+            count += moMapper.deleteById(id);
+        }
+        return count;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public MoReleaseResultVO releaseMo(Long moId, Long warehouseSiteId, String operator)
+    {
+        ProductionOrder mo = lockMo(moId);
+        assertStatusIn(mo, "下达", MO_DRAFT, MO_RELEASED, MO_IN_PROGRESS, MO_PARTIAL);
+        List<ProductionOrderMaterial> lines = loadLines(moId);
+        if (lines.isEmpty())
+        {
+            throw new ServiceException("工单【" + mo.getMoNo() + "】没有用料行，不能下达");
+        }
+
+        Map<Long, List<InventoryReservation>> reservations = reservationsByLine(moId);
+        Map<Long, MrpPurchaseSuggestion> openByMaterial = openSuggestions(moId);
+        Map<Long, BigDecimal> requiredByMaterial = new LinkedHashMap<>();
+        Map<Long, BigDecimal> shortageByMaterial = new LinkedHashMap<>();
+        Map<Long, ProductionOrderMaterial> refLineByMaterial = new LinkedHashMap<>();
+        BigDecimal totalRequired = ZERO_QTY;
+        BigDecimal totalReserved = ZERO_QTY;
+        int shortageLines = 0;
+
+        for (ProductionOrderMaterial line : lines)
+        {
+            BigDecimal required = nvl(line.getRequiredQty());
+            // 待锁定量 = 未领量 − 仍在锁的预占；已核销的预占已转成领料量，不能再算作锁料
+            BigDecimal outstanding = unissuedOf(line);
+            BigDecimal established = establishedQty(reservations.get(line.getId()));
+            BigDecimal pending = outstanding.subtract(established);
+            if (pending.signum() > 0)
+            {
+                Long warehouse = line.getIssueWarehouseSiteId() != null
+                        ? line.getIssueWarehouseSiteId() : warehouseSiteId;
+                if (warehouse == null)
+                {
+                    throw new ServiceException(String.format("第 %s 行物料【%s】未指定发料仓库，无法锁料",
+                            lineNoLabel(line), line.getMaterialCode()));
+                }
+                BigDecimal got = reserveFifo(mo, line, warehouse, pending, operator);
+                established = established.add(got);
+                // 锁到的部分不再是缺口，只有库存不够的余额才生成建议
+                pending = pending.subtract(got);
+            }
+            if (pending.signum() > 0)
+            {
+                // 同一物料可能被多行共用，毛需求与缺口都按物料累加（毛需求口径与 MRP 一致）
+                requiredByMaterial.merge(line.getMaterialId(), outstanding, BigDecimal::add);
+                shortageByMaterial.merge(line.getMaterialId(), scale(pending), BigDecimal::add);
+                refLineByMaterial.putIfAbsent(line.getMaterialId(), line);
+                shortageLines++;
+            }
+
+            if (established.compareTo(nvl(line.getReservedQty())) != 0)
+            {
+                ProductionOrderMaterial update = new ProductionOrderMaterial();
+                update.setId(line.getId());
+                update.setReservedQty(established);
+                update.setUpdateBy(operator);
+                moMaterialMapper.updateById(update);
+            }
+            totalRequired = totalRequired.add(required);
+            totalReserved = totalReserved.add(established);
+        }
+
+        // 本次已齐套的物料，其历史 OPEN 建议随之失效
+        for (Map.Entry<Long, MrpPurchaseSuggestion> entry : openByMaterial.entrySet())
+        {
+            if (!shortageByMaterial.containsKey(entry.getKey()))
+            {
+                ignoreSuggestion(entry.getValue(), "工单补锁后缺口消失，自动忽略", operator);
+            }
+        }
+
+        List<MrpPurchaseSuggestion> suggestions = new ArrayList<>();
+        for (Map.Entry<Long, BigDecimal> entry : shortageByMaterial.entrySet())
+        {
+            ProductionOrderMaterial ref = refLineByMaterial.get(entry.getKey());
+            BigDecimal shortage = scale(entry.getValue());
+            // 建议面向采购，可用量取全仓口径
+            BigDecimal available = scale(postingService.sumAvailable(entry.getKey(), null));
+            MrpPurchaseSuggestion existing = openByMaterial.get(entry.getKey());
+            if (existing == null)
+            {
+                MrpPurchaseSuggestion suggestion = new MrpPurchaseSuggestion();
+                suggestion.setSuggestionNo(businessCodeService.generate(RULE_MRP));
+                suggestion.setSourceMoId(mo.getId());
+                suggestion.setSourceMoNo(mo.getMoNo());
+                suggestion.setMaterialId(ref.getMaterialId());
+                suggestion.setMaterialCode(ref.getMaterialCode());
+                suggestion.setMaterialName(ref.getMaterialName());
+                suggestion.setBaseUnitId(ref.getBaseUnitId());
+                suggestion.setBaseUom(ref.getBaseUom());
+                suggestion.setGrossReqQty(scale(requiredByMaterial.get(entry.getKey())));
+                suggestion.setAvailableStockQty(available);
+                suggestion.setShortageQty(shortage);
+                suggestion.setRequiredDate(mo.getPlanEndDate());
+                suggestion.setStatus(MRP_OPEN);
+                suggestion.setDelFlag(DEL_EXIST);
+                suggestion.setRemark("工单下达锁料缺口");
+                suggestion.setCreateBy(operator);
+                suggestion.setUpdateBy(operator);
+                suggestionMapper.insert(suggestion);
+                suggestions.add(suggestion);
+            }
+            else
+            {
+                MrpPurchaseSuggestion update = new MrpPurchaseSuggestion();
+                update.setId(existing.getId());
+                update.setGrossReqQty(scale(requiredByMaterial.get(entry.getKey())));
+                update.setAvailableStockQty(available);
+                update.setShortageQty(shortage);
+                update.setRequiredDate(mo.getPlanEndDate());
+                update.setRemark("工单下达补锁更新缺口");
+                update.setUpdateBy(operator);
+                suggestionMapper.updateById(update);
+                existing.setGrossReqQty(update.getGrossReqQty());
+                existing.setAvailableStockQty(available);
+                existing.setShortageQty(shortage);
+                suggestions.add(existing);
+            }
+        }
+
+        boolean kitted = shortageLines == 0;
+        String kitStatus = totalReserved.signum() <= 0 ? KIT_UNRESERVED : (kitted ? KIT_RESERVED : KIT_PARTIAL);
+        String fromMoStatus = mo.getMoStatus();
+        String fromKitStatus = mo.getMaterialReserveStatus();
+        boolean firstRelease = MO_DRAFT.equals(fromMoStatus);
+        ProductionOrder update = new ProductionOrder();
+        update.setId(mo.getId());
+        update.setMaterialReserveStatus(kitStatus);
+        // 缺口行数用于看板直接筛「缺几行」；齐套时间只在齐套时刷新，不齐套时保留历史值
+        update.setKittingShortageCount(shortageLines);
+        if (kitted)
+        {
+            update.setKittingReleasedTime(LocalDateTime.now());
+        }
+        if (firstRelease)
+        {
+            update.setMoStatus(MO_RELEASED);
+        }
+        update.setUpdateBy(operator);
+        moMapper.updateById(update);
+
+        String toMoStatus = firstRelease ? MO_RELEASED : fromMoStatus;
+        stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_RELEASE, fromMoStatus, toMoStatus,
+                fromKitStatus, kitStatus, firstRelease ? 1 : 0, mo.getMrpBatchNo(),
+                "{\"shortageLines\":" + shortageLines + "}", operator);
+        if (firstRelease)
+        {
+            // 草稿转已下达：本工单用料进入 MRP 需求池、产出进入供应池，需补算一轮
+            linkedRecalcService.triggerAfterCommit(MrpLinkedRecalcService.TRIGGER_MO_RELEASE,
+                    mo.getMoNo(), affectedItemsOf(mo, lines));
+        }
+
+        MoReleaseResultVO vo = new MoReleaseResultVO();
+        vo.setMoId(mo.getId());
+        vo.setMoNo(mo.getMoNo());
+        vo.setMoStatus(toMoStatus);
+        vo.setMaterialReserveStatus(kitStatus);
+        vo.setTotalRequiredQty(totalRequired);
+        vo.setTotalReservedQty(totalReserved);
+        vo.setKitted(kitted);
+        vo.setShortageLineCount(shortageLines);
+        vo.setSuggestions(suggestions);
+        return vo;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public List<String> pickMaterials(MoPickRequest request, String operator)
+    {
+        if (request == null || request.getMoId() == null)
+        {
+            throw new ServiceException("生产工单ID不能为空");
+        }
+        ProductionOrder mo = lockMo(request.getMoId());
+        assertStatusIn(mo, "领料", MO_RELEASED, MO_IN_PROGRESS, MO_PARTIAL);
+        List<ProductionOrderMaterial> lines = loadLines(mo.getId());
+        if (lines.isEmpty())
+        {
+            throw new ServiceException("工单【" + mo.getMoNo() + "】没有用料行，不能领料");
+        }
+        Map<Long, ProductionOrderMaterial> lineMap = new LinkedHashMap<>();
+        for (ProductionOrderMaterial line : lines)
+        {
+            lineMap.put(line.getId(), line);
+        }
+        Map<Long, List<InventoryReservation>> reservations = reservationsByLine(mo.getId());
+
+        List<PickSlice> slices = new ArrayList<>();
+        if (request.getLines() == null || request.getLines().isEmpty())
+        {
+            for (ProductionOrderMaterial line : lines)
+            {
+                BigDecimal unissued = unissuedOf(line);
+                if (unissued.signum() > 0)
+                {
+                    slices.addAll(splitPick(mo, line, unissued, reservations.getOrDefault(line.getId(), List.of())));
+                }
+            }
+        }
+        else
+        {
+            for (MoPickRequest.Line req : request.getLines())
+            {
+                if (req == null || req.getLineId() == null)
+                {
+                    throw new ServiceException("领料明细的行ID不能为空");
+                }
+                ProductionOrderMaterial line = lineMap.get(req.getLineId());
+                if (line == null)
+                {
+                    throw new ServiceException("领料明细不属于该工单或已被删除");
+                }
+                if (req.getQty() == null || req.getQty().signum() <= 0)
+                {
+                    throw new ServiceException(String.format("第 %s 行领料数量必须大于 0", lineNoLabel(line)));
+                }
+                BigDecimal qty = scale(req.getQty());
+                BigDecimal unissued = unissuedOf(line);
+                if (qty.compareTo(unissued) > 0)
+                {
+                    throw new ServiceException(String.format("第 %s 行领料数量 %s 超过未领量 %s",
+                            lineNoLabel(line), plain(qty), plain(unissued)));
+                }
+                List<PickSlice> lineSlices = splitPick(mo, line, qty,
+                        reservations.getOrDefault(line.getId(), List.of()));
+                applyManualDimension(lineSlices, req);
+                slices.addAll(lineSlices);
+            }
+        }
+        if (slices.isEmpty())
+        {
+            throw new ServiceException("没有需要领料的用料行（未领量均为 0）");
+        }
+
+        Map<Long, List<InventoryIssueItem>> itemsByWarehouse = new LinkedHashMap<>();
+        for (PickSlice slice : slices)
+        {
+            itemsByWarehouse.computeIfAbsent(slice.warehouseSiteId(), key -> new ArrayList<>())
+                    .add(slice.item());
+        }
+
+        LocalDate pickDate = request.getPickDate() == null ? LocalDate.now() : request.getPickDate();
+        String remark = StringUtils.hasText(request.getRemark())
+                ? request.getRemark() : "生产领料-" + mo.getMoNo();
+        List<String> issueNos = new ArrayList<>();
+        Map<Long, BigDecimal> pickedByLine = new HashMap<>();
+        for (Map.Entry<Long, List<InventoryIssueItem>> entry : itemsByWarehouse.entrySet())
+        {
+            InventoryIssue issue = new InventoryIssue();
+            issue.setIssueType(ISSUE_TYPE_PICK);
+            issue.setSourceDocType(SOURCE_DOC_TYPE);
+            issue.setSourceDocId(mo.getId());
+            issue.setSourceDocNo(mo.getMoNo());
+            issue.setWarehouseSiteId(entry.getKey());
+            issue.setReceivingDept(StringUtils.hasText(mo.getWorkshopSiteName())
+                    ? mo.getWorkshopSiteName() : "生产车间");
+            issue.setIssueDate(pickDate);
+            issue.setHandlerName(operator);
+            issue.setRemark(remark);
+            issue.setItems(entry.getValue());
+            Long issueId = issueService.createIssue(issue, operator);
+            issueService.postIssue(issueId, operator);
+            InventoryIssue posted = issueService.selectIssueById(issueId);
+            issueNos.add(posted.getIssueNo());
+            for (InventoryIssueItem item : posted.getItems())
+            {
+                if (item.getSourceLineId() != null)
+                {
+                    pickedByLine.merge(item.getSourceLineId(), nvl(item.getIssueQty()), BigDecimal::add);
+                }
+            }
+        }
+
+        for (Map.Entry<Long, BigDecimal> entry : pickedByLine.entrySet())
+        {
+            ProductionOrderMaterial line = lineMap.get(entry.getKey());
+            ProductionOrderMaterial update = new ProductionOrderMaterial();
+            update.setId(entry.getKey());
+            update.setIssuedQty(nvl(line.getIssuedQty()).add(entry.getValue()));
+            // 领料会把对应预占核销掉，行上「仍在锁量」同步递减，避免重跑下达时重复锁料
+            BigDecimal remainLock = nvl(line.getReservedQty()).subtract(entry.getValue());
+            update.setReservedQty(remainLock.signum() > 0 ? remainLock : ZERO_QTY);
+            update.setUpdateBy(operator);
+            moMaterialMapper.updateById(update);
+        }
+        boolean pickStarted = MO_RELEASED.equals(mo.getMoStatus());
+        if (pickStarted)
+        {
+            ProductionOrder update = new ProductionOrder();
+            update.setId(mo.getId());
+            update.setMoStatus(MO_IN_PROGRESS);
+            update.setActualStartTime(LocalDateTime.now());
+            update.setUpdateBy(operator);
+            moMapper.updateById(update);
+        }
+        stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_PICK, mo.getMoStatus(),
+                pickStarted ? MO_IN_PROGRESS : mo.getMoStatus(), mo.getMaterialReserveStatus(),
+                mo.getMaterialReserveStatus(), null, mo.getMrpBatchNo(),
+                "{\"issueNos\":\"" + String.join(",", issueNos) + "\"}", operator);
+        return issueNos;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ProductionWorkReport reportWork(ProductionWorkReport report, String operator)
+    {
+        if (report == null || report.getMoId() == null)
+        {
+            throw new ServiceException("生产工单ID不能为空");
+        }
+        ProductionOrder mo = lockMo(report.getMoId());
+        assertStatusIn(mo, "报工", MO_RELEASED, MO_IN_PROGRESS, MO_PARTIAL);
+        BigDecimal qualified = scale(report.getQualifiedQty());
+        BigDecimal scrap = scale(report.getScrapQty());
+        if (qualified.signum() < 0 || scrap.signum() < 0)
+        {
+            throw new ServiceException("报工数量不能为负数");
+        }
+        if (qualified.signum() == 0 && scrap.signum() == 0)
+        {
+            throw new ServiceException("本次合格数量与报废数量不能同时为 0");
+        }
+
+        report.setId(null);
+        report.setReportNo(businessCodeService.generate(RULE_REPORT));
+        report.setMoNo(mo.getMoNo());
+        if (report.getOperationSeq() == null || report.getOperationSeq() <= 0)
+        {
+            report.setOperationSeq(10);
+        }
+        if (report.getWorkstationSiteId() != null)
+        {
+            report.setWorkstationSiteName(requireSite(report.getWorkstationSiteId(), "工位/产线").getSiteName());
+        }
+        if (!StringUtils.hasText(report.getOperatorName()))
+        {
+            report.setOperatorName(operator);
+        }
+        report.setQualifiedQty(qualified);
+        report.setScrapQty(scrap);
+        report.setWorkHours(report.getWorkHours() == null || report.getWorkHours().signum() < 0
+                ? BigDecimal.ZERO.setScale(2) : report.getWorkHours().setScale(2, RoundingMode.HALF_UP));
+        if (report.getReportTime() == null)
+        {
+            report.setReportTime(LocalDateTime.now());
+        }
+        report.setDelFlag(DEL_EXIST);
+        report.setCreateBy(operator);
+        report.setUpdateBy(operator);
+        reportMapper.insert(report);
+
+        boolean reportStarted = MO_RELEASED.equals(mo.getMoStatus());
+        if (reportStarted)
+        {
+            ProductionOrder update = new ProductionOrder();
+            update.setId(mo.getId());
+            update.setMoStatus(MO_IN_PROGRESS);
+            update.setActualStartTime(LocalDateTime.now());
+            update.setUpdateBy(operator);
+            moMapper.updateById(update);
+        }
+        // 报工频次高，只留状态日志不触发联动重算，避免全量运算被高频事件拖垒
+        stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_REPORT, mo.getMoStatus(),
+                reportStarted ? MO_IN_PROGRESS : mo.getMoStatus(), mo.getMaterialReserveStatus(),
+                mo.getMaterialReserveStatus(), null, mo.getMrpBatchNo(),
+                "{\"reportNo\":\"" + report.getReportNo() + "\"}", operator);
+        return report;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long completeMo(MoCompleteRequest request, String operator)
+    {
+        if (request == null || request.getMoId() == null)
+        {
+            throw new ServiceException("生产工单ID不能为空");
+        }
+        ProductionOrder mo = lockMo(request.getMoId());
+        assertStatusIn(mo, "完工入库", MO_RELEASED, MO_IN_PROGRESS, MO_PARTIAL);
+
+        BigDecimal planQty = nvl(mo.getPlanQty());
+        BigDecimal completed = nvl(mo.getCompletedQty());
+        BigDecimal qualified = request.getQualifiedQty() == null
+                ? planQty.subtract(completed) : scale(request.getQualifiedQty());
+        BigDecimal scrap = scale(request.getScrapQty());
+        if (qualified.signum() <= 0)
+        {
+            throw new ServiceException("本次完工数量必须大于 0，工单已完工 " + plain(completed) + "/" + plain(planQty));
+        }
+        if (scrap.signum() < 0)
+        {
+            throw new ServiceException("报废数量不能为负数");
+        }
+        if (completed.add(qualified).compareTo(planQty) > 0)
+        {
+            throw new ServiceException(String.format("累计完工数量 %s 超过计划数量 %s",
+                    plain(completed.add(qualified)), plain(planQty)));
+        }
+
+        Long warehouseSiteId = request.getWarehouseSiteId() != null
+                ? request.getWarehouseSiteId() : mo.getTargetWarehouseSiteId();
+        Long zoneSiteId = request.getZoneSiteId() != null ? request.getZoneSiteId() : mo.getTargetZoneSiteId();
+        Long locationSiteId = request.getLocationSiteId() != null
+                ? request.getLocationSiteId() : mo.getTargetLocationSiteId();
+        if (warehouseSiteId == null || zoneSiteId == null || locationSiteId == null)
+        {
+            throw new ServiceException("完工入库的仓库、库区、库位均不能为空，请在工单默认库位或本次入库中补全");
+        }
+
+        Material product = loadMaterial(mo.getProductId(), "产出物料");
+        boolean batchManaged = YES.equals(product.getIsBatch());
+        String lotNo = StringUtils.hasText(request.getLotNo()) ? request.getLotNo().trim()
+                : (batchManaged ? mo.getMoNo() : null);
+        if (batchManaged && !StringUtils.hasText(lotNo))
+        {
+            throw new ServiceException("产出物料【" + product.getMaterialCode() + "】启用批次管理，请填写批次号");
+        }
+
+        StockReceiptItem item = new StockReceiptItem();
+        item.setMaterialId(product.getId());
+        item.setInputQty(qualified);
+        item.setInputUom(mo.getBaseUom());
+        item.setConversionRate(BigDecimal.ONE);
+        item.setLotNo(lotNo);
+        item.setProductionDate(request.getProductionDate() == null ? LocalDate.now() : request.getProductionDate());
+        item.setZoneSiteId(zoneSiteId);
+        item.setLocationSiteId(locationSiteId);
+        item.setIqcRequired(0);
+
+        StockReceipt receipt = new StockReceipt();
+        receipt.setReceiptType(RECEIPT_TYPE_PRODUCTION);
+        receipt.setSourceDocType(SOURCE_DOC_TYPE);
+        receipt.setSourceDocId(mo.getId());
+        receipt.setSourceDocNo(mo.getMoNo());
+        receipt.setWarehouseSiteId(warehouseSiteId);
+        receipt.setReceiptDate(LocalDate.now());
+        receipt.setHandlerName(operator);
+        receipt.setRemark(StringUtils.hasText(request.getRemark())
+                ? request.getRemark() : "生产完工入库-" + mo.getMoNo());
+        receipt.setItems(new ArrayList<>(List.of(item)));
+        Long receiptId = receiptService.createReceipt(receipt, operator);
+        receiptService.submitReceipt(receiptId, operator);
+        receiptService.auditReceipt(receiptId, operator);
+        receiptService.postReceipt(receiptId, new ReceiptPostRequest(), operator);
+
+        boolean allDone = completed.add(qualified).compareTo(planQty) >= 0;
+        ProductionOrder update = new ProductionOrder();
+        update.setId(mo.getId());
+        update.setCompletedQty(completed.add(qualified));
+        update.setScrapQty(nvl(mo.getScrapQty()).add(scrap));
+        update.setMoStatus(allDone ? MO_COMPLETED : MO_PARTIAL);
+        if (MO_RELEASED.equals(mo.getMoStatus()))
+        {
+            update.setActualStartTime(LocalDateTime.now());
+        }
+        if (allDone)
+        {
+            update.setActualEndTime(LocalDateTime.now());
+            // 整单完工后残留预占会被释放，齐套状态随之收敛为已释放
+            update.setMaterialReserveStatus(KIT_RELEASED);
+        }
+        update.setUpdateBy(operator);
+        moMapper.updateById(update);
+
+        String toMoStatus = allDone ? MO_COMPLETED : MO_PARTIAL;
+        String toKitStatus = allDone ? KIT_RELEASED : mo.getMaterialReserveStatus();
+        if (allDone)
+        {
+            // 整单完工后残留预占不再有意义，统一释放避免锁料泄漏
+            releaseReservations(mo, operator);
+            for (ProductionOrderMaterial line : loadLines(mo.getId()))
+            {
+                ProductionOrderMaterial lineUpdate = new ProductionOrderMaterial();
+                lineUpdate.setId(line.getId());
+                lineUpdate.setReservedQty(ZERO_QTY);
+                lineUpdate.setUpdateBy(operator);
+                moMaterialMapper.updateById(lineUpdate);
+            }
+        }
+        stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_COMPLETE, mo.getMoStatus(), toMoStatus,
+                mo.getMaterialReserveStatus(), toKitStatus, allDone ? 1 : 0, mo.getMrpBatchNo(),
+                "{\"receiptId\":\"" + receiptId + "\"}", operator);
+        if (allDone)
+        {
+            // 整单完工：产出从「工单剩余产出」转为库存供应，需补算一轮让供给归位
+            linkedRecalcService.triggerAfterCommit(MrpLinkedRecalcService.TRIGGER_MO_COMPLETE,
+                    mo.getMoNo(), mo.getProductCode());
+        }
+        return receiptId;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancelMo(Long moId, String operator)
+    {
+        ProductionOrder mo = lockMo(moId);
+        if (MO_CANCELLED.equals(mo.getMoStatus()))
+        {
+            return;
+        }
+        if (!MO_DRAFT.equals(mo.getMoStatus()) && !MO_RELEASED.equals(mo.getMoStatus()))
+        {
+            throw new ServiceException("工单【" + mo.getMoNo() + "】已进入生产或完工，不能作废，请先处理领料与入库单据");
+        }
+        // 子工单还挂着父工单时，直接作废父单会让子单失去归属，必须先处理子单
+        if (moMapper.countActiveChildOrders(moId) > 0)
+        {
+            throw new ServiceException("工单【" + mo.getMoNo() + "】还有未完工的子工单，请先完工或作废子工单");
+        }
+        List<ProductionOrderMaterial> lines = loadLines(moId);
+        for (ProductionOrderMaterial line : lines)
+        {
+            if (nvl(line.getIssuedQty()).signum() > 0)
+            {
+                throw new ServiceException(String.format("第 %s 行物料【%s】已领料 %s，请先退料再作废工单",
+                        lineNoLabel(line), line.getMaterialCode(), plain(line.getIssuedQty())));
+            }
+        }
+        if (reportMapper.selectCount(new LambdaQueryWrapper<ProductionWorkReport>()
+                .eq(ProductionWorkReport::getMoId, moId)) > 0)
+        {
+            throw new ServiceException("工单【" + mo.getMoNo() + "】已有报工记录，不能作废");
+        }
+
+        releaseReservations(mo, operator);
+        for (MrpPurchaseSuggestion open : openSuggestions(moId).values())
+        {
+            ignoreSuggestion(open, "生产工单作废，建议自动忽略", operator);
+        }
+        // MRP 下推工单作废：关联建议回到 OPEN，下一轮运算重新评估需求
+        restoreMrpSuggestions(mo, operator);
+        for (ProductionOrderMaterial line : lines)
+        {
+            ProductionOrderMaterial update = new ProductionOrderMaterial();
+            update.setId(line.getId());
+            update.setReservedQty(ZERO_QTY);
+            update.setUpdateBy(operator);
+            moMaterialMapper.updateById(update);
+        }
+
+        ProductionOrder update = new ProductionOrder();
+        update.setId(moId);
+        update.setMoStatus(MO_CANCELLED);
+        update.setMaterialReserveStatus(KIT_RELEASED);
+        update.setVoidReason("生产工单作废");
+        update.setVoidTime(LocalDateTime.now());
+        update.setVoidBy(operator);
+        update.setUpdateBy(operator);
+        moMapper.updateById(update);
+
+        stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_VOID, mo.getMoStatus(), MO_CANCELLED,
+                mo.getMaterialReserveStatus(), KIT_RELEASED, 1, mo.getMrpBatchNo(), null, operator);
+        // 作废释放了预占/需求，且下推建议已回滚，需补算一轮让供需重新平衡
+        linkedRecalcService.triggerAfterCommit(MrpLinkedRecalcService.TRIGGER_MO_VOID,
+                mo.getMoNo(), affectedItemsOf(mo, lines));
+    }
+
+    @Override
+    public List<WorkshopLoadVO> selectWorkshopLoadSummary(Long workshopSiteId, LocalDate beginDate, LocalDate endDate)
+    {
+        if (beginDate != null && endDate != null && endDate.isBefore(beginDate))
+        {
+            throw new ServiceException("汇总结束日期不能早于开始日期");
+        }
+        List<WorkshopLoadVO> list = moMapper.selectWorkshopLoadSummary(workshopSiteId, beginDate, endDate);
+        List<WorkshopLoadVO> result = list == null ? new ArrayList<>() : list;
+        for (WorkshopLoadVO vo : result)
+        {
+            BigDecimal plan = nvl(vo.getPlanQty());
+            vo.setFinishRate(plan.signum() <= 0 ? BigDecimal.ZERO.setScale(2)
+                    : nvl(vo.getCompletedQty()).multiply(HUNDRED).divide(plan, 2, RoundingMode.HALF_UP));
+        }
+        return result;
+    }
+
+    /**
+     * 按「已发布 + 默认版本」制造 BOM 单层展开用料行。
+     * <p>
+     * 虚拟件（BOM 供应方式=3）本轮不做多层穿透，直接跳过；单耗 = 分子 / 分母 / BOM 基准产出量。
+     * </p>
+     */
+    private List<ProductionOrderMaterial> expandDefaultBom(ProductionOrder mo, Material product)
+    {
+        MaterialBom bom = materialBomService.selectDefaultPublishedBom(mo.getProductId());
+        if (bom == null || bom.getItems() == null || bom.getItems().isEmpty())
+        {
+            throw new ServiceException("产品【" + product.getMaterialCode()
+                    + "】没有已发布的默认制造 BOM，请先发布 BOM 或手工录入用料行");
+        }
+        List<MaterialBomItem> items = new ArrayList<>(bom.getItems());
+        items.sort(Comparator.comparing(MaterialBomItem::getLineNo, Comparator.nullsLast(Comparator.naturalOrder())));
+        Map<Long, Material> children = materialInfoFiller.loadMaterials(items.stream()
+                .map(MaterialBomItem::getChildMaterialId).filter(Objects::nonNull).distinct().toList());
+        Map<Long, String> unitNames = materialInfoFiller.loadUnitNames(children.values().stream()
+                .map(Material::getBaseUnitId).filter(Objects::nonNull).distinct().toList());
+        BigDecimal bomBaseQty = positiveOrDefault(bom.getBaseQty(), BigDecimal.ONE);
+        List<ProductionOrderMaterial> lines = new ArrayList<>();
+
+        for (MaterialBomItem item : items)
+        {
+            if (BOM_SUPPLY_PHANTOM.equals(item.getSupplyType()))
+            {
+                continue;
+            }
+            Material child = item.getChildMaterialId() == null ? null : children.get(item.getChildMaterialId());
+            if (child == null)
+            {
+                throw new ServiceException("BOM【" + bom.getBomNo() + "】第 "
+                        + (item.getLineNo() == null ? "-" : item.getLineNo() / 10) + " 行子件物料不存在或已删除");
+            }
+            if (Objects.equals(child.getId(), mo.getProductId()))
+            {
+                throw new ServiceException("BOM【" + bom.getBomNo() + "】存在引用产出物料自身的子件，请先修正 BOM");
+            }
+            ProductionOrderMaterial line = new ProductionOrderMaterial();
+            line.setLineNo((lines.size() + 1) * 10);
+            line.setMaterialId(child.getId());
+            line.setMaterialCode(child.getMaterialCode());
+            line.setMaterialName(child.getMaterialName());
+            line.setSpecModel(child.getSpecModel());
+            line.setBaseUnitId(child.getBaseUnitId());
+            String uom = child.getBaseUnitId() == null ? null : unitNames.get(child.getBaseUnitId());
+            line.setBaseUom(StringUtils.hasText(uom) ? uom : item.getChildUnitName());
+            line.setUnitUsageQty(unitUsage(item, bomBaseQty));
+            line.setScrapRate(scale(item.getScrapRate()));
+            line.setRequiredQty(requiredOf(mo.getPlanQty(), line.getUnitUsageQty(), line.getScrapRate()));
+            line.setSupplyType(BOM_SUPPLY_BACKFLUSH.equals(item.getSupplyType()) ? SUPPLY_BACKFLUSH : SUPPLY_PICK);
+            lines.add(line);
+        }
+        if (lines.isEmpty())
+        {
+            throw new ServiceException("BOM【" + bom.getBomNo() + "】展开后没有可领用的子件物料");
+        }
+        mo.setBomId(bom.getId());
+        mo.setBomVersion(bom.getBomVersion());
+        return lines;
+    }
+
+    /**
+     * 前端提交的用料行：补齐物料快照与行号，并按 计划数量 × 单耗 × (1 + 损耗率/100) 重算需求。
+     */
+    private void normalizeLines(ProductionOrder mo, List<ProductionOrderMaterial> lines)
+    {
+        List<Long> materialIds = lines.stream().map(ProductionOrderMaterial::getMaterialId)
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, Material> materials = materialInfoFiller.loadMaterials(materialIds);
+        Map<Long, String> unitNames = materialInfoFiller.loadUnitNames(materials.values().stream()
+                .map(Material::getBaseUnitId).filter(Objects::nonNull).distinct().toList());
+        Map<Long, Site> siteCache = new HashMap<>();
+        BigDecimal planQty = mo.getPlanQty();
+
+        int index = 1;
+        for (ProductionOrderMaterial line : lines)
+        {
+            if (line == null)
+            {
+                throw new ServiceException(String.format("第 %d 行用料为空", index));
+            }
+            Material material = line.getMaterialId() == null ? null : materials.get(line.getMaterialId());
+            if (material == null)
+            {
+                throw new ServiceException(String.format("第 %d 行用料物料不存在或已删除", index));
+            }
+            if (!MATERIAL_NORMAL.equals(material.getStatus()))
+            {
+                throw new ServiceException(String.format("第 %d 行物料【%s】已停用或淘汰，不能作为生产用料",
+                        index, material.getMaterialCode()));
+            }
+            line.setMaterialCode(material.getMaterialCode());
+            line.setMaterialName(material.getMaterialName());
+            line.setSpecModel(material.getSpecModel());
+            line.setBaseUnitId(material.getBaseUnitId());
+            String uom = material.getBaseUnitId() == null ? null : unitNames.get(material.getBaseUnitId());
+            line.setBaseUom(StringUtils.hasText(uom) ? uom : material.getBaseUnitName());
+
+            BigDecimal usage = line.getUnitUsageQty();
+            BigDecimal required = line.getRequiredQty();
+            if (usage != null && usage.signum() > 0)
+            {
+                usage = usage.setScale(USAGE_SCALE, RoundingMode.HALF_UP);
+            }
+            else if (required != null && required.signum() > 0)
+            {
+                // 只给了需求量时反推单耗，保证「改计划数量重算需求」有依据
+                usage = required.divide(planQty, USAGE_SCALE, RoundingMode.HALF_UP);
+            }
+            else
+            {
+                throw new ServiceException(String.format("第 %d 行物料【%s】的单耗与需求数量至少填写一个",
+                        index, material.getMaterialCode()));
+            }
+            line.setUnitUsageQty(usage);
+            line.setScrapRate(scale(line.getScrapRate()));
+            line.setRequiredQty(requiredOf(planQty, usage, line.getScrapRate()));
+            line.setReservedQty(ZERO_QTY);
+            line.setIssuedQty(ZERO_QTY);
+            line.setReturnedQty(ZERO_QTY);
+            if (!StringUtils.hasText(line.getSupplyType()))
+            {
+                line.setSupplyType(SUPPLY_PICK);
+            }
+            if (line.getIssueWarehouseSiteId() != null)
+            {
+                Site warehouse = requireSite(siteCache, line.getIssueWarehouseSiteId(), "发料仓库");
+                line.setIssueWarehouseName(warehouse.getSiteName());
+            }
+            if (line.getLineNo() == null || line.getLineNo() <= 0)
+            {
+                line.setLineNo(index * 10);
+            }
+            index++;
+        }
+    }
+
+    private void saveLines(Long moId, List<ProductionOrderMaterial> lines, String operator)
+    {
+        for (ProductionOrderMaterial line : lines)
+        {
+            line.setId(null);
+            line.setMoId(moId);
+            line.setDelFlag(DEL_EXIST);
+            line.setCreateBy(operator);
+            line.setUpdateBy(operator);
+            moMaterialMapper.insert(line);
+        }
+    }
+
+    private void recalcExistingLines(Long moId, BigDecimal planQty, String operator)
+    {
+        for (ProductionOrderMaterial line : loadLines(moId))
+        {
+            BigDecimal usage = line.getUnitUsageQty();
+            if (usage == null || usage.signum() <= 0)
+            {
+                continue;
+            }
+            ProductionOrderMaterial update = new ProductionOrderMaterial();
+            update.setId(line.getId());
+            update.setRequiredQty(requiredOf(planQty, usage, nvl(line.getScrapRate())));
+            update.setUpdateBy(operator);
+            moMaterialMapper.updateById(update);
+        }
+    }
+
+    private List<ProductionOrderMaterial> loadLines(Long moId)
+    {
+        List<ProductionOrderMaterial> lines = moMaterialMapper.selectList(
+                new LambdaQueryWrapper<ProductionOrderMaterial>()
+                        .eq(ProductionOrderMaterial::getMoId, moId)
+                        .orderByAsc(ProductionOrderMaterial::getLineNo)
+                        .orderByAsc(ProductionOrderMaterial::getId));
+        for (ProductionOrderMaterial line : lines)
+        {
+            line.setUnissuedQty(unissuedOf(line));
+        }
+        return lines;
+    }
+
+    /**
+     * 单个用料行的领料拆分：优先命中本行有效预占（带预占ID 供出库引擎核销），
+     * 不足部分按发料仓库 FIFO 取自由库存。
+     */
+    private List<PickSlice> splitPick(ProductionOrder mo, ProductionOrderMaterial line, BigDecimal qty,
+            List<InventoryReservation> lineReservations)
+    {
+        List<PickSlice> slices = new ArrayList<>();
+        BigDecimal remaining = qty;
+
+        for (InventoryReservation reservation : lineReservations)
+        {
+            if (remaining.signum() <= 0)
+            {
+                break;
+            }
+            BigDecimal held = nvl(reservation.getReservedQty()).subtract(nvl(reservation.getFulfilledQty()));
+            if (held.signum() <= 0)
+            {
+                continue;
+            }
+            InventoryBalance balance = reservation.getBalanceId() == null
+                    ? null : balanceMapper.selectById(reservation.getBalanceId());
+            if (balance == null)
+            {
+                continue;
+            }
+            // 预占本身已把可用量扣掉，这里能取的是锁定额度，不能再拿 availableQty 当门槛
+            BigDecimal onHand = nvl(balance.getOnHandQty());
+            BigDecimal take = held.min(remaining).min(onHand).setScale(QTY_SCALE, RoundingMode.DOWN);
+            if (take.signum() <= 0)
+            {
+                continue;
+            }
+            slices.add(new PickSlice(balance.getWarehouseSiteId(),
+                    newIssueItem(line, take, balance, reservation.getId())));
+            remaining = remaining.subtract(take);
+        }
+
+        if (remaining.signum() > 0)
+        {
+            Long warehouseSiteId = line.getIssueWarehouseSiteId() != null ? line.getIssueWarehouseSiteId()
+                    : (!slices.isEmpty() ? slices.get(0).warehouseSiteId() : mo.getTargetWarehouseSiteId());
+            if (warehouseSiteId == null)
+            {
+                throw new ServiceException(String.format("第 %s 行物料【%s】未指定发料仓库，无法按自由库存领料",
+                        lineNoLabel(line), line.getMaterialCode()));
+            }
+            List<InventoryBalance> balances = balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
+                    .eq(InventoryBalance::getMaterialId, line.getMaterialId())
+                    .eq(InventoryBalance::getWarehouseSiteId, warehouseSiteId)
+                    .eq(InventoryBalance::getStockStatus, STOCK_AVAILABLE)
+                    .gt(InventoryBalance::getAvailableQty, BigDecimal.ZERO)
+                    .orderByAsc(InventoryBalance::getGmtCreate)
+                    .orderByAsc(InventoryBalance::getId));
+            for (InventoryBalance balance : balances)
+            {
+                if (remaining.signum() <= 0)
+                {
+                    break;
+                }
+                BigDecimal available = nvl(balance.getAvailableQty());
+                BigDecimal take = available.min(remaining).setScale(QTY_SCALE, RoundingMode.DOWN);
+                if (take.signum() <= 0)
+                {
+                    continue;
+                }
+                slices.add(new PickSlice(balance.getWarehouseSiteId(), newIssueItem(line, take, balance, null)));
+                remaining = remaining.subtract(take);
+            }
+        }
+
+        if (remaining.signum() > 0)
+        {
+            throw new ServiceException(String.format("物料【%s】库存不足，本次需领 %s，可领 %s",
+                    line.getMaterialCode(), plain(qty), plain(qty.subtract(remaining))));
+        }
+        return slices;
+    }
+
+    /**
+     * 手工指定库区/库位/批次时覆盖后端挑选结果。出库引擎按「仓库+库区+库位+批次+库存状态」
+     * 全等才核销预占，因此维度一旦与预占不一致，就清空 reservationId 改为直接扣自由库存。
+     */
+    private void applyManualDimension(List<PickSlice> slices, MoPickRequest.Line req)
+    {
+        Long zoneSiteId = req.getZoneSiteId();
+        Long locationSiteId = req.getLocationSiteId();
+        String lotNo = StringUtils.hasText(req.getLotNo()) ? req.getLotNo().trim() : null;
+        if (zoneSiteId == null && locationSiteId == null && lotNo == null)
+        {
+            return;
+        }
+        for (PickSlice slice : slices)
+        {
+            InventoryIssueItem item = slice.item();
+            boolean matches = (zoneSiteId == null || zoneSiteId.equals(item.getZoneSiteId()))
+                    && (locationSiteId == null || locationSiteId.equals(item.getLocationSiteId()))
+                    && (lotNo == null || lotNo.equals(item.getLotNo()));
+            item.setZoneSiteId(zoneSiteId == null ? item.getZoneSiteId() : zoneSiteId);
+            item.setLocationSiteId(locationSiteId == null ? item.getLocationSiteId() : locationSiteId);
+            item.setLotNo(lotNo == null ? item.getLotNo() : lotNo);
+            if (!matches)
+            {
+                item.setReservationId(null);
+            }
+        }
+    }
+
+    private InventoryIssueItem newIssueItem(ProductionOrderMaterial line, BigDecimal qty, InventoryBalance balance,
+            Long reservationId)
+    {
+        InventoryIssueItem item = new InventoryIssueItem();
+        item.setSourceLineId(line.getId());
+        item.setMaterialId(balance.getMaterialId() != null ? balance.getMaterialId() : line.getMaterialId());
+        item.setMaterialCode(line.getMaterialCode());
+        item.setMaterialName(line.getMaterialName());
+        item.setSpecModel(line.getSpecModel());
+        item.setBaseUnitId(line.getBaseUnitId());
+        item.setBaseUom(StringUtils.hasText(balance.getBaseUom()) ? balance.getBaseUom() : line.getBaseUom());
+        item.setIssueQty(qty);
+        item.setZoneSiteId(balance.getZoneSiteId());
+        item.setLocationSiteId(balance.getLocationSiteId());
+        item.setLotNo(balance.getLotNo());
+        item.setStockStatus(StringUtils.hasText(balance.getStockStatus())
+                ? balance.getStockStatus() : STOCK_AVAILABLE);
+        item.setReservationId(reservationId);
+        return item;
+    }
+
+    /**
+     * FIFO 锁料：先按创建顺序取候选余额，再逐行加锁取权威可用量，避免预占服务抛异常回滚整单。
+     */
+    private BigDecimal reserveFifo(ProductionOrder mo, ProductionOrderMaterial line, Long warehouseSiteId,
+            BigDecimal need, String operator)
+    {
+        List<InventoryBalance> candidates = balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
+                .eq(InventoryBalance::getMaterialId, line.getMaterialId())
+                .eq(InventoryBalance::getWarehouseSiteId, warehouseSiteId)
+                .eq(InventoryBalance::getStockStatus, STOCK_AVAILABLE)
+                .gt(InventoryBalance::getAvailableQty, BigDecimal.ZERO)
+                .orderByAsc(InventoryBalance::getGmtCreate)
+                .orderByAsc(InventoryBalance::getId));
+        BigDecimal locked = ZERO_QTY;
+        BigDecimal remaining = need;
+        for (InventoryBalance candidate : candidates)
+        {
+            if (remaining.signum() <= 0)
+            {
+                break;
+            }
+            InventoryBalance balance = balanceMapper.selectByIdForUpdate(candidate.getId());
+            if (balance == null)
+            {
+                continue;
+            }
+            BigDecimal alloc = nvl(balance.getAvailableQty()).min(remaining).setScale(QTY_SCALE, RoundingMode.DOWN);
+            if (alloc.signum() <= 0)
+            {
+                continue;
+            }
+            ReserveCommand command = new ReserveCommand();
+            command.setSourceDocType(SOURCE_DOC_TYPE);
+            command.setSourceDocId(mo.getId());
+            command.setSourceDocNo(mo.getMoNo());
+            command.setSourceLineId(line.getId());
+            command.setBalanceId(balance.getId());
+            command.setReservedQty(alloc);
+            command.setRemark("生产工单下达锁料");
+            reservationService.reserve(command, operator);
+            locked = locked.add(alloc);
+            remaining = remaining.subtract(alloc);
+        }
+        return locked;
+    }
+
+    private void releaseReservations(ProductionOrder mo, String operator)
+    {
+        List<InventoryReservation> holds = reservationMapper.selectList(new LambdaQueryWrapper<InventoryReservation>()
+                .eq(InventoryReservation::getSourceDocType, SOURCE_DOC_TYPE)
+                .eq(InventoryReservation::getSourceDocId, mo.getId())
+                .in(InventoryReservation::getStatus, RES_ACTIVE, RES_PARTIAL));
+        for (InventoryReservation reservation : holds)
+        {
+            BigDecimal remaining = nvl(reservation.getReservedQty()).subtract(nvl(reservation.getFulfilledQty()));
+            if (remaining.signum() > 0)
+            {
+                reservationService.release(reservation.getId(), operator);
+            }
+        }
+    }
+
+    private Map<Long, List<InventoryReservation>> reservationsByLine(Long moId)
+    {
+        List<InventoryReservation> reservations = reservationMapper.selectList(
+                new LambdaQueryWrapper<InventoryReservation>()
+                        .eq(InventoryReservation::getSourceDocType, SOURCE_DOC_TYPE)
+                        .eq(InventoryReservation::getSourceDocId, moId)
+                        .in(InventoryReservation::getStatus, RES_ACTIVE, RES_PARTIAL)
+                        .orderByAsc(InventoryReservation::getGmtCreate)
+                        .orderByAsc(InventoryReservation::getId));
+        Map<Long, List<InventoryReservation>> grouped = new LinkedHashMap<>();
+        for (InventoryReservation reservation : reservations)
+        {
+            if (reservation.getSourceLineId() != null)
+            {
+                grouped.computeIfAbsent(reservation.getSourceLineId(), key -> new ArrayList<>()).add(reservation);
+            }
+        }
+        return grouped;
+    }
+
+    private Map<Long, MrpPurchaseSuggestion> openSuggestions(Long moId)
+    {
+        List<MrpPurchaseSuggestion> opens = suggestionMapper.selectList(
+                new LambdaQueryWrapper<MrpPurchaseSuggestion>()
+                        .eq(MrpPurchaseSuggestion::getSourceMoId, moId)
+                        .eq(MrpPurchaseSuggestion::getStatus, MRP_OPEN)
+                        .orderByAsc(MrpPurchaseSuggestion::getId));
+        Map<Long, MrpPurchaseSuggestion> byMaterial = new LinkedHashMap<>();
+        for (MrpPurchaseSuggestion open : opens)
+        {
+            byMaterial.putIfAbsent(open.getMaterialId(), open);
+        }
+        return byMaterial;
+    }
+
+    private void ignoreSuggestion(MrpPurchaseSuggestion suggestion, String remark, String operator)
+    {
+        MrpPurchaseSuggestion update = new MrpPurchaseSuggestion();
+        update.setId(suggestion.getId());
+        update.setStatus(MRP_IGNORED);
+        update.setRemark(remark);
+        update.setUpdateBy(operator);
+        suggestionMapper.updateById(update);
+    }
+
+    /**
+     * MRP 下推工单作废：关联建议回到 OPEN 并物理删除关系行。
+     * <p>
+     * 已下推工单字段必须用 UpdateWrapper 显式置 null，updateById 会忽略 null 字段。
+     * 只回滚仍处于 CONVERTED 且指向本工单的建议，已被后续批次改写的不动。
+     * </p>
+     */
+    private void restoreMrpSuggestions(ProductionOrder mo, String operator)
+    {
+        List<ProductionOrderMrpRel> rels = relMapper.selectByOrderId(mo.getId());
+        for (ProductionOrderMrpRel rel : rels)
+        {
+            productionSuggestionMapper.update(null, new LambdaUpdateWrapper<MrpProductionSuggestion>()
+                    .eq(MrpProductionSuggestion::getId, rel.getSuggestionId())
+                    .eq(MrpProductionSuggestion::getStatus, MPS_CONVERTED)
+                    .eq(MrpProductionSuggestion::getProductionOrderId, mo.getId())
+                    .set(MrpProductionSuggestion::getStatus, MRP_OPEN)
+                    .set(MrpProductionSuggestion::getProductionOrderId, null)
+                    .set(MrpProductionSuggestion::getProductionOrderNo, null)
+                    .set(MrpProductionSuggestion::getUpdateBy, operator));
+            relMapper.deleteById(rel.getId());
+        }
+    }
+
+    /**
+     * 受影响物料编码（产出 + 用料，去重限长），只用于重算批次溯源，不参与运算口径。
+     */
+    private String affectedItemsOf(ProductionOrder mo, List<ProductionOrderMaterial> lines)
+    {
+        LinkedHashSet<String> codes = new LinkedHashSet<>();
+        if (StringUtils.hasText(mo.getProductCode()))
+        {
+            codes.add(mo.getProductCode());
+        }
+        if (lines != null)
+        {
+            for (ProductionOrderMaterial line : lines)
+            {
+                if (StringUtils.hasText(line.getMaterialCode()))
+                {
+                    codes.add(line.getMaterialCode());
+                }
+            }
+        }
+        return codes.stream().limit(AFFECTED_ITEM_LIMIT).collect(Collectors.joining(","));
+    }
+
+    private void fillProductSnapshot(ProductionOrder mo, Material product)
+    {
+        mo.setProductCode(product.getMaterialCode());
+        mo.setProductName(product.getMaterialName());
+        mo.setSpecModel(product.getSpecModel());
+        mo.setBaseUnitId(product.getBaseUnitId());
+        String uom = product.getBaseUnitId() == null ? null
+                : materialInfoFiller.loadUnitNames(List.of(product.getBaseUnitId())).get(product.getBaseUnitId());
+        mo.setBaseUom(StringUtils.hasText(uom) ? uom : product.getBaseUnitName());
+    }
+
+    private void fillSiteSnapshot(ProductionOrder mo)
+    {
+        Map<Long, Site> cache = new HashMap<>();
+        if (mo.getWorkshopSiteId() != null)
+        {
+            Site workshop = requireSite(cache, mo.getWorkshopSiteId(), "生产车间");
+            mo.setWorkshopSiteCode(workshop.getSiteCode());
+            mo.setWorkshopSiteName(workshop.getSiteName());
+        }
+        if (mo.getTargetWarehouseSiteId() == null)
+        {
+            return;
+        }
+        Site warehouse = requireSite(cache, mo.getTargetWarehouseSiteId(), "完工入库仓库");
+        mo.setTargetWarehouseName(warehouse.getSiteName());
+        Site zone = null;
+        if (mo.getTargetZoneSiteId() != null)
+        {
+            zone = requireSite(cache, mo.getTargetZoneSiteId(), "完工入库库区");
+            if (!isUnder(zone, warehouse))
+            {
+                throw new ServiceException("完工入库库区【" + zone.getSiteName() + "】不属于所选仓库");
+            }
+        }
+        if (mo.getTargetLocationSiteId() != null)
+        {
+            Site location = requireSite(cache, mo.getTargetLocationSiteId(), "完工入库库位");
+            if (zone != null && !isUnder(location, zone))
+            {
+                throw new ServiceException("完工入库库位【" + location.getSiteName() + "】不属于所选库区");
+            }
+            mo.setTargetLocationCode(location.getSiteCode());
+        }
+    }
+
+    private Material loadMaterial(Long materialId, String label)
+    {
+        if (materialId == null)
+        {
+            throw new ServiceException(label + "不能为空");
+        }
+        Material material = materialInfoFiller.loadMaterials(List.of(materialId)).get(materialId);
+        if (material == null)
+        {
+            throw new ServiceException(label + "不存在或已删除");
+        }
+        return material;
+    }
+
+    private ProductionOrder lockMo(Long moId)
+    {
+        if (moId == null)
+        {
+            throw new ServiceException("生产工单ID不能为空");
+        }
+        ProductionOrder mo = moMapper.selectByIdForUpdate(moId);
+        if (mo == null)
+        {
+            throw new ServiceException("生产工单不存在或已删除");
+        }
+        return mo;
+    }
+
+    private void assertStatusIn(ProductionOrder mo, String action, String... allowed)
+    {
+        for (String status : allowed)
+        {
+            if (status.equals(mo.getMoStatus()))
+            {
+                return;
+            }
+        }
+        throw new ServiceException(String.format("工单【%s】当前状态不允许%s", mo.getMoNo(), action));
+    }
+
+    private void assertPlanDates(ProductionOrder mo)
+    {
+        if (mo.getPlanStartDate() != null && mo.getPlanEndDate() != null
+                && mo.getPlanEndDate().isBefore(mo.getPlanStartDate()))
+        {
+            throw new ServiceException("计划完工日期不能早计划开工日期");
+        }
+    }
+
+    private Site requireSite(Long siteId, String label)
+    {
+        return requireSite(new HashMap<>(), siteId, label);
+    }
+
+    private Site requireSite(Map<Long, Site> cache, Long siteId, String label)
+    {
+        Site site = cache.get(siteId);
+        if (site == null)
+        {
+            site = siteId == null ? null : siteMapper.selectById(siteId);
+            if (site == null)
+            {
+                throw new ServiceException(label + "不存在或已删除");
+            }
+            if (!SITE_ENABLED.equals(site.getStatus()))
+            {
+                throw new ServiceException(label + "【" + site.getSiteName() + "】已停用");
+            }
+            cache.put(siteId, site);
+        }
+        return site;
+    }
+
+    private boolean isUnder(Site child, Site parent)
+    {
+        return parent.getNodePath() != null && child.getNodePath() != null
+                && child.getNodePath().startsWith(parent.getNodePath());
+    }
+
+    /** 单耗 = 分子 / 分母 / BOM 基准产出量 */
+    private BigDecimal unitUsage(MaterialBomItem item, BigDecimal bomBaseQty)
+    {
+        BigDecimal numerator = positiveOrDefault(item.getNumeratorQty(), BigDecimal.ONE);
+        BigDecimal denominator = positiveOrDefault(item.getDenominatorQty(), BigDecimal.ONE);
+        return numerator.divide(denominator, USAGE_SCALE, RoundingMode.HALF_UP)
+                .divide(bomBaseQty, USAGE_SCALE, RoundingMode.HALF_UP);
+    }
+
+    /** 需求量 = 计划数量 × 单耗 × (1 + 损耗率/100)，损耗率是百分数 */
+    private BigDecimal requiredOf(BigDecimal planQty, BigDecimal unitUsage, BigDecimal scrapRate)
+    {
+        BigDecimal rate = BigDecimal.ONE.add(nvl(scrapRate).divide(HUNDRED, 8, RoundingMode.HALF_UP));
+        return planQty.multiply(unitUsage).multiply(rate).setScale(QTY_SCALE, RoundingMode.HALF_UP);
+    }
+
+    /** 未领量 = 需求 − 已领 + 已退，退料视为需要重新补领 */
+    private BigDecimal unissuedOf(ProductionOrderMaterial line)
+    {
+        BigDecimal unissued = nvl(line.getRequiredQty()).subtract(nvl(line.getIssuedQty()))
+                .add(nvl(line.getReturnedQty()));
+        return unissued.signum() < 0 ? ZERO_QTY : unissued;
+    }
+
+    /** 仍在锁定的预占量 = Σ(预占量 − 已核销量)，核销部分已体现在已领数量里 */
+    private BigDecimal establishedQty(List<InventoryReservation> reservations)
+    {
+        BigDecimal total = ZERO_QTY;
+        if (reservations != null)
+        {
+            for (InventoryReservation reservation : reservations)
+            {
+                BigDecimal hold = nvl(reservation.getReservedQty()).subtract(nvl(reservation.getFulfilledQty()));
+                total = total.add(hold.signum() > 0 ? hold : ZERO_QTY);
+            }
+        }
+        return total;
+    }
+
+    private String lineNoLabel(ProductionOrderMaterial line)
+    {
+        return String.valueOf(line.getLineNo() == null ? 0 : line.getLineNo() / 10);
+    }
+
+    private BigDecimal nvl(BigDecimal value)
+    {
+        return value == null ? ZERO_QTY : value.setScale(QTY_SCALE, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal scale(BigDecimal value)
+    {
+        return value == null ? ZERO_QTY : value.setScale(QTY_SCALE, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal positiveOrDefault(BigDecimal value, BigDecimal fallback)
+    {
+        return value == null || value.signum() <= 0 ? fallback : value;
+    }
+
+    private String plain(BigDecimal value)
+    {
+        return value == null ? "0" : value.stripTrailingZeros().toPlainString();
+    }
+
+    /** 领料拆分片段：出库明细及其所属发料仓库 */
+    private record PickSlice(Long warehouseSiteId, InventoryIssueItem item)
+    {
+    }
+}

@@ -1,0 +1,495 @@
+package com.bory.purchase.service.impl;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.SecurityUtils;
+import com.bory.common.utils.StringUtils;
+import com.bory.purchase.domain.PurchaseOrder;
+import com.bory.purchase.domain.PurchaseOrderItem;
+import com.bory.purchase.domain.PurchaseRequisition;
+import com.bory.purchase.domain.PurchaseRequisitionItem;
+import com.bory.purchase.domain.dto.PurchaseConvertDTO;
+import com.bory.purchase.mapper.PurchaseRequisitionItemMapper;
+import com.bory.purchase.mapper.PurchaseRequisitionMapper;
+import com.bory.purchase.service.IPurchaseOrderService;
+import com.bory.purchase.service.IPurchaseRequisitionService;
+import com.bory.purchase.service.support.PurchaseInfoFiller;
+import com.bory.system.service.IBusinessCodeService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 采购申请 Service 实现
+ * <p>
+ * 一张申请可以分多次转单：每次只消化明细的剩余可转量（apply_qty - ordered_qty），
+ * 全部消化完 pr_status 置 2（已转订单），否则置 1（部分转单）。转单只生成草稿订单，
+ * 审批与收货走订单自己的状态机；已发生转单的申请不允许修改/删除，避免历史订单失去来源。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-11-29
+ */
+@Service
+public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionService
+{
+    /** 编码规则：采购申请 */
+    private static final String RULE_PR = "PURCHASE_REQUISITION";
+
+    /** 审批状态：草稿 / 审批中 / 已通过 / 已驳回 */
+    private static final String AUDIT_DRAFT = "0";
+
+    private static final String AUDIT_APPROVED = "2";
+
+    private static final String AUDIT_REJECTED = "3";
+
+    /** 单据状态：待处理 / 部分转单 / 已转订单 / 已关闭 */
+    private static final String PR_PENDING = "0";
+
+    private static final String PR_PARTIAL = "1";
+
+    private static final String PR_ORDERED = "2";
+
+    private static final String PR_CLOSED = "3";
+
+    /** 行状态：待转单 / 部分转单 / 已完成 / 已关闭 */
+    private static final String LINE_PENDING = "0";
+
+    private static final String LINE_PARTIAL = "1";
+
+    private static final String LINE_DONE = "2";
+
+    @Autowired
+    private PurchaseRequisitionMapper purchaseRequisitionMapper;
+
+    @Autowired
+    private PurchaseRequisitionItemMapper purchaseRequisitionItemMapper;
+
+    @Autowired
+    private IPurchaseOrderService purchaseOrderService;
+
+    @Autowired
+    private IBusinessCodeService businessCodeService;
+
+    @Autowired
+    private PurchaseInfoFiller infoFiller;
+
+    @Override
+    public List<PurchaseRequisition> selectRequisitionList(PurchaseRequisition query)
+    {
+        return purchaseRequisitionMapper.selectList(buildQuery(query));
+    }
+
+    @Override
+    public IPage<PurchaseRequisition> selectRequisitionPage(Page<PurchaseRequisition> page, PurchaseRequisition query)
+    {
+        return purchaseRequisitionMapper.selectPage(page, buildQuery(query));
+    }
+
+    /** 列表条件只此一份：分页与不分页必须同源 */
+    private LambdaQueryWrapper<PurchaseRequisition> buildQuery(PurchaseRequisition query)
+    {
+        PurchaseRequisition q = query == null ? new PurchaseRequisition() : query;
+        return new LambdaQueryWrapper<PurchaseRequisition>()
+                .like(StringUtils.isNotEmpty(q.getPrNo()), PurchaseRequisition::getPrNo, q.getPrNo())
+                .eq(StringUtils.isNotEmpty(q.getSourceType()), PurchaseRequisition::getSourceType, q.getSourceType())
+                .eq(StringUtils.isNotEmpty(q.getAuditStatus()), PurchaseRequisition::getAuditStatus, q.getAuditStatus())
+                .eq(StringUtils.isNotEmpty(q.getPrStatus()), PurchaseRequisition::getPrStatus, q.getPrStatus())
+                .eq(q.getReqDeptId() != null, PurchaseRequisition::getReqDeptId, q.getReqDeptId())
+                .orderByDesc(PurchaseRequisition::getGmtCreate)
+                .orderByDesc(PurchaseRequisition::getId);
+    }
+
+    @Override
+    public PurchaseRequisition selectRequisitionById(Long id)
+    {
+        PurchaseRequisition requisition = purchaseRequisitionMapper.selectById(id);
+        if (requisition == null)
+        {
+            throw new ServiceException("采购申请不存在或已删除");
+        }
+        List<PurchaseRequisitionItem> items = selectItems(id);
+        infoFiller.fillRequisitionItems(items);
+        requisition.setItems(items);
+        return requisition;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int insertRequisition(PurchaseRequisition requisition)
+    {
+        if (requisition == null)
+        {
+            throw new ServiceException("采购申请数据不能为空");
+        }
+        List<PurchaseRequisitionItem> items = normalizeItems(requisition);
+
+        requisition.setId(null);
+        requisition.setPrNo(businessCodeService.generate(RULE_PR));
+        requisition.setAuditStatus(AUDIT_DRAFT);
+        requisition.setPrStatus(PR_PENDING);
+        if (StringUtils.isEmpty(requisition.getSourceType()))
+        {
+            requisition.setSourceType("1");
+        }
+        if (requisition.getApplyDate() == null)
+        {
+            requisition.setApplyDate(LocalDate.now());
+        }
+        if (requisition.getApplicantUserId() == null)
+        {
+            // 申请人缺省取当前登录用户：列表要能追溯「谁提的需求」
+            requisition.setApplicantUserId(SecurityUtils.getUserId());
+        }
+        purchaseRequisitionMapper.insert(requisition);
+
+        for (PurchaseRequisitionItem item : items)
+        {
+            item.setId(null);
+            item.setPrId(requisition.getId());
+            item.setOrderedQty(BigDecimal.ZERO);
+            item.setLineStatus(LINE_PENDING);
+            purchaseRequisitionItemMapper.insert(item);
+        }
+        return 1;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int updateRequisition(PurchaseRequisition requisition)
+    {
+        if (requisition == null || requisition.getId() == null)
+        {
+            throw new ServiceException("采购申请ID不能为空");
+        }
+        PurchaseRequisition existing = purchaseRequisitionMapper.selectById(requisition.getId());
+        if (existing == null)
+        {
+            throw new ServiceException("采购申请不存在或已删除");
+        }
+        if (!AUDIT_DRAFT.equals(existing.getAuditStatus()) && !AUDIT_REJECTED.equals(existing.getAuditStatus()))
+        {
+            throw new ServiceException("仅草稿或已驳回状态的采购申请允许修改");
+        }
+        assertNotConverted(existing, "修改");
+
+        List<PurchaseRequisitionItem> items = normalizeItems(requisition);
+
+        // 单号与两个状态位不接受前端改写：单号已用于追溯，状态由审批/转单推进
+        requisition.setPrNo(existing.getPrNo());
+        requisition.setAuditStatus(existing.getAuditStatus());
+        requisition.setPrStatus(existing.getPrStatus());
+        if (requisition.getApplicantUserId() == null)
+        {
+            requisition.setApplicantUserId(existing.getApplicantUserId());
+        }
+        purchaseRequisitionMapper.updateById(requisition);
+
+        // 明细整体替换：申请明细没有下游只读依赖（订单行存的是 pr_item_id 用于追溯，
+        // 已转单的申请在上一行已被拒绝修改，因此这里不会破坏历史关联）
+        purchaseRequisitionItemMapper.delete(new LambdaQueryWrapper<PurchaseRequisitionItem>()
+                .eq(PurchaseRequisitionItem::getPrId, requisition.getId()));
+        for (PurchaseRequisitionItem item : items)
+        {
+            item.setId(null);
+            item.setPrId(requisition.getId());
+            item.setOrderedQty(BigDecimal.ZERO);
+            item.setLineStatus(LINE_PENDING);
+            purchaseRequisitionItemMapper.insert(item);
+        }
+        return 1;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteRequisitionByIds(Long[] ids)
+    {
+        if (ids == null || ids.length == 0)
+        {
+            throw new ServiceException("采购申请ID不能为空");
+        }
+        for (Long id : ids)
+        {
+            PurchaseRequisition requisition = purchaseRequisitionMapper.selectById(id);
+            if (requisition == null)
+            {
+                continue;
+            }
+            if (!AUDIT_DRAFT.equals(requisition.getAuditStatus()) && !AUDIT_REJECTED.equals(requisition.getAuditStatus()))
+            {
+                throw new ServiceException(String.format("采购申请【%s】不是草稿/已驳回状态，不允许删除", requisition.getPrNo()));
+            }
+            assertNotConverted(requisition, "删除");
+            purchaseRequisitionItemMapper.delete(new LambdaQueryWrapper<PurchaseRequisitionItem>()
+                    .eq(PurchaseRequisitionItem::getPrId, id));
+            purchaseRequisitionMapper.deleteById(id);
+        }
+        return ids.length;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int approveRequisition(Long id)
+    {
+        PurchaseRequisition requisition = purchaseRequisitionMapper.selectById(id);
+        if (requisition == null)
+        {
+            throw new ServiceException("采购申请不存在或已删除");
+        }
+        if (AUDIT_APPROVED.equals(requisition.getAuditStatus()))
+        {
+            return 1;
+        }
+        if (!AUDIT_DRAFT.equals(requisition.getAuditStatus()) && !AUDIT_REJECTED.equals(requisition.getAuditStatus()))
+        {
+            throw new ServiceException("仅草稿或已驳回状态的采购申请允许审批通过");
+        }
+        if (selectItems(id).isEmpty())
+        {
+            throw new ServiceException("采购申请没有明细，不能审批通过");
+        }
+        PurchaseRequisition update = new PurchaseRequisition();
+        update.setId(id);
+        update.setAuditStatus(AUDIT_APPROVED);
+        return purchaseRequisitionMapper.updateById(update);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long convertToOrder(PurchaseConvertDTO dto)
+    {
+        if (dto == null || dto.getPrId() == null)
+        {
+            throw new ServiceException("采购申请ID不能为空");
+        }
+        if (dto.getSupplierId() == null)
+        {
+            throw new ServiceException("转单供应商不能为空");
+        }
+        PurchaseRequisition requisition = purchaseRequisitionMapper.selectById(dto.getPrId());
+        if (requisition == null)
+        {
+            throw new ServiceException("采购申请不存在或已删除");
+        }
+        if (!AUDIT_APPROVED.equals(requisition.getAuditStatus()))
+        {
+            throw new ServiceException("采购申请未审批通过，不能转采购订单");
+        }
+        if (PR_CLOSED.equals(requisition.getPrStatus()))
+        {
+            throw new ServiceException("采购申请已关闭，不能转采购订单");
+        }
+
+        List<PurchaseRequisitionItem> items = selectItems(dto.getPrId());
+        if (items.isEmpty())
+        {
+            throw new ServiceException("采购申请没有明细，不能转采购订单");
+        }
+        Map<Long, PurchaseRequisitionItem> itemMap = new HashMap<>(items.size());
+        for (PurchaseRequisitionItem item : items)
+        {
+            itemMap.put(item.getId(), item);
+        }
+
+        // 组转单行：dto.items 为空按剩余量整单转，否则只转指定行并校验归属与剩余量
+        List<ConvertLine> lines = new ArrayList<>();
+        if (dto.getItems() == null || dto.getItems().isEmpty())
+        {
+            for (PurchaseRequisitionItem item : items)
+            {
+                BigDecimal remain = remain(item);
+                if (remain.signum() > 0)
+                {
+                    lines.add(new ConvertLine(item, remain));
+                }
+            }
+            if (lines.isEmpty())
+            {
+                throw new ServiceException("采购申请没有剩余可转数量");
+            }
+        }
+        else
+        {
+            Set<Long> seen = new HashSet<>();
+            for (PurchaseConvertDTO.Line line : dto.getItems())
+            {
+                if (line == null || line.getPrItemId() == null)
+                {
+                    throw new ServiceException("转单明细ID不能为空");
+                }
+                PurchaseRequisitionItem item = itemMap.get(line.getPrItemId());
+                if (item == null)
+                {
+                    throw new ServiceException(String.format("转单明细【%s】不属于该采购申请", line.getPrItemId()));
+                }
+                if (!seen.add(item.getId()))
+                {
+                    throw new ServiceException(String.format("转单明细（行号 %d）重复提交", item.getLineNo()));
+                }
+                BigDecimal qty = nvl(line.getQty());
+                BigDecimal remain = remain(item);
+                if (qty.signum() <= 0)
+                {
+                    throw new ServiceException(String.format("转单明细（行号 %d）数量必须大于 0", item.getLineNo()));
+                }
+                if (qty.compareTo(remain) > 0)
+                {
+                    throw new ServiceException(String.format("转单明细（行号 %d）数量超过剩余可转量", item.getLineNo()));
+                }
+                lines.add(new ConvertLine(item, qty));
+            }
+            if (lines.isEmpty())
+            {
+                throw new ServiceException("没有可转单的明细");
+            }
+        }
+
+        LocalDate deliveryDate = dto.getDeliveryDate() != null ? dto.getDeliveryDate() : requisition.getRequiredDate();
+        PurchaseOrder order = new PurchaseOrder();
+        order.setSupplierId(dto.getSupplierId());
+        order.setOrderDate(LocalDate.now());
+        order.setDeliveryDate(deliveryDate != null ? deliveryDate : LocalDate.now());
+        order.setRemark(StringUtils.isNotEmpty(dto.getRemark())
+                ? dto.getRemark()
+                : String.format("由采购申请【%s】转单", requisition.getPrNo()));
+        List<PurchaseOrderItem> orderItems = new ArrayList<>(lines.size());
+        int lineNo = 10;
+        for (ConvertLine line : lines)
+        {
+            PurchaseRequisitionItem prItem = line.item();
+            PurchaseOrderItem orderItem = new PurchaseOrderItem();
+            orderItem.setPrItemId(prItem.getId());
+            orderItem.setLineNo(lineNo);
+            orderItem.setMaterialId(prItem.getMaterialId());
+            orderItem.setUnitId(prItem.getUnitId());
+            orderItem.setOrderQty(line.qty());
+            orderItem.setUnitPrice(nvl(prItem.getEstimatedPrice()));
+            orderItem.setDeliveryDate(prItem.getRequiredDate() != null ? prItem.getRequiredDate() : deliveryDate);
+            orderItems.add(orderItem);
+            lineNo += 10;
+        }
+        order.setItems(orderItems);
+
+        // 订单服务负责发号、金额重算与落库；这里只拿到新订单ID
+        Long poId = purchaseOrderService.createOrder(order);
+
+        // 回写申请明细的已转数量与行状态
+        for (ConvertLine line : lines)
+        {
+            PurchaseRequisitionItem prItem = line.item();
+            BigDecimal ordered = nvl(prItem.getOrderedQty()).add(line.qty());
+            PurchaseRequisitionItem updateItem = new PurchaseRequisitionItem();
+            updateItem.setId(prItem.getId());
+            updateItem.setOrderedQty(ordered);
+            updateItem.setLineStatus(ordered.compareTo(nvl(prItem.getApplyQty())) >= 0 ? LINE_DONE : LINE_PARTIAL);
+            purchaseRequisitionItemMapper.updateById(updateItem);
+        }
+        refreshRequisitionStatus(dto.getPrId());
+        return poId;
+    }
+
+    /**
+     * 按明细回落申请单状态：全部行转完=已转订单，存在转单=部分转单，否则待处理
+     */
+    private void refreshRequisitionStatus(Long prId)
+    {
+        List<PurchaseRequisitionItem> items = selectItems(prId);
+        boolean allDone = !items.isEmpty() && items.stream()
+                .allMatch(item -> nvl(item.getOrderedQty()).compareTo(nvl(item.getApplyQty())) >= 0);
+        boolean anyOrdered = items.stream().anyMatch(item -> nvl(item.getOrderedQty()).signum() > 0);
+
+        PurchaseRequisition update = new PurchaseRequisition();
+        update.setId(prId);
+        update.setPrStatus(allDone ? PR_ORDERED : (anyOrdered ? PR_PARTIAL : PR_PENDING));
+        purchaseRequisitionMapper.updateById(update);
+    }
+
+    /**
+     * 明细统一校验与行号归一：行号按 10 递增，物料与单位必填，数量必须大于 0
+     */
+    private List<PurchaseRequisitionItem> normalizeItems(PurchaseRequisition requisition)
+    {
+        List<PurchaseRequisitionItem> items = requisition.getItems();
+        if (items == null || items.isEmpty())
+        {
+            throw new ServiceException("采购申请至少需要一条明细");
+        }
+        if (requisition.getApplyDate() == null)
+        {
+            requisition.setApplyDate(LocalDate.now());
+        }
+        if (requisition.getRequiredDate() == null)
+        {
+            requisition.setRequiredDate(requisition.getApplyDate());
+        }
+        for (int i = 0; i < items.size(); i++)
+        {
+            PurchaseRequisitionItem item = items.get(i);
+            if (item == null || item.getMaterialId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行物料不能为空", i + 1));
+            }
+            if (item.getUnitId() == null)
+            {
+                throw new ServiceException(String.format("第 %d 行计量单位不能为空", i + 1));
+            }
+            if (nvl(item.getApplyQty()).signum() <= 0)
+            {
+                throw new ServiceException(String.format("第 %d 行申请数量必须大于 0", i + 1));
+            }
+            item.setLineNo((i + 1) * 10);
+            if (item.getRequiredDate() == null)
+            {
+                item.setRequiredDate(requisition.getRequiredDate());
+            }
+        }
+        return items;
+    }
+
+    /**
+     * 已发生转单的申请不允许修改/删除：否则明细被替换后，历史订单的 pr_item_id 会指向不存在或语义已变的行
+     */
+    private void assertNotConverted(PurchaseRequisition requisition, String action)
+    {
+        List<PurchaseRequisitionItem> items = selectItems(requisition.getId());
+        boolean converted = items.stream().anyMatch(item -> nvl(item.getOrderedQty()).signum() > 0);
+        if (converted)
+        {
+            throw new ServiceException(String.format("采购申请【%s】已发生转单，不允许%s", requisition.getPrNo(), action));
+        }
+    }
+
+    private List<PurchaseRequisitionItem> selectItems(Long prId)
+    {
+        return purchaseRequisitionItemMapper.selectList(new LambdaQueryWrapper<PurchaseRequisitionItem>()
+                .eq(PurchaseRequisitionItem::getPrId, prId)
+                .orderByAsc(PurchaseRequisitionItem::getLineNo)
+                .orderByAsc(PurchaseRequisitionItem::getId));
+    }
+
+    private BigDecimal remain(PurchaseRequisitionItem item)
+    {
+        return nvl(item.getApplyQty()).subtract(nvl(item.getOrderedQty()));
+    }
+
+    private BigDecimal nvl(BigDecimal value)
+    {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /** 转单行：申请明细 + 本次转单数量 */
+    private record ConvertLine(PurchaseRequisitionItem item, BigDecimal qty)
+    {
+    }
+}

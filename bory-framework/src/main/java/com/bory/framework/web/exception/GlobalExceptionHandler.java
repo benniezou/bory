@@ -1,0 +1,222 @@
+package com.bory.framework.web.exception;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Date;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.BindException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingPathVariableException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import com.bory.common.constant.HttpStatus;
+import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.core.text.Convert;
+import com.bory.common.exception.DemoModeException;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.StringUtils;
+import com.bory.common.utils.html.EscapeUtil;
+
+/**
+ * 全局异常处理器
+ *
+ * 对外契约：业务提示走 ServiceException 的 message，其余异常的原始信息只进日志。
+ * 早期版本把 e.getMessage() 直接回显，会把类名、Spring 内部提示、配置项名泄给调用方（DEF-009）。
+ * 状态码语义统一在响应体的 code 字段，HTTP 状态仍固定 200——前端 utils/request.ts
+ * 按 code 分支弹错，改 HTTP 状态会让全部接口的异常提示失效。
+ *
+ * @author bory
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler
+{
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /**
+     * 权限校验异常
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public AjaxResult handleAccessDeniedException(AccessDeniedException e, HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.error("请求地址'{}',权限校验失败'{}'", requestURI, e.getMessage());
+        return AjaxResult.error(HttpStatus.FORBIDDEN, "没有权限，请联系管理员授权");
+    }
+
+    /**
+     * 请求方式不支持
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public AjaxResult handleHttpRequestMethodNotSupported(HttpRequestMethodNotSupportedException e,
+            HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.warn("请求地址'{}',不支持'{}'请求", requestURI, e.getMethod());
+        return AjaxResult.error(HttpStatus.BAD_METHOD, String.format("接口不支持 %s 请求", e.getMethod()));
+    }
+
+    /**
+     * 请求路径不存在：未命中任何 Handler 时由静态资源处理器抛出。
+     *
+     * 以前落到 handleException，返回 code=500 且 msg 为 "No static resource xxx for request 'yyy'"，
+     * 既把「路径写错」伪装成「服务端故障」，又把 Spring 内部提示回显给调用方（DEF-009）。
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public AjaxResult handleNoResourceFoundException(NoResourceFoundException e, HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.warn("请求地址'{}'不存在", requestURI);
+        return AjaxResult.error(HttpStatus.NOT_FOUND, "接口不存在：" + safeEcho(requestURI));
+    }
+
+    /**
+     * 业务异常
+     */
+    @ExceptionHandler(ServiceException.class)
+    public AjaxResult handleServiceException(ServiceException e, HttpServletRequest request)
+    {
+        log.error(e.getMessage(), e);
+        Integer code = e.getCode();
+        return StringUtils.isNotNull(code) ? AjaxResult.error(code, e.getMessage()) : AjaxResult.error(e.getMessage());
+    }
+    
+    /**
+     * 数据库异常
+     */
+    @ExceptionHandler(DataAccessException.class)
+    public AjaxResult handleDataAccessException(DataAccessException e, HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.error("请求地址'{}',发生数据异常.", requestURI, e);
+        return AjaxResult.error("数据处理失败，请联系管理员");
+    }
+
+    /**
+     * 请求路径中缺少必需的路径变量
+     */
+    @ExceptionHandler(MissingPathVariableException.class)
+    public AjaxResult handleMissingPathVariableException(MissingPathVariableException e, HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.warn("请求地址'{}'缺少必需的路径变量'{}'", requestURI, e.getVariableName());
+        return AjaxResult.error(HttpStatus.BAD_REQUEST,
+                String.format("请求路径中缺少必需的路径变量[%s]", e.getVariableName()));
+    }
+
+    /**
+     * 请求参数类型不匹配（含「路径段转不成主键类型」：GET /site/list 被 /{id} 吞掉）。
+     *
+     * 对外只说明「哪个参数、期望什么、实际传了什么」，不再回显 java.lang.Long 这类内部类型名。
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public AjaxResult handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException e, HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.error("请求地址'{}',参数[{}]类型不匹配，要求类型'{}'", requestURI, e.getName(),
+                e.getRequiredType() == null ? "未知" : e.getRequiredType().getName());
+        return AjaxResult.error(HttpStatus.BAD_REQUEST, String.format("请求参数 [%s] 格式不正确，期望%s，实际值：'%s'",
+                e.getName(), friendlyTypeName(e.getRequiredType()), safeEcho(e.getValue())));
+    }
+
+    /**
+     * 拦截未知的运行时异常。
+     *
+     * 对外固定文案：e.getMessage() 常带内部实现细节，回显属于信息泄露；定位看日志（堆栈已落）。
+     * 需要展示给用户的提示必须走 ServiceException，不要靠 RuntimeException 传话。
+     */
+    @ExceptionHandler(RuntimeException.class)
+    public AjaxResult handleRuntimeException(RuntimeException e, HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.error("请求地址'{}',发生未知异常.", requestURI, e);
+        return AjaxResult.error("系统内部错误，请联系管理员");
+    }
+
+    /**
+     * 系统异常
+     */
+    @ExceptionHandler(Exception.class)
+    public AjaxResult handleException(Exception e, HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.error("请求地址'{}',发生系统异常.", requestURI, e);
+        return AjaxResult.error("系统内部错误，请联系管理员");
+    }
+
+    /**
+     * 自定义验证异常
+     */
+    @ExceptionHandler(BindException.class)
+    public AjaxResult handleBindException(BindException e)
+    {
+        log.error(e.getMessage(), e);
+        String message = e.getAllErrors().get(0).getDefaultMessage();
+        return AjaxResult.error(message);
+    }
+
+    /**
+     * 自定义验证异常
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public Object handleMethodArgumentNotValidException(MethodArgumentNotValidException e)
+    {
+        log.error(e.getMessage(), e);
+        String message = e.getBindingResult().getFieldError().getDefaultMessage();
+        return AjaxResult.error(message);
+    }
+
+    /**
+     * 演示模式异常
+     */
+    @ExceptionHandler(DemoModeException.class)
+    public AjaxResult handleDemoModeException(DemoModeException e)
+    {
+        return AjaxResult.error("演示模式，不允许操作");
+    }
+
+    /**
+     * 把 Java 类型名翻译成调用方能看懂的词，避免把内部类名回显出去。
+     * 先判 Boolean 再判 primitive：boolean 也是 primitive，顺序反了会被写成「数字」。
+     */
+    private static String friendlyTypeName(Class<?> type)
+    {
+        if (type == null)
+        {
+            return "合法值";
+        }
+        if (type == Boolean.class || type == boolean.class)
+        {
+            return "布尔值";
+        }
+        if (type.isPrimitive() || Number.class.isAssignableFrom(type))
+        {
+            return "数字";
+        }
+        if (Date.class.isAssignableFrom(type))
+        {
+            return "日期";
+        }
+        return "合法值";
+    }
+
+    /** 回显调用方入参：清除 HTML 标签并截断长串，避免提示被超长值或标签撑变形 */
+    private static String safeEcho(Object value)
+    {
+        String text = Convert.toStr(value);
+        if (StringUtils.isEmpty(text))
+        {
+            return "";
+        }
+        String clean = EscapeUtil.clean(text);
+        if (clean == null)
+        {
+            clean = "";
+        }
+        return clean.length() > 50 ? clean.substring(0, 50) + "..." : clean;
+    }
+}

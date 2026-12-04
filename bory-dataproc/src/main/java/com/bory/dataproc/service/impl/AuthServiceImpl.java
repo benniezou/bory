@@ -1,0 +1,124 @@
+package com.bory.dataproc.service.impl;
+
+import com.bory.common.core.redis.RedisCache;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.StringUtils;
+import com.bory.dataproc.domain.AuthParam;
+import com.bory.dataproc.domain.AuthInfo;
+import com.bory.dataproc.domain.AuthCorp;
+import com.bory.dataproc.domain.AuthDefinition;
+import com.bory.dataproc.mapper.AuthInfoMapper;
+import com.bory.dataproc.mapper.AuthCorpMapper;
+import com.bory.dataproc.mapper.AuthParamMapper;
+import com.bory.dataproc.service.IAuthService;
+import com.bory.weaver.http.AuthService;
+import com.bory.weaver.http.EsbTableService;
+import com.bory.weaver.pojo.auth.params.AccessTokenParam;
+import com.bory.weaver.pojo.auth.params.CodeParam;
+import com.bory.weaver.pojo.auth.res.AccessToken;
+import com.bory.weaver.pojo.auth.res.Code;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+@Service
+public class AuthServiceImpl implements IAuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthServiceImpl.class);
+
+    /** 接口参数Mapper，用于管理关联的参数数据 */
+    @Autowired
+    private AuthParamMapper apiParamMapper;
+    @Autowired
+    private AuthDefinitionServiceImpl definitionServiceImpl;
+    /** 应用信息Mapper，用于查询关联的应用信息 */
+    @Autowired
+    private AuthInfoMapper apiAppMapper;
+    /** 应用信息Mapper，用于查询关联的应用信息 */
+    @Autowired
+    private AuthCorpMapper apiCorpMapper;
+    @Autowired
+    private RedisCache redisCache;
+    @Autowired
+    private AuthService authService;
+    @Autowired
+    private EsbTableService esbTableService;
+
+    @Override
+    public List<?> getApiData(AuthDefinition definition)
+    {
+
+        // 这两个查询在应用或公司被软删后会返回 null（deleted=0 过滤），
+        // 而本接口是看板大屏的唯一取数入口、匿名可达：以前直接 corp.getBaseUrl() 会抛 NPE，
+        // 全局异常处理器又把 e.getMessage() 原样回给客户端，等于把内部类名和字段名贴在前台。
+        AuthCorp corp = apiCorpMapper.selectCorpByAppId(definition.getAppId());
+        if (corp == null) {
+            throw new ServiceException("接口[" + definition.getApiName() + "]所属应用未配置公司，或该公司/应用已被删除");
+        }
+        String Token = redisCache.getCacheObject(definition.getAppId().toString());
+        if (Token == null) {
+            Token = getAccessToken(apiAppMapper.selectById(definition.getAppId()));
+        }
+        HashMap<String, Object> paramMap = new HashMap<String, Object>();
+        paramMap.put("access_token", Token);
+        for (AuthParam apiParam : definition .getApiParamList()){
+            paramMap.put(apiParam.getParamName(), apiParam.getDefaultValue());
+        }
+        List<?> list = esbTableService.getEsbTable(corp.getBaseUrl()+ definition.getApiUrl(), paramMap, null);
+        return list;
+
+    }
+
+    private String  getApiCode(AuthCorp corp) {
+        CodeParam codeParam = new CodeParam(corp.getCorpId(), "code", "");
+        // 上游不通时这条链路不抛异常：sendGet 返回 null，parseObject(null) 也返回 null，
+        // 于是 .getCode() 是 NPE。/forms/list/* 匿名可达，异常文案会被原样回给浏览器。
+        Code codeRes = authService.getAuthCode(codeParam, corp.getBaseUrl(), null);
+        if (codeRes == null) {
+            throw new ServiceException("获取授权码失败：平台[" + corp.getBaseUrl() + "]无响应或返回不是 JSON");
+        }
+        String code = codeRes.getCode();
+        if (StringUtils.isBlank(code)) {
+            log.error("获取授权码被平台拒绝：baseUrl={}, corpId={}, errcode={}, errmsg={}",
+                    corp.getBaseUrl(), corp.getCorpId(), codeRes.getErrcode(), codeRes.getErrmsg());
+            throw new ServiceException("获取授权码失败：平台拒绝了授权请求，请检查公司ID与应用配置");
+        }
+        redisCache.setCacheObject(corp.getId().toString(), code, 595, TimeUnit.SECONDS);
+        return code;
+    }
+
+
+    public String getAccessToken(AuthInfo apps) {
+
+        AuthCorp corp = apiCorpMapper.selectById(apps.getCorpId());
+        if (corp == null) {
+            throw new ServiceException("应用[" + apps.getAppName() + "]所属公司不存在或已删除，取不到令牌");
+        }
+        String code = redisCache.getCacheObject(corp.getId().toString());
+        if (code == null) {
+            code=getApiCode(corp);
+        }
+        AccessTokenParam param = new AccessTokenParam(apps.getAppKey(), apps.getAppSecret(), "authorization_code", code);
+        AccessToken token = authService.getAuthAccessToken(param, corp.getBaseUrl(),null);
+        if (token == null) {
+            throw new ServiceException("换取访问令牌失败：平台[" + corp.getBaseUrl() + "]无响应或返回不是 JSON");
+        }
+        String accessToken = token.getAccessToken();
+        if (StringUtils.isBlank(accessToken)) {
+            log.error("换取访问令牌被平台拒绝：baseUrl={}, appId={}, errcode={}, errmsg={}",
+                    corp.getBaseUrl(), apps.getId(), token.getErrcode(), token.getErrmsg());
+            throw new ServiceException("换取访问令牌失败：平台拒绝了令牌请求，请检查应用Key/Secret与授权码");
+        }
+        if (token.getExpiresIn() > 0) {
+            redisCache.setCacheObject(apps.getId().toString(), accessToken, token.getExpiresIn(), TimeUnit.SECONDS);
+        } else {
+            redisCache.setCacheObject(apps.getId().toString(), accessToken);
+        }
+        return accessToken;
+    }
+}

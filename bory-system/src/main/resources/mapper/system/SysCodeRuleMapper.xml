@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.system.mapper.SysCodeRuleMapper">
+
+    <resultMap type="SysCodeRule" id="SysCodeRuleResult">
+        <id     property="id"             column="id"             />
+        <result property="ruleCode"       column="rule_code"      />
+        <result property="ruleName"       column="rule_name"      />
+        <result property="prefix"         column="prefix"         />
+        <result property="dateFormat"     column="date_format"    />
+        <result property="sequenceLength" column="sequence_length" />
+        <result property="resetType"      column="reset_type"     />
+        <result property="status"         column="status"         />
+        <result property="gmtCreate"     column="create_time"    />
+        <result property="gmtModified"     column="update_time"    />
+    </resultMap>
+
+    <sql id="selectCodeRuleVo">
+        select id, rule_code, rule_name, prefix, date_format, sequence_length, reset_type, status, create_time, update_time
+        from sys_code_rule
+    </sql>
+
+    <!-- 发号五步之一：只取启用中的规则。停用规则拿不到，服务层直接抛，
+         不给「按停用规则继续发号」留活口。 -->
+    <select id="selectEnabledByRuleCode" resultMap="SysCodeRuleResult">
+        <include refid="selectCodeRuleVo"/>
+        where rule_code = #{ruleCode}
+          and status = '0'
+        limit 1
+    </select>
+
+
+    <!-- 列表条件：规则标识/名称按模糊，状态按等值。本实体没有 params 载体（不继承 BaseEntity，
+         见 SysCodeRule 类注释），所以不提供时间区间检索。 -->
+    <select id="selectCodeRuleList" parameterType="SysCodeRule" resultMap="SysCodeRuleResult">
+        <include refid="selectCodeRuleVo"/>
+        <where>
+            <if test="ruleCode != null and ruleCode != ''">
+                AND rule_code like concat('%', #{ruleCode}, '%')
+            </if>
+            <if test="ruleName != null and ruleName != ''">
+                AND rule_name like concat('%', #{ruleName}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+        </where>
+        order by rule_code
+    </select>
+
+    <!-- 分页查询：SQL 与 selectCodeRuleList 一致，唯一区别是入参被打包成 ParamMap，
+         所以条件里每个引用都要挂在 rule 名下（#{rule.ruleCode}、test="rule.status != null"）。
+         闸门 R27 按接口 @Param 名单核对这条语句里的根名，漏一处表现为筛选框静默失效。 -->
+    <select id="selectCodeRulePage" resultMap="SysCodeRuleResult">
+        <include refid="selectCodeRuleVo"/>
+        <where>
+            <if test="rule.ruleCode != null and rule.ruleCode != ''">
+                AND rule_code like concat('%', #{rule.ruleCode}, '%')
+            </if>
+            <if test="rule.ruleName != null and rule.ruleName != ''">
+                AND rule_name like concat('%', #{rule.ruleName}, '%')
+            </if>
+            <if test="rule.status != null and rule.status != ''">
+                AND status = #{rule.status}
+            </if>
+        </where>
+        order by rule_code
+    </select>
+
+    <!-- 唯一性校验：uk_code_rule 是唯一索引，含停用行也要查出来，否则停用后重建同标识会撞库 -->
+    <select id="checkRuleCodeUnique" parameterType="String" resultMap="SysCodeRuleResult">
+        <include refid="selectCodeRuleVo"/>
+        where rule_code = #{ruleCode} limit 1
+    </select>
+</mapper>

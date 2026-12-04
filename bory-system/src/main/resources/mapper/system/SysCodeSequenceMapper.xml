@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.system.mapper.SysCodeSequenceMapper">
+
+    <resultMap type="SysCodeSequence" id="SysCodeSequenceResult">
+        <id     property="id"           column="id"            />
+        <result property="ruleCode"     column="rule_code"     />
+        <result property="periodKey"    column="period_key"    />
+        <result property="currentValue" column="current_value" />
+        <result property="gmtModified"   column="update_time"   />
+    </resultMap>
+
+    <!-- 发号三件套之一：初始化当期流水。
+         靠 uk_rule_period (rule_code, period_key) 去重：并发首次取号时只有一个事务插得进去，
+         其余返回 0 行而不是抛重复键异常，所以调用方不用为 0 行回滚。 -->
+    <insert id="insertIgnoreSequence">
+        insert ignore into sys_code_sequence (id, rule_code, period_key, current_value)
+        values (#{id}, #{ruleCode}, #{periodKey}, 0)
+    </insert>
+
+    <!-- 发号三件套之二：锁行取号。
+         锁的粒度就是 (rule_code, period_key) 这一行：同一规则同一周期串行，跨规则、跨周期互不阻塞。
+         锁要等事务提交/回滚才释放，所以这条语句不能落在事务之外（文档 §6.4 末段）。 -->
+    <select id="selectSequenceForUpdate" resultMap="SysCodeSequenceResult">
+        select id, rule_code, period_key, current_value, update_time
+        from sys_code_sequence
+        where rule_code = #{ruleCode}
+          and period_key = #{periodKey}
+        for update
+    </select>
+
+    <!-- 发号三件套之三：递增回写。号按已发出去算，不回滚复用（允许空号，文档 §6.4 末段）。 -->
+    <update id="updateSequenceValue">
+        update sys_code_sequence
+        set current_value = #{nextValue}
+        where id = #{id}
+    </update>
+
+</mapper>

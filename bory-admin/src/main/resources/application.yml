@@ -1,0 +1,228 @@
+# 项目相关配置
+bory:
+  # 名称
+  name: Bory
+  # 版本
+  version: 3.9.2
+  # 版权年份
+  copyrightYear: 2026
+  # 文件路径 示例（ Windows配置D:/bory/uploadPath，Linux配置 /home/bory/uploadPath）
+  # 本机沿用 tempFile/<项目>/uploadPath 惯例（同族仓 build/bory 用 tempFile/bory/uploadPath）；`D:/...` 在 macOS 会被当成带冒号的相对路径。部署环境用 BORY_PROFILE 覆盖
+  profile: ${BORY_PROFILE:/users/bennie.zou/tempFile/aerps/uploadPath}
+  # 获取ip地址开关
+  addressEnabled: false
+  # 验证码类型 math 数字计算 char 字符验证
+  captchaType: math
+  # 供应商模块配置
+  supplier:
+    # 银行账号加密密钥（AES-256-GCM，Base64 编码的 32 字节）；
+    # 已从仓库外置为环境变量（本项目历史密文由此密钥加密，换密钥会导致历史密文无法解密）。
+    # 本机写在项目根 .env，生产由部署侧注入；变量清单见 .env.example。
+    bank-account-key: ${BORY_SUPPLIER_BANK_KEY}
+  # MRP 灰度开关
+  mrp:
+    # false=只读观察（查询/批次/对比/溯源开放，计划运算与建议写操作关闭）
+    # true=开放计划运算、建议忽略、下推工单、转采购申请
+    write-enabled: false
+
+# 开发环境配置
+server:
+  # 服务器的HTTP端口，默认为8080
+  port: 8080
+  servlet:
+    # 应用的访问路径
+    context-path: /
+  tomcat:
+    # tomcat的URI编码
+    uri-encoding: UTF-8
+    # 连接数满后的排队数，默认为100
+    accept-count: 1000
+    threads:
+      # tomcat最大线程数，默认为200
+      max: 800
+      # Tomcat启动初始化的线程数，默认值10
+      min-spare: 100
+
+# 日志配置
+logging:
+  level:
+    com.bory: debug
+    org.springframework: warn
+
+# 用户配置
+user:
+  password:
+    # 密码最大错误次数
+    maxRetryCount: 5
+    # 密码锁定时间（默认10分钟）
+    lockTime: 10
+
+# Spring配置
+spring:
+  # 口令与密钥统一从环境文件读取（properties 格式，已被 .gitignore 排除）：
+  # 项目根启动时命中 ./.env，IDE 以 bory-admin 为工作目录启动时命中 ../.env；
+  # optional: 保证文件缺失不报错，但 ${VAR} 无默认值的项会因解析失败而启动失败（fail-fast）。
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+  # 资源信息
+  messages:
+    # 国际化资源文件路径
+    basename: i18n/messages
+  # Druid 监控页/Web统计/慢SQL过滤器开关写在基础层（非 profile 文档）：
+  # profile 文档之间是后者覆盖前者（prod 激活时 druid 在其后加载），
+  # 开关写在 druid 档会让 application-prod.yml 的关闭失效。
+  datasource:
+    druid:
+      webStatFilter:
+        enabled: true
+      statViewServlet:
+        # 生产由 application-prod.yml 覆盖为 false
+        enabled: true
+        # 设置白名单，不填则允许所有访问
+        allow:
+        url-pattern: /druid/*
+        # 控制台管理用户名和密码（仅非 prod 档开放）
+        login-username: ${DRUID_USERNAME:admin}
+        login-password: ${DRUID_PASSWORD:}
+      filter:
+        stat:
+          enabled: true
+          # 慢SQL记录（生产覆盖为 2s）
+          log-slow-sql: true
+          slow-sql-millis: 1000
+          merge-sql: true
+        wall:
+          config:
+            multi-statement-allow: true
+  profiles:
+    # 默认走本机数据源；生产用 --spring.profiles.active=prod 激活（会自动叠加 druid，见下方 group）
+    active: druid
+    # 数据源定义只在 druid 档；激活 prod 时自动带上 druid，prod 档后加载以覆盖开发期行为
+    group:
+      prod: druid
+  # 虚拟线程（JDK 25）：过账链路（发料/收货/模具登记）是多次 DB 往返 + 库存服务调用的 I/O 型事务。
+  # 开启后 Tomcat 改为每请求一条虚拟线程，server.tomcat.threads.* 不再生效；
+  # 真正的并发上限仍是 Druid maxActive=20，故撑不住时先加连接数再谈线程数。
+  # 回滚开关：环境变量 BORY_VIRTUAL_THREADS=false（无需改代码）
+  threads:
+    virtual:
+      enabled: ${BORY_VIRTUAL_THREADS:true}
+  # 文件上传
+  servlet:
+    multipart:
+      # 单个文件大小：图纸类（STEP/装配体/压缩包）常超 10MB，与 MaterialDrawingStorage 的 100MB 上限对齐
+      max-file-size: 100MB
+      # 设置总上传的文件大小
+      max-request-size: 105MB
+  jackson:
+    time-zone: GMT+8
+    date-format: yyyy-MM-dd HH:mm:ss
+  # 服务模块
+  devtools:
+    restart:
+      # 热部署开关
+      enabled: true
+  data:
+    # redis 配置
+    redis:
+      # 地址
+      host: ${REDIS_HOST:localhost}
+      # 端口，默认为6379
+      port: ${REDIS_PORT:6379}
+      # 数据库索引
+      database: 0
+      # 密码（本机为空；生产由部署侧注入）
+      password: ${REDIS_PASSWORD:}
+      # 连接超时时间
+      timeout: 10s
+      lettuce:
+        pool:
+          # 连接池中的最小空闲连接
+          min-idle: 0
+          # 连接池中的最大空闲连接
+          max-idle: 8
+          # 连接池的最大数据库连接数
+          max-active: 8
+          # #连接池最大阻塞等待时间（使用负值表示没有限制）
+          max-wait: -1ms
+
+# token配置
+token:
+  # 令牌自定义标识
+  header: Authorization
+  # 令牌密钥（无默认值：缺失则启动失败；生产要求 >=32 字符随机串，更换后已签发 token 全部失效）
+  secret: ${TOKEN_SECRET}
+  # 令牌有效期（默认30分钟）
+  expireTime: 30
+
+# MyBatis-Plus 配置：本项 ORM 的唯一配置源（文档 §3.1「单一 SqlSessionFactory」）
+# 改造前这里是三处来源叠加：mybatis: 段 + configLocation 指向 mybatis/mybatis-config.xml
+# + MyBatisConfig.java 手工 new SqlSessionFactory，谁生效取决于 bean 注册顺序。
+# 只保留 configuration: 一处，理由是 MybatisPlusAutoConfiguration.applyConfiguration 的判据是
+# 「configuration 段非空 或 config-location 非空」就 new MybatisConfiguration()，
+# 两段同时配时 config-location 里那份会被静默覆盖，不报错。
+mybatis-plus:
+  # 支持 com.bory.**.domain 通配（MybatisPlusProperties.scanClasses 走 ClassPathScanningCandidateComponentProvider），
+  # 原 MyBatisConfig 手工扫包因此不再需要
+  type-aliases-package: com.bory.**.domain
+  mapper-locations: classpath*:mapper/**/*Mapper.xml
+  global-config:
+    banner: false
+    db-config:
+      # 必须显式写 auto：GlobalConfig.DbConfig 的字段初值是 IdType.ASSIGN_ID（源码 110 行），
+      # 不写就是给 sys_user/sys_dept 这类 auto_increment 主键发雪花 id，
+      # 与 XML 里的 useGeneratedKeys 叠加会把自增位写坏（文档 §4.4：旧表主键不动）。
+      # 雪花 id 只在新增的业务编码规则表上按实体逐个声明 IdType.ASSIGN_ID。
+      id-type: auto
+      # 同理 logic-delete-value 的字段初值是 "1"，而本库 del_flag 的删除态是 '2'，
+      # 不写这两行等于逻辑删除条件永远匹配不到（删除影响 0 行，接口还返回成功）。
+      logic-delete-value: "2"
+      logic-not-delete-value: "0"
+      # 不设全局 logic-delete-field：逻辑删除按实体逐个 @TableLogic 启用（文档 §7.4），
+      # sys_oper_log / sys_logininfor / 关联表没有 del_flag 列，全局字段名会让它们也拼上过滤条件。
+  configuration:
+    # 沿用改造前 mybatis-config.xml 的四项，行为不变
+    cache-enabled: true
+    use-generated-keys: true
+    default-executor-type: simple
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+    # 显式开启驼峰映射：MyBatis-Plus 的 MybatisConfiguration 默认即为 true，
+    # 写死是为了不依赖默认值（此处旧注释误写成「默认 false」）。
+    # 现有 18 个 XML 全走显式 resultMap，不受影响；但 Mapper 中 SELECT * 返回实体
+    # （MP 单表查询、资产加锁读等）靠它把 asset_code 落到 assetCode。
+    map-underscore-to-camel-case: true
+
+
+# Springdoc配置
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    tags-sorter: alpha
+  group-configs:
+    - group: 'default'
+      display-name: '测试模块'
+      paths-to-match:
+        - '/**'
+      packages-to-scan:
+        - com.bory.web.controller.tool
+
+# 防盗链配置
+referer:
+  # 防盗链开关
+  enabled: false
+  # 允许的域名列表
+  allowed-domains: localhost,127.0.0.1
+
+# 防止XSS攻击
+xss:
+  # 过滤开关
+  enabled: true
+  # 排除链接（多个用逗号分隔）
+  excludes: /system/notice
+  # 匹配链接
+  urlPatterns: /system/*,/monitor/*,/tool/*

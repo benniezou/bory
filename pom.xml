@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	
+    <groupId>com.bory</groupId>
+    <artifactId>bory</artifactId>
+    <version>3.9.2</version>
+
+    <name>bory</name>
+    <description>Bory管理系统</description>
+    
+    <properties>
+        <bory.version>3.9.2</bory.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <java.version>25</java.version>
+        <spring-boot.version>4.1.2</spring-boot.version>
+        <mybatis-spring-boot.version>4.1.0</mybatis-spring-boot.version>
+        <!-- MyBatis-Plus 只能用 Boot 4 专用 starter；starter 与分页件共用此版本，
+             错版只在运行期炸（找不到 InnerInterceptor 实现类），编译期看不出来 -->
+        <mybatis-plus.version>3.5.18</mybatis-plus.version>
+        <druid.version>1.2.28</druid.version>
+        <yauaa.version>8.3.0</yauaa.version>
+        <kaptcha.version>2.3.3</kaptcha.version>
+        <fastjson.version>2.0.66</fastjson.version>
+        <oshi.version>7.7.3</oshi.version>
+        <commons.io.version>2.22.0</commons.io.version>
+        <poi.version>6.0.0</poi.version>
+        <velocity.version>2.4.1</velocity.version>
+        <jwt.version>0.13.0</jwt.version>
+        <springdoc.version>3.2.0</springdoc.version>
+    </properties>
+
+    <!-- 依赖声明 -->
+    <dependencyManagement>
+        <dependencies>
+
+            <!-- SpringBoot的依赖配置 -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- 阿里数据库连接池 -->
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>druid-spring-boot-4-starter</artifactId>
+                <version>${druid.version}</version>
+            </dependency>
+
+            <!-- 解析客户端操作系统、浏览器等 -->
+            <dependency>
+                <groupId>nl.basjes.parse.useragent</groupId>
+                <artifactId>yauaa</artifactId>
+                <version>${yauaa.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.mybatis.spring.boot</groupId>
+                <artifactId>mybatis-spring-boot-starter</artifactId>
+                <version>${mybatis-spring-boot.version}</version>
+            </dependency>
+
+            <!-- MyBatis-Plus（Spring Boot 4 专用 starter）：ORM 目标，原生 XML Mapper 继续可用 -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+
+            <!-- 分页拦截器的 count SQL 由 JSQLParser 生成，3.5.9 起拆成独立模块。
+                 PageHelper 已移除，使用通用件（JSQLParser 5.x），版本与 starter 同源。 -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-jsqlparser</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+
+            <!-- MP 注解（@TableName/@TableId/@TableField/@TableLogic），实体侧最小依赖 -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-annotation</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+
+            <!-- 获取系统信息 -->
+            <dependency>
+                <groupId>com.github.oshi</groupId>
+                <artifactId>oshi-core</artifactId>
+                <version>${oshi.version}</version>
+            </dependency>
+
+            <!-- spring-doc -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+
+            <!-- io常用工具类 -->
+            <dependency>
+                <groupId>commons-io</groupId>
+                <artifactId>commons-io</artifactId>
+                <version>${commons.io.version}</version>
+            </dependency>
+
+            <!-- excel工具 -->
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+
+            <!-- velocity代码生成使用模板 -->
+            <dependency>
+                <groupId>org.apache.velocity</groupId>
+                <artifactId>velocity-engine-core</artifactId>
+                <version>${velocity.version}</version>
+            </dependency>
+
+            <!-- 阿里JSON解析器 -->
+            <dependency>
+                <groupId>com.alibaba.fastjson2</groupId>
+                <artifactId>fastjson2</artifactId>
+                <version>${fastjson.version}</version>
+            </dependency>
+
+            <!-- Token生成与解析-->
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jwt.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jwt.version}</version>
+                <scope>runtime</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
+                <version>${jwt.version}</version>
+                <scope>runtime</scope>
+            </dependency>
+
+            <!-- 验证码 -->
+            <dependency>
+                <groupId>pro.fessional</groupId>
+                <artifactId>kaptcha</artifactId>
+                <version>${kaptcha.version}</version>
+            </dependency>
+
+            <!-- 定时任务-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-quartz</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 数据处理模块-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-dataproc</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 客户模块-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-customer</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 主数据模块 md（物料主档 + BOM 五表 + 图纸，原 bory-material）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-md</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 资产管理模块（台账/区域/变更/点检/维修/折旧/报废）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-asset</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 采购模块（采购申请/订单/收货，复用物料与供应商主数据）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-purchase</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 库存模块（批次/余额/流水/入库单，仓库三档引用 site 地点树）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-inventory</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 品保模块（检验基线/检验批/NCR，判定后驱动库存状态转换）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-qc</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 生产模块（工单/MRP/报工，依赖库存预占与出入账引擎）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-production</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 委外加工模块（订单/发料/收货质检/对账/模具，依赖采购、生产与品保）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-outsource</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+            
+            <!-- 核心模块-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-framework</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 系统模块-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-system</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 通用工具-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-common</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+        </dependencies>
+    </dependencyManagement>
+
+    <modules>
+        <module>bory-admin</module>
+        <module>bory-framework</module>
+        <module>bory-system</module>
+        <module>bory-quartz</module>
+        <module>bory-dataproc</module>
+        <module>bory-customer</module>
+        <module>bory-md</module>
+        <module>bory-asset</module>
+        <module>bory-purchase</module>
+        <module>bory-inventory</module>
+        <module>bory-qc</module>
+        <module>bory-production</module>
+        <module>bory-outsource</module>
+        <module>bory-common</module>
+    </modules>
+    <packaging>pom</packaging>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.16.0</version>
+                <configuration>
+                    <parameters>true</parameters>
+                    <!-- 用 release 而非 source/target：按 JDK 25 的官方 API 签名编译，
+                         误用内部/已移除 API 会在编译期报错（源码已核对无 sun.*/com.sun.* 引用） -->
+                    <release>${java.version}</release>
+                    <encoding>${project.build.sourceEncoding}</encoding>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+            </plugin>
+        </plugins>
+    </build>
+
+    <repositories>
+        <repository>
+            <id>public</id>
+            <name>aliyun nexus</name>
+            <url>https://maven.aliyun.com/repository/public</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+        </repository>
+    </repositories>
+
+    <pluginRepositories>
+        <pluginRepository>
+            <id>public</id>
+            <name>aliyun nexus</name>
+            <url>https://maven.aliyun.com/repository/public</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </pluginRepository>
+    </pluginRepositories>
+
+</project>
