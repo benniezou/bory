@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.purchase.mapper.SupplierPriceMapper">
+
+    <!-- 查询与待保存价格「同供货关系 + 同价格类型」且「数量区间交叉 + 有效期交叉」的已有阶梯 -->
+    <select id="selectOverlappingPrices" resultType="SupplierPrice">
+        <![CDATA[
+        select * from supplier_price where del_flag = '0' and supplier_material_id = #{supplierMaterialId} and price_type = #{priceType} and (#{excludeId} is null or id <> #{excludeId}) and effective_date <= #{expiryDate} and expiry_date >= #{effectiveDate} and (max_qty is null or min_qty <= #{maxQty} or #{maxQty} is null) and (max_qty is null or max_qty >= #{minQty})
+        ]]>
+    </select>
+
+    <!-- 查询某供货关系在基日、某数量下生效的价格阶梯（排序即取价优先级：SPECIAL > AGREEMENT > SPOT，同档取最新） -->
+    <select id="selectValidPrices" resultType="SupplierPrice">
+        <![CDATA[
+        select * from supplier_price where del_flag = '0' and supplier_material_id = #{supplierMaterialId} and price_status = 'ACTIVE' and effective_date <= #{baseDate} and expiry_date >= #{baseDate} and min_qty <= #{qty} and (max_qty is null or max_qty >= #{qty}) order by field(price_type, 'SPECIAL', 'AGREEMENT', 'SPOT'), min_qty desc, create_time desc
+        ]]>
+    </select>
+
+</mapper>
