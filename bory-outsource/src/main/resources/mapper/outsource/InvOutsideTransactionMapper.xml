@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.outsource.mapper.InvOutsideTransactionMapper">
+
+    <!-- 按幂等键查询流水，不存在返回 null -->
+    <select id="selectByIdempotentKey" resultType="InvOutsideTransaction">
+        SELECT * FROM inv_outside_transaction WHERE idempotent_key = #{idempotentKey}
+    </select>
+
+    <!-- 幂等插入（23 列），返回 0 表示重复键被忽略；调用方须自行预置 NOT NULL 字段 -->
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO inv_outside_transaction (id, idempotent_key, txn_type, direction, warehouse_site_id, supplier_id,
+        material_id, material_code, material_name, lot_no, location_site_id, qty, unit_cost, before_qty, after_qty,
+        biz_type, biz_no, doc_id, doc_line_id, operator, txn_time, create_by, create_time) VALUES (#{id}, #{idempotentKey},
+        #{txnType}, #{direction}, #{warehouseSiteId}, #{supplierId}, #{materialId}, #{materialCode}, #{materialName},
+        #{lotNo}, #{locationSiteId}, #{qty}, #{unitCost}, #{beforeQty}, #{afterQty}, #{bizType}, #{bizNo}, #{docId},
+        #{docLineId}, #{operator}, #{txnTime}, #{createBy}, now())
+    </insert>
+
+</mapper>

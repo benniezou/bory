@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.outsource.mapper.OsAlertLogMapper">
+
+    <!-- 按预警幂等键查询，不存在返回 null -->
+    <select id="selectByAlertKey" resultType="OsAlertLog">
+        SELECT * FROM os_alert_log WHERE alert_key=#{alertKey}
+    </select>
+
+    <!-- 按预警幂等键锁定行（当前读），用于唯一键冲突后的重查，绕过 RR 快照 -->
+    <select id="selectByAlertKeyForUpdate" resultType="OsAlertLog">
+        SELECT * FROM os_alert_log WHERE alert_key=#{alertKey} FOR UPDATE
+    </select>
+
+    <!-- 按主键锁定预警行，不存在返回 null -->
+    <select id="selectByIdForUpdate" resultType="OsAlertLog">
+        SELECT * FROM os_alert_log WHERE id=#{id} FOR UPDATE
+    </select>
+
+    <!-- 查询某类未处理预警，用于自动消警 -->
+    <select id="selectActiveByType" resultType="OsAlertLog">
+        SELECT * FROM os_alert_log WHERE alert_type=#{alertType} AND handle_status='UNHANDLED'
+    </select>
+
+</mapper>

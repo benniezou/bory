@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.outsource.mapper.OsQcRecordMapper">
+
+    <!-- 按质检记录ID锁定行，不存在返回 null -->
+    <select id="selectByIdForUpdate" resultType="OsQcRecord">
+        SELECT * FROM os_qc_record WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <!-- 按收货明细ID查询质检记录，不存在返回 null -->
+    <select id="selectByReceiptDetailId" resultType="OsQcRecord">
+        SELECT * FROM os_qc_record WHERE receipt_detail_id = #{receiptDetailId}
+    </select>
+
+</mapper>

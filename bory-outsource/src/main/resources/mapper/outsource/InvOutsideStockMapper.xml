@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.outsource.mapper.InvOutsideStockMapper">
+
+    <!-- 按业务唯一键锁定余额行（location_site_id 由服务层归一，0=不限库位） -->
+    <select id="selectByKeyForUpdate" resultType="InvOutsideStock">
+        SELECT * FROM inv_outside_stock WHERE warehouse_site_id=#{warehouseSiteId} AND supplier_id=#{supplierId}
+        AND material_id=#{materialId} AND lot_no=#{lotNo} AND location_site_id=#{locationSiteId} FOR UPDATE
+    </select>
+
+    <!-- 按 FIFO 锁定有余额的行，用于未指定批次的扣减 -->
+    <select id="selectFifoForUpdate" resultType="InvOutsideStock">
+        SELECT * FROM inv_outside_stock WHERE warehouse_site_id=#{warehouseSiteId} AND supplier_id=#{supplierId}
+        AND material_id=#{materialId} AND qty > 0 ORDER BY inbound_time ASC, id ASC FOR UPDATE
+    </select>
+
+    <!-- 按批次锁定有余额的行，用于指定批次扣减 -->
+    <select id="selectByLotForUpdate" resultType="InvOutsideStock">
+        SELECT * FROM inv_outside_stock WHERE warehouse_site_id=#{warehouseSiteId} AND supplier_id=#{supplierId}
+        AND material_id=#{materialId} AND lot_no=#{lotNo} AND qty > 0 ORDER BY inbound_time ASC, id ASC FOR UPDATE
+    </select>
+
+</mapper>
