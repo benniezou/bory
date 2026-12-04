@@ -20,6 +20,9 @@ public class AssetInfoQuery
     /** 资产大类（精确） */
     private String assetCategory;
 
+    /** 资产分类ID（选中非末级分类时自动包含其全部下级） */
+    private Long categoryId;
+
     /** 资产状态（精确） */
     private String assetStatus;
 
@@ -43,6 +46,9 @@ public class AssetInfoQuery
 
     public String getAssetCategory() { return assetCategory; }
     public void setAssetCategory(String assetCategory) { this.assetCategory = assetCategory; }
+
+    public Long getCategoryId() { return categoryId; }
+    public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
 
     public String getAssetStatus() { return assetStatus; }
     public void setAssetStatus(String assetStatus) { this.assetStatus = assetStatus; }

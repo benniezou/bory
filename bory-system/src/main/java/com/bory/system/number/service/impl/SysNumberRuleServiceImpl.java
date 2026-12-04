@@ -20,7 +20,11 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.constant.Constants;
+import com.bory.common.core.domain.entity.SysRole;
+import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.system.number.domain.SysNumberRule;
 import com.bory.system.number.domain.SysNumberRuleSegment;
@@ -44,7 +48,8 @@ import com.bory.system.number.service.ISysNumberRuleService;
  * 统一业务编码规则 维护服务实现
  * <p>
  * 校验口径集中在 {@link #validateRule}：保存草稿与发布共用同一套判据，
- * 避免「保存能过、发号才炸」的两处口径。已发布版本不可修改，只可复制为新版本。
+ * 避免「保存能过、发号才炸」的两处口径。已发布/停用版本默认冻结，
+ * 仅管理员可直接修订（纠错或紧急调整），其他用户请复制为新版本。
  *
  * @author bory
  */
@@ -171,8 +176,12 @@ public class SysNumberRuleServiceImpl implements ISysNumberRuleService
         }
         if (!NumberRuleStatus.DRAFT.getCode().equals(existing.getStatus()))
         {
-            throw new ServiceException(String.format("规则【%s】V%d 已发布/停用，版本不可修改，请先复制为新版本",
-                    existing.getRuleCode(), existing.getVersion()));
+            // 已发布/停用版本默认冻结（历史单号可溯源）；管理员可直接修订，用于纠错或紧急调整
+            if (!isAdminOperator())
+            {
+                throw new ServiceException(String.format("规则【%s】V%d 已发布/停用，仅管理员可直接修改，其他用户请先复制为新版本",
+                        existing.getRuleCode(), existing.getVersion()));
+            }
         }
         // 规则标识与版本是稳定身份，不允许在草稿上改写
         rule.setRuleCode(existing.getRuleCode());
@@ -878,6 +887,40 @@ public class SysNumberRuleServiceImpl implements ISysNumberRuleService
         if (!segments.isEmpty())
         {
             segmentMapper.batchInsert(segments);
+        }
+    }
+
+    /**
+     * 当前操作人是否管理员（超级管理员或 admin 角色）
+     * <p>
+     * 已发布/停用规则默认按版本冻结，仅管理员可直接修订；无登录上下文时按非管理员处理（失败即拒绝）。
+     * </p>
+     */
+    private boolean isAdminOperator()
+    {
+        try
+        {
+            if (SecurityUtils.isAdmin())
+            {
+                return true;
+            }
+            LoginUser loginUser = SecurityUtils.getLoginUser();
+            if (loginUser == null || loginUser.getUser() == null || loginUser.getUser().getRoles() == null)
+            {
+                return false;
+            }
+            for (SysRole role : loginUser.getUser().getRoles())
+            {
+                if (role != null && Constants.SUPER_ADMIN.equals(role.getRoleKey()))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        catch (Exception e)
+        {
+            return false;
         }
     }
 

@@ -44,7 +44,7 @@ public interface ISysNumberRuleService
     String preview(NumberPreviewRequest request);
 
     /**
-     * 保存草稿（新增版本草稿或修改现有草稿）
+     * 保存草稿（新增版本草稿或修改现有草稿；已发布/停用版本仅管理员可直接修订）
      */
     int saveDraft(NumberRuleDesign design);
 

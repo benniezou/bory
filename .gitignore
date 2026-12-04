@@ -3,7 +3,11 @@
 
 # Maven 构建产物
 target/
-/bory-system/src/main/resources/mapper/system/SysNumberLogMapper.xml
-/bory-system/src/main/resources/mapper/system/SysNumberRuleMapper.xml
-/bory-system/src/main/resources/mapper/system/SysNumberRuleSegmentMapper.xml
-/bory-system/src/main/resources/mapper/system/SysNumberSequenceMapper.xml
+
+# IDE / 操作系统
+*.iml
+.DS_Store
+
+# 日志
+logs/
+*.log

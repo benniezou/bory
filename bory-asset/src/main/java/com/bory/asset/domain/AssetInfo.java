@@ -40,8 +40,18 @@ public class AssetInfo extends BaseEntity
     /** 资产名称 */
     private String assetName;
 
-    /** 资产大类：字典 erp_asset_category */
+    /** 资产大类：字典 erp_asset_category（决定扩展表，不是分类字典） */
     private String assetCategory;
+
+    /** 资产分类ID（asset_category.id，末级分类） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long categoryId;
+
+    /** 建档时分类编码快照 */
+    private String categoryCode;
+
+    /** 建档时分类名称快照 */
+    private String categoryName;
 
     /** 规格型号 */
     private String specModel;
@@ -83,6 +93,13 @@ public class AssetInfo extends BaseEntity
 
     /** 折旧方法：字典 erp_asset_depreciation_method */
     private String depreciationMethod;
+
+    /** 实际折旧起算规则：NEXT_MONTH/CURRENT_MONTH/MANUAL */
+    private String depreciationStartRule;
+
+    /** 实际折旧开始日期 */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate depreciationStartDate;
 
     /** 使用部门ID */
     @JsonSerialize(using = ToStringSerializer.class)
@@ -131,6 +148,15 @@ public class AssetInfo extends BaseEntity
     public String getAssetCategory() { return assetCategory; }
     public void setAssetCategory(String assetCategory) { this.assetCategory = assetCategory; }
 
+    public Long getCategoryId() { return categoryId; }
+    public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
+
+    public String getCategoryCode() { return categoryCode; }
+    public void setCategoryCode(String categoryCode) { this.categoryCode = categoryCode; }
+
+    public String getCategoryName() { return categoryName; }
+    public void setCategoryName(String categoryName) { this.categoryName = categoryName; }
+
     public String getSpecModel() { return specModel; }
     public void setSpecModel(String specModel) { this.specModel = specModel; }
 
@@ -169,6 +195,12 @@ public class AssetInfo extends BaseEntity
 
     public String getDepreciationMethod() { return depreciationMethod; }
     public void setDepreciationMethod(String depreciationMethod) { this.depreciationMethod = depreciationMethod; }
+
+    public String getDepreciationStartRule() { return depreciationStartRule; }
+    public void setDepreciationStartRule(String depreciationStartRule) { this.depreciationStartRule = depreciationStartRule; }
+
+    public LocalDate getDepreciationStartDate() { return depreciationStartDate; }
+    public void setDepreciationStartDate(LocalDate depreciationStartDate) { this.depreciationStartDate = depreciationStartDate; }
 
     public Long getDeptId() { return deptId; }
     public void setDeptId(Long deptId) { this.deptId = deptId; }

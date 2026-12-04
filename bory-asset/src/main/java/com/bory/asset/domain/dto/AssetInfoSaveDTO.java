@@ -44,10 +44,16 @@ public class AssetInfoSaveDTO
     @Size(max = 128, message = "资产名称长度不能超过128个字符")
     private String assetName;
 
-    /** 资产大类：EQUIPMENT/COMPUTER/SERVER/CAMERA/GENERAL */
+    /** 资产大类：EQUIPMENT/COMPUTER/SERVER/CAMERA/GENERAL（决定扩展表，不是分类字典） */
     @NotBlank(message = "资产大类不能为空")
     @Size(max = 32, message = "资产大类长度不能超过32个字符")
     private String assetCategory;
+
+    /**
+     * 资产分类ID（asset_category.id）。
+     * <p>建档必填且必须为启用末级分类；编辑时已归类资产不允许变更，历史未归类资产可首次归类。</p>
+     */
+    private Long categoryId;
 
     /** 规格型号 */
     @Size(max = 128, message = "规格型号长度不能超过128个字符")
@@ -78,20 +84,29 @@ public class AssetInfoSaveDTO
     @DecimalMin(value = "0.00", message = "原值不能为负数")
     private BigDecimal originalValue;
 
-    /** 预计净残值率(%) */
-    @NotNull(message = "残值率不能为空")
+    /**
+     * 预计净残值率(%)。
+     * <p>为空时按分类默认值兜底；仍为空则由服务端提示手工填写（不擅自填入未确认数值）。</p>
+     */
     @DecimalMin(value = "0.00", message = "残值率不能小于0")
     @DecimalMax(value = "100.00", message = "残值率不能大于100")
     private BigDecimal residualRate;
 
-    /** 使用寿命(月) */
-    @NotNull(message = "使用寿命不能为空")
+    /** 使用寿命(月)，为空时按分类默认值兜底 */
     @Min(value = 1, message = "使用寿命必须大于0")
     private Integer usefulLifeMonths;
 
-    /** 折旧方法：默认 STRAIGHT_LINE */
+    /** 折旧方法：为空时按分类默认值兜底，仍为空默认 STRAIGHT_LINE */
     @Size(max = 32, message = "折旧方法长度不能超过32个字符")
     private String depreciationMethod;
+
+    /** 实际折旧起算规则：为空时按分类默认值兜底，仍为空默认 NEXT_MONTH */
+    @Size(max = 30, message = "折旧起算规则长度不能超过30个字符")
+    private String depreciationStartRule;
+
+    /** 实际折旧开始日期（起算规则为 MANUAL 时由用户指定） */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate depreciationStartDate;
 
     /** 使用部门ID（建档时回填快照；编辑走变更单） */
     @PositiveOrZero(message = "使用部门ID不能为负数")
@@ -139,6 +154,9 @@ public class AssetInfoSaveDTO
     public String getAssetCategory() { return assetCategory; }
     public void setAssetCategory(String assetCategory) { this.assetCategory = assetCategory; }
 
+    public Long getCategoryId() { return categoryId; }
+    public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
+
     public String getSpecModel() { return specModel; }
     public void setSpecModel(String specModel) { this.specModel = specModel; }
 
@@ -168,6 +186,12 @@ public class AssetInfoSaveDTO
 
     public String getDepreciationMethod() { return depreciationMethod; }
     public void setDepreciationMethod(String depreciationMethod) { this.depreciationMethod = depreciationMethod; }
+
+    public String getDepreciationStartRule() { return depreciationStartRule; }
+    public void setDepreciationStartRule(String depreciationStartRule) { this.depreciationStartRule = depreciationStartRule; }
+
+    public LocalDate getDepreciationStartDate() { return depreciationStartDate; }
+    public void setDepreciationStartDate(LocalDate depreciationStartDate) { this.depreciationStartDate = depreciationStartDate; }
 
     public Long getDeptId() { return deptId; }
     public void setDeptId(Long deptId) { this.deptId = deptId; }

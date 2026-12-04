@@ -2,17 +2,22 @@ package com.bory.asset.service.impl;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -21,6 +26,9 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetCameraInfo;
+import com.bory.asset.domain.AssetCategory;
+import com.bory.asset.domain.AssetCategoryConstants;
+import com.bory.asset.domain.AssetCategoryDepreciation;
 import com.bory.asset.domain.AssetChangeRecord;
 import com.bory.asset.domain.AssetComputerInfo;
 import com.bory.asset.domain.AssetConstants;
@@ -36,9 +44,11 @@ import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.dto.AssetInfoQuery;
 import com.bory.asset.domain.dto.AssetInfoSaveDTO;
 import com.bory.asset.domain.vo.AssetInfoDetailVO;
+import com.bory.asset.domain.vo.AssetInfoExcelVO;
 import com.bory.asset.domain.vo.AssetInfoStatsVO;
 import com.bory.asset.domain.vo.AssetTimelineVO;
 import com.bory.asset.mapper.AssetCameraInfoMapper;
+import com.bory.asset.mapper.AssetCategoryMapper;
 import com.bory.asset.mapper.AssetChangeRecordMapper;
 import com.bory.asset.mapper.AssetComputerInfoMapper;
 import com.bory.asset.mapper.AssetDepreciationDetailMapper;
@@ -50,6 +60,8 @@ import com.bory.asset.mapper.AssetPurchaseRelationMapper;
 import com.bory.asset.mapper.AssetRepairRecordMapper;
 import com.bory.asset.mapper.AssetScrapRecordMapper;
 import com.bory.asset.mapper.AssetServerInfoMapper;
+import com.bory.asset.service.IAssetCategoryDepreciationService;
+import com.bory.asset.service.IAssetCategoryService;
 import com.bory.asset.service.IAssetInfoService;
 import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysUser;
@@ -57,13 +69,19 @@ import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.material.domain.Material;
 import com.bory.material.mapper.MaterialMapper;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.site.domain.Site;
+import com.bory.site.mapper.SiteMapper;
+import com.bory.system.mapper.SysDeptMapper;
+import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeptService;
 import com.bory.system.service.ISysUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 资产主档Service业务层处理（design §4.1/§4.2/§4.9）
@@ -112,6 +130,15 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     private AssetInfoMapper assetInfoMapper;
 
     @Autowired
+    private AssetCategoryMapper categoryMapper;
+
+    @Autowired
+    private IAssetCategoryService categoryService;
+
+    @Autowired
+    private IAssetCategoryDepreciationService categoryDepreciationService;
+
+    @Autowired
     private AssetSiteSupport siteSupport;
 
     @Autowired
@@ -150,14 +177,28 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     @Autowired
     private MaterialMapper materialMapper;
 
+    /** 统一编码引擎：资产编号 ASSET_INFO 走分段规则（分类段-年月-流水），规则在编码设计器维护 */
     @Autowired
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     @Autowired
     private ISysDeptService deptService;
 
     @Autowired
     private ISysUserService userService;
+
+    /** 导入匹配专用：直查 Mapper 绕过部门/用户列表的数据权限过滤 */
+    @Autowired
+    private SysDeptMapper deptMapper;
+
+    @Autowired
+    private SysUserMapper userMapper;
+
+    @Autowired
+    private SiteMapper siteMapper;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -166,12 +207,22 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         validateBaseFields(dto);
         String category = dto.getAssetCategory();
         validateExtensionMatches(category, dto);
+        if (dto.getCategoryId() == null)
+        {
+            throw new ServiceException("资产分类不能为空，请选择末级资产分类");
+        }
+        // 分类字典只负责归档；大类 assetCategory 仍用于决定扩展表，二者独立校验
+        AssetCategory assetCategory = categoryService.requireEnabledLeafCategory(dto.getCategoryId());
+        DepreciationParams depreciation = resolveDepreciationForCreate(dto, assetCategory);
 
         AssetInfo asset = new AssetInfo();
         asset.setCompanyId(AssetConstants.DEFAULT_COMPANY_ID);
-        asset.setAssetCode(resolveAssetCode(dto.getAssetCode()));
+        asset.setAssetCode(resolveAssetCode(dto.getAssetCode(), assetCategory.getCategoryCode()));
         asset.setAssetName(dto.getAssetName().trim());
         asset.setAssetCategory(category);
+        asset.setCategoryId(assetCategory.getId());
+        asset.setCategoryCode(assetCategory.getCategoryCode());
+        asset.setCategoryName(assetCategory.getCategoryName());
         asset.setSpecModel(dto.getSpecModel());
         asset.setSerialNo(dto.getSerialNo());
         asset.setBrand(dto.getBrand());
@@ -179,13 +230,14 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         asset.setPurchaseDate(dto.getPurchaseDate());
         asset.setEnableDate(dto.getEnableDate());
         asset.setOriginalValue(dto.getOriginalValue());
-        asset.setResidualRate(dto.getResidualRate());
-        asset.setResidualValue(calcResidualValue(dto.getOriginalValue(), dto.getResidualRate()));
+        asset.setResidualRate(depreciation.residualRate);
+        asset.setResidualValue(calcResidualValue(dto.getOriginalValue(), depreciation.residualRate));
         asset.setAccumulatedDepreciation(BigDecimal.ZERO);
         asset.setNetValue(dto.getOriginalValue());
-        asset.setUsefulLifeMonths(dto.getUsefulLifeMonths());
-        asset.setDepreciationMethod(StringUtils.isEmpty(dto.getDepreciationMethod())
-                ? DEFAULT_DEPRECIATION_METHOD : dto.getDepreciationMethod());
+        asset.setUsefulLifeMonths(depreciation.usefulLifeMonths);
+        asset.setDepreciationMethod(depreciation.depreciationMethod);
+        asset.setDepreciationStartRule(depreciation.depreciationStartRule);
+        asset.setDepreciationStartDate(dto.getDepreciationStartDate());
         asset.setAssetStatus(dto.getCustodianId() != null ? STATUS_IN_USE : STATUS_IDLE);
         applyOwnership(asset, dto);
         // 存放地点用途白名单（design §4.12）：设备只能进生产/设备区，电脑/服务器进办公区，监控进安防/办公区
@@ -221,6 +273,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         // 行锁与变更/报废口径一致：财务锁判定必须与写入落在同一个锁区间内
         AssetInfo existing = requireAssetForUpdate(dto.getId());
         validateBaseFields(dto);
+        AssetCategory categoryForFirstAssign = resolveCategoryForUpdate(existing, dto);
         if (!Objects.equals(existing.getAssetCode(), dto.getAssetCode()))
         {
             throw new ServiceException("资产编号不允许修改");
@@ -265,15 +318,30 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                 .set(AssetInfo::getUpdateBy, AssetAuditSupport.currentOperator())
                 .set(AssetInfo::getUpdateByName, AssetAuditSupport.currentOperatorName())
                 .set(AssetInfo::getGmtModified, new Date());
+        if (categoryForFirstAssign != null)
+        {
+            // 只在首次归类时写快照；已归类资产回传相同分类不刷新快照，保证历史名称不变
+            update.set(AssetInfo::getCategoryId, categoryForFirstAssign.getId())
+                    .set(AssetInfo::getCategoryCode, categoryForFirstAssign.getCategoryCode())
+                    .set(AssetInfo::getCategoryName, categoryForFirstAssign.getCategoryName());
+        }
         if (!financeLocked)
         {
+            Long depreciationCategoryId = categoryForFirstAssign != null
+                    ? categoryForFirstAssign.getId() : existing.getCategoryId();
+            DepreciationParams depreciation =
+                    resolveDepreciationForUpdate(existing, dto, depreciationCategoryId);
             update.set(AssetInfo::getOriginalValue, dto.getOriginalValue())
-                    .set(AssetInfo::getResidualRate, dto.getResidualRate())
-                    .set(AssetInfo::getResidualValue, calcResidualValue(dto.getOriginalValue(), dto.getResidualRate()))
+                    .set(AssetInfo::getResidualRate, depreciation.residualRate)
+                    .set(AssetInfo::getResidualValue, depreciation.residualRate == null
+                            ? existing.getResidualValue()
+                            : calcResidualValue(dto.getOriginalValue(), depreciation.residualRate))
                     .set(AssetInfo::getNetValue, dto.getOriginalValue())
-                    .set(AssetInfo::getUsefulLifeMonths, dto.getUsefulLifeMonths())
-                    .set(AssetInfo::getDepreciationMethod, StringUtils.isEmpty(dto.getDepreciationMethod())
-                            ? existing.getDepreciationMethod() : dto.getDepreciationMethod());
+                    .set(AssetInfo::getUsefulLifeMonths, depreciation.usefulLifeMonths)
+                    .set(AssetInfo::getDepreciationMethod, depreciation.depreciationMethod)
+                    .set(AssetInfo::getDepreciationStartRule, depreciation.depreciationStartRule)
+                    .set(AssetInfo::getDepreciationStartDate, dto.getDepreciationStartDate() != null
+                            ? dto.getDepreciationStartDate() : existing.getDepreciationStartDate());
         }
         if (assetInfoMapper.update(null, update) <= 0)
         {
@@ -315,6 +383,412 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         assetInfoMapper.deleteById(id);
     }
 
+    /**
+     * 资产台账 Excel 导入：逐行独立事务，失败行不阻塞其它行。
+     * <p>
+     * 匹配键为资产编号：留空自动发号；填写时命中已有资产，是否覆盖由 updateSupport 决定。
+     * 分类/部门/保管人/地点在导入前一次性预加载为内存字典，避免逐行查库。
+     * </p>
+     */
+    @Override
+    public String importAsset(List<AssetInfoExcelVO> list, boolean updateSupport)
+    {
+        if (list == null || list.isEmpty())
+        {
+            throw new ServiceException("导入数据为空，请填写 Excel 后重试");
+        }
+        for (AssetInfoExcelVO row : list)
+        {
+            if (row == null)
+            {
+                throw new ServiceException("Excel 表头与导入模板不一致，请下载最新模板后重新填写");
+            }
+        }
+        // 分类编码比对不区分大小写（与库表排序规则一致）
+        Map<String, AssetCategory> categoryByCode = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (AssetCategory category : categoryMapper.selectList(new LambdaQueryWrapper<>()))
+        {
+            categoryByCode.put(category.getCategoryCode(), category);
+        }
+        Map<String, SysDept> deptByName = new HashMap<>();
+        for (SysDept dept : deptMapper.selectList(new LambdaQueryWrapper<>()))
+        {
+            deptByName.putIfAbsent(trimToNull(dept.getDeptName()), dept);
+        }
+        Map<String, List<SysUser>> usersByKeyword = new HashMap<>();
+        for (SysUser user : userMapper.selectList(new LambdaQueryWrapper<>()))
+        {
+            addImportUser(usersByKeyword, user.getCnName(), user);
+            addImportUser(usersByKeyword, user.getUserName(), user);
+        }
+        Map<String, Site> siteByCode = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (Site site : siteMapper.selectList(new LambdaQueryWrapper<Site>()
+                .eq(Site::getStatus, "ENABLED")))
+        {
+            siteByCode.put(site.getSiteCode(), site);
+        }
+
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        List<String> failures = new ArrayList<>();
+        // counters[0] 新增，counters[1] 更新
+        int[] counters = new int[2];
+        for (int i = 0; i < list.size(); i++)
+        {
+            AssetInfoExcelVO data = list.get(i);
+            int rowNo = i + 2;
+            try
+            {
+                transactionTemplate.executeWithoutResult(status -> importAssetRow(
+                        data, updateSupport, categoryByCode, deptByName, usersByKeyword, siteByCode, counters));
+            }
+            catch (Exception e)
+            {
+                String code = trimToNull(data.getAssetCode());
+                failures.add("第" + rowNo + "行" + (code == null ? "" : "[" + code + "]") + "："
+                        + importErrorMessage(e));
+            }
+        }
+        return buildImportMessage(counters, failures);
+    }
+
+    /** 单行导入：组装建档 DTO 并复用 insertAsset/updateAsset 的全部业务校验 */
+    private void importAssetRow(AssetInfoExcelVO data, boolean updateSupport,
+            Map<String, AssetCategory> categoryByCode, Map<String, SysDept> deptByName,
+            Map<String, List<SysUser>> usersByKeyword, Map<String, Site> siteByCode, int[] counters)
+    {
+        String code = trimToNull(data.getAssetCode());
+        String name = trimToNull(data.getAssetName());
+        if (name == null)
+        {
+            throw new ServiceException("资产名称不能为空");
+        }
+        String categoryCode = trimToNull(data.getCategoryCode());
+        if (categoryCode == null)
+        {
+            throw new ServiceException("资产分类编码不能为空");
+        }
+        AssetCategory category = categoryByCode.get(categoryCode);
+        if (category == null)
+        {
+            throw new ServiceException("资产分类编码不存在：" + categoryCode);
+        }
+        // 停用/非末级分类直接拒绝，与建档同口径
+        categoryService.requireEnabledLeafCategory(category.getId());
+
+        AssetInfoSaveDTO dto = new AssetInfoSaveDTO();
+        dto.setAssetCode(code);
+        dto.setAssetName(name);
+        dto.setAssetCategory(normalizeAssetCategory(trimToNull(data.getAssetCategory())));
+        dto.setCategoryId(category.getId());
+        dto.setSpecModel(trimToNull(data.getSpecModel()));
+        dto.setSerialNo(trimToNull(data.getSerialNo()));
+        dto.setBrand(trimToNull(data.getBrand()));
+        dto.setUnit(trimToNull(data.getUnit()));
+        dto.setPurchaseDate(parseImportDate(data.getPurchaseDate(), "购置日期"));
+        dto.setEnableDate(parseImportDate(data.getEnableDate(), "启用日期"));
+        dto.setOriginalValue(data.getOriginalValue());
+        dto.setResidualRate(data.getResidualRate());
+        dto.setUsefulLifeMonths(data.getUsefulLifeMonths());
+        dto.setDepreciationMethod(normalizeDepreciationMethod(trimToNull(data.getDepreciationMethod())));
+        dto.setDepreciationStartRule(normalizeStartRule(trimToNull(data.getDepreciationStartRule())));
+        applyImportOwnership(dto, data, deptByName, usersByKeyword, siteByCode);
+        dto.setRemark(trimToNull(data.getRemark()));
+
+        if (code == null)
+        {
+            insertAsset(dto);
+            counters[0]++;
+            return;
+        }
+        AssetInfo existing = assetInfoMapper.selectOne(new LambdaQueryWrapper<AssetInfo>()
+                .eq(AssetInfo::getAssetCode, code));
+        if (existing == null)
+        {
+            // 唯一索引不区分 del_flag：曾被删除的编号不能复用
+            if (assetInfoMapper.countByAssetCodeIncludeDeleted(code) > 0)
+            {
+                throw new ServiceException("资产编号已被已删除资产占用：" + code);
+            }
+            insertAsset(dto);
+            counters[0]++;
+            return;
+        }
+        if (!updateSupport)
+        {
+            throw new ServiceException("资产编号已存在（如需覆盖更新请勾选对应选项）");
+        }
+        prepareImportUpdate(dto, existing, category);
+        updateAsset(dto);
+        counters[1]++;
+    }
+
+    /**
+     * 导入覆盖更新：大类/分类不可变；Excel 留空的主档字段回填库内值，避免稀疏更新把原值清空。
+     * 财务/归属字段留空时 updateAsset 会沿用库内值或直接拒绝，保持与手工编辑同口径。
+     */
+    private void prepareImportUpdate(AssetInfoSaveDTO dto, AssetInfo existing, AssetCategory category)
+    {
+        if (!Objects.equals(existing.getAssetCategory(), dto.getAssetCategory()))
+        {
+            throw new ServiceException("资产大类与库内不一致（库内为 " + existing.getAssetCategory() + "），大类不允许修改");
+        }
+        dto.setId(existing.getId());
+        dto.setAssetCode(existing.getAssetCode());
+        dto.setAssetCategory(existing.getAssetCategory());
+        if (existing.getCategoryId() != null)
+        {
+            if (!Objects.equals(existing.getCategoryId(), category.getId()))
+            {
+                throw new ServiceException("资产分类建档后不允许直接修改，请通过资产分类调整流程处理");
+            }
+            dto.setCategoryId(existing.getCategoryId());
+        }
+        if (dto.getSpecModel() == null)
+        {
+            dto.setSpecModel(existing.getSpecModel());
+        }
+        if (dto.getSerialNo() == null)
+        {
+            dto.setSerialNo(existing.getSerialNo());
+        }
+        if (dto.getBrand() == null)
+        {
+            dto.setBrand(existing.getBrand());
+        }
+        if (dto.getUnit() == null)
+        {
+            dto.setUnit(existing.getUnit());
+        }
+        if (dto.getPurchaseDate() == null)
+        {
+            dto.setPurchaseDate(existing.getPurchaseDate());
+        }
+        if (dto.getEnableDate() == null)
+        {
+            dto.setEnableDate(existing.getEnableDate());
+        }
+        if (dto.getRemark() == null)
+        {
+            dto.setRemark(existing.getRemark());
+        }
+    }
+
+    /** 导入归属解析：部门按名称、保管人按姓名/工号、地点按编码，均只认启用数据 */
+    private void applyImportOwnership(AssetInfoSaveDTO dto, AssetInfoExcelVO data,
+            Map<String, SysDept> deptByName, Map<String, List<SysUser>> usersByKeyword,
+            Map<String, Site> siteByCode)
+    {
+        String deptName = trimToNull(data.getDeptName());
+        if (deptName != null)
+        {
+            SysDept dept = deptByName.get(deptName);
+            if (dept == null)
+            {
+                throw new ServiceException("使用部门不存在：" + deptName);
+            }
+            if (!"0".equals(dept.getStatus()))
+            {
+                throw new ServiceException("使用部门已停用：" + deptName);
+            }
+            dto.setDeptId(dept.getDeptId());
+        }
+        String custodian = trimToNull(data.getCustodianName());
+        if (custodian != null)
+        {
+            List<SysUser> users = usersByKeyword.get(custodian);
+            if (users == null || users.isEmpty())
+            {
+                throw new ServiceException("保管人不存在：" + custodian);
+            }
+            if (users.size() > 1)
+            {
+                throw new ServiceException("保管人存在同名账号，请填写工号：" + custodian);
+            }
+            SysUser user = users.get(0);
+            if (!"0".equals(user.getStatus()))
+            {
+                throw new ServiceException("保管人已停用：" + custodian);
+            }
+            dto.setCustodianId(user.getUserId());
+        }
+        String siteCode = trimToNull(data.getSiteCode());
+        if (siteCode != null)
+        {
+            Site site = siteByCode.get(siteCode);
+            if (site == null)
+            {
+                throw new ServiceException("存放地点编码不存在或已停用：" + siteCode);
+            }
+            dto.setSiteId(site.getId());
+        }
+    }
+
+    private static void addImportUser(Map<String, List<SysUser>> usersByKeyword, String keyword, SysUser user)
+    {
+        String key = trimToNull(keyword);
+        if (key == null)
+        {
+            return;
+        }
+        List<SysUser> users = usersByKeyword.computeIfAbsent(key, unused -> new ArrayList<>());
+        for (SysUser existing : users)
+        {
+            if (Objects.equals(existing.getUserId(), user.getUserId()))
+            {
+                return;
+            }
+        }
+        users.add(user);
+    }
+
+    /** 大类兼容业务码与字典中文名 */
+    private static String normalizeAssetCategory(String value)
+    {
+        if (value == null)
+        {
+            throw new ServiceException("资产大类不能为空");
+        }
+        String code = value.toUpperCase(Locale.ROOT);
+        if (ALLOWED_CATEGORIES.contains(code))
+        {
+            return code;
+        }
+        switch (value)
+        {
+            case "生产设备":
+                return CATEGORY_EQUIPMENT;
+            case "电脑设备":
+                return CATEGORY_COMPUTER;
+            case "服务器":
+                return CATEGORY_SERVER;
+            case "监控设备":
+                return CATEGORY_CAMERA;
+            case "通用资产":
+                return CATEGORY_GENERAL;
+            default:
+                throw new ServiceException("资产大类不合法：" + value);
+        }
+    }
+
+    /** 折旧方法兼容业务码与字典中文名 */
+    private static String normalizeDepreciationMethod(String value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        String code = value.toUpperCase(Locale.ROOT);
+        if (ALLOWED_DEPRECIATION_METHODS.contains(code))
+        {
+            return code;
+        }
+        if ("直线法".equals(value))
+        {
+            return "STRAIGHT_LINE";
+        }
+        if ("不计提".equals(value))
+        {
+            return "NONE";
+        }
+        throw new ServiceException("折旧方法不合法：" + value);
+    }
+
+    /** 折旧起算规则兼容业务码与字典中文名 */
+    private static String normalizeStartRule(String value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        String code = value.toUpperCase(Locale.ROOT);
+        if (AssetCategoryConstants.ALLOWED_START_RULES.contains(code))
+        {
+            return code;
+        }
+        switch (value)
+        {
+            case "次月起算":
+                return "NEXT_MONTH";
+            case "当月起算":
+                return "CURRENT_MONTH";
+            case "人工指定":
+                return "MANUAL";
+            default:
+                throw new ServiceException("折旧起算规则不合法：" + value);
+        }
+    }
+
+    private static LocalDate parseImportDate(String value, String label)
+    {
+        String text = trimToNull(value);
+        if (text == null)
+        {
+            return null;
+        }
+        try
+        {
+            return LocalDate.parse(text);
+        }
+        catch (DateTimeParseException e)
+        {
+            throw new ServiceException(label + "格式不正确（应为 yyyy-MM-dd）：" + text);
+        }
+    }
+
+    private static String trimToNull(String value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        String text = value.trim();
+        return text.isEmpty() ? null : text;
+    }
+
+    private static String importErrorMessage(Exception e)
+    {
+        if (e instanceof ServiceException)
+        {
+            return e.getMessage();
+        }
+        Throwable cause = e.getCause();
+        if (cause instanceof ServiceException)
+        {
+            return cause.getMessage();
+        }
+        return StringUtils.isEmpty(e.getMessage()) ? "导入失败" : e.getMessage();
+    }
+
+    private static String buildImportMessage(int[] counters, List<String> failures)
+    {
+        StringBuilder message = new StringBuilder();
+        message.append("导入完成：新增 ").append(counters[0]).append(" 条，更新 ").append(counters[1])
+                .append(" 条，失败 ").append(failures.size()).append(" 条");
+        if (!failures.isEmpty())
+        {
+            message.append("<br/>失败明细：");
+            int limit = Math.min(failures.size(), 20);
+            for (int i = 0; i < limit; i++)
+            {
+                message.append("<br/>").append(i + 1).append(". ").append(escapeHtml(failures.get(i)));
+            }
+            if (failures.size() > limit)
+            {
+                message.append("<br/>……其余 ").append(failures.size() - limit).append(" 条从略");
+            }
+        }
+        return message.toString();
+    }
+
+    private static String escapeHtml(String text)
+    {
+        if (text == null)
+        {
+            return "";
+        }
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
     @Override
     public IPage<AssetInfo> selectAssetPage(Page<AssetInfo> page, AssetInfoQuery query)
     {
@@ -332,6 +806,10 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             if (StringUtils.isNotEmpty(query.getAssetCategory()))
             {
                 wrapper.eq(AssetInfo::getAssetCategory, query.getAssetCategory());
+            }
+            if (query.getCategoryId() != null)
+            {
+                wrapper.in(AssetInfo::getCategoryId, resolveCategoryScopeIds(query.getCategoryId()));
             }
             if (StringUtils.isNotEmpty(query.getAssetStatus()))
             {
@@ -459,6 +937,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         LambdaQueryWrapper<AssetInfo> wrapper = new LambdaQueryWrapper<AssetInfo>()
                 .select(AssetInfo::getId, AssetInfo::getAssetCode, AssetInfo::getAssetName,
                         AssetInfo::getAssetStatus, AssetInfo::getAssetCategory,
+                        AssetInfo::getCategoryId, AssetInfo::getCategoryCode, AssetInfo::getCategoryName,
                         AssetInfo::getCustodianId, AssetInfo::getCustodianName,
                         AssetInfo::getDeptName, AssetInfo::getSiteName,
                         AssetInfo::getOriginalValue, AssetInfo::getAccumulatedDepreciation, AssetInfo::getNetValue)
@@ -498,15 +977,163 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         {
             throw new ServiceException("原值不能为空且不能为负数");
         }
-        if (dto.getResidualRate() == null || dto.getResidualRate().signum() < 0
-                || dto.getResidualRate().compareTo(HUNDRED) > 0)
+        if (dto.getResidualRate() != null && (dto.getResidualRate().signum() < 0
+                || dto.getResidualRate().compareTo(HUNDRED) > 0))
         {
             throw new ServiceException("残值率必须在0~100之间");
         }
-        if (dto.getUsefulLifeMonths() == null || dto.getUsefulLifeMonths() <= 0)
+        if (dto.getUsefulLifeMonths() != null && dto.getUsefulLifeMonths() <= 0)
         {
             throw new ServiceException("使用寿命必须大于0");
         }
+    }
+
+    /**
+     * 建档折旧参数：用户显式填写 > 分类默认值 > 方法默认值。
+     * 年限/残值率都没有默认值时直接拒绝，提示人工填写，不擅自写入未经财务确认的数值。
+     */
+    private DepreciationParams resolveDepreciationForCreate(AssetInfoSaveDTO dto, AssetCategory category)
+    {
+        AssetCategoryDepreciation rule = categoryDepreciationService.selectEnabledByCategoryId(category.getId());
+        String method = firstNonEmpty(dto.getDepreciationMethod(),
+                rule == null ? null : rule.getDepreciationMethod(), DEFAULT_DEPRECIATION_METHOD);
+        Integer months = dto.getUsefulLifeMonths() != null ? dto.getUsefulLifeMonths()
+                : (rule == null ? null : rule.getUsefulLifeMonths());
+        BigDecimal rate = dto.getResidualRate() != null ? dto.getResidualRate()
+                : (rule == null ? null : rule.getResidualRate());
+        String startRule = firstNonEmpty(dto.getDepreciationStartRule(),
+                rule == null ? null : rule.getDepreciationStartRule(),
+                AssetCategoryConstants.DEFAULT_START_RULE);
+        if (months == null)
+        {
+            throw new ServiceException("该分类未配置默认预计使用年限，请填写预计使用年限（月）");
+        }
+        if (rate == null)
+        {
+            throw new ServiceException("该分类未配置默认净残值率，请填写预计净残值率");
+        }
+        validateDepreciationParams(method, months, rate, startRule);
+        if ("MANUAL".equals(startRule) && dto.getDepreciationStartDate() == null)
+        {
+            throw new ServiceException("折旧起算规则为人工指定时，必须填写折旧开始日期");
+        }
+        return new DepreciationParams(method, months, rate, startRule);
+    }
+
+    /**
+     * 编辑折旧参数：未提交时沿用库内值；历史缺失且本次归类时用分类默认值补齐。
+     * 只改名称等非财务字段时，不因历史参数不完整而阻塞保存。
+     */
+    private DepreciationParams resolveDepreciationForUpdate(AssetInfo existing, AssetInfoSaveDTO dto, Long categoryId)
+    {
+        String method = firstNonEmpty(dto.getDepreciationMethod(), existing.getDepreciationMethod());
+        Integer months = dto.getUsefulLifeMonths() != null
+                ? dto.getUsefulLifeMonths() : existing.getUsefulLifeMonths();
+        BigDecimal rate = dto.getResidualRate() != null ? dto.getResidualRate() : existing.getResidualRate();
+        String startRule = firstNonEmpty(dto.getDepreciationStartRule(), existing.getDepreciationStartRule());
+
+        if ((months == null || rate == null) && categoryId != null)
+        {
+            AssetCategoryDepreciation rule = categoryDepreciationService.selectEnabledByCategoryId(categoryId);
+            if (rule != null)
+            {
+                method = firstNonEmpty(method, rule.getDepreciationMethod());
+                months = months != null ? months : rule.getUsefulLifeMonths();
+                rate = rate != null ? rate : rule.getResidualRate();
+                startRule = firstNonEmpty(startRule, rule.getDepreciationStartRule());
+            }
+        }
+        method = firstNonEmpty(method, DEFAULT_DEPRECIATION_METHOD);
+        startRule = firstNonEmpty(startRule, AssetCategoryConstants.DEFAULT_START_RULE);
+
+        boolean touched = dto.getDepreciationMethod() != null || dto.getUsefulLifeMonths() != null
+                || dto.getResidualRate() != null || dto.getDepreciationStartRule() != null;
+        if (touched)
+        {
+            validateDepreciationParams(method, months, rate, startRule);
+            if ("MANUAL".equals(startRule) && dto.getDepreciationStartDate() == null
+                    && existing.getDepreciationStartDate() == null)
+            {
+                throw new ServiceException("折旧起算规则为人工指定时，必须填写折旧开始日期");
+            }
+        }
+        return new DepreciationParams(method, months, rate, startRule);
+    }
+
+    /**
+     * 编辑时的分类规则：历史未归类允许首次归类；已归类只接受原样回传，不允许直接改分类。
+     *
+     * @return 首次归类对应的分类实体；无需写快照时返回 null
+     */
+    private AssetCategory resolveCategoryForUpdate(AssetInfo existing, AssetInfoSaveDTO dto)
+    {
+        if (dto.getCategoryId() == null)
+        {
+            return null;
+        }
+        if (existing.getCategoryId() == null)
+        {
+            return categoryService.requireEnabledLeafCategory(dto.getCategoryId());
+        }
+        if (!Objects.equals(existing.getCategoryId(), dto.getCategoryId()))
+        {
+            throw new ServiceException("资产分类建档后不允许直接修改，请通过资产分类调整流程处理");
+        }
+        return null;
+    }
+
+    /** 分类过滤范围：末级直接匹配；非末级按路径前缀包含整棵子树 */
+    private List<Long> resolveCategoryScopeIds(Long categoryId)
+    {
+        AssetCategory category = categoryMapper.selectById(categoryId);
+        if (category == null || Integer.valueOf(1).equals(category.getIsLeaf()))
+        {
+            return List.of(categoryId);
+        }
+        List<AssetCategory> subtree = categoryMapper.selectList(new LambdaQueryWrapper<AssetCategory>()
+                .likeRight(AssetCategory::getCategoryPath, category.getCategoryPath()));
+        if (subtree.isEmpty())
+        {
+            return List.of(categoryId);
+        }
+        List<Long> ids = new ArrayList<>();
+        for (AssetCategory row : subtree)
+        {
+            ids.add(row.getId());
+        }
+        return ids;
+    }
+
+    private void validateDepreciationParams(String method, Integer months, BigDecimal rate, String startRule)
+    {
+        if (StringUtils.isEmpty(method) || !ALLOWED_DEPRECIATION_METHODS.contains(method))
+        {
+            throw new ServiceException("折旧方法不合法：" + method);
+        }
+        if (months == null || months <= 0)
+        {
+            throw new ServiceException("预计使用年限必须大于0");
+        }
+        if (rate == null || rate.signum() < 0 || rate.compareTo(HUNDRED) > 0)
+        {
+            throw new ServiceException("预计净残值率必须在0~100之间");
+        }
+        if (StringUtils.isEmpty(startRule) || !AssetCategoryConstants.ALLOWED_START_RULES.contains(startRule))
+        {
+            throw new ServiceException("折旧起算规则不合法：" + startRule);
+        }
+    }
+
+    private static String firstNonEmpty(String... values)
+    {
+        for (String value : values)
+        {
+            if (StringUtils.isNotEmpty(value))
+            {
+                return value;
+            }
+        }
+        return null;
     }
 
     /** 分类与扩展匹配校验（design §4.1 第 6 条） */
@@ -563,36 +1190,39 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         }
     }
 
-    /** 扩展落库：只写与资产大类匹配的那个对象 */
+    /**
+     * 扩展落库：只写与资产大类匹配的那个对象。
+     * 分类扩展全部可选填，核心字段为空视为未填写扩展，跳过落库避免空行。
+     */
     private void saveExtension(AssetInfo asset, AssetInfoSaveDTO dto)
     {
-        if (dto.getEquipment() != null)
+        AssetEquipmentInfo equipment = dto.getEquipment();
+        if (equipment != null && StringUtils.isNotEmpty(equipment.getEquipmentType()))
         {
-            AssetEquipmentInfo equipment = dto.getEquipment();
             equipment.setId(null);
             equipment.setCompanyId(asset.getCompanyId());
             equipment.setAssetId(asset.getId());
             equipmentMapper.insert(equipment);
         }
-        if (dto.getComputer() != null)
+        AssetComputerInfo computer = dto.getComputer();
+        if (computer != null && StringUtils.isNotEmpty(computer.getComputerType()))
         {
-            AssetComputerInfo computer = dto.getComputer();
             computer.setId(null);
             computer.setCompanyId(asset.getCompanyId());
             computer.setAssetId(asset.getId());
             computerMapper.insert(computer);
         }
-        if (dto.getServer() != null)
+        AssetServerInfo server = dto.getServer();
+        if (server != null && StringUtils.isNotEmpty(server.getHostname()))
         {
-            AssetServerInfo server = dto.getServer();
             server.setId(null);
             server.setCompanyId(asset.getCompanyId());
             server.setAssetId(asset.getId());
             serverMapper.insert(server);
         }
-        if (dto.getCamera() != null)
+        AssetCameraInfo camera = dto.getCamera();
+        if (camera != null && StringUtils.isNotEmpty(camera.getCameraType()))
         {
-            AssetCameraInfo camera = dto.getCamera();
             camera.setId(null);
             camera.setCompanyId(asset.getCompanyId());
             camera.setAssetId(asset.getId());
@@ -647,12 +1277,17 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         purchaseMapper.insert(relation);
     }
 
-    /** 编号为空走编码中心发号，非空校验唯一（design §4.1 第 2 条） */
-    private String resolveAssetCode(String assetCode)
+    /**
+     * 编号为空走统一编码引擎发号，非空校验唯一（design §4.1 第 2 条）。
+     * ASSET_INFO 规则的分段为「分类代码-年月-流水」，分类段取上下文 categoryCode。
+     */
+    private String resolveAssetCode(String assetCode, String categoryCode)
     {
         if (StringUtils.isEmpty(assetCode))
         {
-            return businessCodeService.generate(RULE_CODE_ASSET);
+            Map<String, Object> context = new HashMap<>();
+            context.put("categoryCode", categoryCode);
+            return businessNumberService.generate(RULE_CODE_ASSET, context);
         }
         String code = assetCode.trim();
         // 包含已逻辑删除行：唯一键 uk_asset_code 不区分 del_flag
@@ -683,7 +1318,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         return decimalChanged(dto.getOriginalValue(), existing.getOriginalValue())
                 || decimalChanged(dto.getResidualRate(), existing.getResidualRate())
                 || changed(dto.getUsefulLifeMonths(), existing.getUsefulLifeMonths())
-                || changed(dto.getDepreciationMethod(), existing.getDepreciationMethod());
+                || changed(dto.getDepreciationMethod(), existing.getDepreciationMethod())
+                || changed(dto.getDepreciationStartRule(), existing.getDepreciationStartRule())
+                || changed(dto.getDepreciationStartDate(), existing.getDepreciationStartDate());
     }
 
     /** 归属/位置变更判定：主档编辑不允许改，必须走变更单 */
@@ -703,7 +1340,8 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                 || changed(dto.getBrand(), existing.getBrand())
                 || changed(dto.getUnit(), existing.getUnit())
                 || changed(dto.getPurchaseDate(), existing.getPurchaseDate())
-                || changed(dto.getEnableDate(), existing.getEnableDate());
+                || changed(dto.getEnableDate(), existing.getEnableDate())
+                || changed(dto.getCategoryId(), existing.getCategoryId());
     }
 
     /** 删除守卫：变更/点检/维修/折旧/报废任一有记录即拒绝（design §4.9） */
@@ -782,5 +1420,23 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         vo.setContent(content);
         vo.setOccurTime(occurTime);
         return vo;
+    }
+
+    /** 折旧参数解析结果（仅在本次写库时使用，不单独落库） */
+    private static final class DepreciationParams
+    {
+        private final String depreciationMethod;
+        private final Integer usefulLifeMonths;
+        private final BigDecimal residualRate;
+        private final String depreciationStartRule;
+
+        private DepreciationParams(String depreciationMethod, Integer usefulLifeMonths,
+                BigDecimal residualRate, String depreciationStartRule)
+        {
+            this.depreciationMethod = depreciationMethod;
+            this.usefulLifeMonths = usefulLifeMonths;
+            this.residualRate = residualRate;
+            this.depreciationStartRule = depreciationStartRule;
+        }
     }
 }
