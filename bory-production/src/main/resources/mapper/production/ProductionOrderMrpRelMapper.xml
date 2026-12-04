@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.production.mapper.ProductionOrderMrpRelMapper">
+
+    <!-- 按工单查询其来源建议关系（详情页溯源） -->
+    <select id="selectByOrderId" resultType="ProductionOrderMrpRel">
+        select * from production_order_mrp_rel where order_id = #{orderId} order by id
+    </select>
+
+    <!-- 按运算批次查询该批次下推生成的工单关系（批次对比下钻） -->
+    <select id="selectByBatchNo" resultType="ProductionOrderMrpRel">
+        select * from production_order_mrp_rel where mrp_batch_no = #{mrpBatchNo} order by id
+    </select>
+
+    <!-- 判断某条生产建议是否已下推（幂等预查） -->
+    <select id="countBySuggestionId" resultType="int">
+        select count(*) from production_order_mrp_rel where suggestion_id = #{suggestionId}
+    </select>
+
+    <!-- 按建议ID取关联行（合单时建议不是工单的首条建议，不能只看 mrp_suggestion_id） -->
+    <select id="selectBySuggestionId" resultType="ProductionOrderMrpRel">
+        select * from production_order_mrp_rel where suggestion_id = #{suggestionId} limit 1
+    </select>
+
+</mapper>

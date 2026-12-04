@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.production.domain.ProductionWorkReport;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * 工序报工 Mapper
@@ -25,14 +24,10 @@ public interface ProductionWorkReportMapper extends BaseMapper<ProductionWorkRep
     /**
      * 某工单累计报工合格数量。
      */
-    @Select("select coalesce(sum(qualified_qty), 0) from production_work_report "
-            + "where mo_id = #{moId} and del_flag = '0'")
     BigDecimal sumQualifiedQty(@Param("moId") Long moId);
 
     /**
      * 某工单累计报工报废数量。
      */
-    @Select("select coalesce(sum(scrap_qty), 0) from production_work_report "
-            + "where mo_id = #{moId} and del_flag = '0'")
     BigDecimal sumScrapQty(@Param("moId") Long moId);
 }

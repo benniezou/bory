@@ -7,7 +7,6 @@ import com.bory.production.domain.MrpPurchaseSuggestion;
 import com.bory.production.domain.vo.MaterialQtySumVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * MRP 采购建议 Mapper
@@ -25,7 +24,6 @@ public interface MrpPurchaseSuggestionMapper extends BaseMapper<MrpPurchaseSugge
     /**
      * 按ID锁定建议行。
      */
-    @Select("select * from mrp_purchase_suggestion where id = #{id} and del_flag = '0' for update")
     MrpPurchaseSuggestion selectByIdForUpdate(@Param("id") Long id);
 
     /**
@@ -36,10 +34,5 @@ public interface MrpPurchaseSuggestionMapper extends BaseMapper<MrpPurchaseSugge
      * 申请被删除后缺口自动重新浮现，故这里只认 del_flag='0' 的申请</li>
      * </ul>
      */
-    @Select("select s.material_id as materialId, coalesce(sum(s.shortage_qty), 0) as qty "
-            + "from mrp_purchase_suggestion s "
-            + "left join purchase_requisition r on r.id = s.requisition_id and r.del_flag = '0' "
-            + "where s.del_flag = '0' and (s.status = 'OPEN' or (s.status = 'CONVERTED' and r.id is not null)) "
-            + "group by s.material_id")
     List<MaterialQtySumVO> selectClaimedQtyByMaterial();
 }

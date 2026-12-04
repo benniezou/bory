@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.production.mapper.MrpRunLockMapper">
+
+    <!-- 锁定闸门单行并返回当前持有批次ID（NULL 表示空闲） -->
+    <select id="selectHolderForUpdate" resultType="long">
+        select holder_run_id from mrp_run_lock where id = 1 for update
+    </select>
+
+    <!-- 写入持有者（抢锁事务内调用，随事务提交生效）；返回 0 表示单行种子缺失 -->
+    <update id="hold">
+        update mrp_run_lock set holder_run_id = #{runId}, holder_plan_id = #{planId},
+        acquired_time = now(), update_time = now() where id = 1
+    </update>
+
+    <!-- 释放闸门；带 holder_run_id 条件，旧批次收尾不会清掉新批次的持有 -->
+    <update id="release">
+        update mrp_run_lock set holder_run_id = null, holder_plan_id = null,
+        acquired_time = null, update_time = now() where id = 1 and holder_run_id = #{runId}
+    </update>
+
+</mapper>

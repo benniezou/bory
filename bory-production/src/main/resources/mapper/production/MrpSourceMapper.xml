@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.production.mapper.MrpSourceMapper">
+
+    <!-- 按父件批量取默认已发布制造 BOM 的子件行 -->
+    <select id="selectDefaultBomItemsByParents" resultType="com.bory.production.domain.vo.MrpBomItemRowVO">
+        select b.id as bomId, b.parent_material_id as parentMaterialId, b.base_qty as baseQty,
+               i.child_material_id as childMaterialId, i.numerator_qty as numeratorQty,
+               i.denominator_qty as denominatorQty, i.scrap_rate as scrapRate, i.supply_type as supplyType
+          from material_bom b
+          join material_bom_item i on i.bom_id = b.id
+         where b.del_flag = '0' and b.bom_status = '2' and b.is_default = '1' and b.bom_type = '1'
+           and b.parent_material_id in
+           <foreach collection='parentIds' item='pid' open='(' separator=',' close=')'>#{pid}</foreach>
+         order by b.parent_material_id, i.line_no
+    </select>
+
+    <!-- 在途采购按物料汇总：已生效、未完成（待执行/部分到货）且未收完的行 -->
+    <select id="selectPoInTransit" resultType="com.bory.production.domain.vo.MrpSupplySumVO">
+        select i.material_id as materialId, coalesce(sum(i.order_qty - i.received_qty), 0) as qty,
+               min(coalesce(i.delivery_date, o.delivery_date)) as availableDate, count(*) as sourceCount
+          from purchase_order o
+          join purchase_order_item i on i.po_id = o.id
+         where o.del_flag = '0' and o.audit_status = '2' and o.po_status in ('0','1')
+           and i.order_qty > i.received_qty
+           and (coalesce(i.delivery_date, o.delivery_date) is null
+                or coalesce(i.delivery_date, o.delivery_date) >= date_sub(curdate(), interval #{windowDays} day))
+           and i.material_id in
+           <foreach collection='materialIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach>
+         group by i.material_id
+    </select>
+
+    <!-- 已占用建议按物料汇总：OPEN + 已转采购申请且申请未删 -->
+    <select id="selectClaimedSuggestions" resultType="com.bory.production.domain.vo.MrpSupplySumVO">
+        select s.material_id as materialId, coalesce(sum(s.shortage_qty), 0) as qty,
+               min(s.required_date) as availableDate, count(*) as sourceCount
+          from mrp_purchase_suggestion s
+          left join purchase_requisition r on r.id = s.requisition_id and r.del_flag = '0'
+         where s.del_flag = '0'
+           and (s.status = 'OPEN' or (s.status = 'CONVERTED' and r.id is not null))
+           and s.material_id in
+           <foreach collection='materialIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach>
+         group by s.material_id
+    </select>
+
+    <!-- 未下推的生产建议按物料汇总：OPEN 建议是已承诺但未建单的产出，必须回补为供应 -->
+    <select id="selectOpenProductionSuggestions" resultType="com.bory.production.domain.vo.MrpSupplySumVO">
+        select s.material_id as materialId, coalesce(sum(s.suggested_qty), 0) as qty,
+               min(s.required_date) as availableDate, count(*) as sourceCount
+          from mrp_production_suggestion s
+         where s.del_flag = '0' and s.status = 'OPEN'
+           and s.material_id in
+           <foreach collection='materialIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach>
+         group by s.material_id
+    </select>
+
+    <!-- MRP 下推工单的剩余产出按物料汇总（计划量 − 已完工入库量） -->
+    <select id="selectMrpWorkOrderSupply" resultType="com.bory.production.domain.vo.MrpSupplySumVO">
+        select o.product_id as materialId,
+               coalesce(sum(greatest(o.plan_qty - coalesce(o.completed_qty, 0), 0)), 0) as qty,
+               min(o.plan_end_date) as availableDate, count(*) as sourceCount
+          from production_order o
+         where o.del_flag = '0' and o.mrp_suggestion_id is not null
+           and o.mo_status in ('DRAFT','RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+           and o.product_id in
+           <foreach collection='materialIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach>
+         group by o.product_id
+    </select>
+
+</mapper>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.production.mapper.ProductionOrderMaterialMapper">
+
+    <!-- 物理删除某工单的全部用料行：仅用于草稿工单编辑重建（uk_mom_line 唯一键约束） -->
+    <delete id="deleteByMoIdPhysical">
+        delete from production_order_material where mo_id = #{moId}
+    </delete>
+
+    <!-- 未结案工单的物料毛需求：Σ(需求 − 已领 + 已退)，退料视为需要重新补领 -->
+    <select id="selectOpenRequirements" resultType="com.bory.production.domain.vo.MrpRequirementVO">
+        select m.material_id as materialId,
+               max(m.material_code) as materialCode,
+               max(m.material_name) as materialName,
+               max(m.base_unit_id) as baseUnitId,
+               max(m.base_uom) as baseUom,
+               sum(greatest(m.required_qty - m.issued_qty + m.returned_qty, 0)) as grossReqQty,
+               min(o.plan_end_date) as requiredDate,
+               count(distinct o.id) as moCount
+          from production_order_material m
+          join production_order o on o.id = m.mo_id and o.del_flag = '0'
+               and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+         where m.del_flag = '0'
+         group by m.material_id
+        having sum(greatest(m.required_qty - m.issued_qty + m.returned_qty, 0)) > 0
+         order by grossReqQty desc, materialCode
+    </select>
+
+    <!-- 未结案工单的物料毛需求明细：按「工单 + 物料」分组，保留工单号用于需求树溯源 -->
+    <select id="selectOpenRequirementLines" resultType="com.bory.production.domain.vo.MrpRequirementVO">
+        select m.mo_id as moId,
+               o.mo_no as moNo,
+               m.material_id as materialId,
+               max(m.material_code) as materialCode,
+               max(m.material_name) as materialName,
+               max(m.base_unit_id) as baseUnitId,
+               max(m.base_uom) as baseUom,
+               sum(greatest(m.required_qty - m.issued_qty + m.returned_qty, 0)) as grossReqQty,
+               min(o.plan_end_date) as requiredDate
+          from production_order_material m
+          join production_order o on o.id = m.mo_id and o.del_flag = '0'
+               and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+         where m.del_flag = '0'
+         group by m.mo_id, o.mo_no, m.material_id
+        having sum(greatest(m.required_qty - m.issued_qty + m.returned_qty, 0)) > 0
+         order by o.mo_no, m.material_id
+    </select>
+
+    <!-- 未结案工单已锁定但未领的物料量：来源为生产工单的有效预占（预占量 − 已核销量） -->
+    <select id="selectActiveLockedQty" resultType="com.bory.production.domain.vo.MaterialQtySumVO">
+        select r.material_id as materialId,
+               sum(greatest(r.reserved_qty - r.fulfilled_qty, 0)) as qty
+          from inv_reservation r
+          join production_order o on o.id = r.source_doc_id and o.del_flag = '0'
+               and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+         where r.del_flag = '0' and r.source_doc_type = 'PRODUCTION_ORDER'
+               and r.status in ('ACTIVE','PARTIAL')
+         group by r.material_id
+    </select>
+
+    <!-- 参与 MRP 运算的未结案工单数 -->
+    <select id="countOpenOrders" resultType="int">
+        select count(*) from production_order
+        where del_flag = '0' and mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+    </select>
+
+</mapper>
