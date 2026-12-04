@@ -90,7 +90,7 @@ public class ProductionOrderController extends BaseController
     }
 
     /**
-     * 新建草稿工单：未传用料行时按已发布默认 BOM 单层展开，工单号由编码中心发号
+     * 新建草稿工单：未传用料行时按已发布默认 BOM 单层展开，工单号由统一编码引擎发号
      */
     @PreAuthorize("@ss.hasPermi('production:order:add')")
     @Log(title = "生产工单", businessType = BusinessType.INSERT)

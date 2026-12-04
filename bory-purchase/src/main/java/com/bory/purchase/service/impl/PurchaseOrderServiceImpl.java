@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import java.util.Set;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
@@ -26,7 +28,7 @@ import com.bory.purchase.mapper.PurchaseOrderMapper;
 import com.bory.purchase.mapper.PurchaseReceiptMapper;
 import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,8 +48,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PurchaseOrderServiceImpl implements IPurchaseOrderService
 {
-    /** 编码规则：采购订单 */
-    private static final String RULE_PO = "PURCHASE_ORDER";
+    /** 编码业务类型：采购订单（与 sys_number_rule.business_type 一致，不是 rule_code） */
+    private static final String BUSINESS_TYPE_PO = "PURCHASE_ORDER";
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
@@ -94,8 +96,9 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     @Autowired
     private PurchaseReceiptMapper purchaseReceiptMapper;
 
+    /** 统一业务编码引擎（替代旧编码中心 IBusinessCodeService） */
     @Autowired
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     @Autowired
     private PurchaseInfoFiller infoFiller;
@@ -152,8 +155,6 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         }
         List<PurchaseOrderItem> items = normalize(order);
 
-        order.setId(null);
-        order.setPoNo(businessCodeService.generate(RULE_PO));
         order.setAuditStatus(AUDIT_DRAFT);
         order.setPoStatus(PO_WAITING);
         if (order.getBuyerUserId() == null)
@@ -161,6 +162,11 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
             // 采购员缺省取当前登录用户，后续可按采购员筛选
             order.setBuyerUserId(SecurityUtils.getUserId());
         }
+        // 主键由服务端预生成（忽略前端入参）：编码日志可用 business_id 反查单据；
+        // MyBatis-Plus 的 ASSIGN_ID 对已赋值的 id 不再生成，落库仍是同一雪花值
+        order.setId(IdWorker.getId());
+        // 取号：与本次保存同事务（REQUIRED），订单插入失败时流水一并回滚；紧贴 insert 缩短行锁持有
+        order.setPoNo(businessNumberService.generate(BUSINESS_TYPE_PO, buildNumberContext(order), order.getId()));
         purchaseOrderMapper.insert(order);
 
         for (PurchaseOrderItem item : items)
@@ -173,6 +179,21 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
             purchaseOrderItemMapper.insert(item);
         }
         return order.getId();
+    }
+
+    /**
+     * 组装编码上下文：只放「字段目录内 + 规则真正会用到」的字段。
+     * <p>
+     * 键名必须与 NumberFieldCatalog / NumberFieldProvider 注册的 field 一致。
+     * 当前 PURCHASE_ORDER V1 规则 = PO + yyyyMM + 5 位流水，不依赖业务字段；
+     * 启用条件规则（如按采购类型分流）后在此补值，例如：
+     * {@code context.put("purchaseType", order.getPurchaseType());}
+     * </p>
+     */
+    private Map<String, Object> buildNumberContext(PurchaseOrder order)
+    {
+        Map<String, Object> context = new HashMap<>(4);
+        return context;
     }
 
     @Override

@@ -114,6 +114,12 @@
             <artifactId>bory-outsource</artifactId>
         </dependency>
 
+        <!-- 测试依赖（统一业务编码引擎集成测试等使用；不参与打包）-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
 
     </dependencies>
 
@@ -132,6 +138,12 @@
                         </goals>
                     </execution>
                 </executions>
+            </plugin>
+            <!-- JUnit 5 需要 surefire 3.x；父 pom 未固定版本，这里显式声明 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
             </plugin>
             <plugin>   
                 <groupId>org.apache.maven.plugins</groupId>   

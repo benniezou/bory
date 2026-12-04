@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.inv.domain.InventoryBalance;
@@ -59,7 +60,7 @@ import com.bory.production.service.MrpLinkedRecalcService;
 import com.bory.production.service.ProductionOrderStateLogWriter;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -117,12 +118,12 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     private static final String BOM_SUPPLY_PHANTOM = "3";
 
-    /** 编码规则：工单 / 报工 / MRP 建议 */
-    private static final String RULE_MO = "PRODUCTION_ORDER";
+    /** 编码业务类型：工单 / 报工 / MRP 建议（与 sys_number_rule.business_type 一致，不是 rule_code） */
+    private static final String BUSINESS_TYPE_MO = "PRODUCTION_ORDER";
 
-    private static final String RULE_REPORT = "WORK_REPORT";
+    private static final String BUSINESS_TYPE_REPORT = "WORK_REPORT";
 
-    private static final String RULE_MRP = "MRP_SUGGESTION";
+    private static final String BUSINESS_TYPE_MRP = "MRP_SUGGESTION";
 
     /** 库存单据与预占统一的来源单据类型 */
     private static final String SOURCE_DOC_TYPE = "PRODUCTION_ORDER";
@@ -191,8 +192,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     @Autowired
     private MaterialInfoFiller materialInfoFiller;
 
+    /** 统一业务编码引擎（替代旧编码中心 IBusinessCodeService） */
     @Autowired
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     @Autowired
     private IMaterialBomService materialBomService;
@@ -321,9 +323,11 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             normalizeLines(mo, lines);
         }
 
-        mo.setId(null);
+        // 主键由服务端预生成（忽略前端入参）：编码日志可用 business_id 反查工单
+        mo.setId(IdWorker.getId());
         mo.setDelFlag(DEL_EXIST);
-        mo.setMoNo(businessCodeService.generate(RULE_MO));
+        // 取号：与本次保存同事务（REQUIRED），工单插入失败时流水一并回滚；紧贴 insert 缩短行锁持有
+        mo.setMoNo(businessNumberService.generate(BUSINESS_TYPE_MO, buildMoNumberContext(mo), mo.getId()));
         mo.setCreateBy(operator);
         mo.setUpdateBy(operator);
         moMapper.insert(mo);
@@ -336,6 +340,20 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
                     "{\"mrpSuggestionId\":\"" + mo.getMrpSuggestionId() + "\"}", operator);
         }
         return mo.getId();
+    }
+
+    /**
+     * 组装工单编码上下文：只放「字段目录内 + 规则真正会用到」的字段。
+     * <p>
+     * sourceType（MANUAL/MRP_SUGGESTION）属于通用字段，V1 规则未引用；日后要让 MRP 下推单
+     * 走独立单号，只需在规则里加条件，无需改动本方法。
+     * </p>
+     */
+    private Map<String, Object> buildMoNumberContext(ProductionOrder mo)
+    {
+        Map<String, Object> context = new HashMap<>(4);
+        context.put("sourceType", mo.getSourceType());
+        return context;
     }
 
     @Override
@@ -519,7 +537,10 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             if (existing == null)
             {
                 MrpPurchaseSuggestion suggestion = new MrpPurchaseSuggestion();
-                suggestion.setSuggestionNo(businessCodeService.generate(RULE_MRP));
+                // 主键预生成：编码日志可用 business_id 反查建议单
+                suggestion.setId(IdWorker.getId());
+                suggestion.setSuggestionNo(businessNumberService.generate(BUSINESS_TYPE_MRP, new HashMap<>(2),
+                        suggestion.getId()));
                 suggestion.setSourceMoId(mo.getId());
                 suggestion.setSourceMoNo(mo.getMoNo());
                 suggestion.setMaterialId(ref.getMaterialId());
@@ -760,8 +781,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             throw new ServiceException("本次合格数量与报废数量不能同时为 0");
         }
 
-        report.setId(null);
-        report.setReportNo(businessCodeService.generate(RULE_REPORT));
+        // 主键由服务端预生成（忽略前端入参）：编码日志可用 business_id 反查报工单
+        report.setId(IdWorker.getId());
+        report.setReportNo(businessNumberService.generate(BUSINESS_TYPE_REPORT, new HashMap<>(2), report.getId()));
         report.setMoNo(mo.getMoNo());
         if (report.getOperationSeq() == null || report.getOperationSeq() <= 0)
         {

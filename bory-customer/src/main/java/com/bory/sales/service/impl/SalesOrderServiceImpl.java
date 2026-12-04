@@ -17,6 +17,7 @@ import java.util.Set;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.customer.contract.support.ContractQuotaValidator;
@@ -48,7 +49,7 @@ import com.bory.sales.domain.vo.SalesOrderImportVO;
 import com.bory.sales.service.ISalesOrderService;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysConfigService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -69,8 +70,8 @@ import org.springframework.util.StringUtils;
 @Service
 public class SalesOrderServiceImpl implements ISalesOrderService
 {
-    /** 编码规则：销售订单 */
-    private static final String RULE_CODE = "SALES_ORDER";
+    /** 编码业务类型：销售订单（与 sys_number_rule.business_type 一致，不是 rule_code） */
+    private static final String BUSINESS_TYPE_SO = "SALES_ORDER";
 
     private static final String ORDER_DRAFT = "DRAFT";
 
@@ -159,8 +160,9 @@ public class SalesOrderServiceImpl implements ISalesOrderService
     @Autowired
     private IInventoryReservationService reservationService;
 
+    /** 统一业务编码引擎（替代旧编码中心 IBusinessCodeService） */
     @Autowired
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     @Autowired
     private ContractQuotaValidator contractQuotaValidator;
@@ -378,8 +380,11 @@ public class SalesOrderServiceImpl implements ISalesOrderService
                     totalIncl.stripTrailingZeros().toPlainString()));
         }
 
-        order.setId(null);
-        order.setOrderNo(businessCodeService.generate(RULE_CODE));
+        // 主键由服务端预生成（忽略前端入参）：编码日志可用 business_id 反查单据；
+        // MyBatis-Plus 的 ASSIGN_ID 对已赋值的 id 不再生成，落库仍是同一雪花值
+        order.setId(IdWorker.getId());
+        // 取号：与本次保存同事务（REQUIRED），订单插入失败时流水一并回滚；紧贴 insert 缩短行锁持有
+        order.setOrderNo(businessNumberService.generate(BUSINESS_TYPE_SO, buildNumberContext(order), order.getId()));
         order.setOrderStatus(ORDER_DRAFT);
         order.setReserveStatus(RES_UNRESERVED);
         order.setTotalQty(totalQty);
@@ -401,6 +406,21 @@ public class SalesOrderServiceImpl implements ISalesOrderService
             lineMapper.insert(line);
         }
         return order.getId();
+    }
+
+    /**
+     * 组装编码上下文：只放「字段目录内 + 规则真正会用到」的字段。
+     * <p>
+     * 键名必须与 NumberFieldCatalog / NumberFieldProvider 注册的 field 一致。
+     * 当前 SALES_ORDER V1 规则 = SO + yyyyMM + 5 位流水，不依赖业务字段；
+     * 启用条件规则（如按订单类型分流）后在此补值，例如：
+     * {@code context.put("sourceType", order.getOrderType());}
+     * </p>
+     */
+    private Map<String, Object> buildNumberContext(SalesOrder order)
+    {
+        Map<String, Object> context = new HashMap<>(4);
+        return context;
     }
 
     /**

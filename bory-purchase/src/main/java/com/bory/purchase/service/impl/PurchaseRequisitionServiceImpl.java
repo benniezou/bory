@@ -11,6 +11,7 @@ import java.util.Set;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
@@ -25,7 +26,7 @@ import com.bory.purchase.mapper.PurchaseRequisitionMapper;
 import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.purchase.service.IPurchaseRequisitionService;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,8 +45,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionService
 {
-    /** 编码规则：采购申请 */
-    private static final String RULE_PR = "PURCHASE_REQUISITION";
+    /** 编码业务类型：采购申请（与 sys_number_rule.business_type 一致，不是 rule_code） */
+    private static final String BUSINESS_TYPE_PR = "PURCHASE_REQUISITION";
 
     /** 审批状态：草稿 / 审批中 / 已通过 / 已驳回 */
     private static final String AUDIT_DRAFT = "0";
@@ -79,8 +80,9 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
     @Autowired
     private IPurchaseOrderService purchaseOrderService;
 
+    /** 统一业务编码引擎（替代旧编码中心 IBusinessCodeService） */
     @Autowired
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     @Autowired
     private PurchaseInfoFiller infoFiller;
@@ -135,8 +137,6 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
         }
         List<PurchaseRequisitionItem> items = normalizeItems(requisition);
 
-        requisition.setId(null);
-        requisition.setPrNo(businessCodeService.generate(RULE_PR));
         requisition.setAuditStatus(AUDIT_DRAFT);
         requisition.setPrStatus(PR_PENDING);
         if (StringUtils.isEmpty(requisition.getSourceType()))
@@ -152,6 +152,11 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
             // 申请人缺省取当前登录用户：列表要能追溯「谁提的需求」
             requisition.setApplicantUserId(SecurityUtils.getUserId());
         }
+        // 主键由服务端预生成（忽略前端入参）：编码日志可用 business_id 反查申请单
+        requisition.setId(IdWorker.getId());
+        // 取号：与本次保存同事务（REQUIRED），申请插入失败时流水一并回滚；紧贴 insert 缩短行锁持有
+        requisition.setPrNo(businessNumberService.generate(BUSINESS_TYPE_PR, buildNumberContext(requisition),
+                requisition.getId()));
         purchaseRequisitionMapper.insert(requisition);
 
         for (PurchaseRequisitionItem item : items)
@@ -163,6 +168,20 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
             purchaseRequisitionItemMapper.insert(item);
         }
         return 1;
+    }
+
+    /**
+     * 组装编码上下文：只放「字段目录内 + 规则真正会用到」的字段。
+     * <p>
+     * sourceType（1=手工申请、2=BOM需求试算、3=补货预警、4=MRP运算）属于通用字段，
+     * V1 规则未引用；日后要让 MRP 下推申请走独立单号，只需在规则里加条件，无需改动本方法。
+     * </p>
+     */
+    private Map<String, Object> buildNumberContext(PurchaseRequisition requisition)
+    {
+        Map<String, Object> context = new HashMap<>(4);
+        context.put("sourceType", requisition.getSourceType());
+        return context;
     }
 
     @Override
