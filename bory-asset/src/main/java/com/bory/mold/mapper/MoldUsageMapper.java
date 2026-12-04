@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.mold.domain.MoldUsage;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * 模具生产使用 Mapper（design §4.2.4）
@@ -25,7 +24,5 @@ public interface MoldUsageMapper extends BaseMapper<MoldUsage>
      * <p>审计列另起别名回填：SELECT * 下 create_time/update_time 不会被自动映射到
      * BaseEntity 的 gmtCreate/gmtModified。生成列 active_mold_id 由 MyBatis 自动忽略。</p>
      */
-    @Select("SELECT *, create_time AS gmt_create, update_time AS gmt_modified FROM mold_usage "
-            + "WHERE id = #{id} AND del_flag = '0' FOR UPDATE")
     MoldUsage selectByIdForUpdate(@Param("id") Long id);
 }

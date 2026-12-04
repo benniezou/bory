@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.mold.mapper.MoldMapper">
+
+    <!-- 状态/寿命变更前锁模具行，必须在事务内调用；审计列另起别名回填 -->
+    <select id="selectByIdForUpdate" resultType="Mold">
+        SELECT *, create_time AS gmt_create, update_time AS gmt_modified FROM mold WHERE id = #{id} AND del_flag = '0' FOR UPDATE
+    </select>
+
+    <!-- 编号唯一性预检：查生成列 mold_code_active（软删后为 NULL，编号可复用） -->
+    <select id="countByActiveMoldCode" resultType="long">
+        SELECT COUNT(*) FROM mold WHERE mold_code_active = #{moldCode}
+    </select>
+
+    <!-- 状态 CAS：where 条件带上原状态，rows=0 即表示已被并发改动或行已删除 -->
+    <update id="updateStatusCas">
+        UPDATE mold SET status = #{target}, update_by = #{operator}, update_time = now()
+        WHERE id = #{id} AND status = #{from} AND del_flag = '0'
+    </update>
+
+    <!-- 当前占用中的使用记录数（删除守卫：有 USING 不允许删除） -->
+    <select id="countActiveUsage" resultType="long">
+        SELECT COUNT(*) FROM mold_usage WHERE mold_id = #{moldId} AND status = 'USING' AND del_flag = '0'
+    </select>
+
+</mapper>

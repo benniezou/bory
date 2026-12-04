@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.asset.mapper.AssetCategoryMapper">
+
+    <!-- 分类编码唯一性预检：包含已逻辑删除行（唯一索引不区分 del_flag） -->
+    <select id="countByCodeIncludeDeleted" resultType="long">
+        SELECT COUNT(*) FROM asset_category WHERE category_code = #{categoryCode}
+    </select>
+
+    <!-- 修改场景的编码唯一性预检：排除自身，包含已逻辑删除行 -->
+    <select id="countByCodeIncludeDeletedExcludeId" resultType="long">
+        <![CDATA[
+        SELECT COUNT(*) FROM asset_category WHERE category_code = #{categoryCode} AND id <> #{id}
+        ]]>
+    </select>
+
+    <!-- 按编码查询（包含已逻辑删除行），供初始化种子判断是否已存在 -->
+    <select id="selectByCodeIncludeDeleted" resultType="AssetCategory">
+        SELECT * FROM asset_category WHERE category_code = #{categoryCode} LIMIT 1
+    </select>
+
+    <!-- 自动编码取号：父节点下全部子编码（包含已逻辑删除行） -->
+    <select id="selectChildCodesIncludeDeleted" resultType="java.lang.String">
+        SELECT category_code FROM asset_category WHERE parent_id = #{parentId}
+    </select>
+
+    <!-- 初始化种子使用：一次取全部分类（包含已逻辑删除行） -->
+    <select id="selectAllIncludeDeleted" resultType="AssetCategory">
+        SELECT * FROM asset_category
+    </select>
+
+</mapper>

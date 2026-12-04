@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.asset.mapper.AssetInfoMapper">
+
+    <!-- 变更/报废前锁资产行，防止并发下重复扣减或重复处置；不过滤 del_flag，审计列另起别名回填 -->
+    <select id="selectByIdForUpdate" resultType="AssetInfo">
+        SELECT *, create_time AS gmt_create, update_time AS gmt_modified FROM asset_info WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <!-- 资产编号唯一性预检：含已逻辑删除的资产（唯一键不区分 del_flag） -->
+    <select id="countByAssetCodeIncludeDeleted" resultType="long">
+        SELECT COUNT(*) FROM asset_info WHERE company_id = 1 AND asset_code = #{assetCode}
+    </select>
+
+    <!-- 资产净值合计（统计卡片用）：只统计未删除资产并排除已报废 -->
+    <select id="sumNetValueExcludingScrapped" resultType="java.math.BigDecimal">
+        <![CDATA[
+        SELECT COALESCE(SUM(net_value), 0) FROM asset_info WHERE company_id = 1 AND del_flag = '0' AND asset_status <> 'SCRAPPED'
+        ]]>
+    </select>
+
+</mapper>
