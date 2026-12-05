@@ -12,6 +12,7 @@ import com.bory.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
 import com.bory.asset.mapper.AssetRepairRecordMapper;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.dto.AssetImportQuery;
 import com.bory.eam.domain.vo.AssetImportCandidateVO;
@@ -26,6 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 设备档案服务实现：从固定资产 B 门类引入设备并生成快照。
@@ -183,12 +187,16 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
     @Override
     public IPage<EamEquipment> selectEamEquipmentPage(Page<EamEquipment> page, EamEquipment query)
     {
+        // 关键字转义通配符，避免 % _ 被当作模糊匹配符
+        String equipCode = escapeLike(query.getEquipCode());
+        String assetName = escapeLike(query.getAssetName());
+        // 分类树筛选：非末级节点按 category_path 展开整棵子树
+        List<Long> categoryScope = query.getCategoryId() == null ? null
+                : resolveCategoryScopeIds(query.getCategoryId());
         LambdaQueryWrapper<EamEquipment> w = new LambdaQueryWrapper<EamEquipment>()
-                .like(query.getEquipCode() != null && !query.getEquipCode().isEmpty(),
-                        EamEquipment::getEquipCode, query.getEquipCode())
-                .like(query.getAssetName() != null && !query.getAssetName().isEmpty(),
-                        EamEquipment::getAssetName, query.getAssetName())
-                .eq(query.getCategoryId() != null, EamEquipment::getCategoryId, query.getCategoryId())
+                .like(equipCode != null, EamEquipment::getEquipCode, equipCode)
+                .like(assetName != null, EamEquipment::getAssetName, assetName)
+                .in(categoryScope != null, EamEquipment::getCategoryId, categoryScope)
                 .eq(query.getStatus() != null && !query.getStatus().isEmpty(),
                         EamEquipment::getStatus, query.getStatus())
                 .eq(query.getWorkshop() != null && !query.getWorkshop().isEmpty(),
@@ -214,6 +222,7 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
     @Override
     public int updateEamEquipment(EamEquipment equipment)
     {
+        OptimisticLockUtils.requireVersion(equipment.getVersion(), "设备档案");
         EamEquipment existing = equipmentMapper.selectById(equipment.getId());
         if (existing == null)
         {
@@ -224,8 +233,13 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         existing.setLineName(equipment.getLineName());
         existing.setResponsiblePerson(equipment.getResponsiblePerson());
         existing.setRemark(equipment.getRemark());
-        if (STATUS_SCRAPPED.equals(equipment.getStatus()))
+        // 状态由维修/保养/点检业务联动写入：仅报废允许手工修改（需资产已报废）
+        if (equipment.getStatus() != null && !equipment.getStatus().equals(existing.getStatus()))
         {
+            if (!STATUS_SCRAPPED.equals(equipment.getStatus()))
+            {
+                throw new ServiceException("设备状态由维修/保养/点检业务联动，不支持手工修改");
+            }
             AssetInfo asset = assetInfoMapper.selectById(existing.getAssetId());
             if (asset == null || !STATUS_SCRAPPED.equals(asset.getAssetStatus()))
             {
@@ -233,7 +247,11 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
             }
             existing.setStatus(STATUS_SCRAPPED);
         }
-        return equipmentMapper.updateById(existing);
+        // 以客户端提交的版本号作为 WHERE 条件，防并发编辑静默覆盖
+        existing.setVersion(equipment.getVersion());
+        int rows = equipmentMapper.updateById(existing);
+        OptimisticLockUtils.checkUpdated(rows, "设备档案");
+        return rows;
     }
 
     @Override
@@ -244,27 +262,35 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         {
             throw new ServiceException("请选择要删除的设备");
         }
-        for (Long id : ids)
+        List<EamEquipment> equipments = equipmentMapper.selectBatchIds(Arrays.asList(ids));
+        if (equipments.isEmpty())
         {
-            EamEquipment eq = equipmentMapper.selectById(id);
-            if (eq == null)
-            {
-                continue;
-            }
-            Long unfinishedRepair = assetRepairRecordMapper.selectCount(
+            return 0;
+        }
+        List<Long> assetIds = equipments.stream().map(EamEquipment::getAssetId)
+                .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (!assetIds.isEmpty())
+        {
+            List<AssetRepairRecord> unfinished = assetRepairRecordMapper.selectList(
                     new LambdaQueryWrapper<AssetRepairRecord>()
-                            .eq(AssetRepairRecord::getAssetId, eq.getAssetId())
+                            .in(AssetRepairRecord::getAssetId, assetIds)
                             .in(AssetRepairRecord::getRepairStatus, "PENDING", "REPAIRING"));
-            if (unfinishedRepair != null && unfinishedRepair > 0)
+            if (!unfinished.isEmpty())
             {
-                throw new ServiceException("设备[" + eq.getEquipCode() + "]存在未完结维修工单，不能删除");
+                Map<Long, String> codeByAsset = equipments.stream()
+                        .filter(e -> e.getAssetId() != null)
+                        .collect(Collectors.toMap(EamEquipment::getAssetId, EamEquipment::getEquipCode, (a, b) -> a));
+                String codes = unfinished.stream()
+                        .map(r -> codeByAsset.getOrDefault(r.getAssetId(), String.valueOf(r.getAssetId())))
+                        .distinct().collect(Collectors.joining("、"));
+                throw new ServiceException("设备[" + codes + "]存在未完结维修工单，不能删除");
             }
         }
         return equipmentMapper.deleteBatchIds(Arrays.asList(ids));
     }
 
     @Override
-    public void syncAssetSnapshot(Long id)
+    public String syncAssetSnapshot(Long id)
     {
         EamEquipment eq = equipmentMapper.selectById(id);
         if (eq == null)
@@ -294,6 +320,34 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         eq.setEnableDate(snapshot.getEnableDate());
         eq.setAssetValue(snapshot.getAssetValue());
         equipmentMapper.updateById(eq);
+        // 来源资产已报废：不自动置设备报废（需人工二次确认），返回提示由前端展示
+        if (STATUS_SCRAPPED.equals(asset.getAssetStatus()))
+        {
+            return "来源资产已报废，请人工确认设备报废";
+        }
+        return null;
+    }
+
+    /** 分类过滤范围：末级直接匹配；非末级按路径前缀包含整棵子树 */
+    private List<Long> resolveCategoryScopeIds(Long categoryId)
+    {
+        AssetCategory category = assetCategoryMapper.selectById(categoryId);
+        if (category == null || Integer.valueOf(1).equals(category.getIsLeaf()))
+        {
+            return List.of(categoryId);
+        }
+        List<AssetCategory> subtree = assetCategoryMapper.selectList(new LambdaQueryWrapper<AssetCategory>()
+                .likeRight(AssetCategory::getCategoryPath, category.getCategoryPath()));
+        if (subtree.isEmpty())
+        {
+            return List.of(categoryId);
+        }
+        List<Long> ids = new ArrayList<>();
+        for (AssetCategory row : subtree)
+        {
+            ids.add(row.getId());
+        }
+        return ids;
     }
 
     /** 分类是否属于 B 设备门类（层级编码口径 category_code，而非国标码 national_code） */

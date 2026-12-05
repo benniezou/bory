@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.domain.AssetRepairRecord;
 import com.bory.common.exception.ServiceException;
@@ -59,21 +62,28 @@ class EamEquipmentCrudIT extends AbstractEamIT
         AssetInfo asset = assetInfoMapper.selectById(eq.getAssetId());
         asset.setAssetName("资产改名后");
         assetInfoMapper.updateById(asset);
-        equipmentService.syncAssetSnapshot(eq.getId());
+        assertNull(equipmentService.syncAssetSnapshot(eq.getId()));
 
         EamEquipment after = equipmentMapper.selectById(eq.getId());
         assertEquals("资产改名后", after.getAssetName());
         assertEquals("总装车间", after.getWorkshop());
+
+        // 资产已报废：不自动置报废（状态保留），返回人工确认提示
+        asset.setAssetStatus("SCRAPPED");
+        assetInfoMapper.updateById(asset);
+        assertNotNull(equipmentService.syncAssetSnapshot(eq.getId()));
+        assertEquals("RUNNING", equipmentMapper.selectById(eq.getId()).getStatus());
     }
 
     @Test
-    void updateEquipment_shouldIgnoreAssetSourceFieldsAndGuardScrap()
+    void updateEquipment_shouldIgnoreAssetSourceFieldsAndGuardStatus()
     {
         EamEquipment eq = importOne("EAM-CRUD-002", "IN_USE");
 
         // 运营字段生效；资产来源字段（资产名称/设备编号）即使提交也被忽略
         EamEquipment edit = new EamEquipment();
         edit.setId(eq.getId());
+        edit.setVersion(eq.getVersion());
         edit.setWorkshop("机加车间");
         edit.setLineName("A线");
         edit.setResponsiblePerson("张三");
@@ -89,12 +99,52 @@ class EamEquipmentCrudIT extends AbstractEamIT
         assertEquals("备注", after.getRemark());
         assertEquals(eq.getAssetName(), after.getAssetName());
         assertEquals(eq.getEquipCode(), after.getEquipCode());
+        assertEquals(eq.getVersion() + 1, after.getVersion());
+
+        // 缺版本号：拒绝编辑（乐观锁前置校验）
+        EamEquipment noVersion = new EamEquipment();
+        noVersion.setId(eq.getId());
+        noVersion.setWorkshop("冲压车间");
+        assertThrows(ServiceException.class, () -> equipmentService.updateEamEquipment(noVersion));
+
+        // 陈旧版本号：并发覆盖被乐观锁拦截
+        EamEquipment stale = new EamEquipment();
+        stale.setId(eq.getId());
+        stale.setVersion(eq.getVersion());
+        stale.setWorkshop("冲压车间");
+        assertThrows(ServiceException.class, () -> equipmentService.updateEamEquipment(stale));
+
+        // 非报废状态不允许手工修改（由业务联动写入）
+        EamEquipment manual = new EamEquipment();
+        manual.setId(eq.getId());
+        manual.setVersion(after.getVersion());
+        manual.setStatus("STANDBY");
+        assertThrows(ServiceException.class, () -> equipmentService.updateEamEquipment(manual));
 
         // 资产未报废：拒绝将设备置为已报废
         EamEquipment scrap = new EamEquipment();
         scrap.setId(eq.getId());
+        scrap.setVersion(after.getVersion());
         scrap.setStatus("SCRAPPED");
         assertThrows(ServiceException.class, () -> equipmentService.updateEamEquipment(scrap));
+    }
+
+    @Test
+    void selectPage_shouldFilterByCodeAndEscapeWildcard()
+    {
+        EamEquipment eq = importOne("EAM-CRUD-005", "IN_USE");
+
+        // LIKE 通配符已转义：% 按字面量匹配，不应命中 EAM-CRUD-005
+        EamEquipment wildcard = new EamEquipment();
+        wildcard.setEquipCode("EAM-CRUD-00%");
+        IPage<EamEquipment> page = equipmentService.selectEamEquipmentPage(new Page<>(1, 10), wildcard);
+        assertTrue(page.getRecords().isEmpty(), "% 应作为字面量匹配而非通配符");
+
+        // 精确编码命中
+        EamEquipment exact = new EamEquipment();
+        exact.setEquipCode("EAM-CRUD-005");
+        page = equipmentService.selectEamEquipmentPage(new Page<>(1, 10), exact);
+        assertTrue(page.getRecords().stream().anyMatch(x -> x.getId().equals(eq.getId())));
     }
 
     @Test

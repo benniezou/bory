@@ -71,7 +71,7 @@ public interface IEamEquipmentService
     EamEquipmentDetailVO selectEamEquipmentDetail(Long id);
 
     /**
-     * 编辑设备档案（资产来源字段只读，仅运营字段与备注可改）。
+     * 编辑设备档案（资产来源字段只读，仅运营字段与备注可改；需提交 version）。
      *
      * @param equipment 编辑入参
      * @return 影响行数
@@ -90,6 +90,7 @@ public interface IEamEquipmentService
      * 从来源资产刷新设备快照（运营字段保留）。
      *
      * @param id 设备ID
+     * @return 提示文案（来源资产已报废需人工确认），无提示返回 null
      */
-    void syncAssetSnapshot(Long id);
+    String syncAssetSnapshot(Long id);
 }

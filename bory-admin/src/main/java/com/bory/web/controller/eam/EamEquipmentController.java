@@ -105,13 +105,13 @@ public class EamEquipmentController extends BaseController
         return success(result);
     }
 
-    /** 同步资产快照（只刷新资产来源字段，运营字段保留） */
+    /** 同步资产快照（只刷新资产来源字段，运营字段保留；报废提示由 msg 返回） */
     @PreAuthorize("@ss.hasPermi('eam:equipment:sync')")
     @Log(title = "设备档案", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/sync-asset")
     public AjaxResult syncAsset(@PathVariable Long id)
     {
-        equipmentService.syncAssetSnapshot(id);
-        return success();
+        String warning = equipmentService.syncAssetSnapshot(id);
+        return warning == null ? success() : success(warning);
     }
 }
