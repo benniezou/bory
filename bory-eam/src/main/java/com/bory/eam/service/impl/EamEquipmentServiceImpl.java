@@ -15,6 +15,7 @@ import com.bory.eam.domain.vo.AssetImportResultVO;
 import com.bory.eam.mapper.EamEquipmentMapper;
 import com.bory.eam.service.IEamEquipmentService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
@@ -49,64 +50,72 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
     @Override
     public List<AssetImportCandidateVO> selectImportCandidates(AssetImportQuery query)
     {
-        if (query == null)
-        {
-            query = new AssetImportQuery();
-        }
-        query.setKeyword(escapeLike(query.getKeyword()));
-        if (query.getCategoryId() != null)
+        // 用副本承载条件，不改入参（避免重复调用时转义结果被二次转义）
+        AssetImportQuery cond = new AssetImportQuery();
+        cond.setCategoryId(query == null ? null : query.getCategoryId());
+        cond.setKeyword(escapeLike(query == null ? null : query.getKeyword()));
+        if (cond.getCategoryId() != null)
         {
             // 前置校验：分类不存在或不在 B 子树时明确报错，避免静默空列表
-            AssetCategory category = assetCategoryMapper.selectById(query.getCategoryId());
+            AssetCategory category = assetCategoryMapper.selectById(cond.getCategoryId());
             if (category == null || !isEquipmentCategory(category))
             {
                 throw new ServiceException("分类不存在或不属于设备门类(B)");
             }
         }
-        return equipmentMapper.selectImportCandidates(query);
+        return equipmentMapper.selectImportCandidates(cond);
     }
 
     @Override
     @Transactional
     public AssetImportResultVO importEquipments(List<Long> assetIds)
     {
+        if (assetIds == null || assetIds.isEmpty())
+        {
+            throw new ServiceException("请选择要引入的资产");
+        }
         AssetImportResultVO result = new AssetImportResultVO();
         List<AssetImportResultVO.SkipItem> skipped = new ArrayList<>();
         int success = 0;
-        if (assetIds != null)
+        for (Long assetId : assetIds)
         {
-            for (Long assetId : assetIds)
+            AssetInfo asset = assetId == null ? null : assetInfoMapper.selectById(assetId);
+            if (asset == null)
             {
-                AssetInfo asset = assetId == null ? null : assetInfoMapper.selectById(assetId);
-                if (asset == null)
-                {
-                    skipped.add(skip(assetId, null, null, "资产不存在"));
-                    continue;
-                }
-                AssetCategory category = asset.getCategoryId() == null ? null
-                        : assetCategoryMapper.selectById(asset.getCategoryId());
-                if (category == null || !isEquipmentCategory(category))
-                {
-                    skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "分类不在设备门类(B)"));
-                    continue;
-                }
-                if (STATUS_SCRAPPED.equals(asset.getAssetStatus()))
-                {
-                    skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "资产已报废"));
-                    continue;
-                }
-                Long exists = equipmentMapper.selectCount(new LambdaQueryWrapper<EamEquipment>()
-                        .eq(EamEquipment::getAssetId, assetId));
-                if (exists != null && exists > 0)
-                {
-                    skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "已引入设备"));
-                    continue;
-                }
-                AssetEquipmentInfo extension = assetEquipmentInfoMapper.selectOne(
-                        new LambdaQueryWrapper<AssetEquipmentInfo>()
-                                .eq(AssetEquipmentInfo::getAssetId, assetId).last("LIMIT 1"));
+                skipped.add(skip(assetId, null, null, "资产不存在"));
+                continue;
+            }
+            AssetCategory category = asset.getCategoryId() == null ? null
+                    : assetCategoryMapper.selectById(asset.getCategoryId());
+            if (category == null || !isEquipmentCategory(category))
+            {
+                skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "分类不在设备门类(B)"));
+                continue;
+            }
+            if (STATUS_SCRAPPED.equals(asset.getAssetStatus()))
+            {
+                skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "资产已报废"));
+                continue;
+            }
+            Long exists = equipmentMapper.selectCount(new LambdaQueryWrapper<EamEquipment>()
+                    .eq(EamEquipment::getAssetId, assetId));
+            if (exists != null && exists > 0)
+            {
+                skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "已引入设备"));
+                continue;
+            }
+            AssetEquipmentInfo extension = assetEquipmentInfoMapper.selectOne(
+                    new LambdaQueryWrapper<AssetEquipmentInfo>()
+                            .eq(AssetEquipmentInfo::getAssetId, assetId).last("LIMIT 1"));
+            try
+            {
                 equipmentMapper.insert(buildSnapshot(asset, category, extension));
                 success++;
+            }
+            catch (DuplicateKeyException e)
+            {
+                // 并发或跨公司同编号等唯一键冲突：降级为跳过，不拖垮整批（部分成功语义）
+                skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "已引入设备"));
             }
         }
         result.setSuccessCount(success);

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bory.asset.domain.AssetCategory;
+import com.bory.asset.domain.AssetEquipmentInfo;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.mapper.AssetCategoryMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
@@ -43,12 +44,18 @@ class EamEquipmentImportIT
     @Autowired private AssetInfoMapper assetInfoMapper;
     @Autowired private AssetCategoryMapper assetCategoryMapper;
 
-    private AssetInfo newAsset(String code, String status)
+    private AssetCategory findBCategory()
     {
         // B 门类按层级编码 category_code 匹配（national_code 的 B 分支为 A02xxxxxx，不能作门类口径）
         AssetCategory category = assetCategoryMapper.selectOne(new LambdaQueryWrapper<AssetCategory>()
                 .likeRight(AssetCategory::getCategoryCode, "B").eq(AssetCategory::getStatus, 1).last("LIMIT 1"));
         assertNotNull(category, "测试库需存在 B 设备门类分类");
+        return category;
+    }
+
+    private AssetInfo newAsset(String code, String status)
+    {
+        AssetCategory category = findBCategory();
         AssetInfo asset = new AssetInfo();
         asset.setCompanyId(1L);
         asset.setAssetCode(code);
@@ -86,6 +93,10 @@ class EamEquipmentImportIT
     @Test
     void importEquipment_shouldSkipDuplicateAndScrapped()
     {
+        // 空列表必须拒绝（spec §9.1：未选资产）
+        assertThrows(ServiceException.class, () -> equipmentService.importEquipments(List.of()));
+        assertThrows(ServiceException.class, () -> equipmentService.importEquipments(null));
+
         AssetInfo asset = newAsset("EAM-IT-002", "IDLE");
         assertEquals(1, equipmentService.importEquipments(List.of(asset.getId())).getSuccessCount());
 
@@ -125,11 +136,46 @@ class EamEquipmentImportIT
         assertTrue(after.stream().noneMatch(c -> asset.getId().equals(c.getAssetId())),
                 "已引入资产不应再出现在候选中");
 
-        // LIKE 通配符已转义：% 按字面量匹配，不应命中
+        // LIKE 通配符已转义：% 按字面量匹配，不应命中未引入的 EAM-IT-005
+        // （若 ESCAPE/转义失效，"EAM-IT-00%" 会通配命中 EAM-IT-005，断言即有区分度）
+        AssetInfo unimported = newAsset("EAM-IT-005", "IN_USE");
         AssetImportQuery wildcard = new AssetImportQuery();
         wildcard.setKeyword("EAM-IT-00%");
         assertTrue(equipmentService.selectImportCandidates(wildcard).stream()
-                        .noneMatch(c -> asset.getId().equals(c.getAssetId())),
+                        .noneMatch(c -> unimported.getId().equals(c.getAssetId())),
                 "% 应作为字面量匹配而非通配符");
+    }
+
+    @Test
+    void buildSnapshot_shouldPreferExtensionAndFallbackToPurchaseDate()
+    {
+        AssetCategory category = findBCategory();
+        AssetInfo asset = newAsset("EAM-IT-006", "IN_USE");
+        asset.setSpecModel("资产规格");
+        asset.setBrand("资产品牌");
+        asset.setSerialNo("ASSET-SN");
+
+        // 扩展表字段优先
+        AssetEquipmentInfo extension = new AssetEquipmentInfo();
+        extension.setAssetId(asset.getId());
+        extension.setEquipmentModel("扩展型号");
+        extension.setManufacturer("扩展厂商");
+        extension.setSerialNumber("EXT-SN");
+        extension.setCommissionDate(LocalDate.of(2024, 6, 1));
+        EamEquipment withExt = equipmentService.buildSnapshot(asset, category, extension);
+        assertEquals("扩展型号", withExt.getModelSpec());
+        assertEquals("扩展厂商", withExt.getManufacturer());
+        assertEquals("EXT-SN", withExt.getSerialNo());
+        assertEquals(LocalDate.of(2024, 6, 1), withExt.getEnableDate());
+        assertEquals("RUNNING", withExt.getStatus());
+
+        // 扩展缺失：规格/品牌/序列号回退资产主档；enableDate 为空时回退 purchaseDate
+        asset.setEnableDate(null);
+        asset.setPurchaseDate(LocalDate.of(2023, 3, 8));
+        EamEquipment withoutExt = equipmentService.buildSnapshot(asset, category, null);
+        assertEquals("资产规格", withoutExt.getModelSpec());
+        assertEquals("资产品牌", withoutExt.getManufacturer());
+        assertEquals("ASSET-SN", withoutExt.getSerialNo());
+        assertEquals(LocalDate.of(2023, 3, 8), withoutExt.getEnableDate());
     }
 }
