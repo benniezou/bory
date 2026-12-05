@@ -45,7 +45,8 @@
             <artifactId>bory-asset</artifactId>
         </dependency>
 
-        <!-- 单测（JUnit 5 栈，仅 test 范围） -->
+        <!-- 单测（仅 test 范围）：经 Boot 4.1.2 BOM 解析为 JUnit Jupiter 6.0.3 / Mockito 5.23.0，
+             与 bory-asset 等模块锁定的 5.12.2 栈不同源，编写测试时以 6.x API 为准 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
