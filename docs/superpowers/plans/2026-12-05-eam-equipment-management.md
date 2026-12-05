@@ -42,7 +42,7 @@ bory-eam/src/main/java/com/bory/eam/
 │   ├── AssetInspectionTemplateItem.java
 │   ├── AssetInspectionRecord.java
 │   ├── AssetInspectionRecordDetail.java
-│   ├── AssetRepairRecord.java               # ← 迁入 + 追加 4 字段
+│   ├── AssetRepairRecord.java               # ← 迁入 + 追加 3 字段
 │   └── AssetRepairPart.java                 # ← 迁入
 ├── domain/dto/
 │   ├── AssetInspectionTemplateBundleDTO.java    # ← 迁入
@@ -1445,7 +1445,7 @@ git commit -m "refactor(eam): 点检代码整体迁入bory-eam模块"
   - `bory-asset/.../asset/service/{IAssetRepairService,IAssetRepairPartService}.java` → `bory-eam/.../eam/service/`
   - `bory-asset/.../asset/service/impl/{AssetRepairServiceImpl,AssetRepairPartServiceImpl}.java` → `bory-eam/.../eam/service/impl/`
   - `bory-admin/.../web/controller/asset/AssetRepairController.java` → `bory-admin/.../web/controller/eam/`
-- Modify: `AssetRepairRecord`（+4 字段）、`AssetRepairCreateDTO`（+faultType）、两个 XML（namespace）
+- Modify: `AssetRepairRecord`（+3 字段）、`AssetRepairCreateDTO`（+faultType）、两个 XML（namespace）
 
 **Interfaces:**
 - Produces: REST `/eam/repair`（路径不变：`/list`、`/{id}`、`/{id}/cost`、`/part-cost`、`POST`、`/{id}/start`、`/{id}/complete`、`/{id}/unrepairable`、`/{id}/part`、`GET /{id}/part`），权限 `eam:repair:*`；`AssetRepairRecord.getFaultType/getStartTime/getDowntimeMinutes`（完工时间复用既有 `getCompletedTime`）。

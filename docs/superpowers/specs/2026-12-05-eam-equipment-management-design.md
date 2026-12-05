@@ -235,8 +235,9 @@ com.bory.eam
 |---|---|---|
 | fault_type | varchar(64) NULL | 故障类型（字典 `erp_eam_fault_type`） |
 | start_time | datetime NULL | 开始维修时间（开始维修时写） |
-| finish_time | datetime NULL | 完工时间（完结时写） |
-| downtime_minutes | int NOT NULL DEFAULT 0 | 停机分钟（完结时=finish-start） |
+| downtime_minutes | int NOT NULL DEFAULT 0 | 停机分钟（完结时=completed_time-start_time） |
+
+- 完工时间复用既有 `completed_time` 列，不新增 `finish_time`。
 
 - 报修时间复用 `create_time`。
 - 点检记录不新增字段：自动生成的维修单通过 `source_type='INSPECTION'` + `source_id=点检记录ID` 反查关联。
@@ -296,7 +297,7 @@ com.bory.eam
 - 页面改造：报修对象改为设备选择器（`equipId` → 服务端解析 `assetId`；接口仍以 `assetId` 入参，保持兼容）。
 - 增强：
   - 报修弹窗增加故障类型（`erp_eam_fault_type`，可空）。
-  - 开始维修写 `start_time`；完结写 `finish_time`、`downtime_minutes=分钟(finish-start)`。
+  - 开始维修写 `start_time`；完结写既有 `completed_time`、`downtime_minutes=分钟(completed_time-start_time)`。
   - 列表/详情展示时间轴（报修=create_time、开始、完工）与停机分钟。
   - 查询支持设备编号（=资产编号）、车间（联设备档案）。
 - 状态机不变：PENDING→REPAIRING→COMPLETED / UNREPAIRABLE；状态联动按第 6 节。
@@ -396,7 +397,7 @@ com.bory.eam
 | 设备引入-重复 | 已引入资产 → 跳过 |
 | 设备引入-快照 | 编码=资产编号、分类/原值/保管人正确 |
 | 设备删除-业务校验 | 存在未完结维修/保养 → 拒绝 |
-| 维修时间轴 | 开始写 start_time，完结写 finish_time 与停机分钟 |
+| 维修时间轴 | 开始写 start_time，完结写 completed_time 与停机分钟 |
 | 维修状态联动 | 开始→设备 REPAIRING；完结→RUNNING/STANDBY；无法修复保持 |
 | 保养状态机 | SCHEDULED→EXECUTING→COMPLETED；设备状态联动；逾期计算 |
 | 校准状态 | VALID/EXPIRING_SOON/EXPIRED 边界（29/30/31 天）；续期重算 |
