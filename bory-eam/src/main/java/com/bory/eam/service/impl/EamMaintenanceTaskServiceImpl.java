@@ -1,15 +1,21 @@
 package com.bory.eam.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.bory.asset.domain.AssetInfo;
+import com.bory.asset.mapper.AssetInfoMapper;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.EamMaintenanceTask;
 import com.bory.eam.domain.dto.EamMaintenanceCompleteDTO;
 import com.bory.eam.mapper.EamEquipmentMapper;
 import com.bory.eam.mapper.EamMaintenanceTaskMapper;
+import com.bory.eam.service.IEamEquipmentService;
 import com.bory.eam.service.IEamMaintenanceTaskService;
 import com.bory.system.number.service.BusinessNumberService;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -37,15 +43,23 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
     private static final String STATUS_EXECUTING = "EXECUTING";
     private static final String STATUS_COMPLETED = "COMPLETED";
 
-    private static final String EQUIP_RUNNING = "RUNNING";
     private static final String EQUIP_MAINTENANCE = "MAINTENANCE";
     private static final String EQUIP_SCRAPPED = "SCRAPPED";
+
+    /** 工时列 decimal(6,2) 上限 */
+    private static final BigDecimal MAX_WORK_HOURS = new BigDecimal("9999.99");
 
     @Autowired
     private EamMaintenanceTaskMapper taskMapper;
 
     @Autowired
     private EamEquipmentMapper equipmentMapper;
+
+    @Autowired
+    private AssetInfoMapper assetInfoMapper;
+
+    @Autowired
+    private IEamEquipmentService equipmentService;
 
     @Autowired
     private BusinessNumberService businessNumberService;
@@ -64,16 +78,19 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
                 .le(cond.getEndPlanDate() != null, EamMaintenanceTask::getPlanDate, cond.getEndPlanDate())
                 .orderByAsc(EamMaintenanceTask::getPlanDate);
         List<EamMaintenanceTask> list = taskMapper.selectList(wrapper);
-        LocalDate today = LocalDate.now();
-        list.forEach(t -> t.setOverdue(!STATUS_COMPLETED.equals(t.getStatus())
-                && t.getPlanDate() != null && t.getPlanDate().isBefore(today)));
+        list.forEach(this::fillOverdue);
         return list;
     }
 
     @Override
     public EamMaintenanceTask selectById(Long id)
     {
-        return taskMapper.selectById(id);
+        EamMaintenanceTask task = taskMapper.selectById(id);
+        if (task != null)
+        {
+            fillOverdue(task);
+        }
+        return task;
     }
 
     @Override
@@ -103,10 +120,18 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
         task.setTaskNo(businessNumberService.generate(RULE_CODE_MAINTENANCE, Collections.emptyMap()));
         task.setEquipCode(equipment.getEquipCode());
         task.setEquipName(equipment.getAssetName());
+        // 继承设备归属维度，否则后续按公司/工厂统计全部落入默认值
+        task.setCompanyId(equipment.getCompanyId());
+        task.setFactoryId(equipment.getFactoryId());
+        task.setPlantCode(equipment.getPlantCode());
         task.setStatus(STATUS_SCHEDULED);
         if (task.getWorkHours() == null)
         {
             task.setWorkHours(BigDecimal.ZERO);
+        }
+        else
+        {
+            task.setWorkHours(normalizeWorkHours(task.getWorkHours()));
         }
         return taskMapper.insert(task);
     }
@@ -133,10 +158,13 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
         existing.setExecutor(task.getExecutor());
         existing.setChecklistSummary(task.getChecklistSummary());
         existing.setRemark(task.getRemark());
-        return taskMapper.updateById(existing);
+        // @Version 乐观锁：并发下他方已推进版本/状态时 0 行，显式报错避免静默覆盖
+        OptimisticLockUtils.checkUpdated(taskMapper.updateById(existing), "保养任务");
+        return 1;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int deleteEamMaintenanceTaskByIds(Long[] ids)
     {
         if (ids == null || ids.length == 0)
@@ -167,8 +195,23 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
         {
             throw new ServiceException("仅计划中的任务可开始执行");
         }
-        task.setStatus(STATUS_EXECUTING);
-        taskMapper.updateById(task);
+        // 同设备串行：先完工的会把设备回写状态，并行执行会与仍执行中的任务分裂
+        Long executing = taskMapper.selectCount(new LambdaQueryWrapper<EamMaintenanceTask>()
+                .eq(EamMaintenanceTask::getEquipId, task.getEquipId())
+                .eq(EamMaintenanceTask::getStatus, STATUS_EXECUTING)
+                .ne(EamMaintenanceTask::getId, task.getId()));
+        if (executing != null && executing > 0)
+        {
+            throw new ServiceException("该设备已有执行中的保养任务，请先完工");
+        }
+        int rows = taskMapper.update(null, new LambdaUpdateWrapper<EamMaintenanceTask>()
+                .eq(EamMaintenanceTask::getId, task.getId())
+                .eq(EamMaintenanceTask::getStatus, STATUS_SCHEDULED)
+                .set(EamMaintenanceTask::getStatus, STATUS_EXECUTING));
+        if (rows <= 0)
+        {
+            throw new ServiceException("保养任务状态已变更，请刷新后重试");
+        }
         updateEquipStatus(task.getEquipId(), EQUIP_MAINTENANCE);
     }
 
@@ -185,22 +228,48 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
         {
             throw new ServiceException("仅执行中的任务可完工");
         }
-        task.setStatus(STATUS_COMPLETED);
-        task.setActualFinishTime(dto != null && dto.getActualFinishTime() != null
-                ? dto.getActualFinishTime() : LocalDateTime.now());
-        if (dto != null && dto.getWorkHours() != null)
+        LocalDateTime finishTime = dto != null && dto.getActualFinishTime() != null
+                ? dto.getActualFinishTime() : LocalDateTime.now();
+        BigDecimal workHours = dto == null || dto.getWorkHours() == null
+                ? null : normalizeWorkHours(dto.getWorkHours());
+        int rows = taskMapper.update(null, new LambdaUpdateWrapper<EamMaintenanceTask>()
+                .eq(EamMaintenanceTask::getId, task.getId())
+                .eq(EamMaintenanceTask::getStatus, STATUS_EXECUTING)
+                .set(EamMaintenanceTask::getStatus, STATUS_COMPLETED)
+                .set(EamMaintenanceTask::getActualFinishTime, finishTime)
+                .set(workHours != null, EamMaintenanceTask::getWorkHours, workHours)
+                .set(dto != null && dto.getRemark() != null, EamMaintenanceTask::getRemark,
+                        dto == null ? null : dto.getRemark()));
+        if (rows <= 0)
         {
-            task.setWorkHours(dto.getWorkHours());
+            throw new ServiceException("保养任务状态已变更，请刷新后重试");
         }
-        if (dto != null && dto.getRemark() != null)
-        {
-            task.setRemark(dto.getRemark());
-        }
-        taskMapper.updateById(task);
-        updateEquipStatus(task.getEquipId(), EQUIP_RUNNING);
+        restoreEquipStatus(task.getEquipId());
     }
 
-    /** 联动设备状态：报废设备不参与（避免把已报废设备拉回运行态） */
+    /** 列表/详情统一的逾期口径：未完工且计划日期早于今天（当天不算逾期） */
+    private void fillOverdue(EamMaintenanceTask task)
+    {
+        task.setOverdue(!STATUS_COMPLETED.equals(task.getStatus())
+                && task.getPlanDate() != null && task.getPlanDate().isBefore(LocalDate.now()));
+    }
+
+    /** 工时对齐 decimal(6,2)：非负、不超上限、四舍五入到两位 */
+    private BigDecimal normalizeWorkHours(BigDecimal workHours)
+    {
+        if (workHours.compareTo(BigDecimal.ZERO) < 0)
+        {
+            throw new ServiceException("工时不能为负数");
+        }
+        BigDecimal normalized = workHours.setScale(2, RoundingMode.HALF_UP);
+        if (normalized.compareTo(MAX_WORK_HOURS) > 0)
+        {
+            throw new ServiceException("工时不能超过 " + MAX_WORK_HOURS);
+        }
+        return normalized;
+    }
+
+    /** 开始执行时设备置保养中（报废设备不参与） */
     private void updateEquipStatus(Long equipId, String status)
     {
         EamEquipment equipment = equipId == null ? null : equipmentMapper.selectById(equipId);
@@ -209,6 +278,24 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
             return;
         }
         equipment.setStatus(status);
+        equipmentMapper.updateById(equipment);
+    }
+
+    /** 完工复位：按来源资产当前状态重算（IDLE→STANDBY、REPAIRING→REPAIRING、其余→RUNNING），不无脑置运行 */
+    private void restoreEquipStatus(Long equipId)
+    {
+        EamEquipment equipment = equipId == null ? null : equipmentMapper.selectById(equipId);
+        if (equipment == null || EQUIP_SCRAPPED.equals(equipment.getStatus()))
+        {
+            return;
+        }
+        AssetInfo asset = equipment.getAssetId() == null ? null
+                : assetInfoMapper.selectById(equipment.getAssetId());
+        if (asset == null || EQUIP_SCRAPPED.equals(asset.getAssetStatus()))
+        {
+            return;
+        }
+        equipment.setStatus(equipmentService.mapStatus(asset.getAssetStatus()));
         equipmentMapper.updateById(equipment);
     }
 
