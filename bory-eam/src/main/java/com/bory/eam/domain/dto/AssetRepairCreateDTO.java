@@ -22,6 +22,7 @@ public class AssetRepairCreateDTO
     private String faultDesc;
 
     /** 故障类型（字典 erp_eam_fault_type，可空） */
+    @Size(max = 64, message = "故障类型长度不能超过64个字符")
     private String faultType;
 
     public Long getAssetId() { return assetId; }

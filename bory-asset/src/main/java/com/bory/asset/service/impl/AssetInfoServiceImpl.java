@@ -37,7 +37,6 @@ import com.bory.asset.domain.AssetEquipmentInfo;
 import com.bory.asset.domain.AssetEquipmentProductRelation;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.domain.AssetPurchaseRelation;
-import com.bory.asset.domain.vo.AssetBusinessRecordView;
 import com.bory.asset.domain.AssetScrapRecord;
 import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.dto.AssetInfoQuery;
