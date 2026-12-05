@@ -2,6 +2,7 @@ package com.bory.eam;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -65,13 +66,27 @@ class EamCalibrationRecordIT extends AbstractEamIT
 
         EamEquipment equipment = equipmentFor("EAM-CAL-IT-003");
         EamCalibrationRecord zeroCycle = newRecord(equipment.getId(), LocalDate.now(), 0);
-        assertThrows(ServiceException.class,
-                () -> calibrationService.insertEamCalibrationRecord(zeroCycle), "周期不得小于1个月");
+        ServiceException cycleEx = assertThrows(ServiceException.class,
+                () -> calibrationService.insertEamCalibrationRecord(zeroCycle));
+        assertTrue(cycleEx.getMessage().contains("校准周期"), "周期不得小于1个月");
 
         EamCalibrationRecord noCert = newRecord(equipment.getId(), LocalDate.now(), 12);
         noCert.setCertNo("  ");
-        assertThrows(ServiceException.class,
-                () -> calibrationService.insertEamCalibrationRecord(noCert), "证书编号必填");
+        ServiceException certEx = assertThrows(ServiceException.class,
+                () -> calibrationService.insertEamCalibrationRecord(noCert));
+        assertTrue(certEx.getMessage().contains("证书编号"), "证书编号必填");
+
+        // 存量台账在设备报废后不可续期
+        EamEquipment frozen = equipmentFor("EAM-CAL-IT-010");
+        EamCalibrationRecord frozenRecord = newRecord(frozen.getId(), LocalDate.now(), 12);
+        calibrationService.insertEamCalibrationRecord(frozenRecord);
+        frozen.setStatus("SCRAPPED");
+        equipmentMapper.updateById(frozen);
+        EamCalibrationRenewDTO renewDto = new EamCalibrationRenewDTO();
+        renewDto.setLastCalDate(LocalDate.now().plusDays(1));
+        ServiceException renewEx = assertThrows(ServiceException.class,
+                () -> calibrationService.renew(frozenRecord.getId(), renewDto));
+        assertTrue(renewEx.getMessage().contains("报废"), "报废设备不可续期");
     }
 
     @Test
@@ -121,7 +136,8 @@ class EamCalibrationRecordIT extends AbstractEamIT
 
         EamCalibrationRecord query = new EamCalibrationRecord();
         query.setEquipId(expiredEquip.getId());
-        List<EamCalibrationRecord> expiredList = calibrationService.selectEamCalibrationRecordList(query);
+        List<EamCalibrationRecord> expiredList = calibrationService
+                .pageEamCalibrationRecordList(new Page<>(1, 10), query).getRecords();
         assertEquals(1, expiredList.size());
         assertEquals("EXPIRED", expiredList.get(0).getStatus(), "列表口径与详情一致");
 
@@ -146,6 +162,7 @@ class EamCalibrationRecordIT extends AbstractEamIT
 
         EamCalibrationRecord change = new EamCalibrationRecord();
         change.setId(record.getId());
+        change.setVersion(calibrationMapper.selectById(record.getId()).getVersion());
         change.setCalibrationCycleMonths(6);
         change.setAccuracyClass("0.5级");
         calibrationService.updateEamCalibrationRecord(change);
@@ -156,7 +173,35 @@ class EamCalibrationRecordIT extends AbstractEamIT
         assertEquals("0.5级", updated.getAccuracyClass());
         assertNotNull(updated.getCertNo(), "未传证书号应保留原值");
 
+        // 陈旧版本保存应报冲突而非静默覆盖
+        EamCalibrationRecord stale = new EamCalibrationRecord();
+        stale.setId(record.getId());
+        stale.setVersion(updated.getVersion() - 1);
+        stale.setAccuracyClass("1.0级");
+        assertThrows(ServiceException.class, () -> calibrationService.updateEamCalibrationRecord(stale));
+
+        // 缺版本号直接拒绝
+        EamCalibrationRecord noVersion = new EamCalibrationRecord();
+        noVersion.setId(record.getId());
+        noVersion.setAccuracyClass("2.0级");
+        assertThrows(ServiceException.class, () -> calibrationService.updateEamCalibrationRecord(noVersion));
+
         assertThrows(ServiceException.class, () -> calibrationService.updateEamCalibrationRecord(null));
+    }
+
+    @Test
+    @DisplayName("逻辑删除后可重建：同设备旧台账删除后允许新建")
+    void delete_thenReinsert_sameEquipmentAllowed()
+    {
+        EamEquipment equipment = equipmentFor("EAM-CAL-IT-009");
+        EamCalibrationRecord record = newRecord(equipment.getId(), LocalDate.now(), 12);
+        calibrationService.insertEamCalibrationRecord(record);
+        calibrationService.deleteEamCalibrationRecordByIds(new Long[] { record.getId() });
+        assertNull(calibrationMapper.selectById(record.getId()), "逻辑删除后查询不到");
+
+        EamCalibrationRecord rebuilt = newRecord(equipment.getId(), LocalDate.now(), 24);
+        calibrationService.insertEamCalibrationRecord(rebuilt);
+        assertNotNull(calibrationMapper.selectById(rebuilt.getId()), "逻辑删除后同设备可重建台账");
     }
 
     private EamCalibrationRecord newRecord(Long equipId, LocalDate lastCalDate, int cycleMonths)

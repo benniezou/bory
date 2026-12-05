@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.eam.domain.EamCalibrationRecord;
 import com.bory.eam.domain.dto.EamCalibrationRenewDTO;
 import java.time.LocalDate;
-import java.util.List;
 
 /**
  * 设备校准台账服务。
@@ -15,9 +14,6 @@ import java.util.List;
  */
 public interface IEamCalibrationRecordService
 {
-    /** 校准台账列表（状态实时计算，不落库） */
-    List<EamCalibrationRecord> selectEamCalibrationRecordList(EamCalibrationRecord query);
-
     /** 校准台账分页列表（状态实时计算，不落库） */
     IPage<EamCalibrationRecord> pageEamCalibrationRecordList(Page<EamCalibrationRecord> page, EamCalibrationRecord query);
 
