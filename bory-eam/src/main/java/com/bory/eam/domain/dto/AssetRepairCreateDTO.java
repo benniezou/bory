@@ -1,4 +1,4 @@
-package com.bory.asset.domain.dto;
+package com.bory.eam.domain.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,9 +21,15 @@ public class AssetRepairCreateDTO
     @Size(max = 500, message = "故障描述长度不能超过500个字符")
     private String faultDesc;
 
+    /** 故障类型（字典 erp_eam_fault_type，可空） */
+    private String faultType;
+
     public Long getAssetId() { return assetId; }
     public void setAssetId(Long assetId) { this.assetId = assetId; }
 
     public String getFaultDesc() { return faultDesc; }
     public void setFaultDesc(String faultDesc) { this.faultDesc = faultDesc; }
+
+    public String getFaultType() { return faultType; }
+    public void setFaultType(String faultType) { this.faultType = faultType; }
 }

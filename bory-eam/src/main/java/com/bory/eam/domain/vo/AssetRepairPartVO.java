@@ -1,4 +1,4 @@
-package com.bory.asset.domain.vo;
+package com.bory.eam.domain.vo;
 
 import java.math.BigDecimal;
 

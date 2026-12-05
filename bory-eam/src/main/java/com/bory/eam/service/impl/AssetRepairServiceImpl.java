@@ -1,7 +1,8 @@
-package com.bory.asset.service.impl;
+package com.bory.eam.service.impl;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Arrays;
@@ -15,14 +16,15 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetConstants;
 import com.bory.asset.domain.AssetInfo;
-import com.bory.asset.domain.AssetRepairRecord;
-import com.bory.asset.domain.dto.AssetRepairCompleteDTO;
-import com.bory.asset.domain.dto.AssetRepairCreateDTO;
-import com.bory.asset.domain.vo.AssetRepairCostVO;
+import com.bory.asset.service.impl.AssetAuditSupport;
+import com.bory.eam.domain.AssetRepairRecord;
+import com.bory.eam.domain.dto.AssetRepairCompleteDTO;
+import com.bory.eam.domain.dto.AssetRepairCreateDTO;
+import com.bory.eam.domain.vo.AssetRepairCostVO;
 import com.bory.asset.mapper.AssetInfoMapper;
-import com.bory.asset.mapper.AssetRepairPartMapper;
-import com.bory.asset.mapper.AssetRepairRecordMapper;
-import com.bory.asset.service.IAssetRepairService;
+import com.bory.eam.mapper.AssetRepairPartMapper;
+import com.bory.eam.mapper.AssetRepairRecordMapper;
+import com.bory.eam.service.IAssetRepairService;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.StringUtils;
@@ -106,6 +108,7 @@ public class AssetRepairServiceImpl implements IAssetRepairService
         repair.setAssetCode(asset.getAssetCode());
         repair.setAssetName(asset.getAssetName());
         repair.setSourceType(SOURCE_MANUAL);
+        repair.setFaultType(dto.getFaultType());
         repair.setFaultDesc(faultDesc);
         repair.setRepairStatus(REPAIR_PENDING);
         repair.setRepairCost(BigDecimal.ZERO);
@@ -124,10 +127,12 @@ public class AssetRepairServiceImpl implements IAssetRepairService
         {
             throw new ServiceException("仅待维修工单可以开始维修");
         }
+        LocalDateTime startTime = LocalDateTime.now();
         int rows = repairMapper.update(null, new LambdaUpdateWrapper<AssetRepairRecord>()
                 .eq(AssetRepairRecord::getId, repair.getId())
                 .eq(AssetRepairRecord::getRepairStatus, REPAIR_PENDING)
                 .set(AssetRepairRecord::getRepairStatus, REPAIR_IN_PROGRESS)
+                .set(AssetRepairRecord::getStartTime, startTime)
                 .set(AssetRepairRecord::getUpdateBy, AssetAuditSupport.currentOperator())
                 .set(AssetRepairRecord::getUpdateByName, AssetAuditSupport.currentOperatorName())
                 .set(AssetRepairRecord::getGmtModified, new Date()));
@@ -136,6 +141,7 @@ public class AssetRepairServiceImpl implements IAssetRepairService
             throw new ServiceException("维修工单状态已变更，请刷新后重试：" + repair.getId());
         }
         repair.setRepairStatus(REPAIR_IN_PROGRESS);
+        repair.setStartTime(startTime);
     }
 
     @Override
@@ -156,6 +162,7 @@ public class AssetRepairServiceImpl implements IAssetRepairService
         BigDecimal partCost = nvl(partMapper.sumPostedCostByRepair(repair.getId())).setScale(2, RoundingMode.HALF_UP);
         BigDecimal cost = otherCost.add(partCost);
         LocalDateTime completedTime = LocalDateTime.now();
+        Integer downtimeMinutes = downtimeMinutes(repair.getStartTime(), completedTime);
         int rows = repairMapper.update(null, new LambdaUpdateWrapper<AssetRepairRecord>()
                 .eq(AssetRepairRecord::getId, repair.getId())
                 .in(AssetRepairRecord::getRepairStatus, Arrays.asList(REPAIR_PENDING, REPAIR_IN_PROGRESS))
@@ -165,6 +172,7 @@ public class AssetRepairServiceImpl implements IAssetRepairService
                 .set(AssetRepairRecord::getRepairCost, cost)
                 .set(AssetRepairRecord::getSolutionDesc, dto.getSolutionDesc())
                 .set(AssetRepairRecord::getCompletedTime, completedTime)
+                .set(downtimeMinutes != null, AssetRepairRecord::getDowntimeMinutes, downtimeMinutes)
                 .set(AssetRepairRecord::getUpdateBy, AssetAuditSupport.currentOperator())
                 .set(AssetRepairRecord::getUpdateByName, AssetAuditSupport.currentOperatorName())
                 .set(AssetRepairRecord::getGmtModified, new Date()));
@@ -178,6 +186,10 @@ public class AssetRepairServiceImpl implements IAssetRepairService
         repair.setRepairCost(cost);
         repair.setSolutionDesc(dto.getSolutionDesc());
         repair.setCompletedTime(completedTime);
+        if (downtimeMinutes != null)
+        {
+            repair.setDowntimeMinutes(downtimeMinutes);
+        }
 
         // 资产恢复：锁行后按保管人回到在用/闲置；已报废或已删除则不动
         AssetInfo asset = assetInfoMapper.selectByIdForUpdate(repair.getAssetId());
@@ -209,12 +221,14 @@ public class AssetRepairServiceImpl implements IAssetRepairService
 
         String solutionDesc = requireText(reason, "无法修复原因不能为空");
         LocalDateTime completedTime = LocalDateTime.now();
+        Integer downtimeMinutes = downtimeMinutes(repair.getStartTime(), completedTime);
         int rows = repairMapper.update(null, new LambdaUpdateWrapper<AssetRepairRecord>()
                 .eq(AssetRepairRecord::getId, repair.getId())
                 .in(AssetRepairRecord::getRepairStatus, Arrays.asList(REPAIR_PENDING, REPAIR_IN_PROGRESS))
                 .set(AssetRepairRecord::getRepairStatus, REPAIR_UNREPAIRABLE)
                 .set(AssetRepairRecord::getSolutionDesc, solutionDesc)
                 .set(AssetRepairRecord::getCompletedTime, completedTime)
+                .set(downtimeMinutes != null, AssetRepairRecord::getDowntimeMinutes, downtimeMinutes)
                 .set(AssetRepairRecord::getUpdateBy, AssetAuditSupport.currentOperator())
                 .set(AssetRepairRecord::getUpdateByName, AssetAuditSupport.currentOperatorName())
                 .set(AssetRepairRecord::getGmtModified, new Date()));
@@ -225,6 +239,10 @@ public class AssetRepairServiceImpl implements IAssetRepairService
         repair.setRepairStatus(REPAIR_UNREPAIRABLE);
         repair.setSolutionDesc(solutionDesc);
         repair.setCompletedTime(completedTime);
+        if (downtimeMinutes != null)
+        {
+            repair.setDowntimeMinutes(downtimeMinutes);
+        }
         // 资产保持 REPAIRING，等待报废流程处置
     }
 
@@ -319,6 +337,16 @@ public class AssetRepairServiceImpl implements IAssetRepairService
     private static BigDecimal nvl(BigDecimal value)
     {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /** 停机分钟 = 完工时间 - 开始维修时间；未开始过（无 startTime）的工单不开算，返回 null */
+    private static Integer downtimeMinutes(LocalDateTime startTime, LocalDateTime completedTime)
+    {
+        if (startTime == null)
+        {
+            return null;
+        }
+        return (int) Duration.between(startTime, completedTime).toMinutes();
     }
 
     /** 同资产未完结工单（PENDING/REPAIRING），按主键升序 */

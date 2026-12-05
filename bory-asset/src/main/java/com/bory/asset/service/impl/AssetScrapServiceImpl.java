@@ -2,7 +2,6 @@ package com.bory.asset.service.impl;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -15,12 +14,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetConstants;
 import com.bory.asset.domain.AssetChangeRecord;
 import com.bory.asset.domain.AssetInfo;
-import com.bory.asset.domain.AssetRepairRecord;
 import com.bory.asset.domain.AssetScrapRecord;
 import com.bory.asset.domain.dto.AssetScrapDTO;
+import com.bory.asset.mapper.AssetBusinessRecordViewMapper;
 import com.bory.asset.mapper.AssetChangeRecordMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
-import com.bory.asset.mapper.AssetRepairRecordMapper;
 import com.bory.asset.mapper.AssetScrapRecordMapper;
 import com.bory.asset.service.IAssetScrapService;
 import com.bory.common.exception.ServiceException;
@@ -59,9 +57,6 @@ public class AssetScrapServiceImpl implements IAssetScrapService
     /** 逻辑删除标记（库内删除值） */
     private static final String DEL_FLAG_DELETED = "2";
 
-    private static final String REPAIR_PENDING = "PENDING";
-    private static final String REPAIR_IN_PROGRESS = "REPAIRING";
-
     private static final String APPROVAL_APPROVED = "APPROVED";
 
     private static final String RULE_CODE_SCRAP = "ASSET_SCRAP";
@@ -74,8 +69,9 @@ public class AssetScrapServiceImpl implements IAssetScrapService
     @Autowired
     private AssetInfoMapper assetInfoMapper;
 
+    /** 维修业务已迁入 eam，报废前未完结工单守卫走只读投影（不反向依赖 eam） */
     @Autowired
-    private AssetRepairRecordMapper repairMapper;
+    private AssetBusinessRecordViewMapper businessRecordViewMapper;
 
     @Autowired
     private AssetScrapRecordMapper scrapMapper;
@@ -114,7 +110,7 @@ public class AssetScrapServiceImpl implements IAssetScrapService
         {
             throw new ServiceException("资产已报废，不允许重复办理");
         }
-        if (!openRepairs(asset.getId()).isEmpty())
+        if (businessRecordViewMapper.countOpenRepairs(AssetConstants.DEFAULT_COMPANY_ID, asset.getId()) > 0)
         {
             throw new ServiceException("存在未完结维修单，请先完结或置为无法修复");
         }
@@ -258,15 +254,6 @@ public class AssetScrapServiceImpl implements IAssetScrapService
             throw new ServiceException("报废记录不存在：" + id);
         }
         return record;
-    }
-
-    /** 同资产未完结工单（PENDING/REPAIRING） */
-    private List<AssetRepairRecord> openRepairs(Long assetId)
-    {
-        return repairMapper.selectList(new LambdaQueryWrapper<AssetRepairRecord>()
-                .eq(AssetRepairRecord::getCompanyId, AssetConstants.DEFAULT_COMPANY_ID)
-                .eq(AssetRepairRecord::getAssetId, assetId)
-                .in(AssetRepairRecord::getRepairStatus, Arrays.asList(REPAIR_PENDING, REPAIR_IN_PROGRESS)));
     }
 
     /** 去空白后要求非空，否则抛业务异常 */

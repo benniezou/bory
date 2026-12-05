@@ -1,12 +1,12 @@
-package com.bory.web.controller.asset;
+package com.bory.web.controller.eam;
 
-import com.bory.asset.domain.AssetRepairRecord;
-import com.bory.asset.domain.dto.AssetRepairCompleteDTO;
-import com.bory.asset.domain.dto.AssetRepairCreateDTO;
-import com.bory.asset.domain.dto.AssetRepairPartSaveDTO;
-import com.bory.asset.domain.dto.AssetRepairUnrepairableDTO;
-import com.bory.asset.service.IAssetRepairPartService;
-import com.bory.asset.service.IAssetRepairService;
+import com.bory.eam.domain.AssetRepairRecord;
+import com.bory.eam.domain.dto.AssetRepairCompleteDTO;
+import com.bory.eam.domain.dto.AssetRepairCreateDTO;
+import com.bory.eam.domain.dto.AssetRepairPartSaveDTO;
+import com.bory.eam.domain.dto.AssetRepairUnrepairableDTO;
+import com.bory.eam.service.IAssetRepairPartService;
+import com.bory.eam.service.IAssetRepairService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @date 2026-12-02
  */
 @RestController
-@RequestMapping("/asset/repair")
+@RequestMapping("/eam/repair")
 public class AssetRepairController extends BaseController
 {
     @Autowired
@@ -46,7 +46,7 @@ public class AssetRepairController extends BaseController
     /**
      * 维修工单分页（单号/资产/状态/来源/日期）
      */
-    @PreAuthorize("@ss.hasPermi('asset:repair:list')")
+    @PreAuthorize("@ss.hasPermi('eam:repair:list')")
     @GetMapping("/list")
     public TableDataInfo list(AssetRepairRecord query)
     {
@@ -56,7 +56,7 @@ public class AssetRepairController extends BaseController
     /**
      * 维修工单详情
      */
-    @PreAuthorize("@ss.hasPermi('asset:repair:query')")
+    @PreAuthorize("@ss.hasPermi('eam:repair:query')")
     @GetMapping("/{id}")
     public AjaxResult getInfo(@PathVariable Long id)
     {
@@ -66,7 +66,7 @@ public class AssetRepairController extends BaseController
     /**
      * 工单费用明细（完结快照 + 实时备件成本 + 补领差异）
      */
-    @PreAuthorize("@ss.hasPermi('asset:repair:query')")
+    @PreAuthorize("@ss.hasPermi('eam:repair:query')")
     @GetMapping("/{id}/cost")
     public AjaxResult cost(@PathVariable Long id)
     {
@@ -76,7 +76,7 @@ public class AssetRepairController extends BaseController
     /**
      * 单台设备累计备件成本（只算已过账出库单）
      */
-    @PreAuthorize("@ss.hasPermi('asset:repair:query')")
+    @PreAuthorize("@ss.hasPermi('eam:repair:query')")
     @GetMapping("/part-cost")
     public AjaxResult partCost(@RequestParam Long assetId)
     {
@@ -86,7 +86,7 @@ public class AssetRepairController extends BaseController
     /**
      * 手工报修
      */
-    @PreAuthorize("@ss.hasPermi('asset:repair:add')")
+    @PreAuthorize("@ss.hasPermi('eam:repair:add')")
     @Log(title = "资产报修", businessType = BusinessType.INSERT)
     @PostMapping
     public AjaxResult add(@Validated @RequestBody AssetRepairCreateDTO dto)
@@ -97,7 +97,7 @@ public class AssetRepairController extends BaseController
     /**
      * 开始维修
      */
-    @PreAuthorize("@ss.hasPermi('asset:repair:start')")
+    @PreAuthorize("@ss.hasPermi('eam:repair:start')")
     @Log(title = "资产维修", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/start")
     public AjaxResult start(@PathVariable Long id)
@@ -109,7 +109,7 @@ public class AssetRepairController extends BaseController
     /**
      * 维修完结（资产按保管人恢复 IN_USE / IDLE）
      */
-    @PreAuthorize("@ss.hasPermi('asset:repair:complete')")
+    @PreAuthorize("@ss.hasPermi('eam:repair:complete')")
     @Log(title = "资产维修", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/complete")
     public AjaxResult complete(@PathVariable Long id, @Validated @RequestBody AssetRepairCompleteDTO dto)
@@ -122,7 +122,7 @@ public class AssetRepairController extends BaseController
     /**
      * 标记无法修复（资产保持 REPAIRING，等待报废）
      */
-    @PreAuthorize("@ss.hasPermi('asset:repair:unrepairable')")
+    @PreAuthorize("@ss.hasPermi('eam:repair:unrepairable')")
     @Log(title = "资产维修", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/unrepairable")
     public AjaxResult unrepairable(@PathVariable Long id, @Validated @RequestBody AssetRepairUnrepairableDTO dto)
@@ -135,7 +135,7 @@ public class AssetRepairController extends BaseController
      * 登记维修备件并生成/并入领料草稿
      * <p>返回值是草稿出库单ID（Long），必须走 AjaxResult.success(msg, data)。</p>
      */
-    @PreAuthorize("@ss.hasPermi('asset:repair:part')")
+    @PreAuthorize("@ss.hasPermi('eam:repair:part')")
     @Log(title = "维修备件登记", businessType = BusinessType.INSERT)
     @PostMapping("/{id}/part")
     public AjaxResult savePart(@PathVariable Long id, @RequestBody AssetRepairPartSaveDTO dto)
@@ -147,7 +147,7 @@ public class AssetRepairController extends BaseController
      * 工单备件行（含领料单号/状态与过账成本快照）
      * <p>GET 无副作用，查询权限沿用工单查询；前端维修详情「备件」Tab 与费用抽屉都读它。</p>
      */
-    @PreAuthorize("@ss.hasPermi('asset:repair:query')")
+    @PreAuthorize("@ss.hasPermi('eam:repair:query')")
     @GetMapping("/{id}/part")
     public AjaxResult listPart(@PathVariable Long id)
     {

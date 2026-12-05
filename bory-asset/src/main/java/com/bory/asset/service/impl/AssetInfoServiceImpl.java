@@ -37,7 +37,7 @@ import com.bory.asset.domain.AssetEquipmentInfo;
 import com.bory.asset.domain.AssetEquipmentProductRelation;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.domain.AssetPurchaseRelation;
-import com.bory.asset.domain.AssetRepairRecord;
+import com.bory.asset.domain.vo.AssetBusinessRecordView;
 import com.bory.asset.domain.AssetScrapRecord;
 import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.dto.AssetInfoQuery;
@@ -57,7 +57,6 @@ import com.bory.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.asset.mapper.AssetEquipmentProductRelationMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
 import com.bory.asset.mapper.AssetPurchaseRelationMapper;
-import com.bory.asset.mapper.AssetRepairRecordMapper;
 import com.bory.asset.mapper.AssetScrapRecordMapper;
 import com.bory.asset.mapper.AssetServerInfoMapper;
 import com.bory.asset.service.IAssetCategoryDepreciationService;
@@ -165,12 +164,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     @Autowired
     private AssetChangeRecordMapper changeRecordMapper;
 
-    /** 资产时间轴/删除守卫的业务记录只读投影（点检已迁入 eam，资产域不反向依赖） */
+    /** 资产时间轴/删除守卫的业务记录只读投影（点检/维修已迁入 eam，资产域不反向依赖） */
     @Autowired
     private AssetBusinessRecordViewMapper businessRecordViewMapper;
-
-    @Autowired
-    private AssetRepairRecordMapper repairRecordMapper;
 
     @Autowired
     private AssetDepreciationDetailMapper depreciationDetailMapper;
@@ -992,12 +988,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         {
             timeline.add(line("INSPECTION", record.getBusinessNo(), "点检记录", record.getSummary(), record.getOccurredAt()));
         }
-        for (AssetRepairRecord record : repairRecordMapper.selectList(new LambdaQueryWrapper<AssetRepairRecord>()
-                .eq(AssetRepairRecord::getAssetId, id)))
+        for (AssetBusinessRecordView record : businessRecordViewMapper.selectRepairRecords(id))
         {
-            LocalDateTime occurTime = record.getCompletedTime() != null
-                    ? record.getCompletedTime() : toLocalDateTime(record.getGmtCreate());
-            timeline.add(line("REPAIR", record.getRepairNo(), "维修工单", record.getFaultDesc(), occurTime));
+            timeline.add(line("REPAIR", record.getBusinessNo(), "维修工单", record.getSummary(), record.getOccurredAt()));
         }
         for (AssetDepreciationDetail detail : depreciationDetailMapper.selectList(new LambdaQueryWrapper<AssetDepreciationDetail>()
                 .eq(AssetDepreciationDetail::getAssetId, id)))
@@ -1497,8 +1490,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         return changeRecordMapper.selectCount(new LambdaQueryWrapper<AssetChangeRecord>()
                 .eq(AssetChangeRecord::getAssetId, assetId)) > 0
                 || businessRecordViewMapper.countInspectionRecords(assetId) > 0
-                || repairRecordMapper.selectCount(new LambdaQueryWrapper<AssetRepairRecord>()
-                        .eq(AssetRepairRecord::getAssetId, assetId)) > 0
+                || businessRecordViewMapper.countRepairRecords(assetId) > 0
                 || depreciationDetailMapper.selectCount(new LambdaQueryWrapper<AssetDepreciationDetail>()
                         .eq(AssetDepreciationDetail::getAssetId, assetId)) > 0
                 || scrapRecordMapper.selectCount(new LambdaQueryWrapper<AssetScrapRecord>()

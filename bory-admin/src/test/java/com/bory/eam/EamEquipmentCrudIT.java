@@ -10,7 +10,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetInfo;
-import com.bory.asset.domain.AssetRepairRecord;
+import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.domain.EamEquipment;
 import java.util.List;

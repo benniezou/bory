@@ -6,10 +6,11 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 /**
- * 资产时间轴与删除守卫的业务记录只读投影。
+ * 资产时间轴与删除/报废守卫的业务记录只读投影。
  * <p>
- * 点检/维修业务已迁入 bory-eam，资产域不反向依赖 eam，仅以原生 SQL 读取共享旧表；
- * 表结构归属 eam 业务，此处只做只读查询（is_deleted 逻辑删除过滤）。
+ * 点检/维修业务已迁入 bory-eam，资产域不反向依赖 eam，仅以原生 SQL 读取共享旧表：
+ * asset_inspection_record（is_deleted 逻辑删除）、asset_repair_record（无逻辑删除列）。
+ * 此处只做只读查询，表结构归属 eam 业务。
  * </p>
  *
  * @author bory
@@ -25,4 +26,19 @@ public interface AssetBusinessRecordViewMapper
     /** 资产的未删除点检记录数（删除守卫用） */
     @Select("SELECT COUNT(1) FROM asset_inspection_record WHERE asset_id = #{assetId} AND is_deleted = 0")
     long countInspectionRecords(@Param("assetId") Long assetId);
+
+    /** 资产的维修工单（时间轴用；发生时间口径 = 完结时间，未完结回退创建时间） */
+    @Select("SELECT repair_no AS businessNo, fault_desc AS summary, "
+            + "COALESCE(completed_time, create_time) AS occurredAt "
+            + "FROM asset_repair_record WHERE asset_id = #{assetId}")
+    List<AssetBusinessRecordView> selectRepairRecords(@Param("assetId") Long assetId);
+
+    /** 资产的维修工单数（删除守卫用） */
+    @Select("SELECT COUNT(1) FROM asset_repair_record WHERE asset_id = #{assetId}")
+    long countRepairRecords(@Param("assetId") Long assetId);
+
+    /** 资产未完结维修工单数（报废守卫用；状态口径与维修服务 PENDING/REPAIRING 一致） */
+    @Select("SELECT COUNT(1) FROM asset_repair_record WHERE company_id = #{companyId} "
+            + "AND asset_id = #{assetId} AND repair_status IN ('PENDING', 'REPAIRING')")
+    long countOpenRepairs(@Param("companyId") Long companyId, @Param("assetId") Long assetId);
 }

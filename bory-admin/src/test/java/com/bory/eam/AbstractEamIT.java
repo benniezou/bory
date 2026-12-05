@@ -7,7 +7,7 @@ import com.bory.asset.domain.AssetCategory;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.mapper.AssetCategoryMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
-import com.bory.asset.mapper.AssetRepairRecordMapper;
+import com.bory.eam.mapper.AssetRepairRecordMapper;
 import com.bory.eam.mapper.EamEquipmentMapper;
 import com.bory.eam.service.IEamEquipmentService;
 import java.math.BigDecimal;

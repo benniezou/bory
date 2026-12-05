@@ -1,4 +1,4 @@
-package com.bory.asset.domain;
+package com.bory.eam.domain;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -53,6 +53,18 @@ public class AssetRepairRecord extends BaseEntity
     @JsonSerialize(using = ToStringSerializer.class)
     private Long sourceId;
 
+    /** 故障类型（字典 erp_eam_fault_type，可空） */
+    @TableField("fault_type")
+    private String faultType;
+
+    /** 开始维修时间 */
+    @TableField("start_time")
+    private LocalDateTime startTime;
+
+    /** 停机分钟（completed_time - start_time；完工时间复用既有 completedTime，不新增列） */
+    @TableField("downtime_minutes")
+    private Integer downtimeMinutes;
+
     /** 故障描述 */
     private String faultDesc;
 
@@ -102,6 +114,15 @@ public class AssetRepairRecord extends BaseEntity
 
     public Long getSourceId() { return sourceId; }
     public void setSourceId(Long sourceId) { this.sourceId = sourceId; }
+
+    public String getFaultType() { return faultType; }
+    public void setFaultType(String faultType) { this.faultType = faultType; }
+
+    public LocalDateTime getStartTime() { return startTime; }
+    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
+
+    public Integer getDowntimeMinutes() { return downtimeMinutes; }
+    public void setDowntimeMinutes(Integer downtimeMinutes) { this.downtimeMinutes = downtimeMinutes; }
 
     public String getFaultDesc() { return faultDesc; }
     public void setFaultDesc(String faultDesc) { this.faultDesc = faultDesc; }

@@ -9,13 +9,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bory.asset.domain.AssetCategory;
 import com.bory.asset.domain.AssetInfo;
+import com.bory.asset.domain.dto.AssetScrapDTO;
 import com.bory.asset.domain.vo.AssetTimelineVO;
 import com.bory.asset.mapper.AssetCategoryMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
 import com.bory.asset.service.IAssetInfoService;
+import com.bory.asset.service.IAssetScrapService;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.domain.AssetInspectionRecord;
+import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.eam.mapper.AssetInspectionRecordMapper;
+import com.bory.eam.mapper.AssetRepairRecordMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -41,9 +45,11 @@ import org.springframework.transaction.annotation.Transactional;
 class AssetBusinessRecordViewIT
 {
     @Autowired private IAssetInfoService assetInfoService;
+    @Autowired private IAssetScrapService assetScrapService;
     @Autowired private AssetInfoMapper assetInfoMapper;
     @Autowired private AssetCategoryMapper assetCategoryMapper;
     @Autowired private AssetInspectionRecordMapper inspectionRecordMapper;
+    @Autowired private AssetRepairRecordMapper repairRecordMapper;
 
     @Test
     @DisplayName("时间轴：投影读取点检记录并生成 INSPECTION 事件")
@@ -92,6 +98,52 @@ class AssetBusinessRecordViewIT
         assertNull(assetInfoMapper.selectById(asset.getId()), "删除后资产逻辑删除不可见");
     }
 
+    @Test
+    @DisplayName("时间轴：投影读取维修工单并生成 REPAIR 事件")
+    void selectTimeline_shouldIncludeRepairEventViaProjection()
+    {
+        AssetInfo asset = newIdleAsset("IT-PROJ-RP");
+        String repairNo = insertRepairRecord(asset.getId(), "PENDING");
+
+        AssetTimelineVO event = assetInfoService.selectTimeline(asset.getId()).stream()
+                .filter(item -> "REPAIR".equals(item.getBizType()))
+                .findFirst().orElse(null);
+        assertNotNull(event, "时间轴应包含投影读取到的维修事件");
+        assertEquals(repairNo, event.getBizNo());
+        assertEquals("测试维修故障", event.getContent());
+        assertNotNull(event.getOccurTime(), "未完结工单应回退到创建时间，发生时间非空");
+    }
+
+    @Test
+    @DisplayName("删除守卫：存在维修工单时拒绝删除并提示走报废流程")
+    void deleteAsset_shouldRejectWhenRepairRecordExists()
+    {
+        AssetInfo asset = newIdleAsset("IT-PROJ-RPD");
+        insertRepairRecord(asset.getId(), "COMPLETED");
+
+        ServiceException error = assertThrows(ServiceException.class,
+                () -> assetInfoService.deleteAsset(asset.getId()));
+        assertTrue(error.getMessage().contains("已存在变更/点检/维修/折旧/报废等业务记录"),
+                "应按既有口径提示存在业务记录，实际：" + error.getMessage());
+        assertNotNull(assetInfoMapper.selectById(asset.getId()), "守卫拒绝后资产不得被删除");
+    }
+
+    @Test
+    @DisplayName("报废守卫：投影统计未完结工单并拦截报废")
+    void createScrap_shouldRejectWhenOpenRepairExists()
+    {
+        AssetInfo asset = newIdleAsset("IT-PROJ-SCR");
+        insertRepairRecord(asset.getId(), "PENDING");
+
+        AssetScrapDTO dto = new AssetScrapDTO();
+        dto.setAssetId(asset.getId());
+        dto.setScrapReason("测试报废");
+        ServiceException error = assertThrows(ServiceException.class, () -> assetScrapService.createScrap(dto));
+        assertTrue(error.getMessage().contains("存在未完结维修单"),
+                "应按既有口径提示未完结维修单，实际：" + error.getMessage());
+        assertEquals("IDLE", assetInfoMapper.selectById(asset.getId()).getAssetStatus(), "守卫拒绝后资产状态不变");
+    }
+
     /** 构造一条闲置（IDLE）B 门类资产，补全必填无默认列 */
     private AssetInfo newIdleAsset(String code)
     {
@@ -135,5 +187,20 @@ class AssetBusinessRecordViewIT
         record.setInspectionResult(result);
         inspectionRecordMapper.insert(record);
         return record;
+    }
+
+    /** 写入一条维修工单（资产维表的必填列：repair_no/asset_id/repair_status/company_id） */
+    private String insertRepairRecord(Long assetId, String status)
+    {
+        AssetRepairRecord record = new AssetRepairRecord();
+        record.setCompanyId(1L);
+        record.setRepairNo("IT-REPAIR-" + System.nanoTime());
+        record.setAssetId(assetId);
+        record.setAssetCode("IT-REPAIR-ASSET");
+        record.setAssetName("投影测试资产");
+        record.setFaultDesc("测试维修故障");
+        record.setRepairStatus(status);
+        repairRecordMapper.insert(record);
+        return record.getRepairNo();
     }
 }

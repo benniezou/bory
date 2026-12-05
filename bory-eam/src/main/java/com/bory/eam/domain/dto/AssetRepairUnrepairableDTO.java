@@ -1,4 +1,4 @@
-package com.bory.asset.domain.dto;
+package com.bory.eam.domain.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
