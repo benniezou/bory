@@ -53,21 +53,24 @@ class EamStatisticsMapperIT extends AbstractEamIT
         assertNotNull(trend);
         trend.forEach(p -> assertNotNull(p.getMonth()));
 
-        List<Map<String, Object>> faultTypes = statisticsMapper.selectFaultTypeDistribution(null);
+        List<Map<String, Object>> faultTypes = statisticsMapper.selectFaultTypeDistribution(null, null);
         assertNotNull(faultTypes);
 
-        List<Map<String, Object>> workshops = statisticsMapper.selectWorkshopStatistics(null);
+        List<Map<String, Object>> workshops = statisticsMapper.selectWorkshopStatistics(null, null);
         assertNotNull(workshops);
         workshops.forEach(w -> assertTrue(w.containsKey("faultCount"), "应包含 faultCount 列"));
 
-        List<Map<String, Object>> completion = statisticsMapper.selectMaintenanceCompletionByMonth("2025-01");
+        List<Map<String, Object>> completion = statisticsMapper.selectMaintenanceCompletionByMonth("2025-01", null);
         assertNotNull(completion);
 
-        Long downtime = statisticsMapper.sumDowntimeMinutes(null);
+        Long downtime = statisticsMapper.sumDowntimeMinutes(null, null);
         assertNotNull(downtime, "停机分钟合计不应为 null（IFNULL 兜底）");
 
-        Integer completed = statisticsMapper.countCompletedRepairs(null);
+        Integer completed = statisticsMapper.countCompletedRepairs(null, null);
         assertNotNull(completed);
+
+        Integer repairs = statisticsMapper.countRepairs(null, null);
+        assertNotNull(repairs, "全量工单计数不应为 null");
     }
 
     @Test
@@ -81,12 +84,14 @@ class EamStatisticsMapperIT extends AbstractEamIT
         assertNotNull(equipment);
 
         LocalDateTime beginTime = LocalDateTime.now().minusDays(30);
-        assertNotNull(statisticsMapper.selectFaultTypeDistribution(beginTime));
-        List<Map<String, Object>> workshops = statisticsMapper.selectWorkshopStatistics(beginTime);
+        LocalDateTime endTime = LocalDateTime.now().plusDays(1);
+        assertNotNull(statisticsMapper.selectFaultTypeDistribution(beginTime, endTime));
+        List<Map<String, Object>> workshops = statisticsMapper.selectWorkshopStatistics(beginTime, endTime);
         assertNotNull(workshops);
         assertFalse(workshops.isEmpty(), "至少包含本测试引入的设备所在分组");
-        assertNotNull(statisticsMapper.sumDowntimeMinutes(beginTime));
-        assertNotNull(statisticsMapper.countCompletedRepairs(beginTime));
+        assertNotNull(statisticsMapper.sumDowntimeMinutes(beginTime, endTime));
+        assertNotNull(statisticsMapper.countCompletedRepairs(beginTime, endTime));
+        assertNotNull(statisticsMapper.countRepairs(beginTime, endTime));
     }
 
     @Test
@@ -104,7 +109,7 @@ class EamStatisticsMapperIT extends AbstractEamIT
         insertRepair(asset, "IT-T14-R001");
         insertRepair(asset, "IT-T14-R002");
 
-        Map<String, Object> group = statisticsMapper.selectWorkshopStatistics(null).stream()
+        Map<String, Object> group = statisticsMapper.selectWorkshopStatistics(null, null).stream()
                 .filter(m -> "IT车间-T14".equals(m.get("workshop")))
                 .findFirst().orElse(null);
         assertNotNull(group, "应存在 IT车间-T14 分组");

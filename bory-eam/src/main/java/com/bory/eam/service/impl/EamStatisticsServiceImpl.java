@@ -1,6 +1,8 @@
 package com.bory.eam.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.bory.common.exception.ServiceException;
 import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.eam.domain.EamCalibrationRecord;
 import com.bory.eam.domain.EamMaintenanceTask;
@@ -84,8 +86,8 @@ public class EamStatisticsServiceImpl implements IEamStatisticsService
 
         // MTTR：近 6 月已完结工单平均停机分钟；MTBF：以“统计期小时×在用设备数 - 停机/60”近似
         LocalDateTime begin = LocalDate.now().minusMonths(TREND_MONTHS - 1).withDayOfMonth(1).atStartOfDay();
-        long downtime = statisticsMapper.sumDowntimeMinutes(begin);
-        int completed = statisticsMapper.countCompletedRepairs(begin);
+        long downtime = statisticsMapper.sumDowntimeMinutes(begin, null);
+        int completed = statisticsMapper.countCompletedRepairs(begin, null);
         vo.setMttrMinutes(divideOrZero(downtime, completed));
         long periodHours = Duration.between(begin, LocalDateTime.now()).toHours();
         long runningHours = Math.max(periodHours * running - downtime / 60, 0);
@@ -100,13 +102,16 @@ public class EamStatisticsServiceImpl implements IEamStatisticsService
                 .ne(EamMaintenanceTask::getStatus, "COMPLETED")
                 .orderByAsc(EamMaintenanceTask::getPlanDate)
                 .last("LIMIT 10"));
-        vo.setOverdueMaintenance(overdue.size());
+        // KPI 取真实逾期总数，列表仅返回前 10 条
+        vo.setOverdueMaintenance(maintenanceTaskMapper.selectCount(new LambdaQueryWrapper<EamMaintenanceTask>()
+                .lt(EamMaintenanceTask::getPlanDate, today)
+                .ne(EamMaintenanceTask::getStatus, "COMPLETED")).intValue());
         vo.setOverdueTasks(overdue);
         vo.setPendingRepairs(repairRecordMapper.selectList(new LambdaQueryWrapper<AssetRepairRecord>()
                 .in(AssetRepairRecord::getRepairStatus, "PENDING", "REPAIRING")
                 .orderByDesc(AssetRepairRecord::getGmtCreate)
                 .last("LIMIT 10")));
-        vo.setWorkshopStats(statisticsMapper.selectWorkshopStatistics(begin));
+        vo.setWorkshopStats(statisticsMapper.selectWorkshopStatistics(begin, null));
         return vo;
     }
 
@@ -115,26 +120,39 @@ public class EamStatisticsServiceImpl implements IEamStatisticsService
     {
         LocalDate begin = beginDate != null ? beginDate : LocalDate.now().minusMonths(12);
         LocalDate end = endDate != null ? endDate : LocalDate.now();
+        if (begin.isAfter(end))
+        {
+            throw new ServiceException("开始日期不能晚于结束日期");
+        }
         LocalDateTime beginTime = begin.atStartOfDay();
+        LocalDateTime endTime = end.plusDays(1).atStartOfDay();
         EamStatisticsSummaryVO vo = new EamStatisticsSummaryVO();
-        int completed = statisticsMapper.countCompletedRepairs(beginTime);
-        long downtime = statisticsMapper.sumDowntimeMinutes(beginTime);
-        vo.setTotalFaults(completed);
+        // 故障总数按报修时间统计全部工单；MTTR/MTBF 分母为区间内已完结工单
+        vo.setTotalFaults(statisticsMapper.countRepairs(beginTime, endTime));
+        int completed = statisticsMapper.countCompletedRepairs(beginTime, endTime);
+        vo.setCompletedFaults(completed);
+        long downtime = statisticsMapper.sumDowntimeMinutes(beginTime, endTime);
         vo.setTotalDowntimeMinutes(downtime);
         vo.setMttrMinutes(divideOrZero(downtime, completed));
         int running = statisticsMapper.countEquipmentByStatus("RUNNING");
         long periodHours = Duration.between(beginTime, end.atTime(23, 59, 59)).toHours();
         vo.setMtbfHours(divideOrZero(Math.max(periodHours * running - downtime / 60, 0), completed));
+        // 健康率口径与工作台一致：非维修/非保养/非报废设备占比
         int total = statisticsMapper.countEquipmentTotal();
-        vo.setHealthyRate(rate(running, total));
-        vo.setFaultTypeDistribution(statisticsMapper.selectFaultTypeDistribution(beginTime));
-        vo.setWorkshopStats(statisticsMapper.selectWorkshopStatistics(beginTime));
-        vo.setMaintenanceCompletion(statisticsMapper.selectMaintenanceCompletionByMonth(begin.format(MONTH_FORMATTER)));
+        int repairing = statisticsMapper.countEquipmentByStatus("REPAIRING");
+        int maintenance = statisticsMapper.countEquipmentByStatus("MAINTENANCE");
+        int scrapped = statisticsMapper.countEquipmentByStatus("SCRAPPED");
+        vo.setHealthyRate(rate(total - repairing - maintenance - scrapped, total));
+        vo.setFaultTypeDistribution(statisticsMapper.selectFaultTypeDistribution(beginTime, endTime));
+        vo.setWorkshopStats(statisticsMapper.selectWorkshopStatistics(beginTime, endTime));
+        vo.setMaintenanceCompletion(statisticsMapper.selectMaintenanceCompletionByMonth(
+                begin.format(MONTH_FORMATTER), end.format(MONTH_FORMATTER)));
 
-        // 校准到期分布：复用台账服务的状态口径（VALID/EXPIRING_SOON/EXPIRED）
+        // 校准到期分布：复用台账服务的状态口径（VALID/EXPIRING_SOON/EXPIRED），仅取到期日一列
         LocalDate today = LocalDate.now();
         Map<String, Integer> calDist = new LinkedHashMap<>();
-        for (EamCalibrationRecord c : calibrationRecordMapper.selectList(null))
+        for (EamCalibrationRecord c : calibrationRecordMapper.selectList(
+                new QueryWrapper<EamCalibrationRecord>().select("next_cal_date")))
         {
             calDist.merge(calibrationRecordService.resolveStatus(c.getNextCalDate(), today), 1, Integer::sum);
         }

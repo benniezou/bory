@@ -25,18 +25,27 @@ public interface EamStatisticsMapper
     /** 近 N 月故障次数趋势（维修单按 create_time 归月；beginMonth 必填，yyyy-MM） */
     List<EamTrendPointVO> selectMonthlyFaultTrend(@Param("beginMonth") String beginMonth);
 
-    /** 故障类型分布（fault_type，未填归 OTHER） */
-    List<Map<String, Object>> selectFaultTypeDistribution(@Param("beginTime") LocalDateTime beginTime);
+    /** 故障类型分布（fault_type，未填归 OTHER；区间边界均可为空） */
+    List<Map<String, Object>> selectFaultTypeDistribution(@Param("beginTime") LocalDateTime beginTime,
+            @Param("endTime") LocalDateTime endTime);
 
-    /** 车间维度统计：设备数/故障次数/停机分钟/维修中数 */
-    List<Map<String, Object>> selectWorkshopStatistics(@Param("beginTime") LocalDateTime beginTime);
+    /** 车间维度统计：设备数/故障次数/停机分钟/维修中数（区间边界均可为空） */
+    List<Map<String, Object>> selectWorkshopStatistics(@Param("beginTime") LocalDateTime beginTime,
+            @Param("endTime") LocalDateTime endTime);
 
-    /** 保养完成率（按计划月份；beginMonth 必填，yyyy-MM） */
-    List<Map<String, Object>> selectMaintenanceCompletionByMonth(@Param("beginMonth") String beginMonth);
+    /** 保养完成率（按计划月份；beginMonth 必填 yyyy-MM，endMonth 可空） */
+    List<Map<String, Object>> selectMaintenanceCompletionByMonth(@Param("beginMonth") String beginMonth,
+            @Param("endMonth") String endMonth);
 
-    /** 完工维修单停机分钟合计（beginTime 为空统计全量） */
-    Long sumDowntimeMinutes(@Param("beginTime") LocalDateTime beginTime);
+    /** 完工维修单停机分钟合计（区间边界均可为空） */
+    Long sumDowntimeMinutes(@Param("beginTime") LocalDateTime beginTime,
+            @Param("endTime") LocalDateTime endTime);
 
-    /** 完工维修单数（beginTime 为空统计全量） */
-    Integer countCompletedRepairs(@Param("beginTime") LocalDateTime beginTime);
+    /** 完工维修单数（区间边界均可为空；MTTR/MTBF 分母） */
+    Integer countCompletedRepairs(@Param("beginTime") LocalDateTime beginTime,
+            @Param("endTime") LocalDateTime endTime);
+
+    /** 区间内全部维修单数（按报修时间 create_time；区间边界均可为空） */
+    Integer countRepairs(@Param("beginTime") LocalDateTime beginTime,
+            @Param("endTime") LocalDateTime endTime);
 }

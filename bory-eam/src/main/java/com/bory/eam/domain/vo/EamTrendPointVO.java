@@ -16,7 +16,7 @@ public class EamTrendPointVO
     /** 当月故障次数 */
     private Integer faultCount;
 
-    /** 当月健康率（服务层计算填充） */
+    /** 当月健康率（预留：本期未采集历史健康率快照，恒为 null，前端不渲染该折线） */
     private BigDecimal healthyRate;
 
     public String getMonth() { return month; }

@@ -21,8 +21,11 @@ public class EamStatisticsSummaryVO
     /** 健康率（%） */
     private BigDecimal healthyRate;
 
-    /** 故障总次数 */
+    /** 区间内故障总次数（全部维修单，按报修时间） */
     private int totalFaults;
+
+    /** 区间内已完结维修单数（MTTR/MTBF 分母） */
+    private int completedFaults;
 
     /** 停机总分钟 */
     private long totalDowntimeMinutes;
@@ -50,6 +53,9 @@ public class EamStatisticsSummaryVO
 
     public int getTotalFaults() { return totalFaults; }
     public void setTotalFaults(int totalFaults) { this.totalFaults = totalFaults; }
+
+    public int getCompletedFaults() { return completedFaults; }
+    public void setCompletedFaults(int completedFaults) { this.completedFaults = completedFaults; }
 
     public long getTotalDowntimeMinutes() { return totalDowntimeMinutes; }
     public void setTotalDowntimeMinutes(long totalDowntimeMinutes) { this.totalDowntimeMinutes = totalDowntimeMinutes; }

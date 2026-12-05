@@ -20,17 +20,18 @@
         ORDER BY month
     </select>
 
-    <!-- 停机原因分布（fault_type，未填归“其他”） -->
+    <!-- 停机原因分布（fault_type，未填归“其他”；endTime 为排他上界） -->
     <select id="selectFaultTypeDistribution" resultType="java.util.Map">
         SELECT IFNULL(fault_type, 'OTHER') AS name, COUNT(*) AS value
         FROM asset_repair_record
-        <if test="beginTime != null">
-            WHERE create_time &gt;= #{beginTime}
-        </if>
+        <where>
+            <if test="beginTime != null">create_time &gt;= #{beginTime}</if>
+            <if test="endTime != null">AND create_time &lt; #{endTime}</if>
+        </where>
         GROUP BY IFNULL(fault_type, 'OTHER')
     </select>
 
-    <!-- 车间维度：设备数/故障次数/停机分钟/维修中数（beginTime 为空统计全量；
+    <!-- 车间维度：设备数/故障次数/停机分钟/维修中数（区间边界均可为空，endTime 为排他上界；
          repairingCount 必须按设备去重，JOIN 后一台设备会展开为多条维修单行 -->
     <select id="selectWorkshopStatistics" resultType="java.util.Map">
         SELECT IFNULL(e.workshop, '未分配') AS workshop,
@@ -40,21 +41,23 @@
                COUNT(DISTINCT CASE WHEN e.status = 'REPAIRING' THEN e.id END) AS repairingCount
         FROM eam_equipment e
         LEFT JOIN asset_repair_record r ON r.asset_id = e.asset_id
-        <if test="beginTime != null">
-            AND r.create_time &gt;= #{beginTime}
-        </if>
+            <if test="beginTime != null">AND r.create_time &gt;= #{beginTime}</if>
+            <if test="endTime != null">AND r.create_time &lt; #{endTime}</if>
         WHERE e.is_deleted = 0
         GROUP BY e.workshop
         ORDER BY faultCount DESC
     </select>
 
-    <!-- 保养完成率（按月） -->
+    <!-- 保养完成率（按月；endMonth 为闭区间末月） -->
     <select id="selectMaintenanceCompletionByMonth" resultType="java.util.Map">
         SELECT DATE_FORMAT(plan_date, '%Y-%m') AS month,
                COUNT(*) AS total,
                SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed
         FROM eam_maintenance_task
         WHERE is_deleted = 0 AND plan_date &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
+        <if test="endMonth != null">
+            AND plan_date &lt; STR_TO_DATE(CONCAT(#{endMonth}, '-01'), '%Y-%m-%d') + INTERVAL 1 MONTH
+        </if>
         GROUP BY DATE_FORMAT(plan_date, '%Y-%m')
         ORDER BY month
     </select>
@@ -63,12 +66,22 @@
         SELECT IFNULL(SUM(downtime_minutes), 0) FROM asset_repair_record
         WHERE repair_status = 'COMPLETED'
         <if test="beginTime != null">AND completed_time &gt;= #{beginTime}</if>
+        <if test="endTime != null">AND completed_time &lt; #{endTime}</if>
     </select>
 
     <select id="countCompletedRepairs" resultType="java.lang.Integer">
         SELECT COUNT(*) FROM asset_repair_record
         WHERE repair_status = 'COMPLETED'
         <if test="beginTime != null">AND completed_time &gt;= #{beginTime}</if>
+        <if test="endTime != null">AND completed_time &lt; #{endTime}</if>
+    </select>
+
+    <select id="countRepairs" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM asset_repair_record
+        <where>
+            <if test="beginTime != null">create_time &gt;= #{beginTime}</if>
+            <if test="endTime != null">AND create_time &lt; #{endTime}</if>
+        </where>
     </select>
 
 </mapper>
