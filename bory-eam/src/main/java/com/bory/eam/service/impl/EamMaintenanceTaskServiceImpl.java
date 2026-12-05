@@ -2,6 +2,8 @@ package com.bory.eam.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.mapper.AssetInfoMapper;
 import com.bory.common.exception.ServiceException;
@@ -67,19 +69,17 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
     @Override
     public List<EamMaintenanceTask> selectEamMaintenanceTaskList(EamMaintenanceTask query)
     {
-        EamMaintenanceTask cond = query == null ? new EamMaintenanceTask() : query;
-        String equipCode = escapeLike(cond.getEquipCode());
-        LambdaQueryWrapper<EamMaintenanceTask> wrapper = new LambdaQueryWrapper<EamMaintenanceTask>()
-                .eq(cond.getEquipId() != null, EamMaintenanceTask::getEquipId, cond.getEquipId())
-                .like(equipCode != null, EamMaintenanceTask::getEquipCode, equipCode)
-                .eq(StringUtils.hasText(cond.getLevel()), EamMaintenanceTask::getLevel, cond.getLevel())
-                .eq(StringUtils.hasText(cond.getStatus()), EamMaintenanceTask::getStatus, cond.getStatus())
-                .ge(cond.getBeginPlanDate() != null, EamMaintenanceTask::getPlanDate, cond.getBeginPlanDate())
-                .le(cond.getEndPlanDate() != null, EamMaintenanceTask::getPlanDate, cond.getEndPlanDate())
-                .orderByAsc(EamMaintenanceTask::getPlanDate);
-        List<EamMaintenanceTask> list = taskMapper.selectList(wrapper);
+        List<EamMaintenanceTask> list = taskMapper.selectList(buildQueryWrapper(query));
         list.forEach(this::fillOverdue);
         return list;
+    }
+
+    @Override
+    public IPage<EamMaintenanceTask> pageEamMaintenanceTaskList(Page<EamMaintenanceTask> page, EamMaintenanceTask query)
+    {
+        IPage<EamMaintenanceTask> result = taskMapper.selectPage(page, buildQueryWrapper(query));
+        result.getRecords().forEach(this::fillOverdue);
+        return result;
     }
 
     @Override
@@ -245,6 +245,21 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
             throw new ServiceException("保养任务状态已变更，请刷新后重试");
         }
         restoreEquipStatus(task.getEquipId());
+    }
+
+    /** 列表查询条件（分页与非分页共用，保证两种口径一致） */
+    private LambdaQueryWrapper<EamMaintenanceTask> buildQueryWrapper(EamMaintenanceTask query)
+    {
+        EamMaintenanceTask cond = query == null ? new EamMaintenanceTask() : query;
+        String equipCode = escapeLike(cond.getEquipCode());
+        return new LambdaQueryWrapper<EamMaintenanceTask>()
+                .eq(cond.getEquipId() != null, EamMaintenanceTask::getEquipId, cond.getEquipId())
+                .like(equipCode != null, EamMaintenanceTask::getEquipCode, equipCode)
+                .eq(StringUtils.hasText(cond.getLevel()), EamMaintenanceTask::getLevel, cond.getLevel())
+                .eq(StringUtils.hasText(cond.getStatus()), EamMaintenanceTask::getStatus, cond.getStatus())
+                .ge(cond.getBeginPlanDate() != null, EamMaintenanceTask::getPlanDate, cond.getBeginPlanDate())
+                .le(cond.getEndPlanDate() != null, EamMaintenanceTask::getPlanDate, cond.getEndPlanDate())
+                .orderByAsc(EamMaintenanceTask::getPlanDate);
     }
 
     /** 列表/详情统一的逾期口径：未完工且计划日期早于今天（当天不算逾期） */

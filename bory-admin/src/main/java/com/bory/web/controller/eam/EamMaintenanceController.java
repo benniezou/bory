@@ -1,6 +1,5 @@
 package com.bory.web.controller.eam;
 
-import java.util.List;
 import com.bory.common.annotation.Log;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
@@ -39,9 +38,7 @@ public class EamMaintenanceController extends BaseController
     @GetMapping("/list")
     public TableDataInfo list(EamMaintenanceTask query)
     {
-        startPage();
-        List<EamMaintenanceTask> list = taskService.selectEamMaintenanceTaskList(query);
-        return getDataTable(list);
+        return getDataTable(taskService.pageEamMaintenanceTaskList(startPage(), query));
     }
 
     /** 保养任务详情 */

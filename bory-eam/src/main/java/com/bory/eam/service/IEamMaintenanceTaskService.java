@@ -1,5 +1,7 @@
 package com.bory.eam.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.eam.domain.EamMaintenanceTask;
 import com.bory.eam.domain.dto.EamMaintenanceCompleteDTO;
 import java.util.List;
@@ -14,6 +16,9 @@ public interface IEamMaintenanceTaskService
 {
     /** 保养任务列表（逾期实时计算，不落库） */
     List<EamMaintenanceTask> selectEamMaintenanceTaskList(EamMaintenanceTask query);
+
+    /** 保养任务分页列表（逾期实时计算，不落库） */
+    IPage<EamMaintenanceTask> pageEamMaintenanceTaskList(Page<EamMaintenanceTask> page, EamMaintenanceTask query);
 
     /** 任务详情 */
     EamMaintenanceTask selectById(Long id);
