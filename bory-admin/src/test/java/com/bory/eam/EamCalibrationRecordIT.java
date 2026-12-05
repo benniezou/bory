@@ -109,8 +109,9 @@ class EamCalibrationRecordIT extends AbstractEamIT
         assertEquals("CAL-2026-RENEW", renewed.getCertNo());
         assertEquals("省计量院", renewed.getAgency());
 
-        assertThrows(ServiceException.class, () -> calibrationService.renew(record.getId(), null),
-                "本次校准日期必填");
+        ServiceException nullDateEx = assertThrows(ServiceException.class,
+                () -> calibrationService.renew(record.getId(), null));
+        assertTrue(nullDateEx.getMessage().contains("校准日期"), "本次校准日期必填");
     }
 
     @Test

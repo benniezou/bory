@@ -248,6 +248,7 @@ public class EamCalibrationRecordServiceImpl implements IEamCalibrationRecordSer
             }
             else
             {
+                // 契约：status 仅接受 VALID/EXPIRING_SOON/EXPIRED 三枚举值，非法值按参数错误拒绝
                 throw new ServiceException("非法的校准状态: " + status);
             }
         }
