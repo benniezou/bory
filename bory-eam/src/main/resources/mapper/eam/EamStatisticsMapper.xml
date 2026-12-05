@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.eam.mapper.EamStatisticsMapper">
+
+    <select id="countEquipmentByStatus" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM eam_equipment WHERE is_deleted = 0
+        <if test="status != null and status != ''">AND status = #{status}</if>
+    </select>
+
+    <select id="countEquipmentTotal" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM eam_equipment WHERE is_deleted = 0
+    </select>
+
+    <!-- 近 N 月故障次数（维修单按报修时间 create_time 归月） -->
+    <select id="selectMonthlyFaultTrend" resultType="com.bory.eam.domain.vo.EamTrendPointVO">
+        SELECT DATE_FORMAT(create_time, '%Y-%m') AS month, COUNT(*) AS faultCount
+        FROM asset_repair_record
+        WHERE create_time &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m')
+        ORDER BY month
+    </select>
+
+    <!-- 停机原因分布（fault_type，未填归“其他”） -->
+    <select id="selectFaultTypeDistribution" resultType="java.util.Map">
+        SELECT IFNULL(fault_type, 'OTHER') AS name, COUNT(*) AS value
+        FROM asset_repair_record
+        <if test="beginTime != null">
+            WHERE create_time &gt;= #{beginTime}
+        </if>
+        GROUP BY IFNULL(fault_type, 'OTHER')
+    </select>
+
+    <!-- 车间维度：设备数/故障次数/停机分钟/维修中数（beginTime 为空统计全量） -->
+    <select id="selectWorkshopStatistics" resultType="java.util.Map">
+        SELECT IFNULL(e.workshop, '未分配') AS workshop,
+               COUNT(DISTINCT e.id) AS equipCount,
+               COUNT(r.id) AS faultCount,
+               IFNULL(SUM(r.downtime_minutes), 0) AS downtimeMinutes,
+               SUM(CASE WHEN e.status = 'REPAIRING' THEN 1 ELSE 0 END) AS repairingCount
+        FROM eam_equipment e
+        LEFT JOIN asset_repair_record r ON r.asset_id = e.asset_id
+        <if test="beginTime != null">
+            AND r.create_time &gt;= #{beginTime}
+        </if>
+        WHERE e.is_deleted = 0
+        GROUP BY IFNULL(e.workshop, '未分配')
+        ORDER BY faultCount DESC
+    </select>
+
+    <!-- 保养完成率（按月） -->
+    <select id="selectMaintenanceCompletionByMonth" resultType="java.util.Map">
+        SELECT DATE_FORMAT(plan_date, '%Y-%m') AS month,
+               COUNT(*) AS total,
+               SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed
+        FROM eam_maintenance_task
+        WHERE is_deleted = 0 AND plan_date &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
+        GROUP BY DATE_FORMAT(plan_date, '%Y-%m')
+        ORDER BY month
+    </select>
+
+    <select id="sumDowntimeMinutes" resultType="java.lang.Long">
+        SELECT IFNULL(SUM(downtime_minutes), 0) FROM asset_repair_record
+        WHERE repair_status = 'COMPLETED'
+        <if test="beginTime != null">AND completed_time &gt;= #{beginTime}</if>
+    </select>
+
+    <select id="countCompletedRepairs" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM asset_repair_record
+        WHERE repair_status = 'COMPLETED'
+        <if test="beginTime != null">AND completed_time &gt;= #{beginTime}</if>
+    </select>
+
+</mapper>
