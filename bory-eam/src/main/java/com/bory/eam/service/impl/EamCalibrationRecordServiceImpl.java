@@ -75,6 +75,10 @@ public class EamCalibrationRecordServiceImpl implements IEamCalibrationRecordSer
         {
             throw new ServiceException("设备不能为空");
         }
+        // 新建不允许客户端注入主键/逻辑删除标志/版本号，防止幽灵台账
+        record.setId(null);
+        record.setIsDeleted(0);
+        record.setVersion(0);
         validateCertNo(record.getCertNo());
         if (record.getLastCalDate() == null)
         {
