@@ -38,8 +38,11 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
     /** 维修单号编码规则（与手工报修同口径） */
     private static final String RULE_CODE_REPAIR = "ASSET_REPAIR";
     private static final String REPAIR_PENDING = "PENDING";
+    private static final String REPAIR_IN_PROGRESS = "REPAIRING";
     private static final String SOURCE_INSPECTION = "INSPECTION";
     private static final String EQUIPMENT_SCRAPPED = "SCRAPPED";
+    private static final String ASSET_SCRAPPED = "SCRAPPED";
+    private static final String INSPECTION_SUBMITTED = "SUBMITTED";
     private static final String RESULT_ABNORMAL = "ABNORMAL";
 
     private final AssetInspectionRecordMapper recordMapper;
@@ -290,19 +293,28 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
         return "EQUIPMENT";
     }
 
-    /** 点检异常自动报修：同一记录仅生成一张 PENDING 维修单（sourceType=INSPECTION） */
+    /** 点检异常自动报修：仅对已提交的异常点检单，且同一记录/同一资产只保留一张未完结维修单 */
     private void ensureInspectionRepair(AssetInspectionRecord record) {
-        if (!RESULT_ABNORMAL.equals(record.getInspectionResult()) || record.getAssetId() == null) return;
+        if (!RESULT_ABNORMAL.equals(record.getInspectionResult())
+                || !INSPECTION_SUBMITTED.equals(record.getInspectionStatus())
+                || record.getAssetId() == null) return;
         Long exists = repairRecordMapper.selectCount(new LambdaQueryWrapper<AssetRepairRecord>()
                 .eq(AssetRepairRecord::getSourceType, SOURCE_INSPECTION)
                 .eq(AssetRepairRecord::getSourceId, record.getId()));
         if (exists != null && exists > 0) return;
         AssetInfo asset = assetInfoMapper.selectById(record.getAssetId());
         if (asset == null) throw new ServiceException("点检关联资产不存在，无法自动报修: " + record.getAssetId());
+        // 已报废资产维修域本就拒绝报修：不生成自动单，也不阻断点检本身
+        if (ASSET_SCRAPPED.equals(asset.getAssetStatus())) return;
+        // 维修域不变量：同一资产至多一张未完结工单（否则完结一张就回置资产状态会误伤其他工单）
+        Long openRepairs = repairRecordMapper.selectCount(new LambdaQueryWrapper<AssetRepairRecord>()
+                .eq(AssetRepairRecord::getCompanyId, AssetConstants.DEFAULT_COMPANY_ID)
+                .eq(AssetRepairRecord::getAssetId, record.getAssetId())
+                .in(AssetRepairRecord::getRepairStatus, REPAIR_PENDING, REPAIR_IN_PROGRESS));
+        if (openRepairs != null && openRepairs > 0) return;
         AssetRepairRecord repair = new AssetRepairRecord();
-        // 点检单 companyId 缺省为 0，报修沿用维修域默认公司口径
-        repair.setCompanyId(record.getCompanyId() == null || record.getCompanyId() <= 0
-                ? AssetConstants.DEFAULT_COMPANY_ID : record.getCompanyId());
+        // 维修全域按默认公司硬过滤，自动单必须同口径否则列表/详情不可见
+        repair.setCompanyId(AssetConstants.DEFAULT_COMPANY_ID);
         repair.setRepairNo(businessCodeService.generate(RULE_CODE_REPAIR));
         repair.setAssetId(asset.getId());
         repair.setAssetCode(asset.getAssetCode());

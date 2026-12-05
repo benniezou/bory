@@ -17,6 +17,7 @@ import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.dto.AssetInspectionRecordBundleDTO;
 import com.bory.eam.mapper.AssetInspectionRecordMapper;
 import com.bory.eam.service.IAssetInspectionRecordService;
+import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,8 @@ class EamInspectionEnhanceIT extends AbstractEamIT
         Long recordId = recordService.createRecord(passBundle(equipment.getId(), "PASS"));
 
         AssetInspectionRecord record = recordMapper.selectById(recordId);
-        assertTrue(record.getInspectionNo().startsWith("INSP"), "点检单号应由编码引擎生成 INSP 前缀");
+        assertTrue(record.getInspectionNo().matches("INSP\\d{11}"),
+                "点检单号应为 INSP+yyyyMM+5位流水，实际: " + record.getInspectionNo());
         assertEquals(equipment.getId(), record.getBusinessId(), "businessId 应回填设备ID");
         assertEquals(asset.getId(), record.getAssetId(), "assetId 应回填设备关联资产");
         assertEquals("SERVER", record.getBusinessType(), "SERVER 资产应映射 SERVER 业务类型");
@@ -83,6 +85,9 @@ class EamInspectionEnhanceIT extends AbstractEamIT
         assertNotNull(repair.getRepairNo(), "自动维修单应有编码");
         assertTrue(repair.getFaultDesc().contains(record.getInspectionNo()), "故障描述应带出点检单号");
         assertEquals(asset.getId(), repair.getAssetId());
+        assertEquals(1L, repair.getCompanyId(), "自动维修单应与维修域默认公司同口径");
+        assertEquals("INSPECTION", repair.getSourceType());
+        assertEquals(asset.getAssetCode(), repair.getAssetCode(), "应快照资产编码");
 
         // 幂等：再次提交相同记录（UPDATE 同 result=ABNORMAL）不新增维修单
         AssetInspectionRecord update = new AssetInspectionRecord();
@@ -98,6 +103,34 @@ class EamInspectionEnhanceIT extends AbstractEamIT
                 .eq(AssetRepairRecord::getSourceType, "INSPECTION")
                 .eq(AssetRepairRecord::getSourceId, recordId));
         assertEquals(1L, existsAfter, "重复提交不得重复生成维修单");
+    }
+
+    @Test
+    @DisplayName("资产已有未完结维修单：异常点检不重复排队，点检本身仍成功")
+    void abnormalRecord_withOpenRepair_shouldNotQueueDuplicate()
+    {
+        AssetInfo asset = newAsset("EAM-INSP-IT-004", "IN_USE");
+        EamEquipment equipment = importEquipment(asset);
+        // 模拟已存在的人工待维修单（维修域不变量：同资产至多一张未完结工单）
+        AssetRepairRecord manual = new AssetRepairRecord();
+        manual.setCompanyId(1L);
+        manual.setRepairNo("IT-MANUAL-REPAIR-004");
+        manual.setAssetId(asset.getId());
+        manual.setAssetCode(asset.getAssetCode());
+        manual.setAssetName(asset.getAssetName());
+        manual.setSourceType("MANUAL");
+        manual.setFaultDesc("人工报修在途");
+        manual.setRepairStatus("PENDING");
+        manual.setRepairCost(BigDecimal.ZERO);
+        assetRepairRecordMapper.insert(manual);
+
+        Long recordId = recordService.createRecord(passBundle(equipment.getId(), "ABNORMAL"));
+        assertNotNull(recordMapper.selectById(recordId), "点检单应成功落库");
+
+        Long inspectionRepairs = assetRepairRecordMapper.selectCount(new LambdaQueryWrapper<AssetRepairRecord>()
+                .eq(AssetRepairRecord::getSourceType, "INSPECTION")
+                .eq(AssetRepairRecord::getSourceId, recordId));
+        assertEquals(0L, inspectionRepairs, "已有未完结工单时不得重复排队自动报修");
     }
 
     @Test
