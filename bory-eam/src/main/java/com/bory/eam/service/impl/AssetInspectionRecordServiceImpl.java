@@ -88,7 +88,7 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
         return result;
     }
 
-    /** 列表行回填设备编码/名称展示值（entity 中为不落库字段，按 assetId 批量反查） */
+    /** 列表行回填设备编码/名称展示值（entity 中为不落库字段，按 assetId 批量反查；设备缺失时以资产快照兜底） */
     private void fillEquipmentDisplay(List<AssetInspectionRecord> rows) {
         if (rows == null || rows.isEmpty()) return;
         List<Long> assetIds = rows.stream().map(AssetInspectionRecord::getAssetId)
@@ -97,11 +97,22 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
         Map<Long, EamEquipment> byAssetId = equipmentMapper.selectList(new LambdaQueryWrapper<EamEquipment>()
                         .in(EamEquipment::getAssetId, assetIds))
                 .stream().collect(Collectors.toMap(EamEquipment::getAssetId, e -> e, (a, b) -> a));
+        // 设备逻辑删除/未建档时批量补查资产快照，避免历史记录丢失设备编码/名称
+        List<Long> missingIds = assetIds.stream().filter(id -> !byAssetId.containsKey(id)).toList();
+        Map<Long, AssetInfo> fallback = missingIds.isEmpty() ? Collections.emptyMap()
+                : assetInfoMapper.selectBatchIds(missingIds).stream()
+                        .collect(Collectors.toMap(AssetInfo::getId, a -> a, (a, b) -> a));
         for (AssetInspectionRecord row : rows) {
             EamEquipment equipment = byAssetId.get(row.getAssetId());
             if (equipment != null) {
                 row.setEquipCode(equipment.getEquipCode());
                 row.setEquipName(equipment.getAssetName());
+                continue;
+            }
+            AssetInfo asset = row.getAssetId() == null ? null : fallback.get(row.getAssetId());
+            if (asset != null) {
+                row.setEquipCode(asset.getAssetCode());
+                row.setEquipName(asset.getAssetName());
             }
         }
     }
@@ -138,6 +149,7 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
         if (record == null) throw new ServiceException("点检记录不存在: " + recordId);
         AssetInspectionRecordBundleDTO bundle = new AssetInspectionRecordBundleDTO();
         bundle.setRecord(record);
+        fillEquipmentDisplay(List.of(record));
         bundle.setDetails(listRecordDetails(recordId));
         return bundle;
     }

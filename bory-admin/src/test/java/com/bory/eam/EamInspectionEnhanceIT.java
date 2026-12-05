@@ -188,6 +188,20 @@ class EamInspectionEnhanceIT extends AbstractEamIT
         assertEquals(todayId, hit.get(0).getId());
         assertEquals(equipment.getEquipCode(), hit.get(0).getEquipCode(), "列表行应回填设备编码");
         assertEquals(equipment.getAssetName(), hit.get(0).getEquipName(), "列表行应回填设备名称");
+
+        // 详情 bundle 同样应回填设备展示（详情弹窗依赖）
+        AssetInspectionRecordBundleDTO bundle = recordService.getRecordBundle(todayId);
+        assertEquals(equipment.getEquipCode(), bundle.getRecord().getEquipCode(), "详情应回填设备编码");
+        assertEquals(equipment.getAssetName(), bundle.getRecord().getEquipName(), "详情应回填设备名称");
+
+        // 设备逻辑删除后：列表应以资产快照兜底展示，避免历史记录丢失设备信息
+        equipmentMapper.deleteById(equipment.getId());
+        AssetInspectionRecord fallbackQuery = new AssetInspectionRecord();
+        fallbackQuery.setParams(params);
+        AssetInspectionRecord fallbackRow = recordService.pageRecords(new Page<>(1, 10), fallbackQuery).getRecords()
+                .stream().filter(r -> todayId.equals(r.getId())).findFirst().orElseThrow();
+        assertEquals(asset.getAssetCode(), fallbackRow.getEquipCode(), "设备删除后应以资产编码兜底");
+        assertEquals(asset.getAssetName(), fallbackRow.getEquipName(), "设备删除后应以资产名称兜底");
     }
 
     @Test
@@ -197,7 +211,7 @@ class EamInspectionEnhanceIT extends AbstractEamIT
         AssetInspectionItem item = new AssetInspectionItem();
         item.setItemCode("IT-ITEM-001");
         item.setItemName("主轴温度");
-        item.setCheckMethod("红外测温");
+        item.setCheckMethod("INSTRUMENT");
         item.setStandardValue("≤75");
         item.setMinValue(new BigDecimal("0"));
         item.setMaxValue(new BigDecimal("75"));
@@ -223,7 +237,7 @@ class EamInspectionEnhanceIT extends AbstractEamIT
         AssetInspectionTemplateItem filled = bundle.getItems().get(0);
         assertEquals("IT-ITEM-001", filled.getItemCode());
         assertEquals("主轴温度", filled.getItemName());
-        assertEquals("红外测温", filled.getCheckMethod());
+        assertEquals("INSTRUMENT", filled.getCheckMethod());
         assertEquals("℃", filled.getUnit());
         assertEquals("≤75", filled.getItemStandardValue());
         assertEquals(0, new BigDecimal("0").compareTo(filled.getItemMinValue()));
