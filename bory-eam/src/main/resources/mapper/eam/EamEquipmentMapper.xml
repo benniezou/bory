@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.eam.mapper.EamEquipmentMapper">
+
+    <select id="selectImportCandidates" resultType="com.bory.eam.domain.vo.AssetImportCandidateVO">
+        SELECT a.id                AS assetId,
+               a.asset_code        AS assetCode,
+               a.asset_name        AS assetName,
+               a.category_id       AS categoryId,
+               a.category_name     AS categoryName,
+               a.spec_model        AS specModel,
+               a.original_value    AS originalValue,
+               a.custodian_name    AS custodianName,
+               a.dept_name         AS deptName,
+               a.asset_status      AS assetStatus
+        FROM asset_info a
+        JOIN asset_category c ON c.id = a.category_id AND c.del_flag = '0'
+        WHERE a.del_flag = '0'
+          AND c.category_code LIKE 'B%'
+          AND a.asset_status &lt;&gt; 'SCRAPPED'
+          AND NOT EXISTS (SELECT 1 FROM eam_equipment q WHERE q.asset_id = a.id AND q.is_deleted = 0)
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (a.asset_code LIKE CONCAT('%', #{query.keyword}, '%')
+                 OR a.asset_name LIKE CONCAT('%', #{query.keyword}, '%'))
+        </if>
+        <if test="query.categoryId != null">
+            AND a.category_id IN (
+                SELECT rc.id FROM asset_category rc
+                WHERE rc.del_flag = '0'
+                  AND (rc.id = #{query.categoryId}
+                       OR rc.category_path LIKE CONCAT(
+                            (SELECT p.category_path FROM asset_category p WHERE p.id = #{query.categoryId}), '%'))
+            )
+        </if>
+        ORDER BY a.asset_code
+    </select>
+
+</mapper>
