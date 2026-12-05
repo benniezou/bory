@@ -1,17 +1,22 @@
 package com.bory.eam.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetCategory;
 import com.bory.asset.domain.AssetEquipmentInfo;
 import com.bory.asset.domain.AssetInfo;
+import com.bory.asset.domain.AssetRepairRecord;
 import com.bory.asset.mapper.AssetCategoryMapper;
 import com.bory.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
+import com.bory.asset.mapper.AssetRepairRecordMapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.dto.AssetImportQuery;
 import com.bory.eam.domain.vo.AssetImportCandidateVO;
 import com.bory.eam.domain.vo.AssetImportResultVO;
+import com.bory.eam.domain.vo.EamEquipmentDetailVO;
 import com.bory.eam.mapper.EamEquipmentMapper;
 import com.bory.eam.service.IEamEquipmentService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +24,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -46,6 +52,9 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
 
     @Autowired
     private AssetEquipmentInfoMapper assetEquipmentInfoMapper;
+
+    @Autowired
+    private AssetRepairRecordMapper assetRepairRecordMapper;
 
     @Override
     public List<AssetImportCandidateVO> selectImportCandidates(AssetImportQuery query)
@@ -114,8 +123,11 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
             }
             catch (DuplicateKeyException e)
             {
-                // 并发或跨公司同编号等唯一键冲突：降级为跳过，不拖垮整批（部分成功语义）
-                skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "已引入设备"));
+                // 唯一键冲突降级为跳过，不拖垮整批（部分成功语义）：
+                // 资产维度已存在多为并发重复引入；设备编码维度冲突为跨公司同编号
+                String msg = e.getMessage() == null ? "" : e.getMessage();
+                String reason = msg.contains("uk_equip_code_active") ? "设备编码已被其他公司占用" : "已引入设备";
+                skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), reason));
             }
         }
         result.setSuccessCount(success);
@@ -166,6 +178,122 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
             return "REPAIRING";
         }
         return "RUNNING";
+    }
+
+    @Override
+    public IPage<EamEquipment> selectEamEquipmentPage(Page<EamEquipment> page, EamEquipment query)
+    {
+        LambdaQueryWrapper<EamEquipment> w = new LambdaQueryWrapper<EamEquipment>()
+                .like(query.getEquipCode() != null && !query.getEquipCode().isEmpty(),
+                        EamEquipment::getEquipCode, query.getEquipCode())
+                .like(query.getAssetName() != null && !query.getAssetName().isEmpty(),
+                        EamEquipment::getAssetName, query.getAssetName())
+                .eq(query.getCategoryId() != null, EamEquipment::getCategoryId, query.getCategoryId())
+                .eq(query.getStatus() != null && !query.getStatus().isEmpty(),
+                        EamEquipment::getStatus, query.getStatus())
+                .eq(query.getWorkshop() != null && !query.getWorkshop().isEmpty(),
+                        EamEquipment::getWorkshop, query.getWorkshop())
+                .orderByAsc(EamEquipment::getEquipCode);
+        return equipmentMapper.selectPage(page, w);
+    }
+
+    @Override
+    public EamEquipmentDetailVO selectEamEquipmentDetail(Long id)
+    {
+        EamEquipment eq = equipmentMapper.selectById(id);
+        if (eq == null)
+        {
+            return null;
+        }
+        EamEquipmentDetailVO vo = new EamEquipmentDetailVO();
+        vo.setEquipment(eq);
+        vo.setAsset(assetInfoMapper.selectById(eq.getAssetId()));
+        return vo;
+    }
+
+    @Override
+    public int updateEamEquipment(EamEquipment equipment)
+    {
+        EamEquipment existing = equipmentMapper.selectById(equipment.getId());
+        if (existing == null)
+        {
+            throw new ServiceException("设备不存在");
+        }
+        // 资产来源字段只读：以库中值为准，仅允许运营字段与备注
+        existing.setWorkshop(equipment.getWorkshop());
+        existing.setLineName(equipment.getLineName());
+        existing.setResponsiblePerson(equipment.getResponsiblePerson());
+        existing.setRemark(equipment.getRemark());
+        if (STATUS_SCRAPPED.equals(equipment.getStatus()))
+        {
+            AssetInfo asset = assetInfoMapper.selectById(existing.getAssetId());
+            if (asset == null || !STATUS_SCRAPPED.equals(asset.getAssetStatus()))
+            {
+                throw new ServiceException("资产未报废，不能将设备置为已报废");
+            }
+            existing.setStatus(STATUS_SCRAPPED);
+        }
+        return equipmentMapper.updateById(existing);
+    }
+
+    @Override
+    @Transactional
+    public int deleteEamEquipmentByIds(Long[] ids)
+    {
+        if (ids == null || ids.length == 0)
+        {
+            throw new ServiceException("请选择要删除的设备");
+        }
+        for (Long id : ids)
+        {
+            EamEquipment eq = equipmentMapper.selectById(id);
+            if (eq == null)
+            {
+                continue;
+            }
+            Long unfinishedRepair = assetRepairRecordMapper.selectCount(
+                    new LambdaQueryWrapper<AssetRepairRecord>()
+                            .eq(AssetRepairRecord::getAssetId, eq.getAssetId())
+                            .in(AssetRepairRecord::getRepairStatus, "PENDING", "REPAIRING"));
+            if (unfinishedRepair != null && unfinishedRepair > 0)
+            {
+                throw new ServiceException("设备[" + eq.getEquipCode() + "]存在未完结维修工单，不能删除");
+            }
+        }
+        return equipmentMapper.deleteBatchIds(Arrays.asList(ids));
+    }
+
+    @Override
+    public void syncAssetSnapshot(Long id)
+    {
+        EamEquipment eq = equipmentMapper.selectById(id);
+        if (eq == null)
+        {
+            throw new ServiceException("设备不存在");
+        }
+        AssetInfo asset = assetInfoMapper.selectById(eq.getAssetId());
+        if (asset == null)
+        {
+            throw new ServiceException("关联资产不存在");
+        }
+        AssetCategory category = assetCategoryMapper.selectById(asset.getCategoryId());
+        AssetEquipmentInfo extension = assetEquipmentInfoMapper.selectOne(
+                new LambdaQueryWrapper<AssetEquipmentInfo>()
+                        .eq(AssetEquipmentInfo::getAssetId, asset.getId()).last("LIMIT 1"));
+        EamEquipment snapshot = buildSnapshot(asset, category, extension);
+        // 只刷新资产来源字段，运营字段（车间/产线/责任人/状态/备注）保留
+        eq.setEquipCode(snapshot.getEquipCode());
+        eq.setAssetName(snapshot.getAssetName());
+        eq.setCategoryId(snapshot.getCategoryId());
+        eq.setCategoryCode(snapshot.getCategoryCode());
+        eq.setCategoryName(snapshot.getCategoryName());
+        eq.setModelSpec(snapshot.getModelSpec());
+        eq.setManufacturer(snapshot.getManufacturer());
+        eq.setSerialNo(snapshot.getSerialNo());
+        eq.setUnit(snapshot.getUnit());
+        eq.setEnableDate(snapshot.getEnableDate());
+        eq.setAssetValue(snapshot.getAssetValue());
+        equipmentMapper.updateById(eq);
     }
 
     /** 分类是否属于 B 设备门类（层级编码口径 category_code，而非国标码 national_code） */

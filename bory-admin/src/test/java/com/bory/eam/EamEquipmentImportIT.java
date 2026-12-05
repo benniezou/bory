@@ -9,21 +9,13 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bory.asset.domain.AssetCategory;
 import com.bory.asset.domain.AssetEquipmentInfo;
 import com.bory.asset.domain.AssetInfo;
-import com.bory.asset.mapper.AssetCategoryMapper;
-import com.bory.asset.mapper.AssetInfoMapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.dto.AssetImportQuery;
 import com.bory.eam.domain.vo.AssetImportCandidateVO;
-import com.bory.eam.mapper.EamEquipmentMapper;
-import com.bory.eam.service.IEamEquipmentService;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 设备引入：快照、状态映射与候选查询验证。
@@ -35,43 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
  * @author bory
  * @date 2026-12-05
  */
-@SpringBootTest
-@Transactional
-class EamEquipmentImportIT
+class EamEquipmentImportIT extends AbstractEamIT
 {
-    @Autowired private IEamEquipmentService equipmentService;
-    @Autowired private EamEquipmentMapper equipmentMapper;
-    @Autowired private AssetInfoMapper assetInfoMapper;
-    @Autowired private AssetCategoryMapper assetCategoryMapper;
-
-    private AssetCategory findBCategory()
-    {
-        // B 门类按层级编码 category_code 匹配（national_code 的 B 分支为 A02xxxxxx，不能作门类口径）
-        AssetCategory category = assetCategoryMapper.selectOne(new LambdaQueryWrapper<AssetCategory>()
-                .likeRight(AssetCategory::getCategoryCode, "B").eq(AssetCategory::getStatus, 1).last("LIMIT 1"));
-        assertNotNull(category, "测试库需存在 B 设备门类分类");
-        return category;
-    }
-
-    private AssetInfo newAsset(String code, String status)
-    {
-        AssetCategory category = findBCategory();
-        AssetInfo asset = new AssetInfo();
-        asset.setCompanyId(1L);
-        asset.setAssetCode(code);
-        asset.setAssetName("测试设备-" + code);
-        asset.setAssetCategory("通用资产");
-        asset.setAcquisitionType("DOMESTIC");
-        asset.setUnit("台");
-        asset.setCategoryId(category.getId());
-        asset.setCategoryCode(category.getCategoryCode());
-        asset.setCategoryName(category.getCategoryName());
-        asset.setAssetStatus(status);
-        asset.setOriginalValue(new BigDecimal("12000.00"));
-        asset.setEnableDate(LocalDate.of(2025, 1, 15));
-        assetInfoMapper.insert(asset);
-        return asset;
-    }
 
     @Test
     void importEquipment_shouldSnapshotAssetAndMapStatus()

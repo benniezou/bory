@@ -1,5 +1,7 @@
 package com.bory.eam.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetCategory;
 import com.bory.asset.domain.AssetEquipmentInfo;
 import com.bory.asset.domain.AssetInfo;
@@ -7,6 +9,7 @@ import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.dto.AssetImportQuery;
 import com.bory.eam.domain.vo.AssetImportCandidateVO;
 import com.bory.eam.domain.vo.AssetImportResultVO;
+import com.bory.eam.domain.vo.EamEquipmentDetailVO;
 import java.util.List;
 
 /**
@@ -49,4 +52,44 @@ public interface IEamEquipmentService
      * @return 设备状态
      */
     String mapStatus(String assetStatus);
+
+    /**
+     * 设备档案分页列表。
+     *
+     * @param page  分页对象
+     * @param query 查询条件（编码/名称模糊，分类/状态/车间精确）
+     * @return 分页结果
+     */
+    IPage<EamEquipment> selectEamEquipmentPage(Page<EamEquipment> page, EamEquipment query);
+
+    /**
+     * 设备档案详情（设备快照 + 来源资产）。
+     *
+     * @param id 设备ID
+     * @return 详情，不存在返回 null
+     */
+    EamEquipmentDetailVO selectEamEquipmentDetail(Long id);
+
+    /**
+     * 编辑设备档案（资产来源字段只读，仅运营字段与备注可改）。
+     *
+     * @param equipment 编辑入参
+     * @return 影响行数
+     */
+    int updateEamEquipment(EamEquipment equipment);
+
+    /**
+     * 删除设备档案（存在未完结维修工单时拒绝）。
+     *
+     * @param ids 设备ID数组
+     * @return 影响行数
+     */
+    int deleteEamEquipmentByIds(Long[] ids);
+
+    /**
+     * 从来源资产刷新设备快照（运营字段保留）。
+     *
+     * @param id 设备ID
+     */
+    void syncAssetSnapshot(Long id);
 }
