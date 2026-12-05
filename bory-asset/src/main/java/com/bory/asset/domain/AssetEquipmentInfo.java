@@ -1,111 +1,282 @@
 package com.bory.asset.domain;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
-
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
-import com.fasterxml.jackson.annotation.JsonFormat;
-import tools.jackson.databind.annotation.JsonSerialize;
-import tools.jackson.databind.ser.std.ToStringSerializer;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
-/**
- * 设备资产扩展，对应数据库表 asset_equipment_info
- *
- * @author bory
- * @date 2026-12-02
- */
 @TableName("asset_equipment_info")
-public class AssetEquipmentInfo extends BaseEntity
-{
-    private static final long serialVersionUID = 1L;
+public class AssetEquipmentInfo extends BaseEntity {
 
-    /** 主键（雪花ID） */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
-    @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
 
-    /** 公司ID（V1固定1） */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("company_id")
     private Long companyId;
 
-    /** 资产ID（asset_info.id） */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("factory_id")
+    private Long factoryId;
+
+    @TableField("plant_code")
+    private String plantCode;
+
+    @TableField("asset_id")
     private Long assetId;
 
-    /** 设备类型：字典 erp_asset_equipment_type */
+    @TableField("equipment_code")
+    private String equipmentCode;
+
+    @TableField("equipment_name")
+    private String equipmentName;
+
+    @TableField("equipment_type")
     private String equipmentType;
 
-    /** 所属车间 */
-    private String workshopName;
+    @TableField("equipment_model")
+    private String equipmentModel;
 
-    /** 产线编码 */
-    private String prodLineCode;
+    @TableField("manufacturer")
+    private String manufacturer;
 
-    /** 额定功率(kW) */
-    private BigDecimal ratedPowerKw;
+    @TableField("serial_number")
+    private String serialNumber;
 
-    /** 电压规格 */
+    @TableField("workshop_id")
+    private Long workshopId;
+
+    @TableField("production_line_id")
+    private Long productionLineId;
+
+    @TableField("workcenter_id")
+    private Long workcenterId;
+
+    @TableField("rated_power")
+    private BigDecimal ratedPower;
+
+    @TableField("voltage_spec")
     private String voltageSpec;
 
-    /** 保养周期(天) */
-    private Integer maintenanceCycleDays;
+    @TableField("capacity_spec")
+    private String capacitySpec;
 
-    /** 上次保养日期 */
-    @JsonFormat(pattern = "yyyy-MM-dd")
-    private LocalDate lastMaintainDate;
+    @TableField("key_parameters")
+    private String keyParameters;
 
-    /** 下次保养日期 */
-    @JsonFormat(pattern = "yyyy-MM-dd")
-    private LocalDate nextMaintainDate;
+    @TableField("equipment_status")
+    private String equipmentStatus;
 
-    /** 运行状态：字典 erp_asset_running_status */
-    private String runningStatus;
+    @TableField("commission_date")
+    private LocalDate commissionDate;
 
-    /** 更新人姓名快照 */
-    @TableField(fill = FieldFill.INSERT_UPDATE)
+    @TableField("responsible_user_id")
+    private Long responsibleUserId;
+
+    @TableLogic(value = "0", delval = "1")
+    @TableField("is_deleted")
+    private Integer isDeleted;
+
+    @Version
+    @TableField("version")
+    private Integer version;
+
+    @TableField(value = "update_by_name", fill = FieldFill.INSERT_UPDATE)
     private String updateByName;
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public String getUpdateByName() {
+        return updateByName;
+    }
 
-    public Long getCompanyId() { return companyId; }
-    public void setCompanyId(Long companyId) { this.companyId = companyId; }
+    public void setUpdateByName(String updateByName) {
+        this.updateByName = updateByName;
+    }
 
-    public Long getAssetId() { return assetId; }
-    public void setAssetId(Long assetId) { this.assetId = assetId; }
+    public Long getId() {
+        return id;
+    }
 
-    public String getEquipmentType() { return equipmentType; }
-    public void setEquipmentType(String equipmentType) { this.equipmentType = equipmentType; }
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-    public String getWorkshopName() { return workshopName; }
-    public void setWorkshopName(String workshopName) { this.workshopName = workshopName; }
+    public Long getCompanyId() {
+        return companyId;
+    }
 
-    public String getProdLineCode() { return prodLineCode; }
-    public void setProdLineCode(String prodLineCode) { this.prodLineCode = prodLineCode; }
+    public void setCompanyId(Long companyId) {
+        this.companyId = companyId;
+    }
 
-    public BigDecimal getRatedPowerKw() { return ratedPowerKw; }
-    public void setRatedPowerKw(BigDecimal ratedPowerKw) { this.ratedPowerKw = ratedPowerKw; }
+    public Long getFactoryId() {
+        return factoryId;
+    }
 
-    public String getVoltageSpec() { return voltageSpec; }
-    public void setVoltageSpec(String voltageSpec) { this.voltageSpec = voltageSpec; }
+    public void setFactoryId(Long factoryId) {
+        this.factoryId = factoryId;
+    }
 
-    public Integer getMaintenanceCycleDays() { return maintenanceCycleDays; }
-    public void setMaintenanceCycleDays(Integer maintenanceCycleDays) { this.maintenanceCycleDays = maintenanceCycleDays; }
+    public String getPlantCode() {
+        return plantCode;
+    }
 
-    public LocalDate getLastMaintainDate() { return lastMaintainDate; }
-    public void setLastMaintainDate(LocalDate lastMaintainDate) { this.lastMaintainDate = lastMaintainDate; }
+    public void setPlantCode(String plantCode) {
+        this.plantCode = plantCode;
+    }
 
-    public LocalDate getNextMaintainDate() { return nextMaintainDate; }
-    public void setNextMaintainDate(LocalDate nextMaintainDate) { this.nextMaintainDate = nextMaintainDate; }
+    public Long getAssetId() {
+        return assetId;
+    }
 
-    public String getRunningStatus() { return runningStatus; }
-    public void setRunningStatus(String runningStatus) { this.runningStatus = runningStatus; }
+    public void setAssetId(Long assetId) {
+        this.assetId = assetId;
+    }
 
-    public String getUpdateByName() { return updateByName; }
-    public void setUpdateByName(String updateByName) { this.updateByName = updateByName; }
+    public String getEquipmentCode() {
+        return equipmentCode;
+    }
+
+    public void setEquipmentCode(String equipmentCode) {
+        this.equipmentCode = equipmentCode;
+    }
+
+    public String getEquipmentName() {
+        return equipmentName;
+    }
+
+    public void setEquipmentName(String equipmentName) {
+        this.equipmentName = equipmentName;
+    }
+
+    public String getEquipmentType() {
+        return equipmentType;
+    }
+
+    public void setEquipmentType(String equipmentType) {
+        this.equipmentType = equipmentType;
+    }
+
+    public String getEquipmentModel() {
+        return equipmentModel;
+    }
+
+    public void setEquipmentModel(String equipmentModel) {
+        this.equipmentModel = equipmentModel;
+    }
+
+    public String getManufacturer() {
+        return manufacturer;
+    }
+
+    public void setManufacturer(String manufacturer) {
+        this.manufacturer = manufacturer;
+    }
+
+    public String getSerialNumber() {
+        return serialNumber;
+    }
+
+    public void setSerialNumber(String serialNumber) {
+        this.serialNumber = serialNumber;
+    }
+
+    public Long getWorkshopId() {
+        return workshopId;
+    }
+
+    public void setWorkshopId(Long workshopId) {
+        this.workshopId = workshopId;
+    }
+
+    public Long getProductionLineId() {
+        return productionLineId;
+    }
+
+    public void setProductionLineId(Long productionLineId) {
+        this.productionLineId = productionLineId;
+    }
+
+    public Long getWorkcenterId() {
+        return workcenterId;
+    }
+
+    public void setWorkcenterId(Long workcenterId) {
+        this.workcenterId = workcenterId;
+    }
+
+    public BigDecimal getRatedPower() {
+        return ratedPower;
+    }
+
+    public void setRatedPower(BigDecimal ratedPower) {
+        this.ratedPower = ratedPower;
+    }
+
+    public String getVoltageSpec() {
+        return voltageSpec;
+    }
+
+    public void setVoltageSpec(String voltageSpec) {
+        this.voltageSpec = voltageSpec;
+    }
+
+    public String getCapacitySpec() {
+        return capacitySpec;
+    }
+
+    public void setCapacitySpec(String capacitySpec) {
+        this.capacitySpec = capacitySpec;
+    }
+
+    public String getKeyParameters() {
+        return keyParameters;
+    }
+
+    public void setKeyParameters(String keyParameters) {
+        this.keyParameters = keyParameters;
+    }
+
+    public String getEquipmentStatus() {
+        return equipmentStatus;
+    }
+
+    public void setEquipmentStatus(String equipmentStatus) {
+        this.equipmentStatus = equipmentStatus;
+    }
+
+    public LocalDate getCommissionDate() {
+        return commissionDate;
+    }
+
+    public void setCommissionDate(LocalDate commissionDate) {
+        this.commissionDate = commissionDate;
+    }
+
+    public Long getResponsibleUserId() {
+        return responsibleUserId;
+    }
+
+    public void setResponsibleUserId(Long responsibleUserId) {
+        this.responsibleUserId = responsibleUserId;
+    }
+
+    public Integer getIsDeleted() {
+        return isDeleted;
+    }
+
+    public void setIsDeleted(Integer isDeleted) {
+        this.isDeleted = isDeleted;
+    }
+
+    public Integer getVersion() {
+        return version;
+    }
+
+    public void setVersion(Integer version) {
+        this.version = version;
+    }
 }

@@ -378,11 +378,16 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         {
             throw new ServiceException("已存在变更/点检/维修/折旧/报废等业务记录，请走报废流程");
         }
-        // 同事务清理扩展与关联，避免孤儿行
+        // 同事务清理扩展与关联，避免孤儿行；产品关联挂在设备扩展行（equipment_id）上
+        AssetEquipmentInfo equipment = equipmentMapper.selectOne(new LambdaQueryWrapper<AssetEquipmentInfo>()
+                .eq(AssetEquipmentInfo::getAssetId, id).last("LIMIT 1"));
+        if (equipment != null)
+        {
+            productMapper.delete(new LambdaQueryWrapper<AssetEquipmentProductRelation>()
+                    .eq(AssetEquipmentProductRelation::getEquipmentId, equipment.getId()));
+        }
         equipmentMapper.delete(new LambdaQueryWrapper<AssetEquipmentInfo>()
                 .eq(AssetEquipmentInfo::getAssetId, id));
-        productMapper.delete(new LambdaQueryWrapper<AssetEquipmentProductRelation>()
-                .eq(AssetEquipmentProductRelation::getAssetId, id));
         purchaseMapper.delete(new LambdaQueryWrapper<AssetPurchaseRelation>()
                 .eq(AssetPurchaseRelation::getAssetId, id));
         computerMapper.delete(new LambdaQueryWrapper<AssetComputerInfo>()
@@ -938,10 +943,12 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         AssetInfoDetailVO vo = new AssetInfoDetailVO();
         vo.setAsset(asset);
         String category = asset.getAssetCategory();
+        AssetEquipmentInfo equipment = null;
         if (CATEGORY_EQUIPMENT.equals(category))
         {
-            vo.setEquipment(equipmentMapper.selectOne(new LambdaQueryWrapper<AssetEquipmentInfo>()
-                    .eq(AssetEquipmentInfo::getAssetId, id).last("LIMIT 1")));
+            equipment = equipmentMapper.selectOne(new LambdaQueryWrapper<AssetEquipmentInfo>()
+                    .eq(AssetEquipmentInfo::getAssetId, id).last("LIMIT 1"));
+            vo.setEquipment(equipment);
         }
         else if (CATEGORY_COMPUTER.equals(category))
         {
@@ -960,9 +967,10 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         }
         vo.setPurchaseRelation(purchaseMapper.selectOne(new LambdaQueryWrapper<AssetPurchaseRelation>()
                 .eq(AssetPurchaseRelation::getAssetId, id).last("LIMIT 1")));
-        vo.setProducts(productMapper.selectList(new LambdaQueryWrapper<AssetEquipmentProductRelation>()
-                .eq(AssetEquipmentProductRelation::getAssetId, id)
-                .orderByAsc(AssetEquipmentProductRelation::getId)));
+        vo.setProducts(equipment == null ? Collections.emptyList()
+                : productMapper.selectList(new LambdaQueryWrapper<AssetEquipmentProductRelation>()
+                        .eq(AssetEquipmentProductRelation::getEquipmentId, equipment.getId())
+                        .orderByAsc(AssetEquipmentProductRelation::getId)));
         return vo;
     }
 
@@ -982,7 +990,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         for (AssetInspectionRecord record : inspectionRecordMapper.selectList(new LambdaQueryWrapper<AssetInspectionRecord>()
                 .eq(AssetInspectionRecord::getAssetId, id)))
         {
-            timeline.add(line("INSPECTION", record.getRecordNo(), "点检记录", record.getOverallResult(), record.getInspectTime()));
+            timeline.add(line("INSPECTION", record.getInspectionNo(), "点检记录", record.getInspectionResult(), record.getInspectionDate()));
         }
         for (AssetRepairRecord record : repairRecordMapper.selectList(new LambdaQueryWrapper<AssetRepairRecord>()
                 .eq(AssetRepairRecord::getAssetId, id)))
@@ -1316,6 +1324,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             equipment.setId(null);
             equipment.setCompanyId(asset.getCompanyId());
             equipment.setAssetId(asset.getId());
+            if (StringUtils.isEmpty(equipment.getEquipmentCode())) equipment.setEquipmentCode(asset.getAssetCode());
+            if (StringUtils.isEmpty(equipment.getEquipmentName())) equipment.setEquipmentName(asset.getAssetName());
+            if (StringUtils.isEmpty(equipment.getEquipmentStatus())) equipment.setEquipmentStatus("RUNNING");
             equipmentMapper.insert(equipment);
         }
         AssetComputerInfo computer = dto.getComputer();
@@ -1324,6 +1335,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             computer.setId(null);
             computer.setCompanyId(asset.getCompanyId());
             computer.setAssetId(asset.getId());
+            if (StringUtils.isEmpty(computer.getComputerCode())) computer.setComputerCode(asset.getAssetCode());
+            if (StringUtils.isEmpty(computer.getComputerName())) computer.setComputerName(asset.getAssetName());
+            if (StringUtils.isEmpty(computer.getComputerStatus())) computer.setComputerStatus("IN_USE");
             computerMapper.insert(computer);
         }
         AssetServerInfo server = dto.getServer();
@@ -1332,6 +1346,10 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             server.setId(null);
             server.setCompanyId(asset.getCompanyId());
             server.setAssetId(asset.getId());
+            if (StringUtils.isEmpty(server.getServerCode())) server.setServerCode(asset.getAssetCode());
+            if (StringUtils.isEmpty(server.getServerName())) server.setServerName(asset.getAssetName());
+            if (StringUtils.isEmpty(server.getServerType())) server.setServerType("PHYSICAL");
+            if (StringUtils.isEmpty(server.getServiceStatus())) server.setServiceStatus("RUNNING");
             serverMapper.insert(server);
         }
         AssetCameraInfo camera = dto.getCamera();
@@ -1340,18 +1358,27 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             camera.setId(null);
             camera.setCompanyId(asset.getCompanyId());
             camera.setAssetId(asset.getId());
+            if (StringUtils.isEmpty(camera.getCameraCode())) camera.setCameraCode(asset.getAssetCode());
+            if (StringUtils.isEmpty(camera.getCameraName())) camera.setCameraName(asset.getAssetName());
+            if (StringUtils.isEmpty(camera.getCameraStatus())) camera.setCameraStatus("ONLINE");
             cameraMapper.insert(camera);
         }
     }
 
-    /** 可生产产品落库：物料快照由服务端回填，不信任前端（design §4.1 第 7 条） */
+    /** 可生产产品落库：挂在设备扩展行（equipment_id）上，物料快照由服务端回填（design §4.1 第 7 条） */
     private void saveProducts(AssetInfo asset, List<AssetEquipmentProductRelation> products)
     {
         if (products == null || products.isEmpty())
         {
             return;
         }
-        List<Long> ids = products.stream().map(AssetEquipmentProductRelation::getMaterialId)
+        AssetEquipmentInfo equipment = equipmentMapper.selectOne(new LambdaQueryWrapper<AssetEquipmentInfo>()
+                .eq(AssetEquipmentInfo::getAssetId, asset.getId()).last("LIMIT 1"));
+        if (equipment == null)
+        {
+            throw new ServiceException("可生产产品需先填写设备扩展信息（设备类型不能为空）");
+        }
+        List<Long> ids = products.stream().map(AssetEquipmentProductRelation::getProductId)
                 .filter(Objects::nonNull).distinct().collect(Collectors.toList());
         Map<Long, Material> materials = ids.isEmpty() ? Collections.emptyMap()
                 : materialMapper.selectByIds(ids).stream()
@@ -1359,21 +1386,26 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         Set<Long> seen = new HashSet<>();
         for (AssetEquipmentProductRelation row : products)
         {
-            if (row.getMaterialId() == null || !seen.add(row.getMaterialId()))
+            if (row.getProductId() == null || !seen.add(row.getProductId()))
             {
-                // 重复物料会撞 uk_eq_prod_asset_material；提前拒绝，不把 SQL 原文泄给前端
-                throw new ServiceException("可生产产品的物料为空或重复：" + row.getMaterialId());
+                // 重复物料会撞设备产品唯一索引；提前拒绝，不把 SQL 原文泄给前端
+                throw new ServiceException("可生产产品的物料为空或重复：" + row.getProductId());
             }
-            Material material = materials.get(row.getMaterialId());
+            Material material = materials.get(row.getProductId());
             if (material == null)
             {
-                throw new ServiceException("物料不存在：" + row.getMaterialId());
+                throw new ServiceException("物料不存在：" + row.getProductId());
             }
             row.setId(null);
             row.setCompanyId(asset.getCompanyId());
-            row.setAssetId(asset.getId());
-            row.setMaterialCode(material.getMaterialCode());
-            row.setMaterialName(material.getMaterialName());
+            row.setFactoryId(equipment.getFactoryId());
+            row.setPlantCode(equipment.getPlantCode());
+            row.setEquipmentId(equipment.getId());
+            row.setProductCode(material.getMaterialCode());
+            row.setProductName(material.getMaterialName());
+            if (row.getPriorityLevel() == null) row.setPriorityLevel(10);
+            if (row.getStatus() == null) row.setStatus(1);
+            if (row.getVersion() == null) row.setVersion(0);
             productMapper.insert(row);
         }
     }

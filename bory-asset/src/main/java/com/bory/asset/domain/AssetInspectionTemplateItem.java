@@ -1,86 +1,171 @@
 package com.bory.asset.domain;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.Version;
+import com.bory.common.core.domain.BaseEntity;
 import java.math.BigDecimal;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import com.bory.common.core.domain.BaseEntity;
-import tools.jackson.databind.annotation.JsonSerialize;
-import tools.jackson.databind.ser.std.ToStringSerializer;
-
-/**
- * 点检模板明细项，对应数据库表 asset_inspection_template_item
- *
- * @author bory
- * @date 2026-12-02
- */
 @TableName("asset_inspection_template_item")
-public class AssetInspectionTemplateItem extends BaseEntity
-{
-    private static final long serialVersionUID = 1L;
+public class AssetInspectionTemplateItem extends BaseEntity {
 
-    /** 主键（雪花ID） */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
-    @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
 
-    /** 公司ID（V1固定1） */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("company_id")
     private Long companyId;
 
-    /** 模板ID（asset_inspection_template.id） */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("factory_id")
+    private Long factoryId;
+
+    @TableField("plant_code")
+    private String plantCode;
+
+    @TableField("template_id")
     private Long templateId;
 
-    /** 点检项名称 */
-    private String itemName;
+    @TableField("item_id")
+    private Long itemId;
 
-    /** 点检方法说明 */
-    private String checkMethod;
-
-    /** 值类型：字典 erp_asset_value_type */
-    private String valueType;
-
-    /** 上限（NUMERIC 用） */
-    private BigDecimal upperLimit;
-
-    /** 下限（NUMERIC 用） */
-    private BigDecimal lowerLimit;
-
-    /** 计量单位 */
-    private String unit;
-
-    /** 排序 */
+    @TableField("sort_order")
     private Integer sortOrder;
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    @TableField("required")
+    private Integer requiredFlag;
 
-    public Long getCompanyId() { return companyId; }
-    public void setCompanyId(Long companyId) { this.companyId = companyId; }
+    @TableField("standard_value")
+    private String standardValue;
 
-    public Long getTemplateId() { return templateId; }
-    public void setTemplateId(Long templateId) { this.templateId = templateId; }
+    @TableField("min_value")
+    private BigDecimal minValue;
 
-    public String getItemName() { return itemName; }
-    public void setItemName(String itemName) { this.itemName = itemName; }
+    @TableField("max_value")
+    private BigDecimal maxValue;
 
-    public String getCheckMethod() { return checkMethod; }
-    public void setCheckMethod(String checkMethod) { this.checkMethod = checkMethod; }
+    @TableLogic(value = "0", delval = "1")
+    @TableField("is_deleted")
+    private Integer isDeleted;
 
-    public String getValueType() { return valueType; }
-    public void setValueType(String valueType) { this.valueType = valueType; }
+    @Version
+    @TableField("version")
+    private Integer version;
 
-    public BigDecimal getUpperLimit() { return upperLimit; }
-    public void setUpperLimit(BigDecimal upperLimit) { this.upperLimit = upperLimit; }
+    @TableField(value = "update_by_name", fill = FieldFill.INSERT_UPDATE)
+    private String updateByName;
 
-    public BigDecimal getLowerLimit() { return lowerLimit; }
-    public void setLowerLimit(BigDecimal lowerLimit) { this.lowerLimit = lowerLimit; }
+    public String getUpdateByName() {
+        return updateByName;
+    }
 
-    public String getUnit() { return unit; }
-    public void setUnit(String unit) { this.unit = unit; }
+    public void setUpdateByName(String updateByName) {
+        this.updateByName = updateByName;
+    }
 
-    public Integer getSortOrder() { return sortOrder; }
-    public void setSortOrder(Integer sortOrder) { this.sortOrder = sortOrder; }
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Long getCompanyId() {
+        return companyId;
+    }
+
+    public void setCompanyId(Long companyId) {
+        this.companyId = companyId;
+    }
+
+    public Long getFactoryId() {
+        return factoryId;
+    }
+
+    public void setFactoryId(Long factoryId) {
+        this.factoryId = factoryId;
+    }
+
+    public String getPlantCode() {
+        return plantCode;
+    }
+
+    public void setPlantCode(String plantCode) {
+        this.plantCode = plantCode;
+    }
+
+    public Long getTemplateId() {
+        return templateId;
+    }
+
+    public void setTemplateId(Long templateId) {
+        this.templateId = templateId;
+    }
+
+    public Long getItemId() {
+        return itemId;
+    }
+
+    public void setItemId(Long itemId) {
+        this.itemId = itemId;
+    }
+
+    public Integer getSortOrder() {
+        return sortOrder;
+    }
+
+    public void setSortOrder(Integer sortOrder) {
+        this.sortOrder = sortOrder;
+    }
+
+    public Integer getRequiredFlag() {
+        return requiredFlag;
+    }
+
+    public void setRequiredFlag(Integer requiredFlag) {
+        this.requiredFlag = requiredFlag;
+    }
+
+    public String getStandardValue() {
+        return standardValue;
+    }
+
+    public void setStandardValue(String standardValue) {
+        this.standardValue = standardValue;
+    }
+
+    public BigDecimal getMinValue() {
+        return minValue;
+    }
+
+    public void setMinValue(BigDecimal minValue) {
+        this.minValue = minValue;
+    }
+
+    public BigDecimal getMaxValue() {
+        return maxValue;
+    }
+
+    public void setMaxValue(BigDecimal maxValue) {
+        this.maxValue = maxValue;
+    }
+
+    public Integer getIsDeleted() {
+        return isDeleted;
+    }
+
+    public void setIsDeleted(Integer isDeleted) {
+        this.isDeleted = isDeleted;
+    }
+
+    public Integer getVersion() {
+        return version;
+    }
+
+    public void setVersion(Integer version) {
+        this.version = version;
+    }
 }

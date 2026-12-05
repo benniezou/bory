@@ -1,112 +1,227 @@
 package com.bory.asset.domain;
 
-import java.time.LocalDateTime;
-
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
-import com.fasterxml.jackson.annotation.JsonFormat;
-import tools.jackson.databind.annotation.JsonSerialize;
-import tools.jackson.databind.ser.std.ToStringSerializer;
 
-/**
- * 点检记录，对应数据库表 asset_inspection_record
- *
- * @author bory
- * @date 2026-12-02
- */
+import java.time.LocalDateTime;
+
 @TableName("asset_inspection_record")
-public class AssetInspectionRecord extends BaseEntity
-{
-    private static final long serialVersionUID = 1L;
+public class AssetInspectionRecord extends BaseEntity {
 
-    /** 主键（雪花ID） */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
-    @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
 
-    /** 公司ID（V1固定1） */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("company_id")
     private Long companyId;
 
-    /** 点检记录号（编码中心 ASSET_INSPECTION 发号） */
-    private String recordNo;
+    @TableField("factory_id")
+    private Long factoryId;
 
-    /** 资产ID（asset_info.id） */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("plant_code")
+    private String plantCode;
+
+    @TableField("inspection_no")
+    private String inspectionNo;
+
+    @TableField("business_type")
+    private String businessType;
+
+    @TableField("business_id")
+    private Long businessId;
+
+    @TableField("asset_id")
     private Long assetId;
 
-    /** 资产编号快照 */
-    private String assetCode;
-
-    /** 资产名称快照 */
-    private String assetName;
-
-    /** 模板ID（asset_inspection_template.id） */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("template_id")
     private Long templateId;
 
-    /** 点检人ID */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("template_version")
+    private Integer templateVersion;
+
+    @TableField("inspection_date")
+    private LocalDateTime inspectionDate;
+
+    @TableField("inspector_id")
     private Long inspectorId;
 
-    /** 点检人姓名快照 */
-    private String inspectorName;
+    @TableField("inspection_status")
+    private String inspectionStatus;
 
-    /** 点检时间 */
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    private LocalDateTime inspectTime;
+    @TableField("abnormal_count")
+    private Integer abnormalCount;
 
-    /** 总体结论：字典 erp_asset_inspection_result */
-    private String overallResult;
+    @TableField("inspection_result")
+    private String inspectionResult;
 
-    /** 自动生成的维修工单ID */
-    @JsonSerialize(using = ToStringSerializer.class)
-    private Long triggeredRepairId;
+    @TableField("submitted_at")
+    private LocalDateTime submittedAt;
 
-    /** 更新人姓名快照 */
-    @TableField(fill = FieldFill.INSERT_UPDATE)
+    @TableLogic(value = "0", delval = "1")
+    @TableField("is_deleted")
+    private Integer isDeleted;
+
+    @Version
+    @TableField("version")
+    private Integer version;
+
+    @TableField(value = "update_by_name", fill = FieldFill.INSERT_UPDATE)
     private String updateByName;
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public String getUpdateByName() {
+        return updateByName;
+    }
 
-    public Long getCompanyId() { return companyId; }
-    public void setCompanyId(Long companyId) { this.companyId = companyId; }
+    public void setUpdateByName(String updateByName) {
+        this.updateByName = updateByName;
+    }
 
-    public String getRecordNo() { return recordNo; }
-    public void setRecordNo(String recordNo) { this.recordNo = recordNo; }
+    public Long getId() {
+        return id;
+    }
 
-    public Long getAssetId() { return assetId; }
-    public void setAssetId(Long assetId) { this.assetId = assetId; }
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-    public String getAssetCode() { return assetCode; }
-    public void setAssetCode(String assetCode) { this.assetCode = assetCode; }
+    public Long getCompanyId() {
+        return companyId;
+    }
 
-    public String getAssetName() { return assetName; }
-    public void setAssetName(String assetName) { this.assetName = assetName; }
+    public void setCompanyId(Long companyId) {
+        this.companyId = companyId;
+    }
 
-    public Long getTemplateId() { return templateId; }
-    public void setTemplateId(Long templateId) { this.templateId = templateId; }
+    public Long getFactoryId() {
+        return factoryId;
+    }
 
-    public Long getInspectorId() { return inspectorId; }
-    public void setInspectorId(Long inspectorId) { this.inspectorId = inspectorId; }
+    public void setFactoryId(Long factoryId) {
+        this.factoryId = factoryId;
+    }
 
-    public String getInspectorName() { return inspectorName; }
-    public void setInspectorName(String inspectorName) { this.inspectorName = inspectorName; }
+    public String getPlantCode() {
+        return plantCode;
+    }
 
-    public LocalDateTime getInspectTime() { return inspectTime; }
-    public void setInspectTime(LocalDateTime inspectTime) { this.inspectTime = inspectTime; }
+    public void setPlantCode(String plantCode) {
+        this.plantCode = plantCode;
+    }
 
-    public String getOverallResult() { return overallResult; }
-    public void setOverallResult(String overallResult) { this.overallResult = overallResult; }
+    public String getInspectionNo() {
+        return inspectionNo;
+    }
 
-    public Long getTriggeredRepairId() { return triggeredRepairId; }
-    public void setTriggeredRepairId(Long triggeredRepairId) { this.triggeredRepairId = triggeredRepairId; }
+    public void setInspectionNo(String inspectionNo) {
+        this.inspectionNo = inspectionNo;
+    }
 
-    public String getUpdateByName() { return updateByName; }
-    public void setUpdateByName(String updateByName) { this.updateByName = updateByName; }
+    public String getBusinessType() {
+        return businessType;
+    }
+
+    public void setBusinessType(String businessType) {
+        this.businessType = businessType;
+    }
+
+    public Long getBusinessId() {
+        return businessId;
+    }
+
+    public void setBusinessId(Long businessId) {
+        this.businessId = businessId;
+    }
+
+    public Long getAssetId() {
+        return assetId;
+    }
+
+    public void setAssetId(Long assetId) {
+        this.assetId = assetId;
+    }
+
+    public Long getTemplateId() {
+        return templateId;
+    }
+
+    public void setTemplateId(Long templateId) {
+        this.templateId = templateId;
+    }
+
+    public Integer getTemplateVersion() {
+        return templateVersion;
+    }
+
+    public void setTemplateVersion(Integer templateVersion) {
+        this.templateVersion = templateVersion;
+    }
+
+    public LocalDateTime getInspectionDate() {
+        return inspectionDate;
+    }
+
+    public void setInspectionDate(LocalDateTime inspectionDate) {
+        this.inspectionDate = inspectionDate;
+    }
+
+    public Long getInspectorId() {
+        return inspectorId;
+    }
+
+    public void setInspectorId(Long inspectorId) {
+        this.inspectorId = inspectorId;
+    }
+
+    public String getInspectionStatus() {
+        return inspectionStatus;
+    }
+
+    public void setInspectionStatus(String inspectionStatus) {
+        this.inspectionStatus = inspectionStatus;
+    }
+
+    public Integer getAbnormalCount() {
+        return abnormalCount;
+    }
+
+    public void setAbnormalCount(Integer abnormalCount) {
+        this.abnormalCount = abnormalCount;
+    }
+
+    public String getInspectionResult() {
+        return inspectionResult;
+    }
+
+    public void setInspectionResult(String inspectionResult) {
+        this.inspectionResult = inspectionResult;
+    }
+
+    public LocalDateTime getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public void setSubmittedAt(LocalDateTime submittedAt) {
+        this.submittedAt = submittedAt;
+    }
+
+    public Integer getIsDeleted() {
+        return isDeleted;
+    }
+
+    public void setIsDeleted(Integer isDeleted) {
+        this.isDeleted = isDeleted;
+    }
+
+    public Integer getVersion() {
+        return version;
+    }
+
+    public void setVersion(Integer version) {
+        this.version = version;
+    }
 }

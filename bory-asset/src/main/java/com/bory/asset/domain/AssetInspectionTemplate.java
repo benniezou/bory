@@ -4,79 +4,167 @@ import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
-import java.util.List;
-import tools.jackson.databind.annotation.JsonSerialize;
-import tools.jackson.databind.ser.std.ToStringSerializer;
 
-/**
- * 点检模板，对应数据库表 asset_inspection_template
- *
- * @author bory
- * @date 2026-12-02
- */
 @TableName("asset_inspection_template")
-public class AssetInspectionTemplate extends BaseEntity
-{
-    private static final long serialVersionUID = 1L;
+public class AssetInspectionTemplate extends BaseEntity {
 
-    /** 主键（雪花ID） */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
-    @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
 
-    /** 公司ID（V1固定1） */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("company_id")
     private Long companyId;
 
-    /** 模板编码 */
+    @TableField("factory_id")
+    private Long factoryId;
+
+    @TableField("plant_code")
+    private String plantCode;
+
+    @TableField("template_code")
     private String templateCode;
 
-    /** 模板名称 */
+    @TableField("template_name")
     private String templateName;
 
-    /** 适用资产大类：字典 erp_asset_category */
-    private String assetCategory;
+    @TableField("business_type")
+    private String businessType;
 
-    /** 点检周期：字典 erp_asset_inspection_cycle */
-    private String cycleType;
+    @TableField("inspection_type")
+    private String inspectionType;
 
-    /** 状态（0正常 1停用） */
+    @TableField("template_version")
+    private Integer templateVersion;
+
+    @TableField("description")
+    private String description;
+
+    @TableField("status")
     private String status;
 
-    /** 更新人姓名快照 */
-    @TableField(fill = FieldFill.INSERT_UPDATE)
+    @TableLogic(value = "0", delval = "1")
+    @TableField("is_deleted")
+    private Integer isDeleted;
+
+    @Version
+    @TableField("version")
+    private Integer version;
+
+    @TableField(value = "update_by_name", fill = FieldFill.INSERT_UPDATE)
     private String updateByName;
 
-    /** 模板明细项（表中无此列，仅详情接口携带，按 sort_order 升序） */
-    @TableField(exist = false)
-    private List<AssetInspectionTemplateItem> items;
+    public String getUpdateByName() {
+        return updateByName;
+    }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public void setUpdateByName(String updateByName) {
+        this.updateByName = updateByName;
+    }
 
-    public Long getCompanyId() { return companyId; }
-    public void setCompanyId(Long companyId) { this.companyId = companyId; }
+    public Long getId() {
+        return id;
+    }
 
-    public String getTemplateCode() { return templateCode; }
-    public void setTemplateCode(String templateCode) { this.templateCode = templateCode; }
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-    public String getTemplateName() { return templateName; }
-    public void setTemplateName(String templateName) { this.templateName = templateName; }
+    public Long getCompanyId() {
+        return companyId;
+    }
 
-    public String getAssetCategory() { return assetCategory; }
-    public void setAssetCategory(String assetCategory) { this.assetCategory = assetCategory; }
+    public void setCompanyId(Long companyId) {
+        this.companyId = companyId;
+    }
 
-    public String getCycleType() { return cycleType; }
-    public void setCycleType(String cycleType) { this.cycleType = cycleType; }
+    public Long getFactoryId() {
+        return factoryId;
+    }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public void setFactoryId(Long factoryId) {
+        this.factoryId = factoryId;
+    }
 
-    public String getUpdateByName() { return updateByName; }
-    public void setUpdateByName(String updateByName) { this.updateByName = updateByName; }
+    public String getPlantCode() {
+        return plantCode;
+    }
 
-    public List<AssetInspectionTemplateItem> getItems() { return items; }
-    public void setItems(List<AssetInspectionTemplateItem> items) { this.items = items; }
+    public void setPlantCode(String plantCode) {
+        this.plantCode = plantCode;
+    }
+
+    public String getTemplateCode() {
+        return templateCode;
+    }
+
+    public void setTemplateCode(String templateCode) {
+        this.templateCode = templateCode;
+    }
+
+    public String getTemplateName() {
+        return templateName;
+    }
+
+    public void setTemplateName(String templateName) {
+        this.templateName = templateName;
+    }
+
+    public String getBusinessType() {
+        return businessType;
+    }
+
+    public void setBusinessType(String businessType) {
+        this.businessType = businessType;
+    }
+
+    public String getInspectionType() {
+        return inspectionType;
+    }
+
+    public void setInspectionType(String inspectionType) {
+        this.inspectionType = inspectionType;
+    }
+
+    public Integer getTemplateVersion() {
+        return templateVersion;
+    }
+
+    public void setTemplateVersion(Integer templateVersion) {
+        this.templateVersion = templateVersion;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public Integer getIsDeleted() {
+        return isDeleted;
+    }
+
+    public void setIsDeleted(Integer isDeleted) {
+        this.isDeleted = isDeleted;
+    }
+
+    public Integer getVersion() {
+        return version;
+    }
+
+    public void setVersion(Integer version) {
+        this.version = version;
+    }
 }

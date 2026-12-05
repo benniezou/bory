@@ -1,75 +1,203 @@
 package com.bory.asset.domain;
 
-import java.math.BigDecimal;
-
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
-import tools.jackson.databind.annotation.JsonSerialize;
-import tools.jackson.databind.ser.std.ToStringSerializer;
 
-/**
- * 点检记录明细，对应数据库表 asset_inspection_record_detail
- *
- * @author bory
- * @date 2026-12-02
- */
 @TableName("asset_inspection_record_detail")
-public class AssetInspectionRecordDetail extends BaseEntity
-{
-    private static final long serialVersionUID = 1L;
+public class AssetInspectionRecordDetail extends BaseEntity {
 
-    /** 主键（雪花ID） */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
-    @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
 
-    /** 公司ID（V1固定1） */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("company_id")
     private Long companyId;
 
-    /** 点检记录ID（asset_inspection_record.id） */
-    @JsonSerialize(using = ToStringSerializer.class)
+    @TableField("factory_id")
+    private Long factoryId;
+
+    @TableField("plant_code")
+    private String plantCode;
+
+    @TableField("record_id")
     private Long recordId;
 
-    /** 模板明细项ID */
-    @JsonSerialize(using = ToStringSerializer.class)
-    private Long templateItemId;
+    @TableField("item_id")
+    private Long itemId;
 
-    /** 点检项名称快照 */
+    @TableField("item_code")
+    private String itemCode;
+
+    @TableField("item_name")
     private String itemName;
 
-    /** 实测值（NUMERIC 用） */
-    private BigDecimal measuredVal;
+    @TableField("check_method")
+    private String checkMethod;
 
-    /** 单项结论：字典 erp_asset_inspection_result */
-    private String checkResult;
+    @TableField("standard_value")
+    private String standardValue;
 
-    /** 异常描述 */
-    private String abnormalDesc;
+    @TableField("actual_value")
+    private String actualValue;
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    @TableField("result")
+    private String result;
 
-    public Long getCompanyId() { return companyId; }
-    public void setCompanyId(Long companyId) { this.companyId = companyId; }
+    @TableField("abnormal_description")
+    private String abnormalDescription;
 
-    public Long getRecordId() { return recordId; }
-    public void setRecordId(Long recordId) { this.recordId = recordId; }
+    @TableField("attachment_ids")
+    private String attachmentIds;
 
-    public Long getTemplateItemId() { return templateItemId; }
-    public void setTemplateItemId(Long templateItemId) { this.templateItemId = templateItemId; }
+    @TableLogic(value = "0", delval = "1")
+    @TableField("is_deleted")
+    private Integer isDeleted;
 
-    public String getItemName() { return itemName; }
-    public void setItemName(String itemName) { this.itemName = itemName; }
+    @Version
+    @TableField("version")
+    private Integer version;
 
-    public BigDecimal getMeasuredVal() { return measuredVal; }
-    public void setMeasuredVal(BigDecimal measuredVal) { this.measuredVal = measuredVal; }
+    @TableField(value = "update_by_name", fill = FieldFill.INSERT_UPDATE)
+    private String updateByName;
 
-    public String getCheckResult() { return checkResult; }
-    public void setCheckResult(String checkResult) { this.checkResult = checkResult; }
+    public String getUpdateByName() {
+        return updateByName;
+    }
 
-    public String getAbnormalDesc() { return abnormalDesc; }
-    public void setAbnormalDesc(String abnormalDesc) { this.abnormalDesc = abnormalDesc; }
+    public void setUpdateByName(String updateByName) {
+        this.updateByName = updateByName;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Long getCompanyId() {
+        return companyId;
+    }
+
+    public void setCompanyId(Long companyId) {
+        this.companyId = companyId;
+    }
+
+    public Long getFactoryId() {
+        return factoryId;
+    }
+
+    public void setFactoryId(Long factoryId) {
+        this.factoryId = factoryId;
+    }
+
+    public String getPlantCode() {
+        return plantCode;
+    }
+
+    public void setPlantCode(String plantCode) {
+        this.plantCode = plantCode;
+    }
+
+    public Long getRecordId() {
+        return recordId;
+    }
+
+    public void setRecordId(Long recordId) {
+        this.recordId = recordId;
+    }
+
+    public Long getItemId() {
+        return itemId;
+    }
+
+    public void setItemId(Long itemId) {
+        this.itemId = itemId;
+    }
+
+    public String getItemCode() {
+        return itemCode;
+    }
+
+    public void setItemCode(String itemCode) {
+        this.itemCode = itemCode;
+    }
+
+    public String getItemName() {
+        return itemName;
+    }
+
+    public void setItemName(String itemName) {
+        this.itemName = itemName;
+    }
+
+    public String getCheckMethod() {
+        return checkMethod;
+    }
+
+    public void setCheckMethod(String checkMethod) {
+        this.checkMethod = checkMethod;
+    }
+
+    public String getStandardValue() {
+        return standardValue;
+    }
+
+    public void setStandardValue(String standardValue) {
+        this.standardValue = standardValue;
+    }
+
+    public String getActualValue() {
+        return actualValue;
+    }
+
+    public void setActualValue(String actualValue) {
+        this.actualValue = actualValue;
+    }
+
+    public String getResult() {
+        return result;
+    }
+
+    public void setResult(String result) {
+        this.result = result;
+    }
+
+    public String getAbnormalDescription() {
+        return abnormalDescription;
+    }
+
+    public void setAbnormalDescription(String abnormalDescription) {
+        this.abnormalDescription = abnormalDescription;
+    }
+
+    public String getAttachmentIds() {
+        return attachmentIds;
+    }
+
+    public void setAttachmentIds(String attachmentIds) {
+        this.attachmentIds = attachmentIds;
+    }
+
+    public Integer getIsDeleted() {
+        return isDeleted;
+    }
+
+    public void setIsDeleted(Integer isDeleted) {
+        this.isDeleted = isDeleted;
+    }
+
+    public Integer getVersion() {
+        return version;
+    }
+
+    public void setVersion(Integer version) {
+        this.version = version;
+    }
 }

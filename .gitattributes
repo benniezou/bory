@@ -1,0 +1,42 @@
+# ---------------------------------------------------------------
+# 换行策略
+#   本仓库存量文件同时存在 CRLF（bory-common / system / framework /
+#   admin / quartz 等旧模块）与 LF（bory-asset 等新模块），
+#   暂不做全量归一化，避免一次提交改动数百个文件。
+#   全局 core.autocrlf=input 已在提交时把文本换行统一为 LF。
+#
+#   待业务空闲时如需彻底统一为 LF：
+#     printf '* text=auto eol=lf\n' >> .gitattributes
+#     git add --renormalize .
+#     git commit -m "chore: 统一文本换行符为 LF"
+# ---------------------------------------------------------------
+
+# 脚本换行由运行平台固定
+*.sh  text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# 二进制文件：禁止换行转换与文本合并
+*.jar   binary
+*.war   binary
+*.zip   binary
+*.gz    binary
+*.7z    binary
+*.pdf   binary
+*.xls   binary
+*.xlsx  binary
+*.doc   binary
+*.docx  binary
+*.ppt   binary
+*.pptx  binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.bmp   binary
+*.ico   binary
+*.ttf   binary
+*.otf   binary
+*.woff  binary
+*.woff2 binary
+*.eot   binary

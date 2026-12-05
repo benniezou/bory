@@ -1,0 +1,21 @@
+package com.bory.asset.domain.dto;
+
+import com.bory.asset.domain.AssetEquipmentInfo;
+import com.bory.asset.domain.AssetEquipmentInspectionBinding;
+import com.bory.asset.domain.AssetEquipmentProductRelation;
+import java.io.Serializable;
+import java.util.List;
+
+public class AssetEquipmentBundleDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private AssetEquipmentInfo equipment;
+    private List<AssetEquipmentInspectionBinding> inspectionBindings;
+    private List<AssetEquipmentProductRelation> productRelations;
+
+    public AssetEquipmentInfo getEquipment() { return equipment; }
+    public void setEquipment(AssetEquipmentInfo equipment) { this.equipment = equipment; }
+    public List<AssetEquipmentInspectionBinding> getInspectionBindings() { return inspectionBindings; }
+    public void setInspectionBindings(List<AssetEquipmentInspectionBinding> inspectionBindings) { this.inspectionBindings = inspectionBindings; }
+    public List<AssetEquipmentProductRelation> getProductRelations() { return productRelations; }
+    public void setProductRelations(List<AssetEquipmentProductRelation> productRelations) { this.productRelations = productRelations; }
+}

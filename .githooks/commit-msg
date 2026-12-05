@@ -1,0 +1,69 @@
+#!/bin/sh
+# ============================================================
+# commit-msg 钩子：校验提交信息是否符合
+#     <type>(<scope>): <subject>
+#
+# 临时绕过校验：git commit --no-verify
+# 模板文件：.gitmessage（git config commit.template）
+# ============================================================
+
+MSG_FILE="$1"
+[ -f "$MSG_FILE" ] || exit 0
+
+TYPES='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+MAX_HEADER_LEN=100
+
+die() {
+    printf '\n[commit-msg] %s\n\n' "$1" >&2
+    cat >&2 <<'EOF'
+正确格式：<type>(<scope>): <subject>
+
+  type    feat | fix | docs | style | refactor | perf | test | build | ci | chore | revert
+  scope   选填，模块名小写，如 asset / system / admin
+  subject 中文简述，不以句号或感叹号结尾
+
+示例：
+  feat(asset): 新增固定资产分类树与折旧设置
+  fix(system): 修复编码规则流水号并发重号问题
+  docs: 补充编码引擎接入指南
+
+标题与正文之间空一行；临时绕过校验：git commit --no-verify
+EOF
+    exit 1
+}
+
+# 去掉注释行与空行，剩下的第一行就是标题
+HEADER=$(sed -e 's/^#.*//' "$MSG_FILE" | sed -e '/^[[:space:]]*$/d' | head -n 1)
+
+# 合并、revert、fixup/squash 等 Git 自动生成的信息直接放行
+case "$HEADER" in
+    'Merge '* | 'Revert '* | 'fixup! '* | 'squash! '* | 'amend! '*)
+        exit 0
+        ;;
+esac
+
+[ -z "$HEADER" ] && die '提交信息为空，请填写标题'
+
+# amend 沿用上一次提交信息时放行，避免历史提交被强制改写
+if [ "$HEADER" = "$(git log -1 --format=%s 2>/dev/null)" ]; then
+    exit 0
+fi
+
+printf '%s\n' "$HEADER" \
+    | grep -Eq "^(${TYPES})(\([a-z0-9][a-z0-9._-]*\))?: .+$" \
+    || die '标题不符合 <type>(<scope>): <subject> 格式'
+
+SUBJECT=$(printf '%s\n' "$HEADER" | sed -E "s/^(${TYPES})(\([a-z0-9][a-z0-9._-]*\))?: //")
+
+case "$SUBJECT" in
+    *。 | *. | *！)
+        die '标题结尾不要加句号或感叹号'
+        ;;
+esac
+
+LEN=$(printf '%s' "$HEADER" | wc -m | tr -d '[:space:]')
+if [ "${LEN:-0}" -gt "$MAX_HEADER_LEN" ]; then
+    die "标题过长：${LEN} 字符（上限 ${MAX_HEADER_LEN}）"
+fi
+
+exit 0
