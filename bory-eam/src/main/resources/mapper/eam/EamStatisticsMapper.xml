@@ -30,20 +30,21 @@
         GROUP BY IFNULL(fault_type, 'OTHER')
     </select>
 
-    <!-- 车间维度：设备数/故障次数/停机分钟/维修中数（beginTime 为空统计全量） -->
+    <!-- 车间维度：设备数/故障次数/停机分钟/维修中数（beginTime 为空统计全量；
+         repairingCount 必须按设备去重，JOIN 后一台设备会展开为多条维修单行 -->
     <select id="selectWorkshopStatistics" resultType="java.util.Map">
         SELECT IFNULL(e.workshop, '未分配') AS workshop,
                COUNT(DISTINCT e.id) AS equipCount,
                COUNT(r.id) AS faultCount,
                IFNULL(SUM(r.downtime_minutes), 0) AS downtimeMinutes,
-               SUM(CASE WHEN e.status = 'REPAIRING' THEN 1 ELSE 0 END) AS repairingCount
+               COUNT(DISTINCT CASE WHEN e.status = 'REPAIRING' THEN e.id END) AS repairingCount
         FROM eam_equipment e
         LEFT JOIN asset_repair_record r ON r.asset_id = e.asset_id
         <if test="beginTime != null">
             AND r.create_time &gt;= #{beginTime}
         </if>
         WHERE e.is_deleted = 0
-        GROUP BY IFNULL(e.workshop, '未分配')
+        GROUP BY e.workshop
         ORDER BY faultCount DESC
     </select>
 

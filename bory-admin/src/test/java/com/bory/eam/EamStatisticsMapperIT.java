@@ -1,14 +1,17 @@
 package com.bory.eam;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bory.asset.domain.AssetInfo;
+import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.vo.EamTrendPointVO;
 import com.bory.eam.mapper.EamStatisticsMapper;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -84,5 +87,44 @@ class EamStatisticsMapperIT extends AbstractEamIT
         assertFalse(workshops.isEmpty(), "至少包含本测试引入的设备所在分组");
         assertNotNull(statisticsMapper.sumDowntimeMinutes(beginTime));
         assertNotNull(statisticsMapper.countCompletedRepairs(beginTime));
+    }
+
+    @Test
+    @DisplayName("车间维度：维修中设备数按设备去重，不随维修单数量放大")
+    void workshopStats_shouldDeDuplicateRepairingCount()
+    {
+        AssetInfo asset = newAsset("EAM-STAT-IT-002", "IN_USE");
+        equipmentService.importEquipments(List.of(asset.getId()));
+        EamEquipment equipment = equipmentMapper.selectOne(new LambdaQueryWrapper<EamEquipment>()
+                .eq(EamEquipment::getAssetId, asset.getId()));
+        equipment.setWorkshop("IT车间-T14");
+        equipment.setStatus("REPAIRING");
+        equipmentMapper.updateById(equipment);
+
+        insertRepair(asset, "IT-T14-R001");
+        insertRepair(asset, "IT-T14-R002");
+
+        Map<String, Object> group = statisticsMapper.selectWorkshopStatistics(null).stream()
+                .filter(m -> "IT车间-T14".equals(m.get("workshop")))
+                .findFirst().orElse(null);
+        assertNotNull(group, "应存在 IT车间-T14 分组");
+        assertEquals(1L, ((Number) group.get("equipCount")).longValue(), "车间设备数");
+        assertEquals(2L, ((Number) group.get("faultCount")).longValue(), "维修单数");
+        assertEquals(1L, ((Number) group.get("repairingCount")).longValue(),
+                "维修中设备数按设备去重，不应随维修单数放大");
+    }
+
+    private void insertRepair(AssetInfo asset, String repairNo)
+    {
+        AssetRepairRecord repair = new AssetRepairRecord();
+        repair.setCompanyId(1L);
+        repair.setRepairNo(repairNo);
+        repair.setAssetId(asset.getId());
+        repair.setAssetCode(asset.getAssetCode());
+        repair.setAssetName(asset.getAssetName());
+        repair.setFaultDesc("统计测试故障");
+        repair.setRepairStatus("PENDING");
+        repair.setRepairCost(BigDecimal.ZERO);
+        assetRepairRecordMapper.insert(repair);
     }
 }
