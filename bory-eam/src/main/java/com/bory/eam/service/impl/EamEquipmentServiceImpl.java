@@ -10,7 +10,11 @@ import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.asset.mapper.AssetCategoryMapper;
 import com.bory.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
+import com.bory.eam.domain.EamCalibrationRecord;
+import com.bory.eam.domain.EamMaintenanceTask;
 import com.bory.eam.mapper.AssetRepairRecordMapper;
+import com.bory.eam.mapper.EamCalibrationRecordMapper;
+import com.bory.eam.mapper.EamMaintenanceTaskMapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.eam.domain.EamEquipment;
@@ -59,6 +63,12 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
 
     @Autowired
     private AssetRepairRecordMapper assetRepairRecordMapper;
+
+    @Autowired
+    private EamMaintenanceTaskMapper maintenanceTaskMapper;
+
+    @Autowired
+    private EamCalibrationRecordMapper calibrationRecordMapper;
 
     @Override
     public List<AssetImportCandidateVO> selectImportCandidates(AssetImportQuery query)
@@ -216,6 +226,18 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         EamEquipmentDetailVO vo = new EamEquipmentDetailVO();
         vo.setEquipment(eq);
         vo.setAsset(assetInfoMapper.selectById(eq.getAssetId()));
+        vo.setRecentRepairs(assetRepairRecordMapper.selectList(new LambdaQueryWrapper<AssetRepairRecord>()
+                .eq(AssetRepairRecord::getAssetId, eq.getAssetId())
+                .orderByDesc(AssetRepairRecord::getGmtCreate)
+                .last("LIMIT 5")));
+        vo.setRecentMaintenances(maintenanceTaskMapper.selectList(new LambdaQueryWrapper<EamMaintenanceTask>()
+                .eq(EamMaintenanceTask::getEquipId, eq.getId())
+                .orderByDesc(EamMaintenanceTask::getGmtCreate)
+                .last("LIMIT 5")));
+        vo.setRecentCalibrations(calibrationRecordMapper.selectList(new LambdaQueryWrapper<EamCalibrationRecord>()
+                .eq(EamCalibrationRecord::getEquipId, eq.getId())
+                .orderByDesc(EamCalibrationRecord::getGmtCreate)
+                .last("LIMIT 5")));
         return vo;
     }
 
