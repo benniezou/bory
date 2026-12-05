@@ -20,8 +20,8 @@
           AND a.asset_status &lt;&gt; 'SCRAPPED'
           AND NOT EXISTS (SELECT 1 FROM eam_equipment q WHERE q.asset_id = a.id AND q.is_deleted = 0)
         <if test="query.keyword != null and query.keyword != ''">
-            AND (a.asset_code LIKE CONCAT('%', #{query.keyword}, '%')
-                 OR a.asset_name LIKE CONCAT('%', #{query.keyword}, '%'))
+            AND (a.asset_code LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\'
+                 OR a.asset_name LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\')
         </if>
         <if test="query.categoryId != null">
             AND a.category_id IN (
