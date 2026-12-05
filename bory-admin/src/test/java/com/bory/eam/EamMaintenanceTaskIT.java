@@ -170,6 +170,32 @@ class EamMaintenanceTaskIT extends AbstractEamIT
         assertNull(taskMapper.selectById(scheduled.getId()), "计划中任务应删除成功（逻辑删除）");
     }
 
+    @Test
+    @DisplayName("列表查询：任务号/设备名称模糊过滤生效")
+    void pageQuery_shouldFilterByTaskNoAndEquipName()
+    {
+        EamEquipment equipment = equipmentFor("EAM-PM-IT-008");
+        EamMaintenanceTask task = newTask(equipment.getId(), LocalDate.now().plusDays(1));
+        taskService.insertEamMaintenanceTask(task);
+
+        // 任务号去前缀模糊匹配，验证 like 语义
+        EamMaintenanceTask byTaskNo = new EamMaintenanceTask();
+        byTaskNo.setTaskNo(task.getTaskNo().substring(2));
+        List<EamMaintenanceTask> taskNoHits = taskService
+                .pageEamMaintenanceTaskList(new Page<>(1, 100), byTaskNo).getRecords();
+        assertTrue(taskNoHits.stream().anyMatch(t -> t.getId().equals(task.getId())), "任务号模糊过滤应命中本测试任务");
+        assertTrue(taskNoHits.stream().allMatch(t -> t.getTaskNo().contains(byTaskNo.getTaskNo())),
+                "任务号模糊过滤应只返回匹配记录");
+
+        EamMaintenanceTask byEquipName = new EamMaintenanceTask();
+        byEquipName.setEquipName(equipment.getAssetName());
+        List<EamMaintenanceTask> nameHits = taskService
+                .pageEamMaintenanceTaskList(new Page<>(1, 100), byEquipName).getRecords();
+        assertTrue(nameHits.stream().anyMatch(t -> t.getId().equals(task.getId())), "设备名称过滤应命中本测试任务");
+        assertTrue(nameHits.stream().allMatch(t -> t.getEquipName().contains(byEquipName.getEquipName())),
+                "设备名称模糊过滤应只返回匹配记录");
+    }
+
     private EamEquipment equipmentFor(String assetCode)
     {
         return equipmentFor(assetCode, "IN_USE");

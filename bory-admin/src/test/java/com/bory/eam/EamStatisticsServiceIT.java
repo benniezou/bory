@@ -82,6 +82,7 @@ class EamStatisticsServiceIT extends AbstractEamIT
         assertTrue(vo.getPendingRepairs().stream().anyMatch(r -> "SVC-T15-R001".equals(r.getRepairNo())),
                 "待处理维修应包含本测试新建工单");
         assertNotNull(vo.getWorkshopStats());
+        assertWorkshopStatsNumeric(vo.getWorkshopStats());
     }
 
     @Test
@@ -111,6 +112,10 @@ class EamStatisticsServiceIT extends AbstractEamIT
         assertNotNull(vo.getWorkshopStats());
         assertNotNull(vo.getMaintenanceCompletion());
         assertNotNull(vo.getCalibrationDistribution());
+        // 聚合行计数必须是数值类型：Long 会被全局序列化成字符串导致前端计算错误
+        assertDistributionNumeric(vo.getFaultTypeDistribution());
+        assertWorkshopStatsNumeric(vo.getWorkshopStats());
+        assertCompletionNumeric(vo.getMaintenanceCompletion());
         for (Map<String, Object> item : vo.getCalibrationDistribution())
         {
             assertTrue(List.of("VALID", "EXPIRING_SOON", "EXPIRED").contains(item.get("name")),
@@ -249,6 +254,37 @@ class EamStatisticsServiceIT extends AbstractEamIT
         assertNotNull(rate);
         assertTrue(rate.compareTo(BigDecimal.ZERO) >= 0, "健康率不应为负");
         assertTrue(rate.compareTo(BigDecimal.valueOf(100)) <= 0, "健康率不应超过 100");
+    }
+
+    /** 车间统计行：计数列必须已归一为 Integer（Long 经全局序列化会变字符串） */
+    private void assertWorkshopStatsNumeric(List<Map<String, Object>> rows)
+    {
+        for (Map<String, Object> row : rows)
+        {
+            assertTrue(row.get("equipCount") instanceof Integer, "equipCount 应为 Integer，实际: " + row.get("equipCount"));
+            assertTrue(row.get("faultCount") instanceof Integer, "faultCount 应为 Integer，实际: " + row.get("faultCount"));
+            assertTrue(row.get("repairingCount") instanceof Integer, "repairingCount 应为 Integer，实际: " + row.get("repairingCount"));
+            assertTrue(row.get("downtimeMinutes") instanceof Number, "downtimeMinutes 应为数值");
+        }
+    }
+
+    /** 故障分布行：value 计数必须已归一为 Integer */
+    private void assertDistributionNumeric(List<Map<String, Object>> rows)
+    {
+        for (Map<String, Object> row : rows)
+        {
+            assertTrue(row.get("value") instanceof Integer, "分布计数应为 Integer，实际: " + row.get("value"));
+        }
+    }
+
+    /** 保养完成率行：total 为 COUNT 已归一为 Integer；completed 为 SUM 结果（BigDecimal），只要是数值即可 */
+    private void assertCompletionNumeric(List<Map<String, Object>> rows)
+    {
+        for (Map<String, Object> row : rows)
+        {
+            assertTrue(row.get("total") instanceof Integer, "total 应为 Integer，实际: " + row.get("total"));
+            assertTrue(row.get("completed") instanceof Number, "completed 应为数值");
+        }
     }
 
     private void assertNonNegative(BigDecimal value)

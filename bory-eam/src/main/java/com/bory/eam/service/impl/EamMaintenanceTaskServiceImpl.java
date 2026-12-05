@@ -242,10 +242,14 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
     private LambdaQueryWrapper<EamMaintenanceTask> buildQueryWrapper(EamMaintenanceTask query)
     {
         EamMaintenanceTask cond = query == null ? new EamMaintenanceTask() : query;
+        String taskNo = escapeLike(cond.getTaskNo());
         String equipCode = escapeLike(cond.getEquipCode());
+        String equipName = escapeLike(cond.getEquipName());
         return new LambdaQueryWrapper<EamMaintenanceTask>()
                 .eq(cond.getEquipId() != null, EamMaintenanceTask::getEquipId, cond.getEquipId())
+                .like(taskNo != null, EamMaintenanceTask::getTaskNo, taskNo)
                 .like(equipCode != null, EamMaintenanceTask::getEquipCode, equipCode)
+                .like(equipName != null, EamMaintenanceTask::getEquipName, equipName)
                 .eq(StringUtils.hasText(cond.getLevel()), EamMaintenanceTask::getLevel, cond.getLevel())
                 .eq(StringUtils.hasText(cond.getStatus()), EamMaintenanceTask::getStatus, cond.getStatus())
                 .ge(cond.getBeginPlanDate() != null, EamMaintenanceTask::getPlanDate, cond.getBeginPlanDate())

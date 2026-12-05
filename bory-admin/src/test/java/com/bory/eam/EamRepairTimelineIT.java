@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.eam.domain.dto.AssetRepairCompleteDTO;
@@ -12,6 +13,7 @@ import com.bory.eam.domain.dto.AssetRepairCreateDTO;
 import com.bory.eam.service.IAssetRepairService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -114,6 +116,29 @@ class EamRepairTimelineIT extends AbstractEamIT
         assertEquals("REPAIRING", assetInfoMapper.selectById(asset.getId()).getAssetStatus(),
                 "无法修复后资产保持维修中等待报废");
         assertTrue(unrepairable.getSolutionDesc().contains("维修成本"), "无法修复原因应写入处理方案");
+    }
+
+    @Test
+    @DisplayName("列表查询：资产名称模糊过滤与故障类型精确过滤生效")
+    void selectRepairPage_shouldFilterByAssetNameAndFaultType()
+    {
+        AssetInfo asset = newAsset("EAM-REPAIR-IT-004", "IN_USE");
+        AssetRepairCreateDTO create = createDto(asset.getId(), "轴承磨损");
+        create.setFaultType("MECHANICAL");
+        Long repairId = repairService.createRepair(create);
+
+        AssetRepairRecord byName = new AssetRepairRecord();
+        byName.setAssetName(asset.getAssetName());
+        List<AssetRepairRecord> nameHits = repairService.selectRepairPage(new Page<>(1, 100), byName).getRecords();
+        assertTrue(nameHits.stream().anyMatch(r -> r.getId().equals(repairId)), "资产名称过滤应命中本测试工单");
+        assertTrue(nameHits.stream().allMatch(r -> r.getAssetName().contains(byName.getAssetName())),
+                "资产名称模糊过滤应只返回匹配记录");
+
+        AssetRepairRecord byType = new AssetRepairRecord();
+        byType.setFaultType("MECHANICAL");
+        List<AssetRepairRecord> typeHits = repairService.selectRepairPage(new Page<>(1, 100), byType).getRecords();
+        assertTrue(typeHits.stream().anyMatch(r -> r.getId().equals(repairId)), "故障类型过滤应命中本测试工单");
+        assertTrue(typeHits.stream().allMatch(r -> "MECHANICAL".equals(r.getFaultType())), "故障类型为精确过滤");
     }
 
     private AssetRepairCreateDTO createDto(Long assetId, String faultDesc)

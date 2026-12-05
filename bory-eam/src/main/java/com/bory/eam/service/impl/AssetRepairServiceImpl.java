@@ -261,6 +261,14 @@ public class AssetRepairServiceImpl implements IAssetRepairService
             {
                 wrapper.like(AssetRepairRecord::getAssetCode, query.getAssetCode().trim());
             }
+            if (StringUtils.isNotEmpty(query.getAssetName()))
+            {
+                wrapper.like(AssetRepairRecord::getAssetName, query.getAssetName().trim());
+            }
+            if (StringUtils.isNotEmpty(query.getFaultType()))
+            {
+                wrapper.eq(AssetRepairRecord::getFaultType, query.getFaultType().trim());
+            }
             if (query.getAssetId() != null)
             {
                 wrapper.eq(AssetRepairRecord::getAssetId, query.getAssetId());

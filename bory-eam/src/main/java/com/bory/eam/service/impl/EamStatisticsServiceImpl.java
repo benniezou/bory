@@ -111,7 +111,7 @@ public class EamStatisticsServiceImpl implements IEamStatisticsService
                 .in(AssetRepairRecord::getRepairStatus, "PENDING", "REPAIRING")
                 .orderByDesc(AssetRepairRecord::getGmtCreate)
                 .last("LIMIT 10")));
-        vo.setWorkshopStats(statisticsMapper.selectWorkshopStatistics(begin, null));
+        vo.setWorkshopStats(normalizeCounts(statisticsMapper.selectWorkshopStatistics(begin, null)));
         return vo;
     }
 
@@ -143,10 +143,10 @@ public class EamStatisticsServiceImpl implements IEamStatisticsService
         int maintenance = statisticsMapper.countEquipmentByStatus("MAINTENANCE");
         int scrapped = statisticsMapper.countEquipmentByStatus("SCRAPPED");
         vo.setHealthyRate(rate(total - repairing - maintenance - scrapped, total));
-        vo.setFaultTypeDistribution(statisticsMapper.selectFaultTypeDistribution(beginTime, endTime));
-        vo.setWorkshopStats(statisticsMapper.selectWorkshopStatistics(beginTime, endTime));
-        vo.setMaintenanceCompletion(statisticsMapper.selectMaintenanceCompletionByMonth(
-                begin.format(MONTH_FORMATTER), end.format(MONTH_FORMATTER)));
+        vo.setFaultTypeDistribution(normalizeCounts(statisticsMapper.selectFaultTypeDistribution(beginTime, endTime)));
+        vo.setWorkshopStats(normalizeCounts(statisticsMapper.selectWorkshopStatistics(beginTime, endTime)));
+        vo.setMaintenanceCompletion(normalizeCounts(statisticsMapper.selectMaintenanceCompletionByMonth(
+                begin.format(MONTH_FORMATTER), end.format(MONTH_FORMATTER))));
 
         // 校准到期分布：复用台账服务的状态口径（VALID/EXPIRING_SOON/EXPIRED），仅取到期日一列
         LocalDate today = LocalDate.now();
@@ -160,6 +160,20 @@ public class EamStatisticsServiceImpl implements IEamStatisticsService
                 .map(e -> Map.<String, Object>of("name", e.getKey(), "value", e.getValue()))
                 .collect(Collectors.toList()));
         return vo;
+    }
+
+    /**
+     * 聚合 Map 数值归一：MySQL COUNT 返回 Long，Jackson 全局把 Long 序列化为字符串，
+     * 前端按 number 计算会得到字符串拼接；统一降为 Integer（计数远低于 int 上限）。
+     * SUM 返回 BigDecimal，默认按数值序列化，无需处理。
+     */
+    private List<Map<String, Object>> normalizeCounts(List<Map<String, Object>> rows)
+    {
+        if (rows != null)
+        {
+            rows.forEach(row -> row.replaceAll((key, value) -> value instanceof Long ? ((Long) value).intValue() : value));
+        }
+        return rows;
     }
 
     /**
