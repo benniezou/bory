@@ -58,6 +58,7 @@ public class AssetRepairRecord extends BaseEntity
     private String faultType;
 
     /** 开始维修时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField("start_time")
     private LocalDateTime startTime;
 
