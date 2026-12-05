@@ -16,6 +16,7 @@
         <module name="bory-dataproc" />
         <module name="bory-asset" />
         <module name="bory-customer" />
+        <module name="bory-eam" />
         <module name="bory-purchase" />
         <module name="bory-md" />
         <module name="bory-production" />
@@ -31,6 +32,7 @@
       <module name="bory-common" options="-parameters" />
       <module name="bory-customer" options="-parameters" />
       <module name="bory-dataproc" options="-parameters" />
+      <module name="bory-eam" options="-parameters" />
       <module name="bory-framework" options="-parameters" />
       <module name="bory-inventory" options="-parameters" />
       <module name="bory-md" options="-parameters" />
