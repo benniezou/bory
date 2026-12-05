@@ -1,33 +1,69 @@
 package com.bory.eam.service.impl;
 
+import com.bory.asset.domain.AssetConstants;
+import com.bory.asset.domain.AssetInfo;
+import com.bory.asset.mapper.AssetInfoMapper;
+import com.bory.eam.domain.AssetRepairRecord;
+import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.dto.AssetInspectionRecordBundleDTO;
 import com.bory.eam.domain.AssetInspectionRecord;
 import com.bory.eam.domain.AssetInspectionRecordDetail;
 import com.bory.eam.mapper.AssetInspectionRecordDetailMapper;
 import com.bory.eam.mapper.AssetInspectionRecordMapper;
+import com.bory.eam.mapper.AssetRepairRecordMapper;
+import com.bory.eam.mapper.EamEquipmentMapper;
 import com.bory.eam.service.IAssetInspectionRecordService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
+import com.bory.system.number.service.BusinessNumberService;
+import com.bory.system.service.IBusinessCodeService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordService {
 
+    /** 点检单号编码规则（统一编码引擎，INSP+yyyyMM+5位） */
+    private static final String RULE_CODE_INSPECTION = "EAM_INSPECTION";
+    /** 维修单号编码规则（与手工报修同口径） */
+    private static final String RULE_CODE_REPAIR = "ASSET_REPAIR";
+    private static final String REPAIR_PENDING = "PENDING";
+    private static final String SOURCE_INSPECTION = "INSPECTION";
+    private static final String EQUIPMENT_SCRAPPED = "SCRAPPED";
+    private static final String RESULT_ABNORMAL = "ABNORMAL";
+
     private final AssetInspectionRecordMapper recordMapper;
     private final AssetInspectionRecordDetailMapper detailMapper;
+    private final EamEquipmentMapper equipmentMapper;
+    private final AssetInfoMapper assetInfoMapper;
+    private final AssetRepairRecordMapper repairRecordMapper;
+    private final BusinessNumberService businessNumberService;
+    private final IBusinessCodeService businessCodeService;
 
     public AssetInspectionRecordServiceImpl(AssetInspectionRecordMapper recordMapper,
-                                            AssetInspectionRecordDetailMapper detailMapper) {
+                                            AssetInspectionRecordDetailMapper detailMapper,
+                                            EamEquipmentMapper equipmentMapper,
+                                            AssetInfoMapper assetInfoMapper,
+                                            AssetRepairRecordMapper repairRecordMapper,
+                                            BusinessNumberService businessNumberService,
+                                            IBusinessCodeService businessCodeService) {
         this.recordMapper = recordMapper;
         this.detailMapper = detailMapper;
+        this.equipmentMapper = equipmentMapper;
+        this.assetInfoMapper = assetInfoMapper;
+        this.repairRecordMapper = repairRecordMapper;
+        this.businessNumberService = businessNumberService;
+        this.businessCodeService = businessCodeService;
     }
 
     @Override
@@ -53,6 +89,7 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
             if (query.getInspectorId() != null) wrapper.eq(AssetInspectionRecord::getInspectorId, query.getInspectorId());
             if (StringUtils.hasText(query.getInspectionStatus())) wrapper.eq(AssetInspectionRecord::getInspectionStatus, query.getInspectionStatus().trim());
             if (StringUtils.hasText(query.getInspectionResult())) wrapper.eq(AssetInspectionRecord::getInspectionResult, query.getInspectionResult().trim());
+            applyEquipmentFilter(wrapper, query);
         }
         wrapper.orderByDesc(AssetInspectionRecord::getInspectionDate).orderByDesc(AssetInspectionRecord::getId);
         return wrapper;
@@ -82,6 +119,10 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
     public Long createRecord(AssetInspectionRecordBundleDTO dto) {
         if (dto == null || dto.getRecord() == null) throw new ServiceException("点检记录参数不能为空");
         AssetInspectionRecord record = dto.getRecord();
+        resolveEquipment(dto);
+        // 业务类型由资产大类服务端推导，不接受客户端自报
+        record.setBusinessType(mapBusinessType(record.getAssetId()));
+        record.setInspectionNo(businessNumberService.generate(RULE_CODE_INSPECTION, Collections.emptyMap()));
         validateRecordCreate(record);
         checkInspectionNoUnique(record.getInspectionNo().trim(), null);
 
@@ -101,6 +142,7 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
 
         recordMapper.insert(record);
         saveRecordDetails(record, dto.getDetails());
+        ensureInspectionRepair(record);
         return record.getId();
     }
 
@@ -151,6 +193,7 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
             detailMapper.delete(delWrapper);
             saveRecordDetails(existing, dto.getDetails());
         }
+        ensureInspectionRepair(existing);
         return true;
     }
 
@@ -187,8 +230,7 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
     }
 
     private void validateRecordCreate(AssetInspectionRecord record) {
-        if (!StringUtils.hasText(record.getInspectionNo())) throw new ServiceException("点检单号不能为空");
-        if (!StringUtils.hasText(record.getBusinessType())) throw new ServiceException("业务类型不能为空");
+        // inspectionNo/businessType 由服务端生成或推导，不再要求客户端必传
         if (record.getBusinessId() == null) throw new ServiceException("业务扩展表ID不能为空");
         if (record.getTemplateId() == null) throw new ServiceException("模板ID不能为空");
         if (record.getTemplateVersion() == null) throw new ServiceException("模板版本快照不能为空");
@@ -204,5 +246,72 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
         if (recordMapper.selectCount(wrapper) > 0) {
             throw new ServiceException("点检单号已存在: " + inspectionNo);
         }
+    }
+
+    /** EAM 设备列表页查询：按设备编码/名称过滤时先查设备换得资产ID集合，空集合则返回空结果 */
+    private void applyEquipmentFilter(LambdaQueryWrapper<AssetInspectionRecord> wrapper, AssetInspectionRecord query) {
+        if (!StringUtils.hasText(query.getEquipCode()) && !StringUtils.hasText(query.getEquipName())) return;
+        LambdaQueryWrapper<EamEquipment> eqWrapper = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(query.getEquipCode())) {
+            eqWrapper.like(EamEquipment::getEquipCode, query.getEquipCode().trim());
+        }
+        if (StringUtils.hasText(query.getEquipName())) {
+            eqWrapper.like(EamEquipment::getAssetName, query.getEquipName().trim());
+        }
+        List<Long> assetIds = equipmentMapper.selectList(eqWrapper).stream()
+                .map(EamEquipment::getAssetId).filter(Objects::nonNull).distinct().toList();
+        if (assetIds.isEmpty()) {
+            // 无匹配设备时用永假条件保证空页，避免退化为全量查询
+            wrapper.eq(AssetInspectionRecord::getAssetId, -1L);
+        } else {
+            wrapper.in(AssetInspectionRecord::getAssetId, assetIds);
+        }
+    }
+
+    /** 传 equipId 时服务端回填 businessId/assetId，并拦截报废设备 */
+    private void resolveEquipment(AssetInspectionRecordBundleDTO bundle) {
+        if (bundle.getEquipId() == null) return;
+        EamEquipment equipment = equipmentMapper.selectById(bundle.getEquipId());
+        if (equipment == null) throw new ServiceException("设备不存在: " + bundle.getEquipId());
+        if (EQUIPMENT_SCRAPPED.equals(equipment.getStatus())) {
+            throw new ServiceException("设备已报废，不能点检");
+        }
+        bundle.getRecord().setBusinessId(equipment.getId());
+        bundle.getRecord().setAssetId(equipment.getAssetId());
+    }
+
+    /** 资产大类 → 点检业务类型（点检记录 business_type 自定义扩展口径） */
+    private String mapBusinessType(Long assetId) {
+        AssetInfo asset = assetId == null ? null : assetInfoMapper.selectById(assetId);
+        String type = asset == null ? null : asset.getAssetCategory();
+        if ("COMPUTER".equals(type)) return "COMPUTER";
+        if ("SERVER".equals(type)) return "SERVER";
+        if ("CAMERA".equals(type)) return "SURVEILLANCE";
+        return "EQUIPMENT";
+    }
+
+    /** 点检异常自动报修：同一记录仅生成一张 PENDING 维修单（sourceType=INSPECTION） */
+    private void ensureInspectionRepair(AssetInspectionRecord record) {
+        if (!RESULT_ABNORMAL.equals(record.getInspectionResult()) || record.getAssetId() == null) return;
+        Long exists = repairRecordMapper.selectCount(new LambdaQueryWrapper<AssetRepairRecord>()
+                .eq(AssetRepairRecord::getSourceType, SOURCE_INSPECTION)
+                .eq(AssetRepairRecord::getSourceId, record.getId()));
+        if (exists != null && exists > 0) return;
+        AssetInfo asset = assetInfoMapper.selectById(record.getAssetId());
+        if (asset == null) throw new ServiceException("点检关联资产不存在，无法自动报修: " + record.getAssetId());
+        AssetRepairRecord repair = new AssetRepairRecord();
+        // 点检单 companyId 缺省为 0，报修沿用维修域默认公司口径
+        repair.setCompanyId(record.getCompanyId() == null || record.getCompanyId() <= 0
+                ? AssetConstants.DEFAULT_COMPANY_ID : record.getCompanyId());
+        repair.setRepairNo(businessCodeService.generate(RULE_CODE_REPAIR));
+        repair.setAssetId(asset.getId());
+        repair.setAssetCode(asset.getAssetCode());
+        repair.setAssetName(asset.getAssetName());
+        repair.setSourceType(SOURCE_INSPECTION);
+        repair.setSourceId(record.getId());
+        repair.setFaultDesc("点检异常自动报修：" + record.getInspectionNo());
+        repair.setRepairStatus(REPAIR_PENDING);
+        repair.setRepairCost(BigDecimal.ZERO);
+        repairRecordMapper.insert(repair);
     }
 }

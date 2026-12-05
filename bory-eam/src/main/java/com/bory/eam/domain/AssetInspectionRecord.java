@@ -73,12 +73,36 @@ public class AssetInspectionRecord extends BaseEntity {
     @TableField(value = "update_by_name", fill = FieldFill.INSERT_UPDATE)
     private String updateByName;
 
+    /** 设备编码（列表查询条件，不落库） */
+    @TableField(exist = false)
+    private String equipCode;
+
+    /** 设备名称（列表查询条件，不落库） */
+    @TableField(exist = false)
+    private String equipName;
+
     public String getUpdateByName() {
         return updateByName;
     }
 
     public void setUpdateByName(String updateByName) {
         this.updateByName = updateByName;
+    }
+
+    public String getEquipCode() {
+        return equipCode;
+    }
+
+    public void setEquipCode(String equipCode) {
+        this.equipCode = equipCode;
+    }
+
+    public String getEquipName() {
+        return equipName;
+    }
+
+    public void setEquipName(String equipName) {
+        this.equipName = equipName;
     }
 
     public Long getId() {
