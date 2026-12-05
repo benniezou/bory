@@ -1,11 +1,11 @@
-package com.bory.asset.service.impl;
+package com.bory.eam.service.impl;
 
-import com.bory.asset.domain.dto.AssetInspectionRecordBundleDTO;
-import com.bory.asset.domain.AssetInspectionRecord;
-import com.bory.asset.domain.AssetInspectionRecordDetail;
-import com.bory.asset.mapper.AssetInspectionRecordDetailMapper;
-import com.bory.asset.mapper.AssetInspectionRecordMapper;
-import com.bory.asset.service.IAssetInspectionRecordService;
+import com.bory.eam.domain.dto.AssetInspectionRecordBundleDTO;
+import com.bory.eam.domain.AssetInspectionRecord;
+import com.bory.eam.domain.AssetInspectionRecordDetail;
+import com.bory.eam.mapper.AssetInspectionRecordDetailMapper;
+import com.bory.eam.mapper.AssetInspectionRecordMapper;
+import com.bory.eam.service.IAssetInspectionRecordService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;

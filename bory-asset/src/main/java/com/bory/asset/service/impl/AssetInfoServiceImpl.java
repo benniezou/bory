@@ -36,17 +36,18 @@ import com.bory.asset.domain.AssetDepreciationDetail;
 import com.bory.asset.domain.AssetEquipmentInfo;
 import com.bory.asset.domain.AssetEquipmentProductRelation;
 import com.bory.asset.domain.AssetInfo;
-import com.bory.asset.domain.AssetInspectionRecord;
 import com.bory.asset.domain.AssetPurchaseRelation;
 import com.bory.asset.domain.AssetRepairRecord;
 import com.bory.asset.domain.AssetScrapRecord;
 import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.dto.AssetInfoQuery;
 import com.bory.asset.domain.dto.AssetInfoSaveDTO;
+import com.bory.asset.domain.vo.AssetBusinessRecordView;
 import com.bory.asset.domain.vo.AssetInfoDetailVO;
 import com.bory.asset.domain.vo.AssetInfoExcelVO;
 import com.bory.asset.domain.vo.AssetInfoStatsVO;
 import com.bory.asset.domain.vo.AssetTimelineVO;
+import com.bory.asset.mapper.AssetBusinessRecordViewMapper;
 import com.bory.asset.mapper.AssetCameraInfoMapper;
 import com.bory.asset.mapper.AssetCategoryMapper;
 import com.bory.asset.mapper.AssetChangeRecordMapper;
@@ -55,7 +56,6 @@ import com.bory.asset.mapper.AssetDepreciationDetailMapper;
 import com.bory.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.asset.mapper.AssetEquipmentProductRelationMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
-import com.bory.asset.mapper.AssetInspectionRecordMapper;
 import com.bory.asset.mapper.AssetPurchaseRelationMapper;
 import com.bory.asset.mapper.AssetRepairRecordMapper;
 import com.bory.asset.mapper.AssetScrapRecordMapper;
@@ -165,8 +165,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     @Autowired
     private AssetChangeRecordMapper changeRecordMapper;
 
+    /** 资产时间轴/删除守卫的业务记录只读投影（点检已迁入 eam，资产域不反向依赖） */
     @Autowired
-    private AssetInspectionRecordMapper inspectionRecordMapper;
+    private AssetBusinessRecordViewMapper businessRecordViewMapper;
 
     @Autowired
     private AssetRepairRecordMapper repairRecordMapper;
@@ -987,10 +988,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                     ? record.getChangeType() : record.getChangeType() + "：" + record.getChangeReason();
             timeline.add(line("CHANGE", record.getChangeNo(), "资产变更", content, toLocalDateTime(record.getGmtCreate())));
         }
-        for (AssetInspectionRecord record : inspectionRecordMapper.selectList(new LambdaQueryWrapper<AssetInspectionRecord>()
-                .eq(AssetInspectionRecord::getAssetId, id)))
+        for (AssetBusinessRecordView record : businessRecordViewMapper.selectInspectionRecords(id))
         {
-            timeline.add(line("INSPECTION", record.getInspectionNo(), "点检记录", record.getInspectionResult(), record.getInspectionDate()));
+            timeline.add(line("INSPECTION", record.getBusinessNo(), "点检记录", record.getSummary(), record.getOccurredAt()));
         }
         for (AssetRepairRecord record : repairRecordMapper.selectList(new LambdaQueryWrapper<AssetRepairRecord>()
                 .eq(AssetRepairRecord::getAssetId, id)))
@@ -1496,8 +1496,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     {
         return changeRecordMapper.selectCount(new LambdaQueryWrapper<AssetChangeRecord>()
                 .eq(AssetChangeRecord::getAssetId, assetId)) > 0
-                || inspectionRecordMapper.selectCount(new LambdaQueryWrapper<AssetInspectionRecord>()
-                        .eq(AssetInspectionRecord::getAssetId, assetId)) > 0
+                || businessRecordViewMapper.countInspectionRecords(assetId) > 0
                 || repairRecordMapper.selectCount(new LambdaQueryWrapper<AssetRepairRecord>()
                         .eq(AssetRepairRecord::getAssetId, assetId)) > 0
                 || depreciationDetailMapper.selectCount(new LambdaQueryWrapper<AssetDepreciationDetail>()

@@ -1,4 +1,4 @@
-package com.bory.asset.domain;
+package com.bory.eam.domain;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -10,8 +10,8 @@ import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
 import java.math.BigDecimal;
 
-@TableName("asset_inspection_template_item")
-public class AssetInspectionTemplateItem extends BaseEntity {
+@TableName("asset_inspection_item")
+public class AssetInspectionItem extends BaseEntity {
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
@@ -25,17 +25,17 @@ public class AssetInspectionTemplateItem extends BaseEntity {
     @TableField("plant_code")
     private String plantCode;
 
-    @TableField("template_id")
-    private Long templateId;
+    @TableField("item_code")
+    private String itemCode;
 
-    @TableField("item_id")
-    private Long itemId;
+    @TableField("item_name")
+    private String itemName;
 
-    @TableField("sort_order")
-    private Integer sortOrder;
+    @TableField("item_category")
+    private String itemCategory;
 
-    @TableField("required")
-    private Integer requiredFlag;
+    @TableField("check_method")
+    private String checkMethod;
 
     @TableField("standard_value")
     private String standardValue;
@@ -45,6 +45,15 @@ public class AssetInspectionTemplateItem extends BaseEntity {
 
     @TableField("max_value")
     private BigDecimal maxValue;
+
+    @TableField("unit")
+    private String unit;
+
+    @TableField("required")
+    private Integer requiredFlag;
+
+    @TableField("status")
+    private Integer status;
 
     @TableLogic(value = "0", delval = "1")
     @TableField("is_deleted")
@@ -97,36 +106,36 @@ public class AssetInspectionTemplateItem extends BaseEntity {
         this.plantCode = plantCode;
     }
 
-    public Long getTemplateId() {
-        return templateId;
+    public String getItemCode() {
+        return itemCode;
     }
 
-    public void setTemplateId(Long templateId) {
-        this.templateId = templateId;
+    public void setItemCode(String itemCode) {
+        this.itemCode = itemCode;
     }
 
-    public Long getItemId() {
-        return itemId;
+    public String getItemName() {
+        return itemName;
     }
 
-    public void setItemId(Long itemId) {
-        this.itemId = itemId;
+    public void setItemName(String itemName) {
+        this.itemName = itemName;
     }
 
-    public Integer getSortOrder() {
-        return sortOrder;
+    public String getItemCategory() {
+        return itemCategory;
     }
 
-    public void setSortOrder(Integer sortOrder) {
-        this.sortOrder = sortOrder;
+    public void setItemCategory(String itemCategory) {
+        this.itemCategory = itemCategory;
     }
 
-    public Integer getRequiredFlag() {
-        return requiredFlag;
+    public String getCheckMethod() {
+        return checkMethod;
     }
 
-    public void setRequiredFlag(Integer requiredFlag) {
-        this.requiredFlag = requiredFlag;
+    public void setCheckMethod(String checkMethod) {
+        this.checkMethod = checkMethod;
     }
 
     public String getStandardValue() {
@@ -151,6 +160,30 @@ public class AssetInspectionTemplateItem extends BaseEntity {
 
     public void setMaxValue(BigDecimal maxValue) {
         this.maxValue = maxValue;
+    }
+
+    public String getUnit() {
+        return unit;
+    }
+
+    public void setUnit(String unit) {
+        this.unit = unit;
+    }
+
+    public Integer getRequiredFlag() {
+        return requiredFlag;
+    }
+
+    public void setRequiredFlag(Integer requiredFlag) {
+        this.requiredFlag = requiredFlag;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
     }
 
     public Integer getIsDeleted() {

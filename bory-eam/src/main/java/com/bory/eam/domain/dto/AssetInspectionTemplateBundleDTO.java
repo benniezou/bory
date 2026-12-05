@@ -1,7 +1,7 @@
-package com.bory.asset.domain.dto;
+package com.bory.eam.domain.dto;
 
-import com.bory.asset.domain.AssetInspectionTemplate;
-import com.bory.asset.domain.AssetInspectionTemplateItem;
+import com.bory.eam.domain.AssetInspectionTemplate;
+import com.bory.eam.domain.AssetInspectionTemplateItem;
 import java.io.Serializable;
 import java.util.List;
 

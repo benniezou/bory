@@ -1,8 +1,8 @@
-package com.bory.asset.service;
+package com.bory.eam.service;
 
-import com.bory.asset.domain.dto.AssetInspectionRecordBundleDTO;
-import com.bory.asset.domain.AssetInspectionRecord;
-import com.bory.asset.domain.AssetInspectionRecordDetail;
+import com.bory.eam.domain.dto.AssetInspectionRecordBundleDTO;
+import com.bory.eam.domain.AssetInspectionRecord;
+import com.bory.eam.domain.AssetInspectionRecordDetail;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import java.util.List;

@@ -1,4 +1,4 @@
-package com.bory.asset.domain;
+package com.bory.eam.domain;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -8,9 +8,10 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
+import java.math.BigDecimal;
 
-@TableName("asset_inspection_record_detail")
-public class AssetInspectionRecordDetail extends BaseEntity {
+@TableName("asset_inspection_template_item")
+public class AssetInspectionTemplateItem extends BaseEntity {
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
@@ -24,35 +25,26 @@ public class AssetInspectionRecordDetail extends BaseEntity {
     @TableField("plant_code")
     private String plantCode;
 
-    @TableField("record_id")
-    private Long recordId;
+    @TableField("template_id")
+    private Long templateId;
 
     @TableField("item_id")
     private Long itemId;
 
-    @TableField("item_code")
-    private String itemCode;
+    @TableField("sort_order")
+    private Integer sortOrder;
 
-    @TableField("item_name")
-    private String itemName;
-
-    @TableField("check_method")
-    private String checkMethod;
+    @TableField("required")
+    private Integer requiredFlag;
 
     @TableField("standard_value")
     private String standardValue;
 
-    @TableField("actual_value")
-    private String actualValue;
+    @TableField("min_value")
+    private BigDecimal minValue;
 
-    @TableField("result")
-    private String result;
-
-    @TableField("abnormal_description")
-    private String abnormalDescription;
-
-    @TableField("attachment_ids")
-    private String attachmentIds;
+    @TableField("max_value")
+    private BigDecimal maxValue;
 
     @TableLogic(value = "0", delval = "1")
     @TableField("is_deleted")
@@ -105,12 +97,12 @@ public class AssetInspectionRecordDetail extends BaseEntity {
         this.plantCode = plantCode;
     }
 
-    public Long getRecordId() {
-        return recordId;
+    public Long getTemplateId() {
+        return templateId;
     }
 
-    public void setRecordId(Long recordId) {
-        this.recordId = recordId;
+    public void setTemplateId(Long templateId) {
+        this.templateId = templateId;
     }
 
     public Long getItemId() {
@@ -121,28 +113,20 @@ public class AssetInspectionRecordDetail extends BaseEntity {
         this.itemId = itemId;
     }
 
-    public String getItemCode() {
-        return itemCode;
+    public Integer getSortOrder() {
+        return sortOrder;
     }
 
-    public void setItemCode(String itemCode) {
-        this.itemCode = itemCode;
+    public void setSortOrder(Integer sortOrder) {
+        this.sortOrder = sortOrder;
     }
 
-    public String getItemName() {
-        return itemName;
+    public Integer getRequiredFlag() {
+        return requiredFlag;
     }
 
-    public void setItemName(String itemName) {
-        this.itemName = itemName;
-    }
-
-    public String getCheckMethod() {
-        return checkMethod;
-    }
-
-    public void setCheckMethod(String checkMethod) {
-        this.checkMethod = checkMethod;
+    public void setRequiredFlag(Integer requiredFlag) {
+        this.requiredFlag = requiredFlag;
     }
 
     public String getStandardValue() {
@@ -153,36 +137,20 @@ public class AssetInspectionRecordDetail extends BaseEntity {
         this.standardValue = standardValue;
     }
 
-    public String getActualValue() {
-        return actualValue;
+    public BigDecimal getMinValue() {
+        return minValue;
     }
 
-    public void setActualValue(String actualValue) {
-        this.actualValue = actualValue;
+    public void setMinValue(BigDecimal minValue) {
+        this.minValue = minValue;
     }
 
-    public String getResult() {
-        return result;
+    public BigDecimal getMaxValue() {
+        return maxValue;
     }
 
-    public void setResult(String result) {
-        this.result = result;
-    }
-
-    public String getAbnormalDescription() {
-        return abnormalDescription;
-    }
-
-    public void setAbnormalDescription(String abnormalDescription) {
-        this.abnormalDescription = abnormalDescription;
-    }
-
-    public String getAttachmentIds() {
-        return attachmentIds;
-    }
-
-    public void setAttachmentIds(String attachmentIds) {
-        this.attachmentIds = attachmentIds;
+    public void setMaxValue(BigDecimal maxValue) {
+        this.maxValue = maxValue;
     }
 
     public Integer getIsDeleted() {

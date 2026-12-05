@@ -1,4 +1,4 @@
-package com.bory.asset.domain;
+package com.bory.eam.domain;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -8,10 +8,9 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
-import java.math.BigDecimal;
 
-@TableName("asset_inspection_item")
-public class AssetInspectionItem extends BaseEntity {
+@TableName("asset_inspection_template")
+public class AssetInspectionTemplate extends BaseEntity {
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
@@ -25,35 +24,26 @@ public class AssetInspectionItem extends BaseEntity {
     @TableField("plant_code")
     private String plantCode;
 
-    @TableField("item_code")
-    private String itemCode;
+    @TableField("template_code")
+    private String templateCode;
 
-    @TableField("item_name")
-    private String itemName;
+    @TableField("template_name")
+    private String templateName;
 
-    @TableField("item_category")
-    private String itemCategory;
+    @TableField("business_type")
+    private String businessType;
 
-    @TableField("check_method")
-    private String checkMethod;
+    @TableField("inspection_type")
+    private String inspectionType;
 
-    @TableField("standard_value")
-    private String standardValue;
+    @TableField("template_version")
+    private Integer templateVersion;
 
-    @TableField("min_value")
-    private BigDecimal minValue;
-
-    @TableField("max_value")
-    private BigDecimal maxValue;
-
-    @TableField("unit")
-    private String unit;
-
-    @TableField("required")
-    private Integer requiredFlag;
+    @TableField("description")
+    private String description;
 
     @TableField("status")
-    private Integer status;
+    private String status;
 
     @TableLogic(value = "0", delval = "1")
     @TableField("is_deleted")
@@ -106,83 +96,59 @@ public class AssetInspectionItem extends BaseEntity {
         this.plantCode = plantCode;
     }
 
-    public String getItemCode() {
-        return itemCode;
+    public String getTemplateCode() {
+        return templateCode;
     }
 
-    public void setItemCode(String itemCode) {
-        this.itemCode = itemCode;
+    public void setTemplateCode(String templateCode) {
+        this.templateCode = templateCode;
     }
 
-    public String getItemName() {
-        return itemName;
+    public String getTemplateName() {
+        return templateName;
     }
 
-    public void setItemName(String itemName) {
-        this.itemName = itemName;
+    public void setTemplateName(String templateName) {
+        this.templateName = templateName;
     }
 
-    public String getItemCategory() {
-        return itemCategory;
+    public String getBusinessType() {
+        return businessType;
     }
 
-    public void setItemCategory(String itemCategory) {
-        this.itemCategory = itemCategory;
+    public void setBusinessType(String businessType) {
+        this.businessType = businessType;
     }
 
-    public String getCheckMethod() {
-        return checkMethod;
+    public String getInspectionType() {
+        return inspectionType;
     }
 
-    public void setCheckMethod(String checkMethod) {
-        this.checkMethod = checkMethod;
+    public void setInspectionType(String inspectionType) {
+        this.inspectionType = inspectionType;
     }
 
-    public String getStandardValue() {
-        return standardValue;
+    public Integer getTemplateVersion() {
+        return templateVersion;
     }
 
-    public void setStandardValue(String standardValue) {
-        this.standardValue = standardValue;
+    public void setTemplateVersion(Integer templateVersion) {
+        this.templateVersion = templateVersion;
     }
 
-    public BigDecimal getMinValue() {
-        return minValue;
+    public String getDescription() {
+        return description;
     }
 
-    public void setMinValue(BigDecimal minValue) {
-        this.minValue = minValue;
+    public void setDescription(String description) {
+        this.description = description;
     }
 
-    public BigDecimal getMaxValue() {
-        return maxValue;
-    }
-
-    public void setMaxValue(BigDecimal maxValue) {
-        this.maxValue = maxValue;
-    }
-
-    public String getUnit() {
-        return unit;
-    }
-
-    public void setUnit(String unit) {
-        this.unit = unit;
-    }
-
-    public Integer getRequiredFlag() {
-        return requiredFlag;
-    }
-
-    public void setRequiredFlag(Integer requiredFlag) {
-        this.requiredFlag = requiredFlag;
-    }
-
-    public Integer getStatus() {
+    public String getStatus() {
         return status;
     }
 
-    public void setStatus(Integer status) {
+    public void setStatus(String status) {
         this.status = status;
     }
 

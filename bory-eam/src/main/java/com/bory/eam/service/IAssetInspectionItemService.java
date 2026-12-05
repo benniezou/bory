@@ -1,6 +1,6 @@
-package com.bory.asset.service;
+package com.bory.eam.service;
 
-import com.bory.asset.domain.AssetInspectionItem;
+import com.bory.eam.domain.AssetInspectionItem;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import java.util.List;

@@ -1,7 +1,7 @@
-package com.bory.asset.mapper;
+package com.bory.eam.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.bory.asset.domain.AssetInspectionRecord;
+import com.bory.eam.domain.AssetInspectionRecord;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
