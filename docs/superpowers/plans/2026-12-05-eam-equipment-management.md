@@ -147,7 +147,7 @@ T25 后端构建/冒烟（依赖 T1-T15）→ T26 前端构建/全链路冒烟�
 - Create: `sql/eam/01_eam_ddl.sql`
 
 **Interfaces:**
-- Produces: 表 `eam_equipment`、`eam_maintenance_task`、`eam_calibration_record`；`asset_repair_record` 新增列 `fault_type/start_time/finish_time/downtime_minutes`（后续所有任务依赖该结构）。
+- Produces: 表 `eam_equipment`、`eam_maintenance_task`、`eam_calibration_record`；`asset_repair_record` 新增列 `fault_type/start_time/downtime_minutes`（完工时间复用既有 `completed_time`，后续所有任务依赖该结构）。
 
 - [ ] **Step 1: 编写 DDL 脚本**
 
@@ -257,47 +257,36 @@ CREATE TABLE IF NOT EXISTS `eam_calibration_record` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='设备校准台账表';
 
 -- 4. asset_repair_record 增量列（可空追加，information_schema 守卫，可重复执行）
+--    完工时间复用既有 completed_time 列，本脚本不新增 finish_time
+SET @tbl_exists := (SELECT COUNT(*) FROM information_schema.TABLES
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record');
+
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record' AND COLUMN_NAME = 'fault_type');
-SET @ddl := IF(@col_exists = 0,
+SET @ddl := IF(@tbl_exists = 1 AND @col_exists = 0,
     'ALTER TABLE asset_repair_record ADD COLUMN fault_type VARCHAR(64) NULL COMMENT ''故障类型(字典erp_eam_fault_type)'' AFTER source_id',
     'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record' AND COLUMN_NAME = 'start_time');
-SET @ddl := IF(@col_exists = 0,
+SET @ddl := IF(@tbl_exists = 1 AND @col_exists = 0,
     'ALTER TABLE asset_repair_record ADD COLUMN start_time DATETIME(3) NULL COMMENT ''开始维修时间''',
     'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record' AND COLUMN_NAME = 'finish_time');
-SET @ddl := IF(@col_exists = 0,
-    'ALTER TABLE asset_repair_record ADD COLUMN finish_time DATETIME(3) NULL COMMENT ''完工时间''',
-    'SELECT 1');
-PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
-SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record' AND COLUMN_NAME = 'downtime_minutes');
-SET @ddl := IF(@col_exists = 0,
-    'ALTER TABLE asset_repair_record ADD COLUMN downtime_minutes INT NOT NULL DEFAULT 0 COMMENT ''停机分钟(finish_time-start_time)''',
+SET @ddl := IF(@tbl_exists = 1 AND @col_exists = 0,
+    'ALTER TABLE asset_repair_record ADD COLUMN downtime_minutes INT NOT NULL DEFAULT 0 COMMENT ''停机分钟(completed_time-start_time)''',
     'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 ```
 
-- [ ] **Step 2: 在开发库执行并验证结构**
+- [ ] **Step 2: 在开发库执行并验证结构**（无 mysql CLI：新增 `EamDdlScriptIT` 用 ScriptUtils 连续执行脚本两遍验证幂等 + information_schema 断言三表/三列/生成列/唯一键/无自增）
 
-Run: `mysql --defaults-extra-file=<本地凭据> <db> < sql/eam/01_eam_ddl.sql`
-然后执行结构核对：
-```sql
-SELECT TABLE_NAME FROM information_schema.TABLES
-WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('eam_equipment','eam_maintenance_task','eam_calibration_record');
-SELECT COLUMN_NAME FROM information_schema.COLUMNS
-WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record'
-  AND COLUMN_NAME IN ('fault_type','start_time','finish_time','downtime_minutes');
-```
-Expected: 3 张表、4 个新列全部存在；重复执行脚本无报错。
+Run: `mvn -o -pl bory-admin -Dtest=EamDdlScriptIT test`
+Expected: `Tests run: 1, Failures: 0, Errors: 0`；重复执行脚本无报错。
 
 - [ ] **Step 3: Commit**
 
@@ -1459,7 +1448,7 @@ git commit -m "refactor(eam): 点检代码整体迁入bory-eam模块"
 - Modify: `AssetRepairRecord`（+4 字段）、`AssetRepairCreateDTO`（+faultType）、两个 XML（namespace）
 
 **Interfaces:**
-- Produces: REST `/eam/repair`（路径不变：`/list`、`/{id}`、`/{id}/cost`、`/part-cost`、`POST`、`/{id}/start`、`/{id}/complete`、`/{id}/unrepairable`、`/{id}/part`、`GET /{id}/part`），权限 `eam:repair:*`；`AssetRepairRecord.getFaultType/getStartTime/getFinishTime/getDowntimeMinutes`。
+- Produces: REST `/eam/repair`（路径不变：`/list`、`/{id}`、`/{id}/cost`、`/part-cost`、`POST`、`/{id}/start`、`/{id}/complete`、`/{id}/unrepairable`、`/{id}/part`、`GET /{id}/part`），权限 `eam:repair:*`；`AssetRepairRecord.getFaultType/getStartTime/getDowntimeMinutes`（完工时间复用既有 `getCompletedTime`）。
 
 - [ ] **Step 1: 执行迁移（bash）**
 
@@ -1515,11 +1504,7 @@ private String faultType;
 @TableField("start_time")
 private LocalDateTime startTime;
 
-/** 完工时间（完结/无法修复时写入） */
-@TableField("finish_time")
-private LocalDateTime finishTime;
-
-/** 停机分钟（finish_time - start_time） */
+/** 停机分钟（completed_time - start_time；完工时间复用既有 completedTime，不新增列） */
 @TableField("downtime_minutes")
 private Integer downtimeMinutes;
 ```
@@ -1536,16 +1521,16 @@ repair.setFaultType(dto.getFaultType());
 ```java
 record.setStartTime(LocalDateTime.now());
 ```
-3. `completeRepair`（完结方法）写完结字段：
+3. `completeRepair`（完结方法）复用既有 `completedTime` 计算停机分钟（不新增完工时间列）：
 ```java
 LocalDateTime now = LocalDateTime.now();
-record.setFinishTime(now);
+// 既有 record.setCompletedTime(now) 逻辑保持不变
 if (record.getStartTime() != null)
 {
     record.setDowntimeMinutes((int) Duration.between(record.getStartTime(), now).toMinutes());
 }
 ```
-4. `markUnrepairable`（无法修复方法）同样写入 `finishTime` 与 `downtimeMinutes`（数据完整性；MTTR 统计仅计 COMPLETED）。
+4. `markUnrepairable`（无法修复方法）同样在写既有 `completedTime` 处补充 `downtimeMinutes` 计算（数据完整性；MTTR 统计仅计 COMPLETED）。
 5. 确保 `selectByIdForUpdate` 锁行模式保留（并发重复完结防护不变）。
 
 - [ ] **Step 5: 回填 T6 删除校验用例 + 编译回归 + Commit**
@@ -2299,7 +2284,7 @@ git commit -m "feat(eam): 校准管理REST控制器"
     <select id="selectMonthlyFaultTrend" resultType="com.bory.eam.domain.vo.EamTrendPointVO">
         SELECT DATE_FORMAT(create_time, '%Y-%m') AS month, COUNT(*) AS faultCount
         FROM asset_repair_record
-        WHERE del_flag = '0' AND create_time &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
+        WHERE create_time &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
         GROUP BY DATE_FORMAT(create_time, '%Y-%m')
         ORDER BY month
     </select>
@@ -2308,7 +2293,7 @@ git commit -m "feat(eam): 校准管理REST控制器"
     <select id="selectFaultTypeDistribution" resultType="java.util.Map">
         SELECT IFNULL(fault_type, 'OTHER') AS name, COUNT(*) AS value
         FROM asset_repair_record
-        WHERE del_flag = '0' AND create_time &gt;= #{beginTime}
+        WHERE create_time &gt;= #{beginTime}
         GROUP BY IFNULL(fault_type, 'OTHER')
     </select>
 
@@ -2320,7 +2305,7 @@ git commit -m "feat(eam): 校准管理REST控制器"
                IFNULL(SUM(r.downtime_minutes), 0) AS downtimeMinutes,
                SUM(CASE WHEN e.status = 'REPAIRING' THEN 1 ELSE 0 END) AS repairingCount
         FROM eam_equipment e
-        LEFT JOIN asset_repair_record r ON r.asset_id = e.asset_id AND r.del_flag = '0'
+        LEFT JOIN asset_repair_record r ON r.asset_id = e.asset_id
              AND (#{beginTime} IS NULL OR r.create_time &gt;= #{beginTime})
         WHERE e.is_deleted = 0
         GROUP BY IFNULL(e.workshop, '未分配')
@@ -2340,19 +2325,19 @@ git commit -m "feat(eam): 校准管理REST控制器"
 
     <select id="sumDowntimeMinutes" resultType="java.lang.Long">
         SELECT IFNULL(SUM(downtime_minutes), 0) FROM asset_repair_record
-        WHERE del_flag = '0' AND repair_status = 'COMPLETED'
-        <if test="beginTime != null">AND finish_time &gt;= #{beginTime}</if>
+        WHERE repair_status = 'COMPLETED'
+        <if test="beginTime != null">AND completed_time &gt;= #{beginTime}</if>
     </select>
 
     <select id="countCompletedRepairs" resultType="java.lang.Integer">
         SELECT COUNT(*) FROM asset_repair_record
-        WHERE del_flag = '0' AND repair_status = 'COMPLETED'
-        <if test="beginTime != null">AND finish_time &gt;= #{beginTime}</if>
+        WHERE repair_status = 'COMPLETED'
+        <if test="beginTime != null">AND completed_time &gt;= #{beginTime}</if>
     </select>
 
 </mapper>
 ```
-（字段名以 `asset_repair_record` 实际列为准：`del_flag`/`repair_status`/`finish_time`；若逻辑删除列不同则按 T8 迁移后实体注解修正。）
+（字段名已按 `asset_repair_record` 实际列校准：无逻辑删除列（实体继承 BaseEntity，无 `del_flag`/`is_deleted`）；完工时间列名为 `completed_time`；状态列 `repair_status`。）
 
 - [ ] **Step 2: 编写 VO 类**（字段同 Interfaces，补 getter/setter）
 
@@ -2687,7 +2672,7 @@ export interface ImportResult {
 - `dashboard.ts`：`getDashboardSummary()` → `GET /eam/dashboard/summary`
 - `statistics.ts`：`getStatisticsSummary(query: { beginDate?: string; endDate?: string })` → `GET /eam/statistics/summary`
 
-类型定义参照 `Downloads/bory-ui-equipment-module/src/types/eam/equipment.ts`，去掉 `planCode/cycle/equipCode` 等 mock 字段，对齐后端 VO 字段名；维修类型增加 `faultType/startTime/finishTime/downtimeMinutes`。
+类型定义参照 `Downloads/bory-ui-equipment-module/src/types/eam/equipment.ts`，去掉 `planCode/cycle/equipCode` 等 mock 字段，对齐后端 VO 字段名；维修类型增加 `faultType/startTime/downtimeMinutes`（完工时间用既有 `completedTime`）。
 
 - [ ] **Step 3: 类型检查**
 
@@ -2882,7 +2867,7 @@ git commit -m "feat(eam): 点检管理页面（模板/记录/执行抽屉）"
    - 表单增加「故障类型」下拉（字典 `erp_eam_fault_type`，可空）。
    - 故障描述、来源等保留。
 3. `RepairDetailDrawer.vue`：
-   - 增加时间轴（报修=createTime、开始=startTime、完工=finishTime）与停机分钟展示。
+   - 增加时间轴（报修=createTime、开始=startTime、完工=completedTime）与停机分钟展示。
    - 列表列增加故障类型、停机分钟。
 4. 其余（开始/完结/无法修复/备件登记/成本抽屉）逻辑不变，仅接口路径切换。
 
@@ -3079,7 +3064,7 @@ Expected: 构建成功，无 TS 错误。
 - [ ] 从固定资产引入：分类树仅 B 门类、已引入资产不在候选、报废资产不可选；批量引入后列表出现设备且编码=资产编号。
 - [ ] 设备编辑：资产字段只读；同步快照后名称/分类更新且车间等运营字段不丢。
 - [ ] 点检执行：选设备→按分类出模板→录入→提交生成 INSP 单号；异常项提交后维修列表出现 1 条 PENDING 工单（来源=点检），重复提交不重复生成。
-- [ ] 维修流转：报修（含故障类型）→开始（设备变 REPAIRING、start_time 有值）→完结（finish_time/停机分钟有值、设备回 RUNNING）；无法修复保持 REPAIRING；备件登记生成领料草稿；成本抽屉金额正确。
+- [ ] 维修流转：报修（含故障类型）→开始（设备变 REPAIRING、start_time 有值）→完结（completed_time/停机分钟有值、设备回 RUNNING）；无法修复保持 REPAIRING；备件登记生成领料草稿；成本抽屉金额正确。
 - [ ] 保养：新建生成 PM 单号→开始（设备 MAINTENANCE）→完工（回 RUNNING、工时/完工时间正确）；过去日期显示逾期。
 - [ ] 校准：新建自动算下次日期；续期重算；临期/超期标签与工作台预警数一致。
 - [ ] 工作台 KPI/趋势/三张表数据与数据库一致；统计页各图有数据、空数据不报错。

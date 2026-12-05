@@ -1,6 +1,7 @@
 package com.bory.eam;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -57,9 +58,40 @@ class EamDdlScriptIT
         List<String> columns = jdbcTemplate.queryForList(
             "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
                 + "AND TABLE_NAME = 'asset_repair_record' "
-                + "AND COLUMN_NAME IN ('fault_type','start_time','finish_time','downtime_minutes')",
+                + "AND COLUMN_NAME IN ('fault_type','start_time','downtime_minutes')",
             String.class);
-        assertEquals(4, columns.size(), "asset_repair_record 应有 4 个新增列: " + columns);
+        assertEquals(3, columns.size(), "asset_repair_record 应有 3 个新增列: " + columns);
+
+        // 结构不变量：active_flag 虚拟生成列 + 含 active_flag 的唯一键组合
+        assertEquals("VIRTUAL GENERATED", jdbcTemplate.queryForObject(
+            "SELECT EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+                + "AND TABLE_NAME = 'eam_equipment' AND COLUMN_NAME = 'active_flag'",
+            String.class), "active_flag 应为 VIRTUAL 生成列");
+        List<String> ukColumns = jdbcTemplate.queryForList(
+            "SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) FROM information_schema.STATISTICS "
+                + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'eam_equipment' "
+                + "AND INDEX_NAME = 'uk_equip_asset_active' GROUP BY INDEX_NAME",
+            String.class);
+        assertEquals(List.of("asset_id,active_flag"), ukColumns, "一资产一设备唯一键应包含 active_flag");
+
+        // 增量列的类型/可空/默认值
+        List<String> columnDefs = jdbcTemplate.queryForList(
+            "SELECT CONCAT(COLUMN_NAME,':',COLUMN_TYPE,':',IS_NULLABLE,':',IFNULL(COLUMN_DEFAULT,'NULL')) "
+                + "FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+                + "AND TABLE_NAME = 'asset_repair_record' "
+                + "AND COLUMN_NAME IN ('fault_type','start_time','downtime_minutes')",
+            String.class);
+        assertTrue(columnDefs.containsAll(List.of(
+                "fault_type:varchar(64):YES:NULL",
+                "start_time:datetime(3):YES:NULL",
+                "downtime_minutes:int:NO:0")),
+            "增量列类型/可空/默认值不符: " + columnDefs);
+
+        // 雪花 ID：EAM 表不允许自增主键
+        assertEquals(0, jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+                + "AND TABLE_NAME LIKE 'eam\\_%' AND EXTRA LIKE '%auto_increment%'",
+            Integer.class), "EAM 表不应存在自增列");
     }
 
     private void execute(Path script) throws IOException

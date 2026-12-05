@@ -103,30 +103,27 @@ CREATE TABLE IF NOT EXISTS `eam_calibration_record` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='设备校准台账表';
 
 -- 4. asset_repair_record 增量列（可空追加，information_schema 守卫，可重复执行）
+--    完工时间复用既有 completed_time 列，本脚本不新增 finish_time
+SET @tbl_exists := (SELECT COUNT(*) FROM information_schema.TABLES
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record');
+
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record' AND COLUMN_NAME = 'fault_type');
-SET @ddl := IF(@col_exists = 0,
+SET @ddl := IF(@tbl_exists = 1 AND @col_exists = 0,
     'ALTER TABLE asset_repair_record ADD COLUMN fault_type VARCHAR(64) NULL COMMENT ''故障类型(字典erp_eam_fault_type)'' AFTER source_id',
     'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record' AND COLUMN_NAME = 'start_time');
-SET @ddl := IF(@col_exists = 0,
+SET @ddl := IF(@tbl_exists = 1 AND @col_exists = 0,
     'ALTER TABLE asset_repair_record ADD COLUMN start_time DATETIME(3) NULL COMMENT ''开始维修时间''',
     'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record' AND COLUMN_NAME = 'finish_time');
-SET @ddl := IF(@col_exists = 0,
-    'ALTER TABLE asset_repair_record ADD COLUMN finish_time DATETIME(3) NULL COMMENT ''完工时间''',
-    'SELECT 1');
-PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
-SET @col_exists := (SELECT COUNT(*) FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_repair_record' AND COLUMN_NAME = 'downtime_minutes');
-SET @ddl := IF(@col_exists = 0,
-    'ALTER TABLE asset_repair_record ADD COLUMN downtime_minutes INT NOT NULL DEFAULT 0 COMMENT ''停机分钟(finish_time-start_time)''',
+SET @ddl := IF(@tbl_exists = 1 AND @col_exists = 0,
+    'ALTER TABLE asset_repair_record ADD COLUMN downtime_minutes INT NOT NULL DEFAULT 0 COMMENT ''停机分钟(completed_time-start_time)''',
     'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
