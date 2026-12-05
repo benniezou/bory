@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -62,6 +63,8 @@ public class EamMaintenanceTask extends BaseEntity
     @TableField("plan_date")
     private LocalDate planDate;
 
+    /** 实际完工时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField("actual_finish_time")
     private LocalDateTime actualFinishTime;
 

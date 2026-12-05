@@ -1,5 +1,6 @@
 package com.bory.eam.domain.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -12,6 +13,7 @@ import java.time.LocalDateTime;
 public class EamMaintenanceCompleteDTO
 {
     /** 实际完工时间（不传则取当前时间） */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime actualFinishTime;
 
     /** 工时（小时） */
