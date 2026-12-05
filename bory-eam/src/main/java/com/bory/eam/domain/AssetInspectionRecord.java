@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
+import com.fasterxml.jackson.annotation.JsonFormat;
 
 import java.time.LocalDateTime;
 
@@ -44,6 +45,7 @@ public class AssetInspectionRecord extends BaseEntity {
     @TableField("template_version")
     private Integer templateVersion;
 
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField("inspection_date")
     private LocalDateTime inspectionDate;
 
@@ -73,11 +75,11 @@ public class AssetInspectionRecord extends BaseEntity {
     @TableField(value = "update_by_name", fill = FieldFill.INSERT_UPDATE)
     private String updateByName;
 
-    /** 设备编码（列表查询条件，不落库） */
+    /** 设备编码（列表查询条件，不落库；查询后由服务层按 assetId 反查回填展示值） */
     @TableField(exist = false)
     private String equipCode;
 
-    /** 设备名称（列表查询条件，不落库） */
+    /** 设备名称（列表查询条件，不落库；查询后由服务层按 assetId 反查回填展示值） */
     @TableField(exist = false)
     private String equipName;
 

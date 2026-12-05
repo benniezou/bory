@@ -57,6 +57,90 @@ public class AssetInspectionTemplateItem extends BaseEntity {
     @TableField(value = "update_by_name", fill = FieldFill.INSERT_UPDATE)
     private String updateByName;
 
+    /** 项目编码（项目库展示回填，不落库） */
+    @TableField(exist = false)
+    private String itemCode;
+
+    /** 项目名称（项目库展示回填，不落库） */
+    @TableField(exist = false)
+    private String itemName;
+
+    /** 检查方式（项目库展示回填，不落库） */
+    @TableField(exist = false)
+    private String checkMethod;
+
+    /** 单位（项目库展示回填，不落库） */
+    @TableField(exist = false)
+    private String unit;
+
+    /** 项目库标准值（展示回填，模板级 standardValue 未覆盖时前端回落使用） */
+    @TableField(exist = false)
+    private String itemStandardValue;
+
+    /** 项目库下限（展示回填） */
+    @TableField(exist = false)
+    private BigDecimal itemMinValue;
+
+    /** 项目库上限（展示回填） */
+    @TableField(exist = false)
+    private BigDecimal itemMaxValue;
+
+    public String getItemCode() {
+        return itemCode;
+    }
+
+    public void setItemCode(String itemCode) {
+        this.itemCode = itemCode;
+    }
+
+    public String getItemName() {
+        return itemName;
+    }
+
+    public void setItemName(String itemName) {
+        this.itemName = itemName;
+    }
+
+    public String getCheckMethod() {
+        return checkMethod;
+    }
+
+    public void setCheckMethod(String checkMethod) {
+        this.checkMethod = checkMethod;
+    }
+
+    public String getUnit() {
+        return unit;
+    }
+
+    public void setUnit(String unit) {
+        this.unit = unit;
+    }
+
+    public String getItemStandardValue() {
+        return itemStandardValue;
+    }
+
+    public void setItemStandardValue(String itemStandardValue) {
+        this.itemStandardValue = itemStandardValue;
+    }
+
+    public BigDecimal getItemMinValue() {
+        return itemMinValue;
+    }
+
+    public void setItemMinValue(BigDecimal itemMinValue) {
+        this.itemMinValue = itemMinValue;
+    }
+
+    public BigDecimal getItemMaxValue() {
+        return itemMaxValue;
+    }
+
+    public void setItemMaxValue(BigDecimal itemMaxValue) {
+        this.itemMaxValue = itemMaxValue;
+    }
+
     public String getUpdateByName() {
         return updateByName;
     }

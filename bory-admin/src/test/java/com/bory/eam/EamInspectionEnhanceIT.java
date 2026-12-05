@@ -11,14 +11,24 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.common.exception.ServiceException;
+import com.bory.eam.domain.AssetInspectionItem;
 import com.bory.eam.domain.AssetInspectionRecord;
+import com.bory.eam.domain.AssetInspectionTemplate;
+import com.bory.eam.domain.AssetInspectionTemplateItem;
 import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.dto.AssetInspectionRecordBundleDTO;
+import com.bory.eam.domain.dto.AssetInspectionTemplateBundleDTO;
 import com.bory.eam.mapper.AssetInspectionRecordMapper;
+import com.bory.eam.service.IAssetInspectionItemService;
 import com.bory.eam.service.IAssetInspectionRecordService;
+import com.bory.eam.service.IAssetInspectionTemplateService;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +42,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 class EamInspectionEnhanceIT extends AbstractEamIT
 {
     @Autowired private IAssetInspectionRecordService recordService;
+    @Autowired private IAssetInspectionItemService itemService;
+    @Autowired private IAssetInspectionTemplateService templateService;
     @Autowired private AssetInspectionRecordMapper recordMapper;
 
     @Test
@@ -146,6 +158,76 @@ class EamInspectionEnhanceIT extends AbstractEamIT
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> recordService.createRecord(passBundle(equipment.getId(), "PASS")));
         assertTrue(ex.getMessage().contains("报废"), "报废设备应给出明确提示");
+    }
+
+    @Test
+    @DisplayName("记录分页：日期区间过滤生效，行内回填设备编码/名称")
+    void pageRecords_dateRange_shouldFilterAndFillEquipmentDisplay()
+    {
+        AssetInfo asset = newAsset("EAM-INSP-IT-005", "IN_USE");
+        EamEquipment equipment = importEquipment(asset);
+
+        // 3 天前的旧记录（不应落入当天区间）
+        AssetInspectionRecordBundleDTO oldBundle = passBundle(equipment.getId(), "PASS");
+        oldBundle.getRecord().setInspectionDate(LocalDateTime.now().minusDays(3));
+        recordService.createRecord(oldBundle);
+        // 当天新记录
+        AssetInspectionRecordBundleDTO todayBundle = passBundle(equipment.getId(), "PASS");
+        todayBundle.getRecord().setInspectionDate(LocalDateTime.now());
+        Long todayId = recordService.createRecord(todayBundle);
+
+        AssetInspectionRecord query = new AssetInspectionRecord();
+        Map<String, Object> params = new HashMap<>();
+        params.put("beginTime", LocalDate.now().toString());
+        params.put("endTime", LocalDate.now().toString());
+        query.setParams(params);
+        query.setEquipCode(equipment.getEquipCode());
+        List<AssetInspectionRecord> hit = recordService.pageRecords(new Page<>(1, 10), query).getRecords();
+
+        assertEquals(1, hit.size(), "日期区间应只命中当天记录");
+        assertEquals(todayId, hit.get(0).getId());
+        assertEquals(equipment.getEquipCode(), hit.get(0).getEquipCode(), "列表行应回填设备编码");
+        assertEquals(equipment.getAssetName(), hit.get(0).getEquipName(), "列表行应回填设备名称");
+    }
+
+    @Test
+    @DisplayName("模板详情：模板项回填项目库名称/检查方式/库默认值")
+    void templateBundle_shouldFillItemLibraryDisplay()
+    {
+        AssetInspectionItem item = new AssetInspectionItem();
+        item.setItemCode("IT-ITEM-001");
+        item.setItemName("主轴温度");
+        item.setCheckMethod("红外测温");
+        item.setStandardValue("≤75");
+        item.setMinValue(new BigDecimal("0"));
+        item.setMaxValue(new BigDecimal("75"));
+        item.setUnit("℃");
+        Long itemId = itemService.createItem(item);
+
+        AssetInspectionTemplate template = new AssetInspectionTemplate();
+        template.setTemplateCode("IT-TPL-001");
+        template.setTemplateName("IT点检模板");
+        template.setBusinessType("EQUIPMENT");
+        template.setInspectionType("DAILY");
+        template.setTemplateVersion(1);
+        template.setStatus("0");
+        AssetInspectionTemplateItem tplItem = new AssetInspectionTemplateItem();
+        tplItem.setItemId(itemId);
+        AssetInspectionTemplateBundleDTO dto = new AssetInspectionTemplateBundleDTO();
+        dto.setTemplate(template);
+        dto.setItems(List.of(tplItem));
+        Long templateId = templateService.createTemplate(dto);
+
+        AssetInspectionTemplateBundleDTO bundle = templateService.getTemplateBundle(templateId);
+        assertEquals(1, bundle.getItems().size());
+        AssetInspectionTemplateItem filled = bundle.getItems().get(0);
+        assertEquals("IT-ITEM-001", filled.getItemCode());
+        assertEquals("主轴温度", filled.getItemName());
+        assertEquals("红外测温", filled.getCheckMethod());
+        assertEquals("℃", filled.getUnit());
+        assertEquals("≤75", filled.getItemStandardValue());
+        assertEquals(0, new BigDecimal("0").compareTo(filled.getItemMinValue()));
+        assertEquals(0, new BigDecimal("75").compareTo(filled.getItemMaxValue()));
     }
 
     /** 构造点检提交 bundle（明细留空，仅验证主记录增强逻辑） */

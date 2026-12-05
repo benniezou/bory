@@ -17,6 +17,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.IBusinessCodeService;
@@ -26,9 +27,13 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordService {
@@ -71,12 +76,34 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
 
     @Override
     public List<AssetInspectionRecord> listRecords(AssetInspectionRecord query) {
-        return recordMapper.selectList(buildQueryWrapper(query));
+        List<AssetInspectionRecord> rows = recordMapper.selectList(buildQueryWrapper(query));
+        fillEquipmentDisplay(rows);
+        return rows;
     }
 
     @Override
     public IPage<AssetInspectionRecord> pageRecords(Page<AssetInspectionRecord> page, AssetInspectionRecord query) {
-        return recordMapper.selectPage(page, buildQueryWrapper(query));
+        IPage<AssetInspectionRecord> result = recordMapper.selectPage(page, buildQueryWrapper(query));
+        fillEquipmentDisplay(result.getRecords());
+        return result;
+    }
+
+    /** 列表行回填设备编码/名称展示值（entity 中为不落库字段，按 assetId 批量反查） */
+    private void fillEquipmentDisplay(List<AssetInspectionRecord> rows) {
+        if (rows == null || rows.isEmpty()) return;
+        List<Long> assetIds = rows.stream().map(AssetInspectionRecord::getAssetId)
+                .filter(Objects::nonNull).distinct().toList();
+        if (assetIds.isEmpty()) return;
+        Map<Long, EamEquipment> byAssetId = equipmentMapper.selectList(new LambdaQueryWrapper<EamEquipment>()
+                        .in(EamEquipment::getAssetId, assetIds))
+                .stream().collect(Collectors.toMap(EamEquipment::getAssetId, e -> e, (a, b) -> a));
+        for (AssetInspectionRecord row : rows) {
+            EamEquipment equipment = byAssetId.get(row.getAssetId());
+            if (equipment != null) {
+                row.setEquipCode(equipment.getEquipCode());
+                row.setEquipName(equipment.getAssetName());
+            }
+        }
     }
 
     private LambdaQueryWrapper<AssetInspectionRecord> buildQueryWrapper(AssetInspectionRecord query) {
@@ -92,6 +119,12 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
             if (query.getInspectorId() != null) wrapper.eq(AssetInspectionRecord::getInspectorId, query.getInspectorId());
             if (StringUtils.hasText(query.getInspectionStatus())) wrapper.eq(AssetInspectionRecord::getInspectionStatus, query.getInspectionStatus().trim());
             if (StringUtils.hasText(query.getInspectionResult())) wrapper.eq(AssetInspectionRecord::getInspectionResult, query.getInspectionResult().trim());
+            // 日期范围沿用 beginTime/endTime 键名，按点检日期过滤；结束日按次日零点开区间
+            Map<String, Object> params = query.getParams();
+            java.time.LocalDateTime begin = toLocalDateTime(toDateSafely(params.get("beginTime")));
+            java.time.LocalDateTime end = toLocalDateTime(toDateSafely(params.get("endTime")));
+            if (begin != null) wrapper.ge(AssetInspectionRecord::getInspectionDate, begin);
+            if (end != null) wrapper.lt(AssetInspectionRecord::getInspectionDate, end.toLocalDate().plusDays(1).atStartOfDay());
             applyEquipmentFilter(wrapper, query);
         }
         wrapper.orderByDesc(AssetInspectionRecord::getInspectionDate).orderByDesc(AssetInspectionRecord::getId);
@@ -249,6 +282,22 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
         if (recordMapper.selectCount(wrapper) > 0) {
             throw new ServiceException("点检单号已存在: " + inspectionNo);
         }
+    }
+
+    /** 安全地把 params 中的日期值（字符串或 Date）解析为 Date，解析失败返回 null */
+    private static Date toDateSafely(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Date) {
+            return (Date) value;
+        }
+        return DateUtils.parseDate(value);
+    }
+
+    /** Date 按系统时区转为 LocalDateTime，供 inspection_date（DATETIME）比较 */
+    private static java.time.LocalDateTime toLocalDateTime(Date value) {
+        return value == null ? null : value.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime();
     }
 
     /** EAM 设备列表页查询：按设备编码/名称过滤时先查设备换得资产ID集合，空集合则返回空结果 */

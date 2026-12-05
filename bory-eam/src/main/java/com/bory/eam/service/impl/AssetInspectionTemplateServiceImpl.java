@@ -1,8 +1,10 @@
 package com.bory.eam.service.impl;
 
 import com.bory.eam.domain.dto.AssetInspectionTemplateBundleDTO;
+import com.bory.eam.domain.AssetInspectionItem;
 import com.bory.eam.domain.AssetInspectionTemplate;
 import com.bory.eam.domain.AssetInspectionTemplateItem;
+import com.bory.eam.mapper.AssetInspectionItemMapper;
 import com.bory.eam.mapper.AssetInspectionTemplateItemMapper;
 import com.bory.eam.mapper.AssetInspectionTemplateMapper;
 import com.bory.eam.service.IAssetInspectionTemplateService;
@@ -16,17 +18,23 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 public class AssetInspectionTemplateServiceImpl implements IAssetInspectionTemplateService {
 
     private final AssetInspectionTemplateMapper templateMapper;
     private final AssetInspectionTemplateItemMapper templateItemMapper;
+    private final AssetInspectionItemMapper itemMapper;
 
     public AssetInspectionTemplateServiceImpl(AssetInspectionTemplateMapper templateMapper,
-                                              AssetInspectionTemplateItemMapper templateItemMapper) {
+                                              AssetInspectionTemplateItemMapper templateItemMapper,
+                                              AssetInspectionItemMapper itemMapper) {
         this.templateMapper = templateMapper;
         this.templateItemMapper = templateItemMapper;
+        this.itemMapper = itemMapper;
     }
 
     @Override
@@ -61,8 +69,31 @@ public class AssetInspectionTemplateServiceImpl implements IAssetInspectionTempl
         if (template == null) throw new ServiceException("点检模板不存在: " + templateId);
         AssetInspectionTemplateBundleDTO bundle = new AssetInspectionTemplateBundleDTO();
         bundle.setTemplate(template);
-        bundle.setItems(listTemplateItems(templateId));
+        List<AssetInspectionTemplateItem> items = listTemplateItems(templateId);
+        fillItemDisplay(items);
+        bundle.setItems(items);
         return bundle;
+    }
+
+    /** 模板项回填项目库展示字段（itemCode/itemName/checkMethod/unit/库默认值，不落库） */
+    private void fillItemDisplay(List<AssetInspectionTemplateItem> items) {
+        if (items == null || items.isEmpty()) return;
+        List<Long> itemIds = items.stream().map(AssetInspectionTemplateItem::getItemId)
+                .filter(Objects::nonNull).distinct().toList();
+        if (itemIds.isEmpty()) return;
+        Map<Long, AssetInspectionItem> byId = itemMapper.selectBatchIds(itemIds).stream()
+                .collect(Collectors.toMap(AssetInspectionItem::getId, i -> i, (a, b) -> a));
+        for (AssetInspectionTemplateItem item : items) {
+            AssetInspectionItem lib = byId.get(item.getItemId());
+            if (lib == null) continue;
+            item.setItemCode(lib.getItemCode());
+            item.setItemName(lib.getItemName());
+            item.setCheckMethod(lib.getCheckMethod());
+            item.setUnit(lib.getUnit());
+            item.setItemStandardValue(lib.getStandardValue());
+            item.setItemMinValue(lib.getMinValue());
+            item.setItemMaxValue(lib.getMaxValue());
+        }
     }
 
     @Override
