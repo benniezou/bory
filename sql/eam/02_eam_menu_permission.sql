@@ -1,6 +1,9 @@
 -- =====================================================================
 -- 设备管理系统（EAM）V1.0 —— 菜单/按钮/字典/编码规则种子
 -- 幂等：新增均带 WHERE NOT EXISTS 守卫；菜单不硬编码 menu_id；迁移变量匹配首轮即清空，可重复执行
+-- 执行方式：建议在维护窗口串行执行一次（sys_menu/sys_dict 无 perms/值唯一约束，避免并发双写）
+-- 迁移边界：历史库若存在多个点检/维修 C 菜单，仅规范 list 菜单（asset:repair:list / asset:inspectionRecord:list）改挂 EAM 目录，
+--          其余行仅改 perms（保留原树位置），是否隐藏由其原页面下线情况人工决定
 -- 执行前备份：sys_menu / sys_role_menu / sys_dict_type / sys_dict_data / sys_number_rule / sys_number_rule_segment
 -- =====================================================================
 
@@ -12,23 +15,24 @@ WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE path = 'eam' AND menu_type = 'M' 
 SET @eam_dir_id := (SELECT menu_id FROM sys_menu WHERE path = 'eam' AND menu_type = 'M' AND parent_id = 0 LIMIT 1);
 
 -- 2. 资产原点检/维修菜单就地迁移（必须先于新增：保留 menu_id → sys_role_menu 授权不丢失）
--- 2.1 维修：C 菜单改挂 EAM 目录并更新路由/权限前缀（F 子按钮仅改 perms，保留原 parent_id）
-UPDATE sys_menu SET menu_name = '维修管理', parent_id = @eam_dir_id, order_num = 3, path = 'repair', component = 'eam/repair/index',
+-- 2.1 维修：规范 C 菜单改挂 EAM 目录并更新路由/权限前缀（menu_name 按 spec 7.1 保持原值）
+UPDATE sys_menu SET parent_id = @eam_dir_id, order_num = 3, path = 'repair', component = 'eam/repair/index',
        perms = REPLACE(perms, 'asset:repair', 'eam:repair'), update_by = 'admin', update_time = SYSDATE()
-WHERE perms LIKE 'asset:repair%' AND menu_type = 'C';
+WHERE perms = 'asset:repair:list' AND menu_type = 'C';
 
+-- 其余维修行（F 按钮或非规范 C 菜单）仅改 perms，保留原 parent_id/路由
 UPDATE sys_menu SET perms = REPLACE(perms, 'asset:repair', 'eam:repair'),
        update_by = 'admin', update_time = SYSDATE()
-WHERE perms LIKE 'asset:repair%' AND menu_type = 'F';
+WHERE perms LIKE 'asset:repair%';
 
 -- 2.2 点检：同上
-UPDATE sys_menu SET menu_name = '点检管理', parent_id = @eam_dir_id, order_num = 4, path = 'inspection', component = 'eam/inspection/index',
+UPDATE sys_menu SET parent_id = @eam_dir_id, order_num = 4, path = 'inspection', component = 'eam/inspection/index',
        perms = REPLACE(perms, 'asset:inspection', 'eam:inspection'), update_by = 'admin', update_time = SYSDATE()
-WHERE perms LIKE 'asset:inspection%' AND menu_type = 'C';
+WHERE perms = 'asset:inspectionRecord:list' AND menu_type = 'C';
 
 UPDATE sys_menu SET perms = REPLACE(perms, 'asset:inspection', 'eam:inspection'),
        update_by = 'admin', update_time = SYSDATE()
-WHERE perms LIKE 'asset:inspection%' AND menu_type = 'F';
+WHERE perms LIKE 'asset:inspection%';
 
 -- 3. 七个二级菜单（组件路径 eam/<module>/index；已迁移同名 perms 时自动跳过）
 INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark)
@@ -364,13 +368,26 @@ SELECT UUID_SHORT(), nr.id, 'S9', '流水号', 'SEQUENCE', NULL, NULL, NULL, NUL
 FROM sys_number_rule nr WHERE nr.rule_code = 'EAM_INSPECTION' AND nr.version = 1 AND nr.del_flag = '0'
   AND NOT EXISTS (SELECT 1 FROM sys_number_rule_segment s WHERE s.rule_id = nr.id AND s.segment_code = 'S9');
 
--- 7. 回滚（人工按需执行）
--- UPDATE sys_menu SET parent_id = <原目录>, path='inspection', component='asset/inspection/index',
---   perms = REPLACE(perms,'eam:inspection','asset:inspection') WHERE perms LIKE 'eam:inspection%';
--- UPDATE sys_menu SET parent_id = <原目录>, path='repair', component='asset/repair/index',
---   perms = REPLACE(perms,'eam:repair','asset:repair') WHERE perms LIKE 'eam:repair%';
+-- 7. 回滚（人工按需执行；执行前先备份 sys_menu / sys_role_menu / sys_dict_* / sys_number_*）
+-- 7.1 迁移还原（仅当原点检/维修菜单存在）：规范 C 菜单还原路由，其余行仅还原 perms
+-- UPDATE sys_menu SET parent_id = <原目录ID>, order_num = <原序号>, path = 'inspection', component = 'asset/inspection/index',
+--   perms = REPLACE(perms,'eam:inspection','asset:inspection'), update_time = SYSDATE()
+--   WHERE perms = 'eam:inspectionRecord:list' AND menu_type = 'C';
+-- UPDATE sys_menu SET perms = REPLACE(perms,'eam:inspection','asset:inspection'), update_time = SYSDATE()
+--   WHERE perms LIKE 'eam:inspection%';
+-- UPDATE sys_menu SET parent_id = <原目录ID>, order_num = <原序号>, path = 'repair', component = 'asset/repair/index',
+--   perms = REPLACE(perms,'eam:repair','asset:repair'), update_time = SYSDATE()
+--   WHERE perms = 'eam:repair:list' AND menu_type = 'C';
+-- UPDATE sys_menu SET perms = REPLACE(perms,'eam:repair','asset:repair'), update_time = SYSDATE()
+--   WHERE perms LIKE 'eam:repair%';
+-- 7.2 删除本脚本新建的菜单及其角色授权（含兜底插入的 C/F 按钮与目录）
+-- DELETE FROM sys_role_menu WHERE menu_id IN (SELECT menu_id FROM sys_menu WHERE perms LIKE 'eam:%' OR (path = 'eam' AND parent_id = 0 AND menu_type = 'M'));
 -- DELETE FROM sys_menu WHERE perms LIKE 'eam:%' OR (path = 'eam' AND parent_id = 0 AND menu_type = 'M');
--- DELETE FROM sys_dict_data WHERE dict_type IN ('erp_eam_equipment_status','erp_eam_maintenance_level','erp_eam_fault_type');
--- DELETE FROM sys_dict_type WHERE dict_type IN ('erp_eam_equipment_status','erp_eam_maintenance_level','erp_eam_fault_type');
+-- 7.3 编码引擎：先清日志/流水/片段，再删规则
+-- DELETE FROM sys_number_log WHERE rule_id IN (SELECT id FROM sys_number_rule WHERE rule_code IN ('EAM_MAINTENANCE','EAM_INSPECTION'));
+-- DELETE FROM sys_number_sequence WHERE rule_id IN (SELECT id FROM sys_number_rule WHERE rule_code IN ('EAM_MAINTENANCE','EAM_INSPECTION'));
 -- DELETE FROM sys_number_rule_segment WHERE rule_id IN (SELECT id FROM sys_number_rule WHERE rule_code IN ('EAM_MAINTENANCE','EAM_INSPECTION'));
 -- DELETE FROM sys_number_rule WHERE rule_code IN ('EAM_MAINTENANCE','EAM_INSPECTION');
+-- 7.4 字典：先数据后类型
+-- DELETE FROM sys_dict_data WHERE dict_type IN ('erp_eam_equipment_status','erp_eam_maintenance_level','erp_eam_fault_type');
+-- DELETE FROM sys_dict_type WHERE dict_type IN ('erp_eam_equipment_status','erp_eam_maintenance_level','erp_eam_fault_type');

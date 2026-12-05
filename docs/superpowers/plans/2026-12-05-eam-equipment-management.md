@@ -16,7 +16,7 @@
 - 迁移的实体保留类名与 `@TableName`（仍映射旧表），模块归属通过包名、REST、权限体现。
 - `@MapperScan` 只改 `BoryApplication`；Mapper XML 放 `bory-eam/src/main/resources/mapper/eam/`（全局 `classpath*:mapper/**/*Mapper.xml`）。
 - 编码规则：`EAM_MAINTENANCE` = `PM`+yyyyMM+5 位流水（MONTHLY）；`EAM_INSPECTION` = `INSP`+yyyyMM+5 位流水（MONTHLY）；维修沿用 `ASSET_REPAIR`。
-- 设备可引入范围：`asset_category.national_code LIKE 'B%'`（B 设备门类子树）、未引入设备、`asset_info.asset_status <> 'SCRAPPED'`。
+- 设备可引入范围：`asset_category.category_code LIKE 'B%'`（B 设备门类子树；注意 national_code 是国标 8 位码 A02xxxxxx，不以 B 开头）、未引入设备、`asset_info.asset_status <> 'SCRAPPED'`。
 - 资产状态枚举：`IDLE/IN_USE/REPAIRING/SCRAPPED`；映射规则 `IN_USE→RUNNING / IDLE→STANDBY / REPAIRING→REPAIRING / 其余→RUNNING`。
 - 点检业务类型枚举：`EQUIPMENT/SERVER/COMPUTER/SURVEILLANCE`；资产大类映射 `CAMERA→SURVEILLANCE`、`GENERAL/未知→EQUIPMENT`。
 - 所有 SQL 脚本幂等可重复执行（`CREATE TABLE IF NOT EXISTS` / `WHERE NOT EXISTS` / `information_schema` 守卫）。
@@ -308,110 +308,28 @@ git commit -m "feat(eam): 新增设备管理建表与维修工单增量列DDL"
 - [ ] **Step 1: 编写种子脚本（分 6 段）**
 
 ```sql
--- =====================================================================
--- 设备管理系统（EAM）V1.0 —— 菜单/按钮/字典/编码规则种子
--- 幂等：全部 WHERE NOT EXISTS 守卫；菜单不硬编码 menu_id
--- 执行前备份：sys_menu / sys_role_menu / sys_dict_type / sys_dict_data / sys_number_rule / sys_number_rule_segment
--- =====================================================================
-
--- 1. 一级目录「设备管理」
-INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark)
-SELECT '设备管理', 0, 60, 'eam', NULL, 1, 0, 'M', '0', '0', NULL, 'tool', 'admin', SYSDATE(), 'EAM设备管理目录'
-WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE path = 'eam' AND menu_type = 'M' AND parent_id = 0);
-
-SET @eam_dir_id := (SELECT menu_id FROM sys_menu WHERE path = 'eam' AND menu_type = 'M' AND parent_id = 0 LIMIT 1);
-
--- 2. 七个二级菜单（组件路径 eam/<module>/index）
-INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark)
-SELECT '设备工作台', @eam_dir_id, 1, 'dashboard', 'eam/dashboard/index', 1, 0, 'C', '0', '0', 'eam:dashboard:view', 'dashboard', 'admin', SYSDATE(), NULL
-WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE perms = 'eam:dashboard:view' AND menu_type = 'C');
--- 其余 6 个同构：设备档案(eam/archive/index, eam:equipment:list, icon=build)、
--- 维修管理(eam/repair/index, eam:repair:list, icon=bug)、点检管理(eam/inspection/index, eam:inspectionRecord:list, icon=eye-open)、
--- 保养管理(eam/maintenance/index, eam:maintenance:list, icon=date)、校准管理(eam/calibration/index, eam:calibration:list, icon=skill)、
--- 设备统计(eam/statistics/index, eam:statistics:view, icon=chart)
--- 写法相同，仅替换 menu_name/path/component/perms/icon/order_num。
-
--- 3. 按钮权限（F 类型，挂对应二级菜单；示例为设备档案，其余按 3.5 权限清单逐一展开）
-INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark)
-SELECT '设备档案查询', m.menu_id, 1, '', NULL, 1, 0, 'F', '0', '0', 'eam:equipment:query', '#', 'admin', SYSDATE(), NULL
-FROM sys_menu m WHERE m.perms = 'eam:equipment:list' AND m.menu_type = 'C'
-  AND NOT EXISTS (SELECT 1 FROM sys_menu x WHERE x.perms = 'eam:equipment:query');
-
--- 4. 资产原点检/维修菜单就地迁移（保留 menu_id → sys_role_menu 授权不丢失）
-UPDATE sys_menu SET parent_id = @eam_dir_id, path = 'inspection', component = 'eam/inspection/index',
-       perms = REPLACE(perms, 'asset:inspection', 'eam:inspection'), update_by = 'admin', update_time = SYSDATE()
-WHERE perms LIKE 'asset:inspection%';
-UPDATE sys_menu SET parent_id = @eam_dir_id, path = 'repair', component = 'eam/repair/index',
-       perms = REPLACE(perms, 'asset:repair', 'eam:repair'), update_by = 'admin', update_time = SYSDATE()
-WHERE perms LIKE 'asset:repair%';
-
--- 5. 兜底：目标库不存在原点检/维修菜单时按名称插入（NOT EXISTS 守卫）
-INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark)
-SELECT '点检管理', @eam_dir_id, 4, 'inspection', 'eam/inspection/index', 1, 0, 'C', '0', '0', 'eam:inspectionRecord:list', 'eye-open', 'admin', SYSDATE(), NULL
-WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE perms = 'eam:inspectionRecord:list' AND menu_type = 'C');
-INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark)
-SELECT '维修管理', @eam_dir_id, 3, 'repair', 'eam/repair/index', 1, 0, 'C', '0', '0', 'eam:repair:list', 'bug', 'admin', SYSDATE(), NULL
-WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE perms = 'eam:repair:list' AND menu_type = 'C');
-
--- 6. 字典（sys_dict_type + sys_dict_data，前端渲染在任务 T2 之后的菜单刷新即可见）
--- erp_eam_equipment_status：RUNNING 正常运行/STANDBY 待机停用/REPAIRING 故障维修/MAINTENANCE 计划保养/SCRAPPED 已报废
--- erp_eam_maintenance_level：LEVEL_1 一级保养/LEVEL_2 二级保养/OVERHAUL 年度大修
--- erp_eam_fault_type：MECHANICAL 机械/ELECTRICAL 电气/HYDRAULIC 液压/PNEUMATIC 气动/SOFTWARE 软件/OTHER 其他
--- 每个字典类型一条 sys_dict_type + N 条 sys_dict_data，统一写法：
-INSERT INTO sys_dict_type (dict_name, dict_type, status, create_by, create_time, remark)
-SELECT '设备状态', 'erp_eam_equipment_status', '0', 'admin', SYSDATE(), 'EAM设备状态'
-WHERE NOT EXISTS (SELECT 1 FROM sys_dict_type WHERE dict_type = 'erp_eam_equipment_status');
-INSERT INTO sys_dict_data (dict_sort, dict_label, dict_value, dict_type, list_class, is_default, status, create_by, create_time, remark)
-SELECT 1, '正常运行', 'RUNNING', 'erp_eam_equipment_status', 'success', 'Y', '0', 'admin', SYSDATE(), NULL
-WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_type = 'erp_eam_equipment_status' AND dict_value = 'RUNNING');
--- 其余字典项与另两个字典类型按上表逐条展开（共 14 条 dict_data + 2 条 dict_type）。
-
--- 7. 编码规则种子（EAM_MAINTENANCE / EAM_INSPECTION，格式 PM+yyyyMM+5位、INSP+yyyyMM+5位，MONTHLY 重置）
-INSERT INTO sys_number_rule (id, rule_code, rule_name, business_type, version, priority, condition_config,
-    reset_type, sequence_scope, scope_fields, sequence_start, sequence_step, sequence_length, sequence_max,
-    overflow_policy, effective_time, expire_time, status, remark, create_by, create_time, update_by, update_time, del_flag)
-SELECT UUID_SHORT(), 'EAM_MAINTENANCE', '设备保养任务号', 'EAM_MAINTENANCE', 1, 100, NULL,
-    'MONTHLY', 'GLOBAL', NULL, 1, 1, 5, NULL, 'ERROR', NULL, NULL, 1, 'PM+yyyyMM+5位流水',
-    'admin', SYSDATE(), 'admin', SYSDATE(), '0'
-WHERE NOT EXISTS (SELECT 1 FROM sys_number_rule WHERE rule_code = 'EAM_MAINTENANCE' AND version = 1);
-
-INSERT INTO sys_number_rule_segment (id, rule_id, segment_code, segment_name, segment_type, segment_value,
-    source_field, format_pattern, mapping_config, segment_order, enabled, remark)
-SELECT UUID_SHORT(), nr.id, 'S1', '固定前缀', 'FIXED', 'PM', NULL, NULL, NULL, 1, 1, NULL
-FROM sys_number_rule nr WHERE nr.rule_code = 'EAM_MAINTENANCE' AND nr.version = 1 AND nr.del_flag = '0'
-  AND NOT EXISTS (SELECT 1 FROM sys_number_rule_segment s WHERE s.rule_id = nr.id AND s.segment_code = 'S1');
-INSERT INTO sys_number_rule_segment (id, rule_id, segment_code, segment_name, segment_type, segment_value,
-    source_field, format_pattern, mapping_config, segment_order, enabled, remark)
-SELECT UUID_SHORT(), nr.id, 'S2', '日期段', 'DATE', NULL, NULL, 'yyyyMM', NULL, 2, 1, NULL
-FROM sys_number_rule nr WHERE nr.rule_code = 'EAM_MAINTENANCE' AND nr.version = 1 AND nr.del_flag = '0'
-  AND NOT EXISTS (SELECT 1 FROM sys_number_rule_segment s WHERE s.rule_id = nr.id AND s.segment_code = 'S2');
-INSERT INTO sys_number_rule_segment (id, rule_id, segment_code, segment_name, segment_type, segment_value,
-    source_field, format_pattern, mapping_config, segment_order, enabled, remark)
-SELECT UUID_SHORT(), nr.id, 'S9', '流水号', 'SEQUENCE', NULL, NULL, NULL, NULL, 3, 1, NULL
-FROM sys_number_rule nr WHERE nr.rule_code = 'EAM_MAINTENANCE' AND nr.version = 1 AND nr.del_flag = '0'
-  AND NOT EXISTS (SELECT 1 FROM sys_number_rule_segment s WHERE s.rule_id = nr.id AND s.segment_code = 'S9');
-
--- EAM_INSPECTION 同构：S1 FIXED='INSP'，S2 DATE='yyyyMM'，S9 SEQUENCE，sequence_length=5、MONTHLY
--- （完整 INSERT 按上方 EAM_MAINTENANCE 复制并替换 rule_code/前缀/名称）。
-
--- 8. 回滚（人工按需执行）
--- UPDATE sys_menu SET parent_id = <原目录>, path='inspection', component='asset/inspection/index',
---   perms = REPLACE(perms,'eam:inspection','asset:inspection') WHERE perms LIKE 'eam:inspection%';
--- UPDATE sys_menu SET parent_id = <原目录>, path='repair', component='asset/repair/index',
---   perms = REPLACE(perms,'eam:repair','asset:repair') WHERE perms LIKE 'eam:repair%';
--- DELETE FROM sys_menu WHERE path = 'eam' AND parent_id = 0 AND menu_type = 'M';
--- DELETE FROM sys_number_rule WHERE rule_code IN ('EAM_MAINTENANCE','EAM_INSPECTION');
+-- 完整脚本以 sql/eam/02_eam_menu_permission.sql 为准（已实现并在开发库双跑验证），此处只列必须保持的约束，禁止再粘贴副本以免漂移：
+-- 1) 迁移必须先于新增：先 UPDATE 就地迁移 asset:repair / asset:inspection 菜单（menu_id 不变 → sys_role_menu 不丢），
+--    再执行 7 个二级菜单的 NOT EXISTS 插入（已迁移同名 perms 自动跳过，不会产生重复菜单）；
+-- 2) 迁移按类型拆分：规范 C 菜单（perms 精确匹配 asset:repair:list / asset:inspectionRecord:list）改 parent_id/path/component/perms，
+--    menu_name 保持原值（spec 7.1）；其余行（F 按钮或非规范 C 菜单）仅改 perms，保留原 parent_id/路由；
+-- 3) 菜单不硬编码 menu_id（@eam_dir_id 变量）；按钮/字典/规则全部 NOT EXISTS 守卫；
+-- 4) 权限全集以 spec 3.5 为准：45 个字符串 = C 菜单 7 + F 按钮 38
+--    （inspectionTemplate:list / inspectionItem:list 无独立菜单，以 F 按钮落地）；
+-- 5) 编码规则 status=1 启用、MONTHLY 重置、5 位流水，片段 FIXED/DATE(yyyyMM)/SEQUENCE，rule 带 uk_rule_version 兜底；
+-- 6) 脚本结尾保留回滚注释：迁移还原（C/F 分开）、新建菜单按 eam:% 删角色关联后删菜单、
+--    编码引擎先清 sys_number_log/sequence/segment 再删 rule、字典先数据后类型。
 ```
 
 - [ ] **Step 2: 在开发库执行并核对**
 
-Run: `mysql <本地凭据> <db> < sql/eam/02_eam_menu_permission.sql`
+Run: 用一次性 JDBC runner 连续执行 `sql/eam/02_eam_menu_permission.sql` 两遍（本机无 mysql CLI）
 ```sql
 SELECT menu_id, menu_name, parent_id, perms FROM sys_menu WHERE perms LIKE 'eam:%' OR path = 'eam' ORDER BY parent_id, order_num;
 SELECT rule_code, rule_name, reset_type, sequence_length FROM sys_number_rule WHERE rule_code LIKE 'EAM_%' AND del_flag='0';
 SELECT dict_type, COUNT(*) FROM sys_dict_data WHERE dict_type LIKE 'erp_eam_%' GROUP BY dict_type;
 ```
-Expected: 目录 1 + 二级菜单 7、按钮权限与 3.5 清单一致；2 条编码规则且各 3 个片段；3 个字典类型共 14 项；重复执行无重复行。
+Expected: 目录 1 + 二级菜单 7（C）+ F 按钮 38、权限与 3.5 清单一致（45 个字符串全覆盖）；2 条编码规则且各 3 个片段；3 个字典类型共 14 项；重复执行无重复行。
 
 - [ ] **Step 3: 编写可选存量初始化脚本**
 
@@ -429,7 +347,7 @@ SELECT UUID_SHORT(), IFNULL(a.company_id,0), IFNULL(e.factory_id,0), IFNULL(e.pl
        CASE a.asset_status WHEN 'IDLE' THEN 'STANDBY' WHEN 'REPAIRING' THEN 'REPAIRING' ELSE 'RUNNING' END,
        'migration', SYSDATE(), 'migration', SYSDATE(), 0, 0
 FROM asset_info a
-JOIN asset_category c ON c.id = a.category_id AND c.del_flag = '0' AND c.national_code LIKE 'B%'
+JOIN asset_category c ON c.id = a.category_id AND c.del_flag = '0' AND c.category_code LIKE 'B%'
 LEFT JOIN asset_equipment_info e ON e.asset_id = a.id AND e.is_deleted = 0
 WHERE a.del_flag = '0' AND a.asset_status <> 'SCRAPPED'
   AND NOT EXISTS (SELECT 1 FROM eam_equipment q WHERE q.asset_id = a.id AND q.is_deleted = 0);
@@ -743,7 +661,7 @@ public interface EamEquipmentMapper extends BaseMapper<EamEquipment>
         FROM asset_info a
         JOIN asset_category c ON c.id = a.category_id AND c.del_flag = '0'
         WHERE a.del_flag = '0'
-          AND c.national_code LIKE 'B%'
+          AND c.category_code LIKE 'B%'
           AND a.asset_status &lt;&gt; 'SCRAPPED'
           AND NOT EXISTS (SELECT 1 FROM eam_equipment q WHERE q.asset_id = a.id AND q.is_deleted = 0)
         <if test="query.keyword != null and query.keyword != ''">
@@ -2765,9 +2683,9 @@ const loading = ref(false)
 const candidates = ref<ImportCandidate[]>([])
 const selected = ref<ImportCandidate[]>([])
 
-/** 仅保留 B 门类节点（国标码以 B 开头） */
+/** 仅保留 B 门类节点（层级编码以 B 开头，如 B/B01/B01010101） */
 function filterBNode(value: string, data: any) {
-  if (data.categoryLevel === 1) return data.nationalCode?.startsWith('B') ?? false
+  if (data.categoryLevel === 1) return data.categoryCode?.startsWith('B') ?? false
   return true
 }
 
@@ -2799,7 +2717,7 @@ async function handleImport() {
 }
 </script>
 ```
-分类树数据：进入页面时加载完整分类树（`listCategory`），弹窗内左侧仅展示 B 根节点子树（前端过滤 `nationalCode.startsWith('B')` 的根）。
+分类树数据：进入页面时加载完整分类树（`listCategory`），弹窗内左侧仅展示 B 根节点子树（前端过滤 `categoryCode.startsWith('B')` 的根）。
 
 - [ ] **Step 3: 构建验证**
 
