@@ -46,7 +46,8 @@ public class EamMaintenanceController extends BaseController
     @GetMapping("/{id}")
     public AjaxResult getInfo(@PathVariable Long id)
     {
-        return AjaxResult.success(taskService.selectById(id));
+        EamMaintenanceTask task = taskService.selectById(id);
+        return task == null ? error("保养任务不存在") : success(task);
     }
 
     /** 新建保养任务（编码引擎发号，初始 SCHEDULED） */

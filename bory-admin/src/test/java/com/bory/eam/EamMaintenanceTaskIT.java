@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.domain.EamEquipment;
@@ -76,7 +77,8 @@ class EamMaintenanceTaskIT extends AbstractEamIT
 
         EamMaintenanceTask query = new EamMaintenanceTask();
         query.setEquipId(equipment.getId());
-        EamMaintenanceTask found = taskService.selectEamMaintenanceTaskList(query).stream()
+        EamMaintenanceTask found = taskService.pageEamMaintenanceTaskList(new Page<>(1, 100), query)
+                .getRecords().stream()
                 .filter(t -> t.getId().equals(task.getId())).findFirst().orElse(null);
         assertTrue(found != null && Boolean.TRUE.equals(found.getOverdue()),
                 "未完工且计划日期已过应标记逾期");
@@ -85,7 +87,8 @@ class EamMaintenanceTaskIT extends AbstractEamIT
 
         taskService.startTask(task.getId());
         taskService.completeTask(task.getId(), new EamMaintenanceCompleteDTO());
-        List<EamMaintenanceTask> after = taskService.selectEamMaintenanceTaskList(query);
+        List<EamMaintenanceTask> after = taskService.pageEamMaintenanceTaskList(new Page<>(1, 100), query)
+                .getRecords();
         EamMaintenanceTask done = after.stream()
                 .filter(t -> t.getId().equals(task.getId())).findFirst().orElse(null);
         assertTrue(done != null && Boolean.FALSE.equals(done.getOverdue()),

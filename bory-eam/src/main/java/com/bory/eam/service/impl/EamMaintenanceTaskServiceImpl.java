@@ -22,7 +22,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,14 +64,6 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
 
     @Autowired
     private BusinessNumberService businessNumberService;
-
-    @Override
-    public List<EamMaintenanceTask> selectEamMaintenanceTaskList(EamMaintenanceTask query)
-    {
-        List<EamMaintenanceTask> list = taskMapper.selectList(buildQueryWrapper(query));
-        list.forEach(this::fillOverdue);
-        return list;
-    }
 
     @Override
     public IPage<EamMaintenanceTask> pageEamMaintenanceTaskList(Page<EamMaintenanceTask> page, EamMaintenanceTask query)
@@ -247,7 +238,7 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
         restoreEquipStatus(task.getEquipId());
     }
 
-    /** 列表查询条件（分页与非分页共用，保证两种口径一致） */
+    /** 列表查询条件（分页查询使用） */
     private LambdaQueryWrapper<EamMaintenanceTask> buildQueryWrapper(EamMaintenanceTask query)
     {
         EamMaintenanceTask cond = query == null ? new EamMaintenanceTask() : query;
@@ -259,7 +250,9 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
                 .eq(StringUtils.hasText(cond.getStatus()), EamMaintenanceTask::getStatus, cond.getStatus())
                 .ge(cond.getBeginPlanDate() != null, EamMaintenanceTask::getPlanDate, cond.getBeginPlanDate())
                 .le(cond.getEndPlanDate() != null, EamMaintenanceTask::getPlanDate, cond.getEndPlanDate())
-                .orderByAsc(EamMaintenanceTask::getPlanDate);
+                // id 兜底：plan_date 同日多行时保证跨页顺序稳定，避免重复/漏行
+                .orderByAsc(EamMaintenanceTask::getPlanDate)
+                .orderByAsc(EamMaintenanceTask::getId);
     }
 
     /** 列表/详情统一的逾期口径：未完工且计划日期早于今天（当天不算逾期） */
