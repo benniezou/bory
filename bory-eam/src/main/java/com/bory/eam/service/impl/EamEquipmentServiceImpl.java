@@ -308,6 +308,15 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
                 throw new ServiceException("设备[" + codes + "]存在未完结维修工单，不能删除");
             }
         }
+        // design §5.1/§6：存在未完成保养任务（计划中/执行中）同样拒绝，避免任务成为孤儿
+        List<Long> equipIds = equipments.stream().map(EamEquipment::getId).collect(Collectors.toList());
+        Long openTasks = maintenanceTaskMapper.selectCount(new LambdaQueryWrapper<EamMaintenanceTask>()
+                .in(EamMaintenanceTask::getEquipId, equipIds)
+                .in(EamMaintenanceTask::getStatus, "SCHEDULED", "EXECUTING"));
+        if (openTasks != null && openTasks > 0)
+        {
+            throw new ServiceException("存在未完成的保养任务，不能删除设备");
+        }
         return equipmentMapper.deleteBatchIds(Arrays.asList(ids));
     }
 

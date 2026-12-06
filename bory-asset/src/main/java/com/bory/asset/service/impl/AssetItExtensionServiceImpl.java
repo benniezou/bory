@@ -74,6 +74,10 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     /** 标准机柜 U 位上限（高密机柜留量，末位 U 不得超过该值） */
     private static final int MAX_CABINET_U = 48;
 
+    /** 信息设备大类白名单（与 08 DDL 列注释枚举一致） */
+    private static final Set<String> INFO_DEVICE_CATEGORIES =
+            Set.of("NETWORK", "SECURITY", "PERIPHERAL", "AV", "STORAGE", "OTHER");
+
     private static final String USAGE_MODE_TEMP_BORROW = "TEMP_BORROW";
 
     private final AssetItInfoDeviceMapper infoDeviceMapper;
@@ -131,6 +135,10 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         if (StringUtils.isEmpty(entity.getDeviceCategory()))
         {
             throw new ServiceException("设备大类不能为空");
+        }
+        if (!INFO_DEVICE_CATEGORIES.contains(entity.getDeviceCategory()))
+        {
+            throw new ServiceException("设备大类不合法：" + entity.getDeviceCategory());
         }
         AssetItInfoDevice existing = infoDeviceMapper.selectOne(new LambdaQueryWrapper<AssetItInfoDevice>()
                 .eq(AssetItInfoDevice::getAssetId, entity.getAssetId()));
@@ -198,6 +206,11 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         entity.setId(null);
         entity.setDelFlag(null);
         entity.setUpdateByName(null);
+        // 机柜号归一化：避免尾随空格在 NO PAD 排序规则下绕过 U 位冲突检测
+        if (entity.getCabinetNo() != null)
+        {
+            entity.setCabinetNo(entity.getCabinetNo().trim());
+        }
         validateServer(entity);
         int computedEndU = entity.getStartU() + entity.getRackUnits() - 1;
         entity.setEndU(computedEndU);

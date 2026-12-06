@@ -43,6 +43,8 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
     /** 维修单号编码规则（与手工报修同口径） */
     private static final String RULE_CODE_REPAIR = "ASSET_REPAIR";
     private static final String REPAIR_PENDING = "PENDING";
+    /** asset_repair_record.fault_desc 列宽 */
+    private static final int MAX_FAULT_DESC_LENGTH = 500;
     private static final String REPAIR_IN_PROGRESS = "REPAIRING";
     private static final String SOURCE_INSPECTION = "INSPECTION";
     private static final String EQUIPMENT_SCRAPPED = "SCRAPPED";
@@ -382,9 +384,29 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
         repair.setAssetName(asset.getAssetName());
         repair.setSourceType(SOURCE_INSPECTION);
         repair.setSourceId(record.getId());
-        repair.setFaultDesc("点检异常自动报修：" + record.getInspectionNo());
+        repair.setFaultDesc(buildAbnormalFaultDesc(record));
         repair.setRepairStatus(REPAIR_PENDING);
         repair.setRepairCost(BigDecimal.ZERO);
         repairRecordMapper.insert(repair);
+    }
+
+    /** 自动报修故障描述：异常项汇总（design §5.2），无异常明细时回退单号提示，超列宽截断 */
+    private String buildAbnormalFaultDesc(AssetInspectionRecord record) {
+        List<AssetInspectionRecordDetail> abnormalDetails = detailMapper.selectList(
+                new LambdaQueryWrapper<AssetInspectionRecordDetail>()
+                        .eq(AssetInspectionRecordDetail::getRecordId, record.getId())
+                        .eq(AssetInspectionRecordDetail::getResult, RESULT_ABNORMAL)
+                        .orderByAsc(AssetInspectionRecordDetail::getId));
+        if (abnormalDetails == null || abnormalDetails.isEmpty()) {
+            return "点检异常自动报修：" + record.getInspectionNo();
+        }
+        String summary = abnormalDetails.stream()
+                .map(d -> StringUtils.hasText(d.getAbnormalDescription())
+                        ? d.getItemName() + "（" + d.getAbnormalDescription().trim() + "）"
+                        : d.getItemName())
+                .collect(Collectors.joining("；"));
+        String desc = "点检异常自动报修：" + summary + "；单号：" + record.getInspectionNo();
+        return desc.length() > MAX_FAULT_DESC_LENGTH
+                ? desc.substring(0, MAX_FAULT_DESC_LENGTH - 1) + "…" : desc;
     }
 }

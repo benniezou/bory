@@ -18,8 +18,10 @@ import com.bory.asset.service.IAssetScrapService;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.domain.AssetInspectionRecord;
 import com.bory.eam.domain.AssetRepairRecord;
+import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.mapper.AssetInspectionRecordMapper;
 import com.bory.eam.mapper.AssetRepairRecordMapper;
+import com.bory.eam.mapper.EamEquipmentMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -50,6 +52,7 @@ class AssetBusinessRecordViewIT
     @Autowired private AssetCategoryMapper assetCategoryMapper;
     @Autowired private AssetInspectionRecordMapper inspectionRecordMapper;
     @Autowired private AssetRepairRecordMapper repairRecordMapper;
+    @Autowired private EamEquipmentMapper eamEquipmentMapper;
 
     @Test
     @DisplayName("时间轴：投影读取点检记录并生成 INSPECTION 事件")
@@ -142,6 +145,26 @@ class AssetBusinessRecordViewIT
         assertTrue(error.getMessage().contains("存在未完结维修单"),
                 "应按既有口径提示未完结维修单，实际：" + error.getMessage());
         assertEquals("IDLE", assetInfoMapper.selectById(asset.getId()).getAssetStatus(), "守卫拒绝后资产状态不变");
+    }
+
+    @Test
+    @DisplayName("删除守卫：资产已引入 EAM 设备档案时拒绝删除")
+    void deleteAsset_shouldRejectWhenEamEquipmentExists()
+    {
+        AssetInfo asset = newIdleAsset("IT-PROJ-EAM");
+        // 引入后设备档案为孤儿风险源：即使资产保持 IDLE 也不得删除（design §5.1 双轨一致性）
+        EamEquipment equipment = new EamEquipment();
+        equipment.setCompanyId(1L);
+        equipment.setAssetId(asset.getId());
+        equipment.setEquipCode(asset.getAssetCode());
+        equipment.setAssetName(asset.getAssetName());
+        equipment.setStatus("STANDBY");
+        eamEquipmentMapper.insert(equipment);
+
+        ServiceException error = assertThrows(ServiceException.class,
+                () -> assetInfoService.deleteAsset(asset.getId()));
+        assertTrue(error.getMessage().contains("请走报废流程"), "实际：" + error.getMessage());
+        assertNotNull(assetInfoMapper.selectById(asset.getId()), "守卫拒绝后资产不得被删除");
     }
 
     /** 构造一条闲置（IDLE）B 门类资产，补全必填无默认列 */

@@ -13,8 +13,12 @@ import com.bory.asset.domain.AssetInfo;
 import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.domain.EamEquipment;
+import com.bory.eam.domain.EamMaintenanceTask;
+import com.bory.eam.service.IEamMaintenanceTaskService;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * 设备档案：编辑只读保护、报废守卫、删除维修单校验与资产快照同步。
@@ -28,6 +32,8 @@ import org.junit.jupiter.api.Test;
  */
 class EamEquipmentCrudIT extends AbstractEamIT
 {
+    @Autowired private IEamMaintenanceTaskService taskService;
+
     /** 引入一条测试设备并返回设备档案 */
     private EamEquipment importOne(String code, String status)
     {
@@ -163,5 +169,22 @@ class EamEquipmentCrudIT extends AbstractEamIT
         EamEquipment eq = importOne("EAM-CRUD-004", "IN_USE");
         assertEquals(1, equipmentService.deleteEamEquipmentByIds(new Long[]{eq.getId()}));
         assertNull(equipmentMapper.selectById(eq.getId()));
+    }
+
+    @Test
+    void deleteEquipment_withOpenMaintenance_shouldReject()
+    {
+        EamEquipment eq = importOne("EAM-CRUD-006", "IN_USE");
+        // 计划中的保养任务：design §5.1 要求与未完结维修同样拦截删除
+        EamMaintenanceTask task = new EamMaintenanceTask();
+        task.setEquipId(eq.getId());
+        task.setLevel("LEVEL_1");
+        task.setPlanDate(LocalDate.now().plusDays(7));
+        task.setExecutor("张工");
+        taskService.insertEamMaintenanceTask(task);
+
+        assertThrows(ServiceException.class,
+                () -> equipmentService.deleteEamEquipmentByIds(new Long[]{eq.getId()}));
+        assertNotNull(equipmentMapper.selectById(eq.getId()));
     }
 }

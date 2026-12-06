@@ -374,6 +374,9 @@ FROM sys_number_rule nr WHERE nr.rule_code = 'EAM_INSPECTION' AND nr.version = 1
   AND NOT EXISTS (SELECT 1 FROM sys_number_rule_segment s WHERE s.rule_id = nr.id AND s.segment_code = 'S9');
 
 -- 7. 回滚（人工按需执行；执行前先备份 sys_menu / sys_role_menu / sys_dict_* / sys_number_*）
+-- 7.1 不可执行占位（parent_id/order_num 原值迁移后已丢失，无法自动还原）
+--     回滚必须依赖迁移前备份：建议迁移前 CREATE TABLE bak_sys_menu_YYYYMMDD AS SELECT * FROM sys_menu;
+--     （sys_role_menu 同理），回滚时按备份行恢复 parent_id/order_num/path/component/perms。
 -- 7.1 迁移还原（仅当原点检/维修菜单存在）：规范 C 菜单还原路由，其余行仅还原 perms
 -- UPDATE sys_menu SET parent_id = <原目录ID>, order_num = <原序号>, path = 'inspection', component = 'asset/inspection/index',
 --   perms = REPLACE(perms,'eam:inspection','asset:inspection'), update_time = SYSDATE()

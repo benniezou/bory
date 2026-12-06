@@ -186,6 +186,7 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
         {
             throw new ServiceException("仅计划中的任务可开始执行");
         }
+        ensureEquipmentNotScrapped(task.getEquipId(), "执行");
         // 同设备串行：先完工的会把设备回写状态，并行执行会与仍执行中的任务分裂
         Long executing = taskMapper.selectCount(new LambdaQueryWrapper<EamMaintenanceTask>()
                 .eq(EamMaintenanceTask::getEquipId, task.getEquipId())
@@ -219,6 +220,7 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
         {
             throw new ServiceException("仅执行中的任务可完工");
         }
+        ensureEquipmentNotScrapped(task.getEquipId(), "完工");
         LocalDateTime finishTime = dto != null && dto.getActualFinishTime() != null
                 ? dto.getActualFinishTime() : LocalDateTime.now();
         BigDecimal workHours = dto == null || dto.getWorkHours() == null
@@ -279,6 +281,16 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
             throw new ServiceException("工时不能超过 " + MAX_WORK_HOURS);
         }
         return normalized;
+    }
+
+    /** 报废设备拒绝开始/完工：与校准、点检同口径，避免已报废设备产生保养记录 */
+    private void ensureEquipmentNotScrapped(Long equipId, String action)
+    {
+        EamEquipment equipment = equipId == null ? null : equipmentMapper.selectById(equipId);
+        if (equipment != null && EQUIP_SCRAPPED.equals(equipment.getStatus()))
+        {
+            throw new ServiceException("设备已报废，不能" + action + "保养任务");
+        }
     }
 
     /** 开始执行时设备置保养中（报废设备不参与） */

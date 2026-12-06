@@ -41,4 +41,8 @@ public interface AssetBusinessRecordViewMapper
     @Select("SELECT COUNT(1) FROM asset_repair_record WHERE company_id = #{companyId} "
             + "AND asset_id = #{assetId} AND repair_status IN ('PENDING', 'REPAIRING')")
     long countOpenRepairs(@Param("companyId") Long companyId, @Param("assetId") Long assetId);
+
+    /** 资产已引入的设备档案数（删除守卫用；eam_equipment 逻辑删除 is_deleted） */
+    @Select("SELECT COUNT(1) FROM eam_equipment WHERE asset_id = #{assetId} AND is_deleted = 0")
+    long countEamEquipments(@Param("assetId") Long assetId);
 }
