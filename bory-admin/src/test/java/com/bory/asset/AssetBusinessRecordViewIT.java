@@ -78,8 +78,8 @@ class AssetBusinessRecordViewIT
 
         ServiceException error = assertThrows(ServiceException.class,
                 () -> assetInfoService.deleteAsset(asset.getId()));
-        assertTrue(error.getMessage().contains("已存在变更/点检/维修/折旧/报废等业务记录"),
-                "应按既有口径提示存在业务记录，实际：" + error.getMessage());
+        assertTrue(error.getMessage().contains("请走报废流程"),
+                "应提示存在业务记录并引导走报废流程，实际：" + error.getMessage());
         assertNotNull(assetInfoMapper.selectById(asset.getId()), "守卫拒绝后资产不得被删除");
     }
 
@@ -123,8 +123,8 @@ class AssetBusinessRecordViewIT
 
         ServiceException error = assertThrows(ServiceException.class,
                 () -> assetInfoService.deleteAsset(asset.getId()));
-        assertTrue(error.getMessage().contains("已存在变更/点检/维修/折旧/报废等业务记录"),
-                "应按既有口径提示存在业务记录，实际：" + error.getMessage());
+        assertTrue(error.getMessage().contains("请走报废流程"),
+                "应提示存在业务记录并引导走报废流程，实际：" + error.getMessage());
         assertNotNull(assetInfoMapper.selectById(asset.getId()), "守卫拒绝后资产不得被删除");
     }
 
