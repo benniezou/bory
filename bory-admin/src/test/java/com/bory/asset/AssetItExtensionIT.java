@@ -1,16 +1,21 @@
 package com.bory.asset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
 import java.time.LocalDate;
 import java.util.List;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.domain.AssetItComputer;
 import com.bory.asset.domain.AssetItInfoDevice;
@@ -26,9 +31,15 @@ import com.bory.asset.service.IAssetItExtensionService;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.system.service.ISysUserService;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.support.EncodedResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -44,6 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AssetItExtensionIT
 {
     /** 国标细类 C01010301 工作台（末级、已配置默认折旧） */
@@ -66,6 +78,44 @@ class AssetItExtensionIT
 
     @Autowired
     private AssetItServerMapper serverMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    /**
+     * 流转单号依赖编码中心规则 ASSET_TRANSFER（种子在 sql/asset/08 脚本第 6 节，
+     * 生效引擎表为 sys_code_rule）。若测试库尚未执行过脚本，则在此补执行（全部语句幂等）。
+     */
+    @BeforeAll
+    void ensureTransferRuleSeeded() throws Exception
+    {
+        Integer rules = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sys_code_rule WHERE rule_code = 'ASSET_TRANSFER' AND status = '0'",
+                Integer.class);
+        if (rules != null && rules > 0)
+        {
+            return;
+        }
+        Path script = null;
+        for (String candidate : List.of("sql/asset/08_asset_it_extension.sql",
+                "../sql/asset/08_asset_it_extension.sql"))
+        {
+            if (Files.exists(Path.of(candidate)))
+            {
+                script = Path.of(candidate);
+                break;
+            }
+        }
+        if (script == null)
+        {
+            throw new IllegalStateException("未找到 sql/asset/08_asset_it_extension.sql，无法初始化 ASSET_TRANSFER 规则");
+        }
+        Path finalScript = script;
+        jdbcTemplate.execute((Connection connection) -> {
+            ScriptUtils.executeSqlScript(connection, new EncodedResource(new FileSystemResource(finalScript), "UTF-8"));
+            return null;
+        });
+    }
 
     @Test
     void computerUpsert_shouldKeepOneRowAndDeriveCpuThreads()
@@ -157,14 +207,21 @@ class AssetItExtensionIT
         AssetTransferLog log = transfer(assetId, "RECEIVE");
         log.setToUserId(adminId);
         log.setReason("新员工领用");
+        // 前端伪造字段应被服务端覆写
+        log.setTransferNo("FAKE-001");
+        log.setHandlerId(99999L);
+        log.setHandlerName("伪造经办人");
         AssetTransferLog saved = extensionService.executeTransfer(log);
 
         assertNotNull(saved.getId());
-        assertTrue(saved.getTransferNo().startsWith("TR"), saved.getTransferNo());
+        assertTrue(saved.getTransferNo().matches("TR-\\d{8}-\\d{4,}"), saved.getTransferNo());
+        assertFalse(saved.getTransferNo().startsWith("FAKE"), "单号应由编码中心重新发放");
+        assertNull(saved.getHandlerId(), "经办人ID应由服务端接管（无登录态回落 null）");
+        assertFalse("伪造经办人".equals(saved.getHandlerName()), "经办人姓名不得采用前端值");
         assertEquals("IDLE", saved.getBeforeStatus());
         assertEquals("IN_USE", saved.getAfterStatus());
         assertEquals(adminId, saved.getToUserId());
-        assertNotNull(saved.getHandlerName());
+        assertNotNull(saved.getToUserName(), "after 使用人姓名应回填");
 
         AssetInfo asset = assetInfoMapper.selectById(assetId);
         assertEquals("IN_USE", asset.getAssetStatus());
@@ -177,6 +234,7 @@ class AssetItExtensionIT
         AssetTransferLog returned = extensionService.executeTransfer(returnLog);
         assertEquals("IN_USE", returned.getBeforeStatus());
         assertEquals("IDLE", returned.getAfterStatus());
+        assertNull(returned.getToUserId(), "归还后 after 快照应无使用人");
         assertEquals(LocalDate.now(), returned.getActualReturnDate());
         AssetInfo afterReturn = assetInfoMapper.selectById(assetId);
         assertEquals("IDLE", afterReturn.getAssetStatus());
@@ -194,51 +252,109 @@ class AssetItExtensionIT
     }
 
     @Test
-    void repairingAsset_shouldOnlyAllowRepairOutOrScrap()
+    void repairingAsset_shouldOnlyAllowStocktakeAdjust()
     {
         Long assetId = newAsset("SERVER");
-        AssetTransferLog receive = transfer(assetId, "RECEIVE");
-        receive.setToUserId(adminUserId());
-        extensionService.executeTransfer(receive);
-
-        AssetTransferLog repairIn = transfer(assetId, "REPAIR_IN");
-        repairIn.setReason("硬盘故障");
-        extensionService.executeTransfer(repairIn);
-        assertEquals("REPAIRING", assetInfoMapper.selectById(assetId).getAssetStatus());
+        // 维修中状态由 EAM 报修置位，这里直接落库构造
+        assetInfoMapper.update(null, new LambdaUpdateWrapper<AssetInfo>()
+                .eq(AssetInfo::getId, assetId)
+                .set(AssetInfo::getAssetStatus, "REPAIRING"));
 
         ServiceException blocked = assertThrows(ServiceException.class,
                 () -> extensionService.executeTransfer(transfer(assetId, "RECEIVE")));
-        assertTrue(blocked.getMessage().contains("维修中的资产仅允许维修出库或报废"), blocked.getMessage());
+        assertTrue(blocked.getMessage().contains("维修中的资产仅允许盘点调整"), blocked.getMessage());
 
-        AssetTransferLog repairOut = extensionService.executeTransfer(transfer(assetId, "REPAIR_OUT"));
-        assertEquals("IN_USE", repairOut.getAfterStatus(), "有保管人时维修出库应回到在用");
-        assertEquals("IN_USE", assetInfoMapper.selectById(assetId).getAssetStatus());
+        // 维修中唯一允许的动作：盘点调整（只记台账不改状态，必须填原因）
+        AssetTransferLog adjust = transfer(assetId, "STOCKTAKE_ADJ");
+        ServiceException noReason = assertThrows(ServiceException.class,
+                () -> extensionService.executeTransfer(adjust));
+        assertTrue(noReason.getMessage().contains("盘点调整必须填写调整原因"), noReason.getMessage());
+
+        adjust.setReason("维修盘点核对");
+        AssetTransferLog saved = extensionService.executeTransfer(adjust);
+        assertEquals("REPAIRING", saved.getAfterStatus());
+        assertEquals("REPAIRING", assetInfoMapper.selectById(assetId).getAssetStatus());
     }
 
     @Test
-    void scrapTransfer_shouldBeTerminal()
+    void scrappedAsset_shouldBeTerminalAndLegacyActionsUnsupported()
     {
         Long assetId = newAsset("COMPUTER");
-        AssetTransferLog scrap = transfer(assetId, "SCRAP");
-        scrap.setReason("主板烧毁");
-        AssetTransferLog saved = extensionService.executeTransfer(scrap);
-        assertEquals("SCRAPPED", saved.getAfterStatus());
-        assertEquals("SCRAPPED", assetInfoMapper.selectById(assetId).getAssetStatus());
+        // 报废由 IAssetScrapService 办理，这里直接落库构造终态
+        assetInfoMapper.update(null, new LambdaUpdateWrapper<AssetInfo>()
+                .eq(AssetInfo::getId, assetId)
+                .set(AssetInfo::getAssetStatus, "SCRAPPED"));
 
         ServiceException terminal = assertThrows(ServiceException.class,
                 () -> extensionService.executeTransfer(transfer(assetId, "STOCKTAKE_ADJ")));
         assertTrue(terminal.getMessage().contains("已报废资产不允许流转"), terminal.getMessage());
+
+        // 流转入口不再受理维修/报废动作，防止绕开 EAM 工单与报废单台账
+        for (String legacy : List.of("REPAIR_IN", "REPAIR_OUT", "SCRAP"))
+        {
+            ServiceException unsupported = assertThrows(ServiceException.class,
+                    () -> extensionService.executeTransfer(transfer(assetId, legacy)));
+            assertTrue(unsupported.getMessage().contains("不支持的流转动作"), legacy + " 不应被流转入口受理");
+        }
     }
 
     @Test
     void stocktakeAdjust_shouldKeepStatusButWriteLog()
     {
         Long assetId = newAsset("CAMERA");
-        AssetTransferLog log = extensionService.executeTransfer(transfer(assetId, "STOCKTAKE_ADJ"));
+        AssetTransferLog adjust = transfer(assetId, "STOCKTAKE_ADJ");
+        adjust.setReason("季度盘点核对");
+        AssetTransferLog log = extensionService.executeTransfer(adjust);
         assertEquals("IDLE", log.getBeforeStatus());
         assertEquals("IDLE", log.getAfterStatus());
+        assertEquals(log.getFromPlaceId(), log.getToPlaceId(), "盘点不改变存放地点");
         List<AssetTransferLog> logs = extensionService.listTransferLogsByAssetId(assetId);
         assertEquals(1, logs.size());
+    }
+
+    @Test
+    void transferWithoutDeptOrPlaceChange_shouldBeRejected()
+    {
+        Long assetId = newAsset("COMPUTER");
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> extensionService.executeTransfer(transfer(assetId, "TRANSFER")));
+        assertTrue(ex.getMessage().contains("调拨至少需要变更部门或存放地点"), ex.getMessage());
+    }
+
+    @Test
+    void transferWithDeptChange_shouldSnapshotAfterDept()
+    {
+        Long assetId = newAsset("COMPUTER");
+        Long deptId = jdbcTemplate.queryForObject(
+                "SELECT dept_id FROM sys_dept WHERE del_flag = '0' ORDER BY dept_id LIMIT 1", Long.class);
+        assertNotNull(deptId, "测试库应有可用部门");
+        AssetTransferLog log = transfer(assetId, "TRANSFER");
+        log.setToDeptId(deptId);
+        AssetTransferLog saved = extensionService.executeTransfer(log);
+
+        assertEquals(deptId, saved.getToDeptId(), "after 部门ID应回填");
+        assertNotNull(saved.getToDeptName(), "after 部门名称应回填");
+        AssetInfo asset = assetInfoMapper.selectById(assetId);
+        assertEquals(deptId, asset.getDeptId());
+        assertEquals(saved.getAfterStatus(), asset.getAssetStatus());
+    }
+
+    @Test
+    void unknownAction_shouldBeRejected()
+    {
+        Long assetId = newAsset("COMPUTER");
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> extensionService.executeTransfer(transfer(assetId, " FLY ")));
+        assertTrue(ex.getMessage().contains("不支持的流转动作"), ex.getMessage());
+    }
+
+    @Test
+    void serverUpsert_shouldRejectOutOfRangeU()
+    {
+        Long assetId = newAsset("SERVER");
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> extensionService.saveOrUpdateServer(newServer(assetId, "IT-CAB-Z", 47, 3)));
+        assertTrue(ex.getMessage().contains("U位区间超出机柜上限"), ex.getMessage());
     }
 
     private Long adminUserId()

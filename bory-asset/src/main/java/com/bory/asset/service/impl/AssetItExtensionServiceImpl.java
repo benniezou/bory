@@ -2,12 +2,10 @@ package com.bory.asset.service.impl;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -28,6 +26,7 @@ import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
+import com.bory.system.service.IBusinessCodeService;
 import com.bory.system.service.ISysDeptService;
 import com.bory.system.service.ISysUserService;
 import org.springframework.stereotype.Service;
@@ -36,10 +35,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * IT 资产扩展档案与流转服务实现
  * <p>
- * 流转口径：动作驱动主档迁移，before 快照一律取库内当前值，after 状态由服务端按动作推导
- * （不采信前端）；REPAIRING 仅允许维修出库/报废，SCRAPPED 为终态拒绝一切流转；
- * asset_transfer_log 为流转唯一台账，主档更新为稀疏更新（只写状态/归属/审计列）。
- * </p>
+ * 流转口径：动作驱动主档迁移，before/after 快照均取服务端结果（不采信前端）；
+ * 维修与报废不走本入口——维修唯一出口为 EAM 报修、报废唯一出口为 IAssetScrapService，
+ * 避免绕开维修工单闭环与报废单台账；REPAIRING 下仅允许盘点调整（只记台账不改状态），
+ * SCRAPPED 为终态拒绝一切流转；asset_transfer_log 为流转唯一台账，
+ * 主档更新为稀疏更新（只写状态/归属/审计列）。</p>
  *
  * @author bory
  * @date 2026-12-06
@@ -59,14 +59,20 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     private static final String ACTION_BORROW = "BORROW";
     private static final String ACTION_RETURN = "RETURN";
     private static final String ACTION_TRANSFER = "TRANSFER";
-    private static final String ACTION_REPAIR_IN = "REPAIR_IN";
-    private static final String ACTION_REPAIR_OUT = "REPAIR_OUT";
-    private static final String ACTION_SCRAP = "SCRAP";
     private static final String ACTION_STOCKTAKE_ADJ = "STOCKTAKE_ADJ";
 
+    /**
+     * 流转动作白名单：维修（REPAIR_IN/REPAIR_OUT）与报废（SCRAP）不在此列，
+     * 二者分别只能经 EAM 维修工单与报废单办理，防止绕开既有状态机与台账。
+     */
     private static final Set<String> ALLOWED_ACTIONS = Set.of(
-            ACTION_RECEIVE, ACTION_BORROW, ACTION_RETURN, ACTION_TRANSFER,
-            ACTION_REPAIR_IN, ACTION_REPAIR_OUT, ACTION_SCRAP, ACTION_STOCKTAKE_ADJ);
+            ACTION_RECEIVE, ACTION_BORROW, ACTION_RETURN, ACTION_TRANSFER, ACTION_STOCKTAKE_ADJ);
+
+    /** 编码中心规则：资产流转单号 */
+    private static final String RULE_CODE_TRANSFER = "ASSET_TRANSFER";
+
+    /** 标准机柜 U 位上限（高密机柜留量，末位 U 不得超过该值） */
+    private static final int MAX_CABINET_U = 48;
 
     private static final String USAGE_MODE_TEMP_BORROW = "TEMP_BORROW";
 
@@ -79,6 +85,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     private final AssetSiteSupport siteSupport;
     private final ISysUserService userService;
     private final ISysDeptService deptService;
+    private final IBusinessCodeService businessCodeService;
 
     public AssetItExtensionServiceImpl(
             AssetItInfoDeviceMapper infoDeviceMapper,
@@ -89,7 +96,8 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
             AssetInfoMapper assetInfoMapper,
             AssetSiteSupport siteSupport,
             ISysUserService userService,
-            ISysDeptService deptService)
+            ISysDeptService deptService,
+            IBusinessCodeService businessCodeService)
     {
         this.infoDeviceMapper = infoDeviceMapper;
         this.computerMapper = computerMapper;
@@ -100,6 +108,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         this.siteSupport = siteSupport;
         this.userService = userService;
         this.deptService = deptService;
+        this.businessCodeService = businessCodeService;
     }
 
     @Override
@@ -115,6 +124,9 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     public boolean saveOrUpdateInfoDevice(AssetItInfoDevice entity)
     {
         requireAsset(entity == null ? null : entity.getAssetId());
+        sanitizeForSave(entity);
+        entity.setId(null);
+        entity.setDelFlag(null);
         if (StringUtils.isEmpty(entity.getDeviceCategory()))
         {
             throw new ServiceException("设备大类不能为空");
@@ -142,6 +154,9 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     public boolean saveOrUpdateComputer(AssetItComputer entity)
     {
         requireAsset(entity == null ? null : entity.getAssetId());
+        sanitizeForSave(entity);
+        entity.setId(null);
+        entity.setDelFlag(null);
         if (StringUtils.isEmpty(entity.getHostname()))
         {
             throw new ServiceException("主机名不能为空");
@@ -177,6 +192,9 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     public boolean saveOrUpdateServer(AssetItServer entity)
     {
         requireAsset(entity == null ? null : entity.getAssetId());
+        sanitizeForSave(entity);
+        entity.setId(null);
+        entity.setDelFlag(null);
         validateServer(entity);
         int computedEndU = entity.getStartU() + entity.getRackUnits() - 1;
         entity.setEndU(computedEndU);
@@ -213,6 +231,9 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     public boolean saveOrUpdatePortable(AssetItPortable entity)
     {
         requireAsset(entity == null ? null : entity.getAssetId());
+        sanitizeForSave(entity);
+        entity.setId(null);
+        entity.setDelFlag(null);
         if (StringUtils.isEmpty(entity.getDeviceType()))
         {
             throw new ServiceException("便携类型不能为空");
@@ -244,6 +265,18 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         {
             throw new ServiceException("不支持的流转动作：" + action);
         }
+        log.setActionType(action);
+        // 单号与经办人由服务端生成，前端不得指定；主键/逻辑删除/审计列一律重写（防伪造）
+        log.setId(null);
+        log.setTransferNo(null);
+        log.setHandlerId(AssetAuditSupport.currentUserId());
+        log.setHandlerName(AssetAuditSupport.currentOperatorName());
+        log.setDelFlag(null);
+        log.setCreateBy(null);
+        log.setGmtCreate(null);
+        log.setUpdateBy(null);
+        log.setUpdateByName(null);
+        log.setGmtModified(null);
 
         // 行锁：同一资产并发登记流转时，before 快照与状态迁移必须串行
         AssetInfo asset = assetInfoMapper.selectByIdForUpdate(log.getAssetId());
@@ -256,10 +289,9 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         {
             throw new ServiceException("已报废资产不允许流转");
         }
-        if (STATUS_REPAIRING.equals(beforeStatus)
-                && !ACTION_REPAIR_OUT.equals(action) && !ACTION_SCRAP.equals(action))
+        if (STATUS_REPAIRING.equals(beforeStatus) && !ACTION_STOCKTAKE_ADJ.equals(action))
         {
-            throw new ServiceException("维修中的资产仅允许维修出库或报废");
+            throw new ServiceException("维修中的资产仅允许盘点调整，维修出库请走 EAM 维修工单");
         }
 
         // from 快照取库内当前值（先于归属改写）
@@ -337,38 +369,24 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
                 afterStatus = asset.getCustodianId() == null ? STATUS_IDLE : STATUS_IN_USE;
                 break;
             }
-            case ACTION_REPAIR_IN:
-                afterStatus = STATUS_REPAIRING;
-                break;
-            case ACTION_REPAIR_OUT:
-                afterStatus = asset.getCustodianId() == null ? STATUS_IDLE : STATUS_IN_USE;
-                break;
-            case ACTION_SCRAP:
-                afterStatus = STATUS_SCRAPPED;
-                break;
             case ACTION_STOCKTAKE_ADJ:
+            {
+                if (StringUtils.isEmpty(log.getReason()))
+                {
+                    throw new ServiceException("盘点调整必须填写调整原因");
+                }
                 afterStatus = beforeStatus;
                 break;
+            }
             default:
                 throw new ServiceException("不支持的流转动作：" + action);
         }
 
-        // 单号/经办人/时间兜底，服务端写 after 快照
-        if (StringUtils.isEmpty(log.getTransferNo()))
-        {
-            log.setTransferNo(nextTransferNo());
-        }
+        // 单号由编码中心统一发放（规则 ASSET_TRANSFER，唯一索引兜底）
+        log.setTransferNo(businessCodeService.generate(RULE_CODE_TRANSFER));
         if (log.getActionTime() == null)
         {
             log.setActionTime(LocalDateTime.now());
-        }
-        if (log.getHandlerId() == null)
-        {
-            log.setHandlerId(AssetAuditSupport.currentUserId());
-        }
-        if (StringUtils.isEmpty(log.getHandlerName()))
-        {
-            log.setHandlerName(AssetAuditSupport.currentOperatorName());
         }
         log.setBeforeStatus(beforeStatus);
         log.setAfterStatus(afterStatus);
@@ -378,25 +396,13 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         log.setFromUserName(fromCustodianName);
         log.setFromPlaceId(fromSiteId);
         log.setFromLocation(fromSiteName);
-        // to 快照以服务端回填结果为准（未变更时保持前端原文）
-        if (asset.getDeptId() != null)
-        {
-            log.setToDeptName(asset.getDeptName());
-        }
-        if (asset.getCustodianId() != null)
-        {
-            log.setToUserId(asset.getCustodianId());
-            log.setToUserName(asset.getCustodianName());
-        }
-        else
-        {
-            log.setToUserId(null);
-            log.setToUserName(null);
-        }
-        if (asset.getSiteId() != null)
-        {
-            log.setToLocation(asset.getSiteName());
-        }
+        // to 快照一律取主档更新后的结果（服务端回填，不采信前端原文）
+        log.setToDeptId(asset.getDeptId());
+        log.setToDeptName(asset.getDeptName());
+        log.setToUserId(asset.getCustodianId());
+        log.setToUserName(asset.getCustodianName());
+        log.setToPlaceId(asset.getSiteId());
+        log.setToLocation(asset.getSiteName());
 
         // 稀疏更新主档：状态/归属/审计列
         int updated = assetInfoMapper.update(null, new LambdaUpdateWrapper<AssetInfo>()
@@ -467,6 +473,10 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         {
             throw new ServiceException("U位与占用U数必须大于 0");
         }
+        if (entity.getStartU() + entity.getRackUnits() - 1 > MAX_CABINET_U)
+        {
+            throw new ServiceException("U位区间超出机柜上限（末位U不得超过 " + MAX_CABINET_U + "）");
+        }
         if (StringUtils.isEmpty(entity.getBusinessSystem()))
         {
             throw new ServiceException("承载业务不能为空");
@@ -527,11 +537,12 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         siteSupport.applySite(asset, siteId);
     }
 
-    /** 流转单号：TR + yyyyMMdd + 4 位随机（唯一键 uk_transfer_no_active 兜底并发） */
-    private String nextTransferNo()
+    /** 保存入口统一清理审计列：由 MetaObjectHandler 按当前登录态回填，避免前端伪造 */
+    private void sanitizeForSave(com.bory.common.core.domain.BaseEntity entity)
     {
-        String datePart = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
-        int rand = ThreadLocalRandom.current().nextInt(1000, 9999);
-        return "TR" + datePart + rand;
+        entity.setCreateBy(null);
+        entity.setGmtCreate(null);
+        entity.setUpdateBy(null);
+        entity.setGmtModified(null);
     }
 }

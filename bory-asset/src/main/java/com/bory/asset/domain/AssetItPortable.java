@@ -1,6 +1,8 @@
 package com.bory.asset.domain;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.TableLogic;
@@ -187,7 +189,8 @@ public class AssetItPortable extends BaseEntity {
         this.accessoriesInfo = accessoriesInfo;
     }
 
-    /** 更新者姓名（审计冗余列） */
+    /** 更新者姓名快照（审计冗余列） */
+    @TableField(fill = FieldFill.INSERT_UPDATE)
     private String updateByName;
 
     /** 删除标志（0代表存在，2代表删除） */

@@ -36,9 +36,14 @@ import com.bory.asset.domain.AssetDepreciationDetail;
 import com.bory.asset.domain.AssetEquipmentInfo;
 import com.bory.asset.domain.AssetEquipmentProductRelation;
 import com.bory.asset.domain.AssetInfo;
+import com.bory.asset.domain.AssetItComputer;
+import com.bory.asset.domain.AssetItInfoDevice;
+import com.bory.asset.domain.AssetItPortable;
+import com.bory.asset.domain.AssetItServer;
 import com.bory.asset.domain.AssetPurchaseRelation;
 import com.bory.asset.domain.AssetScrapRecord;
 import com.bory.asset.domain.AssetServerInfo;
+import com.bory.asset.domain.AssetTransferLog;
 import com.bory.asset.domain.dto.AssetInfoQuery;
 import com.bory.asset.domain.dto.AssetInfoSaveDTO;
 import com.bory.asset.domain.vo.AssetBusinessRecordView;
@@ -55,9 +60,14 @@ import com.bory.asset.mapper.AssetDepreciationDetailMapper;
 import com.bory.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.asset.mapper.AssetEquipmentProductRelationMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
+import com.bory.asset.mapper.AssetItComputerMapper;
+import com.bory.asset.mapper.AssetItInfoDeviceMapper;
+import com.bory.asset.mapper.AssetItPortableMapper;
+import com.bory.asset.mapper.AssetItServerMapper;
 import com.bory.asset.mapper.AssetPurchaseRelationMapper;
 import com.bory.asset.mapper.AssetScrapRecordMapper;
 import com.bory.asset.mapper.AssetServerInfoMapper;
+import com.bory.asset.mapper.AssetTransferLogMapper;
 import com.bory.asset.service.IAssetCategoryDepreciationService;
 import com.bory.asset.service.IAssetCategoryService;
 import com.bory.asset.service.IAssetInfoService;
@@ -172,6 +182,22 @@ public class AssetInfoServiceImpl implements IAssetInfoService
 
     @Autowired
     private AssetScrapRecordMapper scrapRecordMapper;
+
+    /** IT 扩展层（asset_it_*）与流转台账：资产删除时同事务清理/判存 */
+    @Autowired
+    private AssetItInfoDeviceMapper itInfoDeviceMapper;
+
+    @Autowired
+    private AssetItComputerMapper itComputerMapper;
+
+    @Autowired
+    private AssetItServerMapper itServerMapper;
+
+    @Autowired
+    private AssetItPortableMapper itPortableMapper;
+
+    @Autowired
+    private AssetTransferLogMapper itTransferLogMapper;
 
     @Autowired
     private MaterialMapper materialMapper;
@@ -392,6 +418,16 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                 .eq(AssetServerInfo::getAssetId, id));
         cameraMapper.delete(new LambdaQueryWrapper<AssetCameraInfo>()
                 .eq(AssetCameraInfo::getAssetId, id));
+        itInfoDeviceMapper.delete(new LambdaQueryWrapper<AssetItInfoDevice>()
+                .eq(AssetItInfoDevice::getAssetId, id));
+        itComputerMapper.delete(new LambdaQueryWrapper<AssetItComputer>()
+                .eq(AssetItComputer::getAssetId, id));
+        itServerMapper.delete(new LambdaQueryWrapper<AssetItServer>()
+                .eq(AssetItServer::getAssetId, id));
+        itPortableMapper.delete(new LambdaQueryWrapper<AssetItPortable>()
+                .eq(AssetItPortable::getAssetId, id));
+        itTransferLogMapper.delete(new LambdaQueryWrapper<AssetTransferLog>()
+                .eq(AssetTransferLog::getAssetId, id));
         assetInfoMapper.deleteById(id);
     }
 
@@ -1493,7 +1529,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                 || depreciationDetailMapper.selectCount(new LambdaQueryWrapper<AssetDepreciationDetail>()
                         .eq(AssetDepreciationDetail::getAssetId, assetId)) > 0
                 || scrapRecordMapper.selectCount(new LambdaQueryWrapper<AssetScrapRecord>()
-                        .eq(AssetScrapRecord::getAssetId, assetId)) > 0;
+                        .eq(AssetScrapRecord::getAssetId, assetId)) > 0
+                || itTransferLogMapper.selectCount(new LambdaQueryWrapper<AssetTransferLog>()
+                        .eq(AssetTransferLog::getAssetId, assetId)) > 0;
     }
 
     private AssetInfo requireAsset(Long id)
