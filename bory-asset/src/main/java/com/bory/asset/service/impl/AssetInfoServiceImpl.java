@@ -398,7 +398,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         }
         if (hasBusinessRecords(id))
         {
-            throw new ServiceException("已存在变更/点检/维修/折旧/报废等业务记录，请走报废流程");
+            throw new ServiceException("已存在变更/点检/维修/折旧/报废/流转等业务记录，请走报废流程");
         }
         // 同事务清理扩展与关联，避免孤儿行；产品关联挂在设备扩展行（equipment_id）上
         AssetEquipmentInfo equipment = equipmentMapper.selectOne(new LambdaQueryWrapper<AssetEquipmentInfo>()
@@ -426,8 +426,6 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                 .eq(AssetItServer::getAssetId, id));
         itPortableMapper.delete(new LambdaQueryWrapper<AssetItPortable>()
                 .eq(AssetItPortable::getAssetId, id));
-        itTransferLogMapper.delete(new LambdaQueryWrapper<AssetTransferLog>()
-                .eq(AssetTransferLog::getAssetId, id));
         assetInfoMapper.deleteById(id);
     }
 
@@ -1519,7 +1517,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                 || changed(dto.getCategoryId(), existing.getCategoryId());
     }
 
-    /** 删除守卫：变更/点检/维修/折旧/报废任一有记录即拒绝（design §4.9） */
+    /** 删除守卫：变更/点检/维修/折旧/报废/流转任一有记录即拒绝（design §4.9） */
     private boolean hasBusinessRecords(Long assetId)
     {
         return changeRecordMapper.selectCount(new LambdaQueryWrapper<AssetChangeRecord>()

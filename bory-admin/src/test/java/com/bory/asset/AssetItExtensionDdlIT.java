@@ -92,8 +92,8 @@ class AssetItExtensionDdlIT
             "SELECT COUNT(*) FROM sys_code_rule WHERE rule_code = 'ASSET_TRANSFER' AND status = '0'",
             Integer.class), "ASSET_TRANSFER 编码规则种子应存在且启用（sys_code_rule）");
         assertEquals(1, jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM sys_number_rule WHERE rule_code = 'ASSET_TRANSFER' AND version = 1 AND status = '0'",
-            Integer.class), "ASSET_TRANSFER 迁移预留规则应存在（sys_number_rule）");
+            "SELECT COUNT(*) FROM sys_number_rule WHERE rule_code = 'ASSET_TRANSFER' AND version = 1 AND status = 1",
+            Integer.class), "ASSET_TRANSFER 迁移预留规则应存在且启用（sys_number_rule.status=1）");
         assertEquals(5, jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM sys_number_rule_segment s JOIN sys_number_rule r ON r.id = s.rule_id "
                 + "WHERE r.rule_code = 'ASSET_TRANSFER' AND r.version = 1",

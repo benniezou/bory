@@ -2,6 +2,7 @@ package com.bory.asset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -128,6 +129,7 @@ class AssetItExtensionIT
         form.setCpuModel("i5-12400");
         form.setCpuCores(8);
         form.setMemoryGb(16);
+        form.setUpdateByName("伪造更新人");
         assertTrue(extensionService.saveOrUpdateComputer(form));
         assertEquals(16, form.getCpuThreads().intValue(), "CPU 线程数应按核数*2 推导");
 
@@ -144,6 +146,7 @@ class AssetItExtensionIT
         assertEquals("IT-PC-01B", saved.getHostname());
         assertEquals(32, saved.getMemoryGb());
         assertEquals(16, saved.getCpuThreads().intValue(), "未传线程数时不应覆盖已推导值");
+        assertNotEquals("伪造更新人", saved.getUpdateByName(), "更新者姓名应由服务端填充，不得采用前端值");
     }
 
     @Test
@@ -204,7 +207,7 @@ class AssetItExtensionIT
         Long assetId = newAsset("COMPUTER");
         Long adminId = adminUserId();
 
-        AssetTransferLog log = transfer(assetId, "RECEIVE");
+        AssetTransferLog log = transfer(assetId, " RECEIVE ");
         log.setToUserId(adminId);
         log.setReason("新员工领用");
         // 前端伪造字段应被服务端覆写
@@ -214,6 +217,7 @@ class AssetItExtensionIT
         AssetTransferLog saved = extensionService.executeTransfer(log);
 
         assertNotNull(saved.getId());
+        assertEquals("RECEIVE", saved.getActionType(), "动作应 trim 后落库");
         assertTrue(saved.getTransferNo().matches("TR-\\d{8}-\\d{4,}"), saved.getTransferNo());
         assertFalse(saved.getTransferNo().startsWith("FAKE"), "单号应由编码中心重新发放");
         assertNull(saved.getHandlerId(), "经办人ID应由服务端接管（无登录态回落 null）");
@@ -355,6 +359,26 @@ class AssetItExtensionIT
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> extensionService.saveOrUpdateServer(newServer(assetId, "IT-CAB-Z", 47, 3)));
         assertTrue(ex.getMessage().contains("U位区间超出机柜上限"), ex.getMessage());
+    }
+
+    @Test
+    void deleteAsset_shouldCleanItExtensionRows()
+    {
+        Long assetId = newAsset("COMPUTER");
+        AssetItComputer form = new AssetItComputer();
+        form.setAssetId(assetId);
+        form.setHostname("DEL-PC-01");
+        form.setCpuModel("i3-12100");
+        assertTrue(extensionService.saveOrUpdateComputer(form));
+
+        assetInfoService.deleteAsset(assetId);
+
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM asset_it_computer WHERE asset_id = ? AND del_flag = '2'",
+                Integer.class, assetId), "删除资产应同事务逻辑删除 IT 扩展行");
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM asset_it_computer WHERE asset_id = ? AND del_flag = '0'",
+                Integer.class, assetId));
     }
 
     private Long adminUserId()

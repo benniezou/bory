@@ -11,6 +11,9 @@
 --     既有表承担建档基础扩展，本层承担 IT 精细化档案与流转。
 --   - asset_transfer_log.from_place_id / to_place_id 指向地点主数据（bory 站点表 Site），
 --     非本仓库不存在的 asset_place 表，字段注释按 site 口径理解。
+-- 前置依赖：第 6 节需要 sql/number_engine/01_number_engine_ddl.sql（sys_number_rule /
+--   sys_number_rule_segment，迁移预留）与旧编码引擎表 sys_code_rule / sys_code_sequence 已就绪；
+--   未部署 number_engine 的环境可仅执行第 1-5 节（建表与种子互不依赖）。
 -- ============================================================================
 
 SET NAMES utf8mb4;
@@ -191,7 +194,7 @@ CREATE TABLE IF NOT EXISTS `asset_transfer_log` (
   `id` BIGINT NOT NULL COMMENT '流转记录主键ID（雪花算法）',
   `transfer_no` VARCHAR(32) NOT NULL COMMENT '流转单号',
   `asset_id` BIGINT NOT NULL COMMENT '关联主资产ID（asset_info.id）',
-  `action_type` VARCHAR(24) NOT NULL COMMENT '流转动作（RECEIVE/BORROW/RETURN/TRANSFER/REPAIR_IN/REPAIR_OUT/SCRAP/STOCKTAKE_ADJ）',
+  `action_type` VARCHAR(24) NOT NULL COMMENT '流转动作（RECEIVE/BORROW/RETURN/TRANSFER/STOCKTAKE_ADJ；维修/报废走 EAM 工单与报废单）',
   `before_status` VARCHAR(20) NOT NULL COMMENT '变更前资产状态',
   `after_status` VARCHAR(20) NOT NULL COMMENT '变更后资产状态',
   `from_dept_id` BIGINT DEFAULT NULL COMMENT '原使用/保管部门ID',
@@ -213,7 +216,7 @@ CREATE TABLE IF NOT EXISTS `asset_transfer_log` (
   `handler_name` VARCHAR(64) NOT NULL COMMENT '经办人姓名',
   `approver_name` VARCHAR(64) DEFAULT NULL COMMENT '审批人姓名',
   `action_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '流转发生时间',
-  `reason` VARCHAR(255) DEFAULT NULL COMMENT '流转原因/故障描述/报废说明',
+  `reason` VARCHAR(255) DEFAULT NULL COMMENT '流转原因/盘点调整说明（必填）/借用说明',
   `del_flag` CHAR(1) NOT NULL DEFAULT '0' COMMENT '删除标志（0代表存在，2代表删除）',
   `active_flag` BIGINT GENERATED ALWAYS AS (CASE WHEN `del_flag` = '0' THEN 0 ELSE `id` END) STORED COMMENT '有效记录标识列',
   `create_by` VARCHAR(64) DEFAULT '' COMMENT '创建者',
@@ -242,24 +245,24 @@ SELECT UUID_SHORT(), 'ASSET_TRANSFER', '资产流转单号', 'TR', 'yyyyMMdd', 4
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM sys_code_rule WHERE rule_code = 'ASSET_TRANSFER');
 
--- 6.2 新引擎表种子（迁移预留；status '0' 启用，与实体语义一致）
+-- 6.2 新引擎表种子（迁移预留；sys_number_rule.status：0草稿/1启用/2停用）
 INSERT INTO sys_number_rule
     (id, rule_code, rule_name, business_type, version, priority, reset_type, sequence_scope,
      sequence_start, sequence_step, sequence_length, overflow_policy, status,
      create_by, update_by, del_flag)
-SELECT 2128796513068147001, 'ASSET_TRANSFER', '资产流转单号', 'ASSET_TRANSFER', 1, 100, 'DAILY', 'GLOBAL',
-       1, 1, 4, 'ERROR', '0', 'migration', 'migration', '0'
+SELECT UUID_SHORT(), 'ASSET_TRANSFER', '资产流转单号', 'ASSET_TRANSFER', 1, 100, 'DAILY', 'GLOBAL',
+       1, 1, 4, 'ERROR', 1, 'migration', 'migration', '0'
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM sys_number_rule WHERE rule_code = 'ASSET_TRANSFER' AND version = 1);
 
--- 纠正早期误写为停用态的种子行（仅限本脚本创建的 migration 行）
-UPDATE sys_number_rule SET status = '0'
-WHERE rule_code = 'ASSET_TRANSFER' AND version = 1 AND create_by = 'migration';
+-- 纠正早期误写为草稿/停用态的种子行（仅限本脚本创建的 migration 行）：确保启用
+UPDATE sys_number_rule SET status = 1
+WHERE rule_code = 'ASSET_TRANSFER' AND version = 1 AND create_by = 'migration' AND status <> 1;
 
 INSERT INTO sys_number_rule_segment
     (id, rule_id, segment_code, segment_name, segment_type, segment_value,
      source_field, format_pattern, mapping_config, segment_order, enabled, remark)
-SELECT 2128796513068147002, r.id, 'S1', '固定前缀', 'FIXED', 'TR', NULL, NULL, NULL, 1, 1, NULL
+SELECT UUID_SHORT(), r.id, 'S1', '固定前缀', 'FIXED', 'TR', NULL, NULL, NULL, 1, 1, NULL
 FROM sys_number_rule r
 WHERE r.rule_code = 'ASSET_TRANSFER' AND r.version = 1
   AND NOT EXISTS (SELECT 1 FROM sys_number_rule_segment s WHERE s.rule_id = r.id AND s.segment_code = 'S1');
@@ -267,7 +270,7 @@ WHERE r.rule_code = 'ASSET_TRANSFER' AND r.version = 1
 INSERT INTO sys_number_rule_segment
     (id, rule_id, segment_code, segment_name, segment_type, segment_value,
      source_field, format_pattern, mapping_config, segment_order, enabled, remark)
-SELECT 2128796513068147003, r.id, 'S2', '分隔符', 'SEPARATOR', '-', NULL, NULL, NULL, 2, 1, NULL
+SELECT UUID_SHORT(), r.id, 'S2', '分隔符', 'SEPARATOR', '-', NULL, NULL, NULL, 2, 1, NULL
 FROM sys_number_rule r
 WHERE r.rule_code = 'ASSET_TRANSFER' AND r.version = 1
   AND NOT EXISTS (SELECT 1 FROM sys_number_rule_segment s WHERE s.rule_id = r.id AND s.segment_code = 'S2');
@@ -275,7 +278,7 @@ WHERE r.rule_code = 'ASSET_TRANSFER' AND r.version = 1
 INSERT INTO sys_number_rule_segment
     (id, rule_id, segment_code, segment_name, segment_type, segment_value,
      source_field, format_pattern, mapping_config, segment_order, enabled, remark)
-SELECT 2128796513068147004, r.id, 'S3', '日期段', 'DATE', NULL, NULL, 'yyyyMMdd', NULL, 3, 1, NULL
+SELECT UUID_SHORT(), r.id, 'S3', '日期段', 'DATE', NULL, NULL, 'yyyyMMdd', NULL, 3, 1, NULL
 FROM sys_number_rule r
 WHERE r.rule_code = 'ASSET_TRANSFER' AND r.version = 1
   AND NOT EXISTS (SELECT 1 FROM sys_number_rule_segment s WHERE s.rule_id = r.id AND s.segment_code = 'S3');
@@ -283,7 +286,7 @@ WHERE r.rule_code = 'ASSET_TRANSFER' AND r.version = 1
 INSERT INTO sys_number_rule_segment
     (id, rule_id, segment_code, segment_name, segment_type, segment_value,
      source_field, format_pattern, mapping_config, segment_order, enabled, remark)
-SELECT 2128796513068147005, r.id, 'S4', '分隔符', 'SEPARATOR', '-', NULL, NULL, NULL, 4, 1, NULL
+SELECT UUID_SHORT(), r.id, 'S4', '分隔符', 'SEPARATOR', '-', NULL, NULL, NULL, 4, 1, NULL
 FROM sys_number_rule r
 WHERE r.rule_code = 'ASSET_TRANSFER' AND r.version = 1
   AND NOT EXISTS (SELECT 1 FROM sys_number_rule_segment s WHERE s.rule_id = r.id AND s.segment_code = 'S4');
@@ -291,7 +294,7 @@ WHERE r.rule_code = 'ASSET_TRANSFER' AND r.version = 1
 INSERT INTO sys_number_rule_segment
     (id, rule_id, segment_code, segment_name, segment_type, segment_value,
      source_field, format_pattern, mapping_config, segment_order, enabled, remark)
-SELECT 2128796513068147006, r.id, 'S9', '流水号', 'SEQUENCE', NULL, NULL, NULL, NULL, 5, 1, NULL
+SELECT UUID_SHORT(), r.id, 'S9', '流水号', 'SEQUENCE', NULL, NULL, NULL, NULL, 5, 1, NULL
 FROM sys_number_rule r
 WHERE r.rule_code = 'ASSET_TRANSFER' AND r.version = 1
   AND NOT EXISTS (SELECT 1 FROM sys_number_rule_segment s WHERE s.rule_id = r.id AND s.segment_code = 'S9');

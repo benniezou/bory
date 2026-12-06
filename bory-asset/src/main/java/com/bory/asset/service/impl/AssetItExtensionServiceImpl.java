@@ -127,6 +127,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         sanitizeForSave(entity);
         entity.setId(null);
         entity.setDelFlag(null);
+        entity.setUpdateByName(null);
         if (StringUtils.isEmpty(entity.getDeviceCategory()))
         {
             throw new ServiceException("设备大类不能为空");
@@ -157,6 +158,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         sanitizeForSave(entity);
         entity.setId(null);
         entity.setDelFlag(null);
+        entity.setUpdateByName(null);
         if (StringUtils.isEmpty(entity.getHostname()))
         {
             throw new ServiceException("主机名不能为空");
@@ -195,6 +197,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         sanitizeForSave(entity);
         entity.setId(null);
         entity.setDelFlag(null);
+        entity.setUpdateByName(null);
         validateServer(entity);
         int computedEndU = entity.getStartU() + entity.getRackUnits() - 1;
         entity.setEndU(computedEndU);
@@ -234,6 +237,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         sanitizeForSave(entity);
         entity.setId(null);
         entity.setDelFlag(null);
+        entity.setUpdateByName(null);
         if (StringUtils.isEmpty(entity.getDeviceType()))
         {
             throw new ServiceException("便携类型不能为空");
@@ -271,6 +275,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         log.setTransferNo(null);
         log.setHandlerId(AssetAuditSupport.currentUserId());
         log.setHandlerName(AssetAuditSupport.currentOperatorName());
+        log.setApproverName(null);
         log.setDelFlag(null);
         log.setCreateBy(null);
         log.setGmtCreate(null);
@@ -537,7 +542,10 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         siteSupport.applySite(asset, siteId);
     }
 
-    /** 保存入口统一清理审计列：由 MetaObjectHandler 按当前登录态回填，避免前端伪造 */
+    /**
+     * 保存入口统一清理审计列：置空后由 strict 填充策略补当前登录态值；
+     * 注意 BaseEntity 的 createBy/updateBy 无 fill 注解，本轮先置空回落 DB 默认空串。
+     */
     private void sanitizeForSave(com.bory.common.core.domain.BaseEntity entity)
     {
         entity.setCreateBy(null);
