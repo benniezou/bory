@@ -183,8 +183,9 @@ class EamEquipmentCrudIT extends AbstractEamIT
         task.setExecutor("张工");
         taskService.insertEamMaintenanceTask(task);
 
-        assertThrows(ServiceException.class,
+        ServiceException error = assertThrows(ServiceException.class,
                 () -> equipmentService.deleteEamEquipmentByIds(new Long[]{eq.getId()}));
+        assertTrue(error.getMessage().contains("保养任务"), "实际：" + error.getMessage());
         assertNotNull(equipmentMapper.selectById(eq.getId()));
     }
 }

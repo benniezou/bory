@@ -9,7 +9,8 @@ import org.apache.ibatis.annotations.Select;
  * 资产时间轴与删除/报废守卫的业务记录只读投影。
  * <p>
  * 点检/维修业务已迁入 bory-eam，资产域不反向依赖 eam，仅以原生 SQL 读取共享旧表：
- * asset_inspection_record（is_deleted 逻辑删除）、asset_repair_record（无逻辑删除列）。
+ * asset_inspection_record（is_deleted 逻辑删除）、asset_repair_record（无逻辑删除列）、
+ * eam_equipment（is_deleted 逻辑删除，只读计数，删除守卫用）。
  * 此处只做只读查询，表结构归属 eam 业务。
  * </p>
  *

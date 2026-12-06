@@ -220,7 +220,8 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
         {
             throw new ServiceException("仅执行中的任务可完工");
         }
-        ensureEquipmentNotScrapped(task.getEquipId(), "完工");
+        // 报废设备不拦完工收尾：spec §6 仅禁止「新建」，执行中任务需可结束；
+        // restoreEquipStatus 对 SCRAPPED 已静默跳过，不会错误回写设备状态
         LocalDateTime finishTime = dto != null && dto.getActualFinishTime() != null
                 ? dto.getActualFinishTime() : LocalDateTime.now();
         BigDecimal workHours = dto == null || dto.getWorkHours() == null
@@ -283,7 +284,7 @@ public class EamMaintenanceTaskServiceImpl implements IEamMaintenanceTaskService
         return normalized;
     }
 
-    /** 报废设备拒绝开始/完工：与校准、点检同口径，避免已报废设备产生保养记录 */
+    /** 报废设备拒绝开始：与校准、点检同口径（spec §6 禁止对报废设备新建/开始保养） */
     private void ensureEquipmentNotScrapped(Long equipId, String action)
     {
         EamEquipment equipment = equipId == null ? null : equipmentMapper.selectById(equipId);

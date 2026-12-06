@@ -405,8 +405,9 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
                         ? d.getItemName() + "（" + d.getAbnormalDescription().trim() + "）"
                         : d.getItemName())
                 .collect(Collectors.joining("；"));
-        String desc = "点检异常自动报修：" + summary + "；单号：" + record.getInspectionNo();
-        return desc.length() > MAX_FAULT_DESC_LENGTH
-                ? desc.substring(0, MAX_FAULT_DESC_LENGTH - 1) + "…" : desc;
+        // 单号前置：截断时优先丢弃尾部异常项描述，保证单号始终可追溯
+        String head = "点检异常自动报修：" + record.getInspectionNo() + "；";
+        int remain = MAX_FAULT_DESC_LENGTH - head.length() - 1;
+        return head + (summary.length() > remain ? summary.substring(0, Math.max(0, remain)) + "…" : summary);
     }
 }
