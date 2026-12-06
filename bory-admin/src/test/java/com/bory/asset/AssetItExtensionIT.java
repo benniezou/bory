@@ -147,6 +147,7 @@ class AssetItExtensionIT
         assertEquals(32, saved.getMemoryGb());
         assertEquals(16, saved.getCpuThreads().intValue(), "未传线程数时不应覆盖已推导值");
         assertNotEquals("伪造更新人", saved.getUpdateByName(), "更新者姓名应由服务端填充，不得采用前端值");
+        assertNotNull(saved.getUpdateByName(), "更新者姓名应由服务端填充");
     }
 
     @Test

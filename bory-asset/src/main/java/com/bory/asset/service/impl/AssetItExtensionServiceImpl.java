@@ -543,8 +543,9 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     }
 
     /**
-     * 保存入口统一清理审计列：置空后由 strict 填充策略补当前登录态值；
-     * 注意 BaseEntity 的 createBy/updateBy 无 fill 注解，本轮先置空回落 DB 默认空串。
+     * 保存入口统一清理审计列：置空后由 strict 填充策略补当前登录态值。
+     * createBy/updateBy 无 fill 注解：insert 落库为 DB 默认空串，update 不参与 SET，
+     * 故这两列仅 update_by_name 与时间列有审计值。
      */
     private void sanitizeForSave(com.bory.common.core.domain.BaseEntity entity)
     {
