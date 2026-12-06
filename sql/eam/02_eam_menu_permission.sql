@@ -34,6 +34,11 @@ UPDATE sys_menu SET perms = REPLACE(perms, 'asset:inspection', 'eam:inspection')
        update_by = 'admin', update_time = SYSDATE()
 WHERE perms LIKE 'asset:inspection%';
 
+-- 2.3 隐藏已下线页面的历史残留菜单（asset/inspection、asset/repair 前端页面已下线；
+--     非规范 perms 的历史行不会被 2.1/2.2 迁移，统一置为隐藏，避免菜单点击 404）
+UPDATE sys_menu SET visible = '1', update_by = 'admin', update_time = SYSDATE()
+WHERE menu_type = 'C' AND component IN ('asset/inspection/index', 'asset/repair/index');
+
 -- 3. 七个二级菜单（组件路径 eam/<module>/index；已迁移同名 perms 时自动跳过）
 INSERT INTO sys_menu (menu_name, parent_id, order_num, path, component, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, remark)
 SELECT '设备工作台', @eam_dir_id, 1, 'dashboard', 'eam/dashboard/index', 1, 0, 'C', '0', '0', 'eam:dashboard:view', 'dashboard', 'admin', SYSDATE(), NULL
