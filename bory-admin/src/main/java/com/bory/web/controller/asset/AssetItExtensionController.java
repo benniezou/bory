@@ -1,0 +1,122 @@
+package com.bory.web.controller.asset;
+
+import java.util.List;
+
+import com.bory.asset.domain.AssetItComputer;
+import com.bory.asset.domain.AssetItInfoDevice;
+import com.bory.asset.domain.AssetItPortable;
+import com.bory.asset.domain.AssetItServer;
+import com.bory.asset.domain.AssetTransferLog;
+import com.bory.asset.service.IAssetItExtensionService;
+import com.bory.common.annotation.Log;
+import com.bory.common.core.controller.BaseController;
+import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.enums.BusinessType;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * IT 资产扩展档案与流转控制器（基于主资产 asset_id 挂载）
+ * <p>
+ * 权限复用资产台账的查询/编辑权限：扩展档案与流转登记都属于资产维护动作，
+ * 不新增菜单与权限码（详情抽屉内嵌面板）。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-12-06
+ */
+@RestController
+@RequestMapping("/asset/it")
+public class AssetItExtensionController extends BaseController
+{
+    @Autowired
+    private IAssetItExtensionService extensionService;
+
+    /** 信息设备扩展 */
+    @PreAuthorize("@ss.hasPermi('asset:info:query')")
+    @GetMapping("/info/{assetId}")
+    public AjaxResult getInfoDevice(@PathVariable Long assetId)
+    {
+        return success(extensionService.getInfoDeviceByAssetId(assetId));
+    }
+
+    @PreAuthorize("@ss.hasPermi('asset:info:edit')")
+    @Log(title = "IT资产扩展-信息设备", businessType = BusinessType.UPDATE)
+    @PostMapping("/info/save")
+    public AjaxResult saveInfoDevice(@RequestBody AssetItInfoDevice body)
+    {
+        return toAjax(extensionService.saveOrUpdateInfoDevice(body));
+    }
+
+    /** 电脑扩展 */
+    @PreAuthorize("@ss.hasPermi('asset:info:query')")
+    @GetMapping("/computer/{assetId}")
+    public AjaxResult getComputer(@PathVariable Long assetId)
+    {
+        return success(extensionService.getComputerByAssetId(assetId));
+    }
+
+    @PreAuthorize("@ss.hasPermi('asset:info:edit')")
+    @Log(title = "IT资产扩展-电脑", businessType = BusinessType.UPDATE)
+    @PostMapping("/computer/save")
+    public AjaxResult saveComputer(@RequestBody AssetItComputer body)
+    {
+        return toAjax(extensionService.saveOrUpdateComputer(body));
+    }
+
+    /** 服务器扩展 */
+    @PreAuthorize("@ss.hasPermi('asset:info:query')")
+    @GetMapping("/server/{assetId}")
+    public AjaxResult getServer(@PathVariable Long assetId)
+    {
+        return success(extensionService.getServerByAssetId(assetId));
+    }
+
+    @PreAuthorize("@ss.hasPermi('asset:info:edit')")
+    @Log(title = "IT资产扩展-服务器", businessType = BusinessType.UPDATE)
+    @PostMapping("/server/save")
+    public AjaxResult saveServer(@RequestBody AssetItServer body)
+    {
+        return toAjax(extensionService.saveOrUpdateServer(body));
+    }
+
+    /** 便携设备扩展 */
+    @PreAuthorize("@ss.hasPermi('asset:info:query')")
+    @GetMapping("/portable/{assetId}")
+    public AjaxResult getPortable(@PathVariable Long assetId)
+    {
+        return success(extensionService.getPortableByAssetId(assetId));
+    }
+
+    @PreAuthorize("@ss.hasPermi('asset:info:edit')")
+    @Log(title = "IT资产扩展-便携设备", businessType = BusinessType.UPDATE)
+    @PostMapping("/portable/save")
+    public AjaxResult savePortable(@RequestBody AssetItPortable body)
+    {
+        return toAjax(extensionService.saveOrUpdatePortable(body));
+    }
+
+    /** 流转登记（动作驱动主档状态/归属迁移） */
+    @PreAuthorize("@ss.hasPermi('asset:info:edit')")
+    @Log(title = "IT资产流转", businessType = BusinessType.UPDATE)
+    @PostMapping("/transfer/execute")
+    public AjaxResult executeTransfer(@RequestBody AssetTransferLog body)
+    {
+        return success(extensionService.executeTransfer(body));
+    }
+
+    /** 流转轨迹 */
+    @PreAuthorize("@ss.hasPermi('asset:info:query')")
+    @GetMapping("/transfer/logs/{assetId}")
+    public AjaxResult listTransferLogs(@PathVariable Long assetId)
+    {
+        List<AssetTransferLog> list = extensionService.listTransferLogsByAssetId(assetId);
+        return success(list);
+    }
+}
