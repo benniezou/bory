@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.asset.mapper.AssetItArchiveMapper">
+
+    <!-- 可引入候选：对应资产大类、未报废、尚未引入扩展档案（关键词由服务层转义） -->
+    <select id="selectImportCandidates" resultType="com.bory.asset.domain.vo.ItImportCandidateVO">
+        SELECT a.id             AS assetId,
+               a.asset_code     AS assetCode,
+               a.asset_name     AS assetName,
+               a.category_name  AS categoryName,
+               a.spec_model     AS specModel,
+               a.original_value AS originalValue,
+               a.custodian_name AS custodianName,
+               a.dept_name      AS deptName,
+               a.asset_status   AS assetStatus
+        FROM asset_info a
+        WHERE a.del_flag = '0'
+        <choose>
+            <when test="itType == 'PORTABLE'">
+          AND a.asset_category = 'COMPUTER'
+          AND a.category_name LIKE '%便携%'
+            </when>
+            <otherwise>
+          AND a.asset_category = #{itType}
+            </otherwise>
+        </choose>
+          AND a.asset_status &lt;&gt; 'SCRAPPED'
+        <choose>
+            <when test="itType == 'COMPUTER'">
+          AND (a.category_name IS NULL OR a.category_name NOT LIKE '%便携%')
+          AND NOT EXISTS (SELECT 1 FROM asset_it_computer q WHERE q.asset_id = a.id AND q.del_flag = '0')
+            </when>
+            <when test="itType == 'PORTABLE'">
+          AND NOT EXISTS (SELECT 1 FROM asset_it_portable q WHERE q.asset_id = a.id AND q.del_flag = '0')
+            </when>
+            <otherwise>
+          AND NOT EXISTS (SELECT 1 FROM asset_it_server q WHERE q.asset_id = a.id AND q.del_flag = '0')
+            </otherwise>
+        </choose>
+        <if test="keyword != null and keyword != ''">
+            AND (a.asset_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR a.asset_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
+        </if>
+        ORDER BY a.id DESC
+    </select>
+
+    <!-- 电脑档案分页：扩展行关联主档，主档摘要供编辑抽屉面板使用 -->
+    <select id="selectComputerArchivePage" resultType="com.bory.asset.domain.vo.ItArchiveComputerVO">
+        SELECT q.id,
+               q.asset_id                AS assetId,
+               q.hostname,
+               q.computer_type           AS computerType,
+               q.cpu_model               AS cpuModel,
+               q.cpu_cores               AS cpuCores,
+               q.cpu_threads             AS cpuThreads,
+               q.memory_gb               AS memoryGb,
+               q.sys_disk_gb             AS sysDiskGb,
+               q.ip_address              AS ipAddress,
+               q.os_version              AS osVersion,
+               q.disk_encryption_status  AS diskEncryptionStatus,
+               q.wired_mac               AS wiredMac,
+               q.wireless_mac            AS wirelessMac,
+               a.asset_code              AS assetCode,
+               a.asset_name              AS assetName,
+               a.asset_status            AS assetStatus,
+               a.brand,
+               a.spec_model              AS specModel,
+               a.serial_no               AS serialNo,
+               a.dept_name               AS deptName,
+               a.custodian_name          AS custodianName,
+               a.site_name               AS siteName
+        FROM asset_it_computer q
+        JOIN asset_info a ON a.id = q.asset_id AND a.del_flag = '0'
+        WHERE q.del_flag = '0'
+        <if test="keyword != null and keyword != ''">
+            AND (a.asset_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR a.asset_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.hostname LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.ip_address LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
+        </if>
+        ORDER BY q.update_time DESC, q.id DESC
+    </select>
+
+    <!-- 服务器档案分页：扩展行关联主档，主档摘要供编辑抽屉面板使用 -->
+    <select id="selectServerArchivePage" resultType="com.bory.asset.domain.vo.ItArchiveServerVO">
+        SELECT q.id,
+               q.asset_id          AS assetId,
+               q.hostname,
+               q.cabinet_no        AS cabinetNo,
+               q.start_u           AS startU,
+               q.end_u             AS endU,
+               q.rack_units        AS rackUnits,
+               q.form_factor       AS formFactor,
+               q.env_type          AS envType,
+               q.criticality_level AS criticalityLevel,
+               q.business_system   AS businessSystem,
+               q.sa_owner_name     AS saOwnerName,
+               q.business_ip       AS businessIp,
+               q.os_hypervisor     AS osHypervisor,
+               q.run_status        AS runStatus,
+               a.asset_code        AS assetCode,
+               a.asset_name        AS assetName,
+               a.asset_status      AS assetStatus,
+               a.brand,
+               a.spec_model        AS specModel,
+               a.serial_no         AS serialNo,
+               a.dept_name         AS deptName,
+               a.custodian_name    AS custodianName,
+               a.site_name         AS siteName
+        FROM asset_it_server q
+        JOIN asset_info a ON a.id = q.asset_id AND a.del_flag = '0'
+        WHERE q.del_flag = '0'
+        <if test="keyword != null and keyword != ''">
+            AND (a.asset_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR a.asset_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.hostname LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.business_ip LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.cabinet_no LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
+        </if>
+        ORDER BY q.update_time DESC, q.id DESC
+    </select>
+
+    <!-- 便携设备档案分页：扩展行关联主档，主档摘要供编辑抽屉面板使用 -->
+    <select id="selectPortableArchivePage" resultType="com.bory.asset.domain.vo.ItArchivePortableVO">
+        SELECT q.id,
+               q.asset_id             AS assetId,
+               q.device_type          AS deviceType,
+               q.imei1,
+               q.imei2,
+               q.cpu_model            AS cpuModel,
+               q.memory_gb            AS memoryGb,
+               q.storage_gb           AS storageGb,
+               q.screen_inch          AS screenInch,
+               q.wifi_mac             AS wifiMac,
+               q.sim_card_no          AS simCardNo,
+               q.usage_mode           AS usageMode,
+               q.expected_return_date AS expectedReturnDate,
+               q.mdm_status           AS mdmStatus,
+               q.encryption_status    AS encryptionStatus,
+               q.remote_wipe_tested   AS remoteWipeTested,
+               q.accessories_info     AS accessoriesInfo,
+               a.asset_code           AS assetCode,
+               a.asset_name           AS assetName,
+               a.asset_status         AS assetStatus,
+               a.brand,
+               a.spec_model           AS specModel,
+               a.serial_no            AS serialNo,
+               a.dept_name            AS deptName,
+               a.custodian_name       AS custodianName,
+               a.site_name            AS siteName
+        FROM asset_it_portable q
+        JOIN asset_info a ON a.id = q.asset_id AND a.del_flag = '0'
+        WHERE q.del_flag = '0'
+        <if test="keyword != null and keyword != ''">
+            AND (a.asset_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR a.asset_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.imei1 LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.wifi_mac LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
+        </if>
+        ORDER BY q.update_time DESC, q.id DESC
+    </select>
+
+</mapper>
