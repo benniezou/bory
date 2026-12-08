@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.inv.mapper.InventoryTransferItemMapper">
+<mapper namespace="com.bory.inventory.mapper.InventoryTransferItemMapper">
 
     <!-- 物理删除某调拨单的全部明细行，用于草稿整单替换 -->
     <delete id="deleteByTransferId">

@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.inv.mapper.InventoryIssueItemMapper">
+<mapper namespace="com.bory.inventory.mapper.InventoryIssueItemMapper">
 
     <!-- 物理删除某出库单的全部明细行：唯一键 (issue_id, line_no) 不含 del_flag，草稿替换必须物理删除 -->
     <delete id="deleteByIssueId">

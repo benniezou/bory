@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.inv.mapper.InventoryReservationMapper">
+<mapper namespace="com.bory.inventory.mapper.InventoryReservationMapper">
 
     <!-- 行锁读取预占行：释放/核销前锁行，防止并发重复核销 -->
     <select id="selectByIdForUpdate" resultType="InventoryReservation">

@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.inv.mapper.InventoryBalanceMapper">
+<mapper namespace="com.bory.inventory.mapper.InventoryBalanceMapper">
 
     <!-- 按六维锁定余额行；不存在时返回 null（调用方新建并 insert） -->
     <select id="selectForUpdate" resultType="InventoryBalance">

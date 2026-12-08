@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.inv.mapper.InventoryIssueMapper">
+<mapper namespace="com.bory.inventory.mapper.InventoryIssueMapper">
 
     <!-- 行锁读取出库单：过账/作废先锁单，防止并发重复过账 -->
     <select id="selectByIdForUpdate" resultType="InventoryIssue">
