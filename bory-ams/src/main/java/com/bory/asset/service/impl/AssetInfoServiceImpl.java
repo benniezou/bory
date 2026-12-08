@@ -244,17 +244,22 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         asset.setCompanyId(AssetConstants.DEFAULT_COMPANY_ID);
         asset.setAssetCode(resolveAssetCode(dto.getAssetCode(), assetCategory.getCategoryCode()));
         asset.setAssetName(dto.getAssetName().trim());
+        asset.setAliasName(dto.getAliasName());
         asset.setAssetCategory(category);
         asset.setCategoryId(assetCategory.getId());
         asset.setCategoryCode(assetCategory.getCategoryCode());
         asset.setCategoryName(assetCategory.getCategoryName());
         asset.setSpecModel(dto.getSpecModel());
         asset.setSerialNo(dto.getSerialNo());
+        asset.setNameplateNo(dto.getNameplateNo());
         asset.setBrand(dto.getBrand());
+        asset.setManufacturer(dto.getManufacturer());
+        asset.setAgent(dto.getAgent());
         asset.setUnit(StringUtils.isEmpty(dto.getUnit()) ? DEFAULT_UNIT : dto.getUnit());
         asset.setPurchaseDate(dto.getPurchaseDate());
         asset.setEnableDate(dto.getEnableDate());
         asset.setAcquisitionType(dto.getAcquisitionType());
+        asset.setTaxType(dto.getTaxType());
         asset.setOriginalValue(dto.getOriginalValue());
         asset.setResidualRate(depreciation.residualRate);
         asset.setResidualValue(calcResidualValue(dto.getOriginalValue(), depreciation.residualRate));
@@ -271,7 +276,10 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         // 历史迁移导入可显式指定状态；普通建档仍按保管人有无推断
         asset.setAssetStatus(dto.getAssetStatus() != null ? dto.getAssetStatus()
                 : (dto.getCustodianId() != null ? STATUS_IN_USE : STATUS_IDLE));
+        asset.setMgmtCategory(dto.getMgmtCategory());
+        asset.setIntroduceStatus(0);
         applyOwnership(asset, dto);
+        asset.setResponsiblePerson(dto.getResponsiblePerson());
         // 存放地点用途白名单（design §4.12）：设备只能进生产/设备区，电脑/服务器进办公区，监控进安防/办公区
         if (dto.getSiteId() != null)
         {
@@ -340,13 +348,20 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         LambdaUpdateWrapper<AssetInfo> update = new LambdaUpdateWrapper<AssetInfo>()
                 .eq(AssetInfo::getId, existing.getId())
                 .set(AssetInfo::getAssetName, dto.getAssetName().trim())
+                .set(AssetInfo::getAliasName, dto.getAliasName())
                 .set(AssetInfo::getSpecModel, dto.getSpecModel())
                 .set(AssetInfo::getSerialNo, dto.getSerialNo())
+                .set(AssetInfo::getNameplateNo, dto.getNameplateNo())
                 .set(AssetInfo::getBrand, dto.getBrand())
+                .set(AssetInfo::getManufacturer, dto.getManufacturer())
+                .set(AssetInfo::getAgent, dto.getAgent())
                 .set(AssetInfo::getUnit, StringUtils.isEmpty(dto.getUnit()) ? DEFAULT_UNIT : dto.getUnit())
                 .set(AssetInfo::getPurchaseDate, dto.getPurchaseDate())
                 .set(AssetInfo::getEnableDate, dto.getEnableDate())
                 .set(AssetInfo::getAcquisitionType, dto.getAcquisitionType())
+                .set(AssetInfo::getTaxType, dto.getTaxType())
+                .set(AssetInfo::getMgmtCategory, dto.getMgmtCategory())
+                .set(AssetInfo::getResponsiblePerson, dto.getResponsiblePerson())
                 .set(AssetInfo::getRemark, dto.getRemark())
                 .set(AssetInfo::getUpdateBy, AssetAuditSupport.currentOperator())
                 .set(AssetInfo::getUpdateByName, AssetAuditSupport.currentOperatorName())
@@ -608,6 +623,34 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         if (dto.getBrand() == null)
         {
             dto.setBrand(existing.getBrand());
+        }
+        if (dto.getAliasName() == null)
+        {
+            dto.setAliasName(existing.getAliasName());
+        }
+        if (dto.getNameplateNo() == null)
+        {
+            dto.setNameplateNo(existing.getNameplateNo());
+        }
+        if (dto.getManufacturer() == null)
+        {
+            dto.setManufacturer(existing.getManufacturer());
+        }
+        if (dto.getAgent() == null)
+        {
+            dto.setAgent(existing.getAgent());
+        }
+        if (dto.getTaxType() == null)
+        {
+            dto.setTaxType(existing.getTaxType());
+        }
+        if (dto.getMgmtCategory() == null)
+        {
+            dto.setMgmtCategory(existing.getMgmtCategory());
+        }
+        if (dto.getResponsiblePerson() == null)
+        {
+            dto.setResponsiblePerson(existing.getResponsiblePerson());
         }
         if (dto.getUnit() == null)
         {
@@ -935,6 +978,10 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             if (StringUtils.isNotEmpty(query.getAssetStatus()))
             {
                 wrapper.eq(AssetInfo::getAssetStatus, query.getAssetStatus());
+            }
+            if (query.getIntroduceStatus() != null)
+            {
+                wrapper.eq(AssetInfo::getIntroduceStatus, query.getIntroduceStatus());
             }
             if (StringUtils.isNotEmpty(query.getAcquisitionType()))
             {
@@ -1507,13 +1554,20 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     private boolean businessChanged(AssetInfo existing, AssetInfoSaveDTO dto)
     {
         return changed(dto.getAssetName(), existing.getAssetName())
+                || changed(dto.getAliasName(), existing.getAliasName())
                 || changed(dto.getSpecModel(), existing.getSpecModel())
                 || changed(dto.getSerialNo(), existing.getSerialNo())
+                || changed(dto.getNameplateNo(), existing.getNameplateNo())
                 || changed(dto.getBrand(), existing.getBrand())
+                || changed(dto.getManufacturer(), existing.getManufacturer())
+                || changed(dto.getAgent(), existing.getAgent())
                 || changed(dto.getUnit(), existing.getUnit())
                 || changed(dto.getPurchaseDate(), existing.getPurchaseDate())
                 || changed(dto.getEnableDate(), existing.getEnableDate())
                 || changed(dto.getAcquisitionType(), existing.getAcquisitionType())
+                || changed(dto.getTaxType(), existing.getTaxType())
+                || changed(dto.getMgmtCategory(), existing.getMgmtCategory())
+                || changed(dto.getResponsiblePerson(), existing.getResponsiblePerson())
                 || changed(dto.getCategoryId(), existing.getCategoryId());
     }
 

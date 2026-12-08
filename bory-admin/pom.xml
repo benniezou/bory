@@ -81,13 +81,7 @@
         <!-- 资产管理模块（台账/区域/变更/折旧/报废）-->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-asset</artifactId>
-        </dependency>
-
-        <!-- 设备管理模块（设备档案/点检/维修/保养/校准/统计）-->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-eam</artifactId>
+            <artifactId>bory-ams</artifactId>
         </dependency>
 
         <!-- 采购模块（申请/订单/收货）-->

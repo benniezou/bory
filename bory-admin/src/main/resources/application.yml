@@ -25,6 +25,23 @@ bory:
     # true=开放计划运算、建议忽略、下推工单、转采购申请
     write-enabled: false
 
+# 汇率模块配置（ERP 汇率管理 V1.0：数据源自动同步 + 人民币换算中台）
+exchange-rate:
+  # 同步使用的数据源，对应 md_exchange_rate_provider.provider_code
+  provider-code: FRANKFURTER
+  # 系统本位币
+  base-currency: CNY
+  # 同步写入的汇率类型
+  rate-type: DAILY
+  # 定时同步开关与 cron（业务时区 Asia/Shanghai，默认每天 09:00）
+  scheduler-enabled: true
+  sync-cron: "0 0 9 * * ?"
+  # 外部汇率接口超时（秒）
+  connect-timeout-seconds: 5
+  read-timeout-seconds: 15
+  # true=业务日期无当日汇率时回退到此前最近有效日
+  fallback-to-previous-date: true
+
 # 开发环境配置
 server:
   # 服务器的HTTP端口，默认为8080

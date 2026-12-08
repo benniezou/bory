@@ -40,6 +40,9 @@ public class AssetInfo extends BaseEntity
     /** 资产名称 */
     private String assetName;
 
+    /** 别名 */
+    private String aliasName;
+
     /** 资产大类：字典 erp_asset_category（决定扩展表，不是分类字典） */
     private String assetCategory;
 
@@ -59,8 +62,17 @@ public class AssetInfo extends BaseEntity
     /** 序列号 */
     private String serialNo;
 
+    /** 铭牌编号/出厂序列号 */
+    private String nameplateNo;
+
     /** 品牌 */
     private String brand;
+
+    /** 制造厂商 */
+    private String manufacturer;
+
+    /** 代理厂商 */
+    private String agent;
 
     /** 计量单位 */
     private String unit;
@@ -75,6 +87,9 @@ public class AssetInfo extends BaseEntity
 
     /** 取得方式：字典 erp_asset_source_type（内购 DOMESTIC/外购 OVERSEAS/投入 CONTRIBUTED） */
     private String acquisitionType;
+
+    /** 税别：字典 erp_asset_tax_type（内购/进口免税/进口应税） */
+    private String taxType;
 
     /** 原值 */
     private BigDecimal originalValue;
@@ -127,6 +142,9 @@ public class AssetInfo extends BaseEntity
     /** 保管人快照 */
     private String custodianName;
 
+    /** 责任者 */
+    private String responsiblePerson;
+
     /** 存放地点ID（site.id） */
     @JsonSerialize(using = ToStringSerializer.class)
     private Long siteId;
@@ -136,6 +154,12 @@ public class AssetInfo extends BaseEntity
 
     /** 状态：字典 erp_asset_status */
     private String assetStatus;
+
+    /** 管理类别 */
+    private String mgmtCategory;
+
+    /** 设备引入状态（0-未引入 1-已引入设备档案） */
+    private Integer introduceStatus;
 
     /** 更新人姓名快照 */
     @TableField(fill = FieldFill.INSERT_UPDATE)
@@ -157,6 +181,9 @@ public class AssetInfo extends BaseEntity
     public String getAssetName() { return assetName; }
     public void setAssetName(String assetName) { this.assetName = assetName; }
 
+    public String getAliasName() { return aliasName; }
+    public void setAliasName(String aliasName) { this.aliasName = aliasName; }
+
     public String getAssetCategory() { return assetCategory; }
     public void setAssetCategory(String assetCategory) { this.assetCategory = assetCategory; }
 
@@ -175,8 +202,17 @@ public class AssetInfo extends BaseEntity
     public String getSerialNo() { return serialNo; }
     public void setSerialNo(String serialNo) { this.serialNo = serialNo; }
 
+    public String getNameplateNo() { return nameplateNo; }
+    public void setNameplateNo(String nameplateNo) { this.nameplateNo = nameplateNo; }
+
     public String getBrand() { return brand; }
     public void setBrand(String brand) { this.brand = brand; }
+
+    public String getManufacturer() { return manufacturer; }
+    public void setManufacturer(String manufacturer) { this.manufacturer = manufacturer; }
+
+    public String getAgent() { return agent; }
+    public void setAgent(String agent) { this.agent = agent; }
 
     public String getUnit() { return unit; }
     public void setUnit(String unit) { this.unit = unit; }
@@ -189,6 +225,9 @@ public class AssetInfo extends BaseEntity
 
     public String getAcquisitionType() { return acquisitionType; }
     public void setAcquisitionType(String acquisitionType) { this.acquisitionType = acquisitionType; }
+
+    public String getTaxType() { return taxType; }
+    public void setTaxType(String taxType) { this.taxType = taxType; }
 
     public BigDecimal getOriginalValue() { return originalValue; }
     public void setOriginalValue(BigDecimal originalValue) { this.originalValue = originalValue; }
@@ -235,6 +274,9 @@ public class AssetInfo extends BaseEntity
     public String getCustodianName() { return custodianName; }
     public void setCustodianName(String custodianName) { this.custodianName = custodianName; }
 
+    public String getResponsiblePerson() { return responsiblePerson; }
+    public void setResponsiblePerson(String responsiblePerson) { this.responsiblePerson = responsiblePerson; }
+
     public Long getSiteId() { return siteId; }
     public void setSiteId(Long siteId) { this.siteId = siteId; }
 
@@ -243,6 +285,12 @@ public class AssetInfo extends BaseEntity
 
     public String getAssetStatus() { return assetStatus; }
     public void setAssetStatus(String assetStatus) { this.assetStatus = assetStatus; }
+
+    public String getMgmtCategory() { return mgmtCategory; }
+    public void setMgmtCategory(String mgmtCategory) { this.mgmtCategory = mgmtCategory; }
+
+    public Integer getIntroduceStatus() { return introduceStatus; }
+    public void setIntroduceStatus(Integer introduceStatus) { this.introduceStatus = introduceStatus; }
 
     public String getUpdateByName() { return updateByName; }
     public void setUpdateByName(String updateByName) { this.updateByName = updateByName; }

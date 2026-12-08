@@ -21,7 +21,8 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
         "com.bory.inv.mapper", "com.bory.qc.mapper", "com.bory.sales.mapper",
         "com.bory.production.mapper", "com.bory.asset.mapper",
         "com.bory.outsource.mapper", "com.bory.mold.mapper",
-        "com.bory.eam.mapper" })
+        "com.bory.eam.mapper", "com.bory.equipment.mapper",
+        "com.bory.exchange.mapper" })
 public class BoryApplication
 {
     public static void main(String[] args)

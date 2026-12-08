@@ -88,7 +88,7 @@
         <!-- 模具主档与资产台账 -->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-asset</artifactId>
+            <artifactId>bory-ams</artifactId>
         </dependency>
         <!-- 委外工序可回溯采购协议/供应商价格 -->
         <dependency>

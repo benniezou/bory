@@ -13,6 +13,7 @@ import com.bory.asset.domain.AssetChangeRecord;
 import com.bory.asset.domain.AssetConstants;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.domain.dto.AssetChangeDTO;
+import com.bory.asset.event.AssetChangeEvent;
 import com.bory.asset.mapper.AssetChangeRecordMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
 import com.bory.asset.service.IAssetChangeService;
@@ -25,6 +26,7 @@ import com.bory.system.service.IBusinessCodeService;
 import com.bory.system.service.ISysDeptService;
 import com.bory.system.service.ISysUserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,6 +77,9 @@ public class AssetChangeServiceImpl implements IAssetChangeService
 
     @Autowired
     private IBusinessCodeService businessCodeService;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -156,6 +161,8 @@ public class AssetChangeServiceImpl implements IAssetChangeService
         record.setAfterSiteName(asset.getSiteName());
         record.setChangeNo(businessCodeService.generate(RULE_CODE_CHANGE));
         changeRecordMapper.insert(record);
+        // 调拨/领用/退库/状态变更事件：设备模块据此刷新保管与运行位置快照
+        eventPublisher.publishEvent(new AssetChangeEvent(asset.getId(), dto.getChangeType()));
         return record.getId();
     }
 

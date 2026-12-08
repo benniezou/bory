@@ -15,6 +15,7 @@ import com.bory.asset.domain.AssetChangeRecord;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.domain.AssetScrapRecord;
 import com.bory.asset.domain.dto.AssetScrapDTO;
+import com.bory.asset.event.AssetChangeEvent;
 import com.bory.asset.mapper.AssetBusinessRecordViewMapper;
 import com.bory.asset.mapper.AssetChangeRecordMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
@@ -28,6 +29,7 @@ import com.bory.system.service.IBusinessCodeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,6 +85,9 @@ public class AssetScrapServiceImpl implements IAssetScrapService
 
     @Autowired
     private IBusinessCodeService businessCodeService;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -199,6 +204,8 @@ public class AssetScrapServiceImpl implements IAssetScrapService
             asset.setSiteId(disposalSite.getId());
             asset.setSiteName(record.getDisposalSiteName());
         }
+        // 报废终态事件：设备模块同事务联动设备运行状态，避免资产已报废而设备仍“运行中”
+        eventPublisher.publishEvent(new AssetChangeEvent(asset.getId(), AssetChangeEvent.TYPE_SCRAP));
         return record.getId();
     }
 

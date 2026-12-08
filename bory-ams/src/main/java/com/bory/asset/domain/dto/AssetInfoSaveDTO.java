@@ -44,6 +44,10 @@ public class AssetInfoSaveDTO
     @Size(max = 128, message = "资产名称长度不能超过128个字符")
     private String assetName;
 
+    /** 别名 */
+    @Size(max = 128, message = "别名长度不能超过128个字符")
+    private String aliasName;
+
     /** 资产大类：EQUIPMENT/COMPUTER/SERVER/CAMERA/GENERAL（决定扩展表，不是分类字典） */
     @NotBlank(message = "资产大类不能为空")
     @Size(max = 32, message = "资产大类长度不能超过32个字符")
@@ -63,9 +67,21 @@ public class AssetInfoSaveDTO
     @Size(max = 64, message = "序列号长度不能超过64个字符")
     private String serialNo;
 
+    /** 铭牌编号/出厂序列号 */
+    @Size(max = 64, message = "铭牌编号长度不能超过64个字符")
+    private String nameplateNo;
+
     /** 品牌 */
     @Size(max = 64, message = "品牌长度不能超过64个字符")
     private String brand;
+
+    /** 制造厂商 */
+    @Size(max = 128, message = "制造厂商长度不能超过128个字符")
+    private String manufacturer;
+
+    /** 代理厂商 */
+    @Size(max = 128, message = "代理厂商长度不能超过128个字符")
+    private String agent;
 
     /** 计量单位 */
     @Size(max = 20, message = "计量单位长度不能超过20个字符")
@@ -86,6 +102,10 @@ public class AssetInfoSaveDTO
     @NotBlank(message = "取得方式不能为空")
     @Size(max = 20, message = "取得方式长度不能超过20个字符")
     private String acquisitionType;
+
+    /** 税别：字典 erp_asset_tax_type（内购/进口免税/进口应税） */
+    @Size(max = 32, message = "税别长度不能超过32个字符")
+    private String taxType;
 
     /** 原值 */
     @NotNull(message = "原值不能为空")
@@ -143,6 +163,14 @@ public class AssetInfoSaveDTO
     @Size(max = 500, message = "备注长度不能超过500个字符")
     private String remark;
 
+    /** 管理类别 */
+    @Size(max = 20, message = "管理类别长度不能超过20个字符")
+    private String mgmtCategory;
+
+    /** 责任者 */
+    @Size(max = 64, message = "责任者长度不能超过64个字符")
+    private String responsiblePerson;
+
     /** 设备扩展（仅 EQUIPMENT） */
     private AssetEquipmentInfo equipment;
 
@@ -170,6 +198,9 @@ public class AssetInfoSaveDTO
     public String getAssetName() { return assetName; }
     public void setAssetName(String assetName) { this.assetName = assetName; }
 
+    public String getAliasName() { return aliasName; }
+    public void setAliasName(String aliasName) { this.aliasName = aliasName; }
+
     public String getAssetCategory() { return assetCategory; }
     public void setAssetCategory(String assetCategory) { this.assetCategory = assetCategory; }
 
@@ -182,8 +213,17 @@ public class AssetInfoSaveDTO
     public String getSerialNo() { return serialNo; }
     public void setSerialNo(String serialNo) { this.serialNo = serialNo; }
 
+    public String getNameplateNo() { return nameplateNo; }
+    public void setNameplateNo(String nameplateNo) { this.nameplateNo = nameplateNo; }
+
     public String getBrand() { return brand; }
     public void setBrand(String brand) { this.brand = brand; }
+
+    public String getManufacturer() { return manufacturer; }
+    public void setManufacturer(String manufacturer) { this.manufacturer = manufacturer; }
+
+    public String getAgent() { return agent; }
+    public void setAgent(String agent) { this.agent = agent; }
 
     public String getUnit() { return unit; }
     public void setUnit(String unit) { this.unit = unit; }
@@ -196,6 +236,9 @@ public class AssetInfoSaveDTO
 
     public String getAcquisitionType() { return acquisitionType; }
     public void setAcquisitionType(String acquisitionType) { this.acquisitionType = acquisitionType; }
+
+    public String getTaxType() { return taxType; }
+    public void setTaxType(String taxType) { this.taxType = taxType; }
 
     public BigDecimal getOriginalValue() { return originalValue; }
     public void setOriginalValue(BigDecimal originalValue) { this.originalValue = originalValue; }
@@ -235,6 +278,12 @@ public class AssetInfoSaveDTO
 
     public String getRemark() { return remark; }
     public void setRemark(String remark) { this.remark = remark; }
+
+    public String getMgmtCategory() { return mgmtCategory; }
+    public void setMgmtCategory(String mgmtCategory) { this.mgmtCategory = mgmtCategory; }
+
+    public String getResponsiblePerson() { return responsiblePerson; }
+    public void setResponsiblePerson(String responsiblePerson) { this.responsiblePerson = responsiblePerson; }
 
     public AssetEquipmentInfo getEquipment() { return equipment; }
     public void setEquipment(AssetEquipmentInfo equipment) { this.equipment = equipment; }

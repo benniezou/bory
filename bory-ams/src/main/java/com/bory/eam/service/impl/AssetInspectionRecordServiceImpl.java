@@ -134,8 +134,8 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
             if (StringUtils.hasText(query.getInspectionResult())) wrapper.eq(AssetInspectionRecord::getInspectionResult, query.getInspectionResult().trim());
             // 日期范围沿用 beginTime/endTime 键名，按点检日期过滤；结束日按次日零点开区间
             Map<String, Object> params = query.getParams();
-            java.time.LocalDateTime begin = toLocalDateTime(toDateSafely(params.get("beginTime")));
-            java.time.LocalDateTime end = toLocalDateTime(toDateSafely(params.get("endTime")));
+            LocalDateTime begin = toLocalDateTime(toDateSafely(params.get("beginTime")));
+            LocalDateTime end = toLocalDateTime(toDateSafely(params.get("endTime")));
             if (begin != null) wrapper.ge(AssetInspectionRecord::getInspectionDate, begin);
             if (end != null) wrapper.lt(AssetInspectionRecord::getInspectionDate, end.toLocalDate().plusDays(1).atStartOfDay());
             applyEquipmentFilter(wrapper, query);
@@ -310,7 +310,7 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
     }
 
     /** Date 按系统时区转为 LocalDateTime，供 inspection_date（DATETIME）比较 */
-    private static java.time.LocalDateTime toLocalDateTime(Date value) {
+    private static LocalDateTime toLocalDateTime(Date value) {
         return value == null ? null : value.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime();
     }
 

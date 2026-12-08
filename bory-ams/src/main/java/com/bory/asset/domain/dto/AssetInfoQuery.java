@@ -26,6 +26,9 @@ public class AssetInfoQuery
     /** 资产状态（精确） */
     private String assetStatus;
 
+    /** 设备引入状态（精确）：0-未引入 1-已引入 */
+    private Integer introduceStatus;
+
     /** 取得方式（精确）：字典 erp_asset_source_type */
     private String acquisitionType;
 
@@ -55,6 +58,9 @@ public class AssetInfoQuery
 
     public String getAssetStatus() { return assetStatus; }
     public void setAssetStatus(String assetStatus) { this.assetStatus = assetStatus; }
+
+    public Integer getIntroduceStatus() { return introduceStatus; }
+    public void setIntroduceStatus(Integer introduceStatus) { this.introduceStatus = introduceStatus; }
 
     public String getAcquisitionType() { return acquisitionType; }
     public void setAcquisitionType(String acquisitionType) { this.acquisitionType = acquisitionType; }
