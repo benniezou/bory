@@ -31,7 +31,7 @@ public class AssetRepairCostVO
     /** 完结快照：备件成本（= totalCost - otherCost，只含完结时点已过账部分） */
     private BigDecimal partCost;
 
-    /** 完结快照：总成本（asset_repair_record.repair_cost 原值） */
+    /** 完结快照：总成本（md_equipment_repair.repair_cost 原值） */
     private BigDecimal totalCost;
 
     /** 实时备件成本（含完结后补过账的部分；未完结也可看） */

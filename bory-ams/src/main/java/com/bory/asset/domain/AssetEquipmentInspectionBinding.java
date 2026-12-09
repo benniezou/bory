@@ -9,7 +9,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
 
-@TableName("asset_equipment_inspection_binding")
+@TableName("md_equipment_inspection_binding")
 public class AssetEquipmentInspectionBinding extends BaseEntity {
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)

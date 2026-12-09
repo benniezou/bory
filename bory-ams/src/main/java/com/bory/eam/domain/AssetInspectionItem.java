@@ -10,7 +10,7 @@ import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
 import java.math.BigDecimal;
 
-@TableName("asset_inspection_item")
+@TableName("md_equipment_inspection_item")
 public class AssetInspectionItem extends BaseEntity {
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)

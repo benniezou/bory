@@ -22,7 +22,7 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
  * @author bory
  * @date 2026-12-05
  */
-@TableName("eam_maintenance_task")
+@TableName("md_equipment_maintenance_task")
 public class EamMaintenanceTask extends BaseEntity
 {
     private static final long serialVersionUID = 1L;

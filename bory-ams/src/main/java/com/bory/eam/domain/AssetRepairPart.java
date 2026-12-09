@@ -10,14 +10,14 @@ import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
 /**
- * 维修工单备件行，对应数据库表 asset_repair_part
+ * 维修工单备件行，对应数据库表 md_equipment_repair_part
  * <p>只存「计划领用了什么」，不存「实际领了多少/多少钱」：数量与成本在 inv_issue_item 上，
- * 查询时按 {@code source_line_id = asset_repair_part.id} join 得出（design §2.5）。</p>
+ * 查询时按 {@code source_line_id = md_equipment_repair_part.id} join 得出（design §2.5）。</p>
  *
  * @author bory
  * @date 2026-12-04
  */
-@TableName("asset_repair_part")
+@TableName("md_equipment_repair_part")
 public class AssetRepairPart extends BaseEntity
 {
     private static final long serialVersionUID = 1L;

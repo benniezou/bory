@@ -43,7 +43,7 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
     /** 维修单号编码规则（与手工报修同口径） */
     private static final String RULE_CODE_REPAIR = "ASSET_REPAIR";
     private static final String REPAIR_PENDING = "PENDING";
-    /** asset_repair_record.fault_desc 列宽 */
+    /** md_equipment_repair.fault_desc 列宽 */
     private static final int MAX_FAULT_DESC_LENGTH = 500;
     private static final String REPAIR_IN_PROGRESS = "REPAIRING";
     private static final String SOURCE_INSPECTION = "INSPECTION";

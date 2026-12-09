@@ -12,7 +12,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 
 import java.time.LocalDateTime;
 
-@TableName("asset_inspection_record")
+@TableName("md_equipment_inspection")
 public class AssetInspectionRecord extends BaseEntity {
 
     @TableId(value = "id", type = IdType.ASSIGN_ID)

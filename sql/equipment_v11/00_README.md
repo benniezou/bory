@@ -20,7 +20,7 @@
 3. `04_enums_and_code_comment.sql` — 补 `TRANSPORT`/`AUXILIARY` 两个枚举值（注释 + 186 行补录）+ 把 `eam_equipment.equip_code` 的注释改口为「新建档由 EQUIPMENT 规则取号」。序号 04 排在 03 之后执行也可以，两者无依赖。
 4. `05_md_equipment_asset_code.sql` — 给已迁移的库补 `asset_code` 列 + 索引 + 回填（已知遗留 #7 的落地）。**`01`/`02` 已含该列，全新库跑 `05` 是空操作**（守卫见脚本）。
 5. `90_verify.sql` — 断言（23 项 + 16 组 NOTE）。
-6. `03_rename_to_md.sql` — ②的改名脚本，**当前只落盘不执行**。
+6. `03_rename_to_md.sql` — ②的改名脚本，**已于 2026-12-09 13:24 执行**（执行戳与指纹在脚本头）。⚠ **不可重放**：旧名已不存在，重跑第一条 RENAME 就 ERROR 1146。
 
 ## 关键取舍：迁移保留旧 ID
 
@@ -137,9 +137,21 @@
   - `borys.gen_table` 存在但 **0 行** ⇒ 没有「代码生成器登记表里留着旧表名，将来重新生成会写回旧名」的残留。（这条是「本来就是空表」，不是「登记了但没有这些表」，别把它当成前者的证据。）
   - 当前停机窗口实况：仍是 **1 个** JVM（PID 52322，`:8080`，已连续跑 1h32m），另有 `node :80` 一个——改名前必须现场再查一次，实例数会飘。
 
+- **2026-12-09 第四轮：`03` 在用户给的停机窗口内执行完毕（13:24）**。四条前置逐条落地，以及执行前后的取证：
+  - 停机实况：执行前现查 `com.bory.BoryApplication` = **1 个**（PID 52322，`:8080`，已跑 1h52m），`SIGTERM` 后第 1 次轮询即消失，`:8080` 监听数 = **0**。
+  - 代码同批改完：**47 处 / 24 个文件**（`bory` 19 个 + `bory-ui` 5 个），谓词同「爆炸半径」一节。`git diff` 自证是纯改名：**32 个新增行 100% 含 `md_equipment_`，不含任何逻辑改动**。校验分三层——`mvn -o -DskipTests install` **BUILD SUCCESS**（产物 `bory-admin.jar`）；**字节码**里 10 个实体类的 `@TableName` 常量、3 个 mapper XML 副本、`AssetBusinessRecordViewMapper.class` 全部是新名且**零旧名残留**（不只看源码，因为 Jackson/JVM 这类双包坑以前踩过）；`mvn -o -pl bory-ams,bory-qms test` → **9 + 18 全绿**。
+  - 改名前的「指纹」这件事本身被纠正过一次：`CHECKSUM TABLE` 对空表恒返回 **0**，这 10 张里 8 张是空表，拿它当证据等于没测。改成**精确 `COUNT(*)` + 含主键的 `SUM(CRC32(CONCAT_WS('#', 全部列)))`**（列清单现取 `information_schema.columns`），并对副本 `CREATE TABLE … LIKE` 做了鉴别力验证：翻转 `enabled` 且显式重赋 `updated_at` → 指纹 4216960642 变 2526574065；翻回来 → 复原；对副本 `RENAME` → 指纹不变。证明这把尺子**对内容敏感、对改名中性**。
+  - 执行：`mysql -uroot aerps < 03_rename_to_md.sql` → **rc=0、stderr 空**，前置闸 2 的 9 个位置全 0、阳性对照 = 2（同一次运行里现测，不是引用上一轮的结论）。
+  - 改后终态：`旧名残留=0`、`新名到位=10`、5 条身份列注释全部改成 `设备ID(md_equipment.id)`；**两张有数据的巡检表指纹与改前逐位相同**（`md_equipment_patrol_rule` 1 行/4216960642、`md_equipment_patrol_schedule` 12 行/28865047142）。另用 `mysqldump --single-transaction` 把这两张存到 `/tmp/pre03_patrol_backup.sql` 作兜底（改名本身可逆，没打算用它）。
+  - **不只看库，还跑了真语句**：从 `AssetBusinessRecordViewMapper.java` / 3 个 mapper XML 的**原文**抠出 SQL，只把 `#{}` 换成现网实值，连实体侧的显式列清单一起，**24 条全部执行成功、零 ERROR**（巡检 1 条规则和 12 条排程原样读回）。含 `FOR UPDATE` 那条放在 `START TRANSACTION … ROLLBACK` 里跑，不留锁。
+  - 重启：`java -jar bory-admin/target/bory-admin.jar` 从仓库根启动 → `Started BoryApplication in 6.289s`，`:8080` 恢复监听，日志无 `ERROR`。**注意**：这个 jar 是从工作树打的，里面**包含别人未提交的在制品**（`BoryApplication.java`、`AssetChangeServiceImpl`、`AssetScrapEquipmentListener`、qc 控制器删除等），不代表 HEAD。
+  - 顺手发现并隔离一个坏状态：`bory-admin/target/classes/com/bory/BoryApplication 2.class`（macOS 复制产物，`-rw-------`，11:07）让 `spring-boot:repackage` 报 **「Unable to find a single main class from candidates [com.bory.BoryApplication 2, com.bory.BoryApplication]」**。只把这一个移到 `/tmp/quarantine_BoryApplication_2.class`（没删，可还原）后构建通过。**全仓 `target/` 下同类 `* N.class` 残留 475 个**，都在可重生的构建目录里，没清——真要清该走 `mvn clean`，那会连别人的增量编译状态一起丢掉。
+  - 两处不属于本批、也没擅自碰：`bory-ams/pom.xml`（别人的注释改动）与 `bory-ui` 里 5 个非 eam 的 `.ts`（别人的在制品），提交时按路径排除。`bory-qms` **整个模块 86 个 java 在 git 里零跟踪**（`bory-ui/src/types/api/qms/index.ts` 同样未跟踪），所以巡检那 6 处改名**改了文件但无法提交**，归模块负责人一起入库。
+  - 还没证的：改后 23 项门禁跑在 `aerps` 上仍全绿，但它断言的是 `md_equipment`，**不涉及这次改名的 10 张表**；界面级（真点击台账/维修/巡检页）需要登录态，没做。
+
 ## 已知遗留（本批故意没做）
 
-1. `03_rename_to_md.sql` 未执行（停机窗口 + `qm_patrol_*` 归属待确认）。
+1. ~~`03_rename_to_md.sql` 未执行~~ → **已执行（2026-12-09 13:24，见「执行记录」第四轮）**：10 张表全部落到 `md_*`，`qm_patrol_*` 归属变更已获认可。留下的不是「没跑」而是**读取侧还没切**——设备台账仍走 `eam_equipment`（该表没被改名，仍是旧身份表），见 #3 与 #7。
 2. 组件安装唯一性、`usage_status='IN_USE'` 死枚举、维修/点检落库后的身份列改名 —— 属后端方案缺陷清单，见记忆 `project-benerp-equipment-v11-rulings.md` 第八节。
 3. `md_equipment` 建好并灌数后，**写入路径仍指向 `eam_equipment`** → 两表会漂移。`02` 是 INSERT-only（只补新增，不追改、不追删），所以切换读之前必须重放一次；切读之后旧表必须停写，否则映射永久失真。
 4. `asset_info.introduce_status` 的 1038 行错配（见 `../ams_baseline/00_README.md` 已知遗留 #5）与本批同源，仍按 A/B 两条路等你选，未动。

@@ -19,7 +19,7 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
  * @author bory
  * @date 2026-12-05
  */
-@TableName("eam_calibration_record")
+@TableName("md_equipment_calibration_record")
 public class EamCalibrationRecord extends BaseEntity
 {
     private static final long serialVersionUID = 1L;

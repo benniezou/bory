@@ -14,7 +14,7 @@
     <!-- 近 N 月故障次数（维修单按报修时间 create_time 归月） -->
     <select id="selectMonthlyFaultTrend" resultType="com.bory.eam.domain.vo.EamTrendPointVO">
         SELECT DATE_FORMAT(create_time, '%Y-%m') AS month, COUNT(*) AS faultCount
-        FROM asset_repair_record
+        FROM md_equipment_repair
         WHERE create_time &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
         GROUP BY DATE_FORMAT(create_time, '%Y-%m')
         ORDER BY month
@@ -23,7 +23,7 @@
     <!-- 停机原因分布（fault_type，未填归“其他”；endTime 为排他上界） -->
     <select id="selectFaultTypeDistribution" resultType="java.util.Map">
         SELECT IFNULL(fault_type, 'OTHER') AS name, COUNT(*) AS value
-        FROM asset_repair_record
+        FROM md_equipment_repair
         <where>
             <if test="beginTime != null">create_time &gt;= #{beginTime}</if>
             <if test="endTime != null">AND create_time &lt; #{endTime}</if>
@@ -40,7 +40,7 @@
                IFNULL(SUM(r.downtime_minutes), 0) AS downtimeMinutes,
                COUNT(DISTINCT CASE WHEN e.status = 'REPAIRING' THEN e.id END) AS repairingCount
         FROM eam_equipment e
-        LEFT JOIN asset_repair_record r ON r.asset_id = e.asset_id
+        LEFT JOIN md_equipment_repair r ON r.asset_id = e.asset_id
             <if test="beginTime != null">AND r.create_time &gt;= #{beginTime}</if>
             <if test="endTime != null">AND r.create_time &lt; #{endTime}</if>
         WHERE e.is_deleted = 0
@@ -53,7 +53,7 @@
         SELECT DATE_FORMAT(plan_date, '%Y-%m') AS month,
                COUNT(*) AS total,
                SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed
-        FROM eam_maintenance_task
+        FROM md_equipment_maintenance_task
         WHERE is_deleted = 0 AND plan_date &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
         <if test="endMonth != null">
             AND plan_date &lt; STR_TO_DATE(CONCAT(#{endMonth}, '-01'), '%Y-%m-%d') + INTERVAL 1 MONTH
@@ -63,21 +63,21 @@
     </select>
 
     <select id="sumDowntimeMinutes" resultType="java.lang.Long">
-        SELECT IFNULL(SUM(downtime_minutes), 0) FROM asset_repair_record
+        SELECT IFNULL(SUM(downtime_minutes), 0) FROM md_equipment_repair
         WHERE repair_status = 'COMPLETED'
         <if test="beginTime != null">AND completed_time &gt;= #{beginTime}</if>
         <if test="endTime != null">AND completed_time &lt; #{endTime}</if>
     </select>
 
     <select id="countCompletedRepairs" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM asset_repair_record
+        SELECT COUNT(*) FROM md_equipment_repair
         WHERE repair_status = 'COMPLETED'
         <if test="beginTime != null">AND completed_time &gt;= #{beginTime}</if>
         <if test="endTime != null">AND completed_time &lt; #{endTime}</if>
     </select>
 
     <select id="countRepairs" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM asset_repair_record
+        SELECT COUNT(*) FROM md_equipment_repair
         <where>
             <if test="beginTime != null">create_time &gt;= #{beginTime}</if>
             <if test="endTime != null">AND create_time &lt; #{endTime}</if>

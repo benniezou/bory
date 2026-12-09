@@ -6,7 +6,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <!-- 工单状态迁移前锁行，防止并发重复完结/重复开始；审计列另起别名回填 -->
     <select id="selectByIdForUpdate" resultType="AssetRepairRecord">
-        SELECT *, create_time AS gmt_create, update_time AS gmt_modified FROM asset_repair_record WHERE id = #{id} FOR UPDATE
+        SELECT *, create_time AS gmt_create, update_time AS gmt_modified FROM md_equipment_repair WHERE id = #{id} FOR UPDATE
     </select>
 
 </mapper>
