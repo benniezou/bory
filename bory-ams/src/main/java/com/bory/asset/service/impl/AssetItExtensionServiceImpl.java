@@ -19,6 +19,7 @@ import com.bory.asset.domain.AssetServerConfigHistory;
 import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.AssetTransferLog;
 import com.bory.asset.domain.vo.ItEquipmentLinkVO;
+import com.bory.asset.domain.vo.ItServerDetailVO;
 import com.bory.asset.mapper.AssetComputerConfigHistoryMapper;
 import com.bory.asset.mapper.AssetEquipmentLinkMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
@@ -29,6 +30,7 @@ import com.bory.asset.mapper.AssetServerConfigHistoryMapper;
 import com.bory.asset.mapper.AssetServerInfoMapper;
 import com.bory.asset.mapper.AssetTransferLogMapper;
 import com.bory.asset.service.IAssetItExtensionService;
+import com.bory.asset.service.IAssetServerInfoService;
 import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
@@ -101,6 +103,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     private final ISysUserService userService;
     private final ISysDeptService deptService;
     private final IBusinessCodeService businessCodeService;
+    private final IAssetServerInfoService serverInfoService;
 
     public AssetItExtensionServiceImpl(
             AssetItInfoDeviceMapper infoDeviceMapper,
@@ -116,7 +119,8 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
             AssetSiteSupport siteSupport,
             ISysUserService userService,
             ISysDeptService deptService,
-            IBusinessCodeService businessCodeService)
+            IBusinessCodeService businessCodeService,
+            IAssetServerInfoService serverInfoService)
     {
         this.infoDeviceMapper = infoDeviceMapper;
         this.computerMapper = computerMapper;
@@ -132,6 +136,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         this.userService = userService;
         this.deptService = deptService;
         this.businessCodeService = businessCodeService;
+        this.serverInfoService = serverInfoService;
     }
 
     @Override
@@ -232,6 +237,24 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         requireAssetId(assetId);
         return serverMapper.selectOne(new LambdaQueryWrapper<AssetServerInfo>()
                 .eq(AssetServerInfo::getAssetId, assetId));
+    }
+
+    @Override
+    public ItServerDetailVO getServerDetailByAssetId(Long assetId)
+    {
+        AssetServerInfo server = getServerByAssetId(assetId);
+        if (server == null)
+        {
+            throw new ServiceException("该资产尚未建立服务器档案: assetId=" + assetId);
+        }
+        ItServerDetailVO detail = new ItServerDetailVO();
+        detail.setAsset(assetInfoMapper.selectById(assetId));
+        detail.setServer(server);
+        detail.setDisks(serverInfoService.listDisks(server.getId()));
+        detail.setNetworks(serverInfoService.listNetworks(server.getId()));
+        detail.setServices(serverInfoService.listServices(server.getId()));
+        detail.setConfigHistory(serverInfoService.listConfigHistory(server.getId()));
+        return detail;
     }
 
     @Override

@@ -231,6 +231,49 @@ class ItEquipmentLinkContractTest
         assertTrue(inserts.contains("parent_id = 3410"), "IT 菜单必须挂在资产管理（3410）下");
     }
 
+    /**
+     * 服务器详情链路：controller 映射 → service 聚合四方数据 → VO 承载。
+     * <p>
+     * 这四处任何一处断掉都不会编译失败，只会让页面拿到 404 或空抽屉（前端 res.data 为 undefined 时
+     * v-if 整段消失，看起来像「详情没有」）。故按 token 守卫。
+     * </p>
+     */
+    @Test
+    void serverDetailEndpointAggregatesChildTablesAndConfigHistory() throws IOException
+    {
+        Path repo = repoRoot();
+        String controller = Files.readString(repo.resolve(
+                "bory-admin/src/main/java/com/bory/web/controller/asset/AssetItExtensionController.java"));
+        assertTrue(controller.contains("@GetMapping(\"/server/{assetId}/detail\")"),
+                "AssetItExtensionController 未暴露 GET /asset/it/server/{assetId}/detail");
+        assertTrue(controller.contains("extensionService.getServerDetailByAssetId(assetId)"),
+                "detail 端点必须调用 getServerDetailByAssetId（否则抽屉永远空）");
+
+        String impl = Files.readString(repo.resolve(
+                "bory-ams/src/main/java/com/bory/asset/service/impl/AssetItExtensionServiceImpl.java"));
+        for (String call : List.of(
+                "serverInfoService.listDisks(server.getId())",
+                "serverInfoService.listNetworks(server.getId())",
+                "serverInfoService.listServices(server.getId())",
+                "serverInfoService.listConfigHistory(server.getId())"))
+        {
+            assertTrue(impl.contains(call),
+                    "详情聚合缺 " + call + "（磁盘/网络/服务/配置历史四方缺一详情页就少一块）");
+        }
+        assertTrue(impl.contains("该资产尚未建立服务器档案"),
+                "无档案时必须抛业务异常，不能返回半空详情");
+
+        String vo = Files.readString(repo.resolve(
+                "bory-ams/src/main/java/com/bory/asset/domain/vo/ItServerDetailVO.java"));
+        for (String type : List.of(
+                "AssetInfo", "AssetServerInfo",
+                "List<AssetServerDisk>", "List<AssetServerNetwork>",
+                "List<AssetServerService>", "List<AssetServerConfigHistory>"))
+        {
+            assertTrue(vo.contains(type), "ItServerDetailVO 缺字段类型 " + type);
+        }
+    }
+
     private static int count(String haystack, String needle)
     {
         int count = 0;

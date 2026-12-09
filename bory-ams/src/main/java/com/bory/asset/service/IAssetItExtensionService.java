@@ -7,6 +7,7 @@ import com.bory.asset.domain.AssetItInfoDevice;
 import com.bory.asset.domain.AssetItPortable;
 import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.AssetTransferLog;
+import com.bory.asset.domain.vo.ItServerDetailVO;
 
 /**
  * IT 资产扩展档案与流转服务
@@ -38,6 +39,9 @@ public interface IAssetItExtensionService
 
     /** 保存或更新服务器扩展（U 位区间冲突校验；档案主体为 asset_server_info） */
     boolean saveOrUpdateServer(AssetServerInfo entity);
+
+    /** 按主资产查询服务器详情（主档 + 磁盘/网络/服务子表 + 配置历史，无档案时抛业务异常） */
+    ItServerDetailVO getServerDetailByAssetId(Long assetId);
 
     /** 按主资产查询便携设备扩展 */
     AssetItPortable getPortableByAssetId(Long assetId);
