@@ -1,0 +1,129 @@
+# 设备管理 V1.1 身份统一（第一批：新建 + 迁移）
+
+用户 2026-12-09 对三个卡点的裁定，逐字与落档解释：
+
+| 裁定 | 用户原话 | 落档解释 |
+| --- | --- | --- |
+| ① 身份主表 | 「新建迁移」 | **新建 `md_equipment`**，把 `eam_equipment` 的数据迁过去；不是把 `eam_equipment` 改名转正。旧表切换后保留观察期，不删。 |
+| ② 四大业务表归属 | 「改名md」 | 维修/点检/巡检/保养**不新建业务表**，把既有表改名到 `md_` 命名空间（`03_rename_to_md.sql`）。该脚本**未执行**——见「改名的停机要求」。 |
+| ③ 设备编号 | 「新建设备编号，生成编号规则，设备不里面清除信息设备」 | 新设备用编号规则生成独立 `equipment_code`；**存量 1041 条不改写、不清空任何字段**（含 `equip_code = asset_code` 的现值）。规则行已存在、Java 取号点已改（见「设备编号规则」一节），存量未动。 |
+
+## 本目录解决什么
+
+只做「身份」这一段：`md_equipment` 建表 + 从 `eam_equipment` 迁移 + 迁移映射 + 校验。
+组件寿命、仪表采集、专业档案（`md_equipment_component*` / `md_equipment_meter*` / `md_equipment_production`）不在本批。
+
+## 文件与执行顺序
+
+1. `01_md_equipment_identity.sql` — 建 `md_equipment`、`md_equipment_migration_map`（`CREATE TABLE IF NOT EXISTS`）。
+2. `02_migrate_eam_equipment.sql` — 从 `eam_equipment` 灌入，**按 `id` 幂等**，可同时写映射表。
+3. `04_enums_and_code_comment.sql` — 补 `TRANSPORT`/`AUXILIARY` 两个枚举值（注释 + 186 行补录）+ 把 `eam_equipment.equip_code` 的注释改口为「新建档由 EQUIPMENT 规则取号」。序号 04 排在 03 之后执行也可以，两者无依赖。
+4. `05_md_equipment_asset_code.sql` — 给已迁移的库补 `asset_code` 列 + 索引 + 回填（已知遗留 #7 的落地）。**`01`/`02` 已含该列，全新库跑 `05` 是空操作**（守卫见脚本）。
+5. `90_verify.sql` — 断言（23 项 + 16 组 NOTE）。
+6. `03_rename_to_md.sql` — ②的改名脚本，**当前只落盘不执行**。
+
+## 关键取舍：迁移保留旧 ID
+
+`md_equipment.id = eam_equipment.id`，而不是 DB 方案 §8.3 假设的「迁移程序另发雪花 ID」。理由：
+
+- `eam_maintenance_task.equip_id` / `eam_calibration_record.equip_id` 的注释就是「设备ID(eam_equipment.id)」，保留同 ID 后这两张表（以及后续改名进来的表）**不需要重写外键值**，只需重解释指向。
+- 迁移可逆：`md_equipment` 出问题直接 drop，`eam_equipment` 原样在。
+- **前提约束**：保留旧 ID 只在「唯一有数据的来源是 `eam_equipment`」时成立。现网其余候选来源全 0 行（`asset_computer_info`/`asset_server_info`/`asset_it_portable`/`asset_camera_info`/`asset_surveillance_device`/`asset_equipment_info`），且实测 `eam_equipment.id` 与 `asset_equipment_info.id` 交集为 0。将来若从别的表补建档案，那些来源必须改用新雪花 + 映射表，否则撞 `uk_migration_equipment`。
+
+## 字段映射（eam_equipment → md_equipment）
+
+| md_equipment | 来源 | 说明 |
+| --- | --- | --- |
+| `id`/`company_id`/`factory_id`/`plant_code`/`asset_id`/`is_deleted`/`version`/`create_*`/`update_*`/`remark` | 同名列直搬 | `active_flag`/`active_asset_id` 是生成列，不参与 INSERT |
+| `equipment_code` | `equip_code` | 现值即资产编号，按裁定③原样保留 |
+| `asset_code` | `asset_info.asset_code`（`LEFT JOIN asset_info ON id = asset_id`） | 来源资产编号快照，只读冗余，供台账按资产编号检索（2026-12-09 补，见 `05`）。普通索引 `idx_equipment_asset_code`，**不建唯一键**：去重后 1040 值 / 1041 行，唯一那个重复值 `B010102-202612-0604` 是「1 条 `is_deleted=1` 历史行 + 1 条有效行挂同一 `asset_id`」——正是 `uk_equipment_asset_active` 刻意放过的形状；直接 `UNIQUE(asset_code)` 只会让 `02` 在这行撞 1062，却不增加任何约束 |
+| `equipment_name` | `asset_name` | |
+| `equipment_model` | `model_spec` | |
+| `manufacturer` | `manufacturer` | 源列是「厂商/品牌快照」合一列，`brand` 迁移时留 NULL（不猜拆分） |
+| `serial_number` | `serial_no` | |
+| `equipment_category` | `category_code` | 分类**编码**入列；`category_name`/`category_id` 可由 `asset_id` 回查，不新增列 |
+| `equipment_status` | `status` 映射 | `RUNNING→RUNNING`、`STANDBY→IDLE`、`REPAIRING→REPAIR`、`MAINTENANCE→MAINTENANCE`、`SCRAPPED→SCRAPPED`（两套枚举不同名） |
+| `management_source` | 常量 `ASSET_IMPORT` | 现网 1041 行全部由资产引入产生 |
+| `commission_date` | `enable_date` | 源列注释即「启用日期快照」 |
+| `equipment_type` | 由 `category_code` 前缀推导 | 见下 |
+
+**有意丢弃**（`asset_value`、`unit` 各 1040 行非空）：这两列的值都在 `asset_info` 上，按 §十「设备模块不负责财务价值」和「能由现有数据组合出来的值不新增字段」，靠 `asset_id` 回查，不搬。
+
+**迁移后会丢写入能力的列**：`workshop`、`line_name`、`responsible_person` 是**文本**，`md_equipment` 只有 `workshop_id`/`production_line_id`/`responsible_user_id` **ID** 列。实测这三列现网**全为空**（0 行受影响），所以本批无损；但旧界面若曾写入过它们，切换前要先补 ID 化（否则是静默丢字段）。
+
+## equipment_type 推导与枚举缺口
+
+按 `category_code` 前缀映射，实测 1041 行分类无缺失（`category_code IS NULL` = 0 行）：
+
+| equipment_type | 行数 | 依据 |
+| --- | --- | --- |
+| PRODUCTION | 631 | B04/B10/B11（机床、锻压、输送、起重、包装、印刷、电子生产设备） |
+| **OTHER** | **149** | B05：空调、风扇、饮水器、多用电源、稳压电源、配电屏、发电机、电动工具 |
+| INSPECTION | 89 | B08/B09：仪器仪表、试验机、量具、衡器 |
+| COMPUTER | 85 | B01：台式/便携式计算机 |
+| **OTHER** | **37** | B03：厂内物流车辆、轿车 |
+| OFFICE | 34 | B02：打印机、投影仪、显示器、输入输出设备 |
+| SERVER | 9 | B010101 服务器（必须排在 B01 之前判定） |
+| NETWORK | 4 | B06：无线电通信、电话交换、视频会议终端 |
+| SURVEILLANCE | 3 | B070103 视频监控设备 |
+
+**待你裁定的枚举缺口**：DB 方案的 `equipment_type` 只有 `PRODUCTION/COMPUTER/SERVER/NETWORK/SURVEILLANCE/INSPECTION/OFFICE/OTHER`，**没有「运输设备」和「动力/辅助设备」** → 186 行（17.9%）只能落 `OTHER`，其中 B05 一大坨 149 行。落 `OTHER` 不影响数据，但设备台账按类型筛选时这 186 行不可区分。建议加 `TRANSPORT` 与 `AUXILIARY` 两个值。本批脚本**先按现有枚举落 OTHER**，不擅自扩枚举。
+
+**已落地（2026-12-09，`04_enums_and_code_comment.sql`）**：按上述建议加 `TRANSPORT`（B03，37 行）与 `AUXILIARY`（B05，149 行）。三处保持同一终态——`01` 的建表注释、`04` 的 `ALTER … MODIFY COMMENT`（文本逐字一致）、`02` 推导 CASE 的新分支，`04` 另带两条**只针对 `equipment_type='OTHER'`** 的补录 UPDATE，所以「01+02 已跑、04 未跑」的库重放 `04` 会补 186 行，全新库跑 `04` 是空操作。不注册 `sys_dict_type`：本仓库没有任何消费方读 `md_equipment.equipment_type` 的字典（`erp_asset_equipment_type` 是资产侧同形异义字段，4 值），现在登记只会重复 `../ams_baseline/00_README.md` 已知遗留 #2。
+
+## 改名（裁定②）的实测爆炸半径
+
+- **DB 侧无依赖**：`information_schema` 实测 `aerps` 无视图、无存储过程；FK 只有 `QRTZ_*` 与 `supplier_*`；6 个触发器全在 `site/customer/inv` 的 append-only 表上。12 张候选表**没有任何视图/触发器/外键指向**，`RENAME TABLE` 在库内是纯改名。
+- **代码侧引用量**（node `fs` 全仓统计，含 `bory` + `bory-ui`，非 grep）：`eam_equipment` 10 文件 37 处、`asset_repair_record` 10/23、`asset_inspection_record` 6/18、`asset_inspection_template` 5/17、`asset_equipment_info` 5/13、`asset_repair_part` 5/12、`qm_patrol_schedule` 4/9、`eam_maintenance_task` 5/7、`qm_patrol_rule` 4/8、`eam_calibration_record` 4/5、`asset_inspection_item` 4/7、`asset_equipment_inspection_binding` 3/5。合计约 160 处、56 个文件命中。
+- **停机要求**：实例数会飘，**每次执行前现查**：2026-12-09 早先记录是「jar 实例 + `:8082` devtools 两个 JVM 同时在跑」，同日 05:30 复测只剩 **1 个**（IDEA 启的 `com.bory.BoryApplication`，监听 `:8080`，PID 52322）。另外 `sys_job` 启用 6 条（`status='0'`）。改名瞬间在跑的进程持有的 MyBatis 语句缓存全部指向不存在的表 → 必须在**所有实例都停**、代码已改完并重新打包的同一窗口内执行 `03`。这也是本批不执行它的原因。
+- `qm_patrol_*` 属 `bory-qms` 模块（1 条规则 + 12 条排程，`equipment_id` 现网**全为 NULL**）。把它们改名为 `md_*` 等于把巡检的所有权从 QMS 移到设备域，这是模块归属变更，改名映射里单列出来等你点头。
+
+## 设备编号规则（裁定③）的实测现状
+
+**规则行已经存在且生效，缺的是调用点**：
+
+- 现行引擎 `sys_code_rule`：有 `EQUIPMENT`（设备）`status='0'`（`BusinessCodeServiceImpl.loadEnabledRule` 只认 `status='0'`，`status='1'` 是停用并直接抛「不存在或已停用」）。
+- 备用引擎 `sys_number_rule`：`EQUIPMENT` v1 `status=1`（与 `ASSET_INFO` v2 `status=1` 同形态，1=生效版本）、`reset_type=MONTHLY`、流水 5 位；分段 `FIXED 'EQP'` + `SEPARATOR` + `DATE yyyyMM` + `SEPARATOR` + `SEQUENCE` → 出号形状 **`EQP-202612-00001`**。
+- 根因原句在改前的 `EamEquipmentServiceImpl.buildSnapshot`（改前 :162）：`eq.setEquipCode(asset.getAssetCode())`——这就是现网 1040/1040 设备编号等于资产编号的原因。
+- **调用点已改（2026-12-09）**：[bory-ams/src/main/java/com/bory/eam/service/impl/EamEquipmentServiceImpl.java:145](file:///Users/bennie.zou/Desktop/benerp/bory/bory-ams/src/main/java/com/bory/eam/service/impl/EamEquipmentServiceImpl.java#L145) 在插库前调 `businessNumberService.generate("EQUIPMENT", Collections.emptyMap())`；`buildSnapshot`（现 :172 起）不再复制资产编号；`syncAssetSnapshot`（现 :351 起）不再重写 `equip_code`。规则行不新建。
+- **该规则现网从未被调用过**：`sys_number_log` 中 `business_type='EQUIPMENT'` = 0 行、`sys_number_sequence` 中该规则 = 0 行（对比 `MATERIAL` 有 202611/202612 两条、`BOM` 7178）⇒ 首个新建档设备会拿到 `EQP-202612-00001`，`period_key=202612`，与 `reset_type=MONTHLY` 一致。
+- 混合态在唯一键 `uk_equip_code_active(company_id, equipment_code, active_flag)` 下成立，因为旧值是资产编号、新值带 `EQP-` 前缀，不会碰撞。
+- **取号时机取舍**：取号放在「重复引入判定之后、insert 之前」。`BusinessNumberService.generate` 与调用方同事务（接口 javadoc 明写），整批回滚则不占号；但单行 `DuplicateKeyException` 被降级为跳过时那一号已消耗 → 允许出现空号，不为此改成 `REQUIRES_NEW`（旧引擎 `IBusinessCodeService` 才是那套语义）。
+
+## 执行记录
+
+- **2026-12-09 `01` + `02` 已在开发库 `aerps` 执行**（rc=0，仅新建 `md_equipment` / `md_equipment_migration_map` 并搬数据，未动任何既有表）。
+  - `90_verify.sql`：**15 项全 PASS / 0 FAIL**，7 组 NOTE。`md_equipment` = 1041 行，`eam_equipment` = 1041 行，双向 id 差 0、多出行 0。
+  - 逐行等值取证（不用两份拼接指纹，防"集合相等≠逐行配对"）：`equipment_code`↔`equip_code`、`asset_id`、`equipment_name`↔`asset_name`、`create_by`/`create_time` 四条断言全部 0 差。
+  - `equipment_type` 实测分布：PRODUCTION 631 / OTHER 186 / INSPECTION 89 / COMPUTER 85 / OFFICE 34 / SERVER 9 / NETWORK 4 / SURVEILLANCE 3 = 1041。
+- **临时库 `eqp_v11_scratch` 重放验证**（`CREATE TABLE … LIKE` + 显式列搬运，验后 `DROP`，`information_schema.schemata` 复查残留 0）：
+  - 重放两遍 `02`：`rows=1041`、`SUM(CRC32(…))` 与映射表指纹**逐次相等**，`mysql` 退出码 0 ⇒ 幂等成立。
+  - 四组变异验证：① 删 3 行 md + 2 行 map 后重放 → 恢复 1041 且指纹回到基线（证明补齐逻辑真在跑，不是"行数碰巧对"）；② 强改一行 `asset_id` 撞既有值 → `ERROR 1062 … uk_equipment_asset_active` ⇒ 验收②「一个固定资产不能被两个有效设备重复关联」有 DB 支撑；③ 强改 `equipment_code` 撞重复 → `ERROR 1062 … uk_equipment_code_active` ⇒ 验收①同样有 DB 支撑；④ 注入 `equipment_status='STANDBY'` → 枚举断言计数变 1 ⇒ `90_verify` 的那条断言有牙齿，不是恒绿。
+  - **上一条"指纹不相等"的解释已被推翻（2026-12-09 复核）**：真正原因是搬运脚本的列过滤写错——`EXTRA NOT LIKE '%GENERATED%'` 把 `create_time`/`update_time` 一起排除了（MySQL 给带默认值的列也打 `DEFAULT_GENERATED` 标记），临时库这两列因此落到 `CURRENT_TIMESTAMP(3)`。过滤条件改成只排 `VIRTUAL%`/`STORED%` 后重放，**26 列内容指纹（含 `create_time`、不含 `update_time`）与 `aerps` 完全相等**：`rows=1041 fp=2185521575612`。
+  - 残余差值只有 `update_time`，且逐行可归因：186 行 = `aerps` 上 `04` 的补录 UPDATE 触发了 `ON UPDATE CURRENT_TIMESTAMP(3)`、而全新库里 `02` 已直接推出正确类型、`04` 是空操作；1 行 = 本轮变异验证改脏后我自己还原的那行。差值类型不是内容差异。
+- **2026-12-09 `04_enums_and_code_comment.sql` 已在 `aerps` 执行**（rc=0，四条语句：`md_equipment.equipment_type` 注释、两条补录 UPDATE、`eam_equipment.equip_code` 注释；**未新增列、未改类型、未动任何值以外的东西**）。
+  - 补录后 `equipment_type` 分布：PRODUCTION 631 / AUXILIARY 149 / INSPECTION 89 / COMPUTER 85 / TRANSPORT 37 / OFFICE 34 / SERVER 9 / NETWORK 4 / SURVEILLANCE 3 / **OTHER 0** = 1041。
+  - `90_verify.sql` 增至 **19 项全 PASS / 0 FAIL / 15 组 NOTE**（`aerps` 与临时库各跑一遍，`mysql` 退出码都是 0）。新增 4 条：值域合法（10 值）、**逐行等于按分类前缀重算值**、`TRANSPORT+AUXILIARY` 行数 = 来源 `B03+B05` 行数（期望值现算，= 186）、两处列注释已改口。
+  - 新增断言的变异验证：把临时库一行 `equipment_type` 强改 `OTHER` → `04 类型逐行等于按分类前缀重算值` 由 0 变 1 报 FAIL；还原后回到 19/19。（还原语句自己漏了 `B04/B10/B11→PRODUCTION` 分支，第一次还原后仍红 1 行——这条红本身也证明断言在按分类实算，不是自比较。）
+  - 顺带修掉门禁自己的一处脆弱性：`N7` 原来在 `IF(EXISTS(…),'…',(SELECT COUNT(*) FROM QRTZ_TRIGGERS))` 的未命中分支里裸引用 `QRTZ_TRIGGERS`，在**没有 Quartz 表的库**（基线库、临时库）会让整脚本 `ERROR 1146`。改成只报存在性——取不到的行数不改变结论（本仓库跑内存 JobStore），但红得没信息量的门禁会掩盖真正的红。
+- **2026-12-09 裁定③ 的 Java 侧落地**：`EamEquipmentServiceImpl`（取号点见上）+ 新增 [bory-ams/src/test/java/com/bory/eam/service/impl/EamEquipmentCodeTest.java](file:///Users/bennie.zou/Desktop/benerp/bory/bory-ams/src/test/java/com/bory/eam/service/impl/EamEquipmentCodeTest.java)。
+  - `mvn -o -pl bory-ams test`：**Tests run: 9, Failures: 0**（原有 3 条 listener 断言 + 新增 6 条）。全仓 16 模块 `mvn -o -DskipTests install`：**BUILD SUCCESS**。
+  - 四组变异验证，每组的红都指到它守的那件事：M1 `buildSnapshot` 恢复复制资产编号 → `buildSnapshotCarriesNoEquipCode` expected `<null>` but was `<ZC-0001>`；M2 `syncAssetSnapshot` 恢复重写编号 → `syncRefreshesAssetFieldsWithoutRewritingEquipCode` expected `<EQP-202612-00001>` but was `<null>`；M3 取号挪到重复引入判定之前 → `skippedAssetBurnsNoNumber` 与 `importRejectsNonEquipmentCategoryWithoutTakingNumber` 同时红（跳过行不该占号）；M4 规则码写错成 `EAM_EQUIPMENT` → `importTakesEquipCodeFromRuleNotFromAssetCode` 红。改完源码逐字节还原（`diff -q` 通过）后复跑全绿。
+  - 未做浏览器实测：`importEquipments` 是后台写路径，真跑一次会往 `eam_equipment` 落真数据（且现有 1041 行的编号来自旧口径），故以单测 + DB 规则行取证替代，**这里显式记账**。
+- **2026-12-09 已知遗留 #7 落地：`md_equipment.asset_code`（`05_md_equipment_asset_code.sql`）**。
+  - 先测量再决定：`asset_id` 非空 1041/1041、逐行都能在 `asset_info` 命中（悬空 0）；`equipment_code` 与 `asset_info.asset_code` **逐行 BINARY 相等**（1041 行，差 0）；`asset_code` 去重后 **1040** 值 ⇒ 该列**不能**建唯一键，用普通索引。所以这一列是「来源资产编号快照」，不是第二套编号体系（`equipment_code` 已经是设备编号）。
+  - `aerps` 执行 rc=0：`rows=1041 / asset_code 非空=1041 / 与设备编号不同的行=0`（现网全是存量迁移行，两条编号同值；新建档走 `EQP-` 后该差值才会 >0，由 `N8` 持续观测）。
+  - **`update_time` 守卫实测有效**：回填语句带 `m.update_time = m.update_time`，显式重赋同值以压住 `ON UPDATE CURRENT_TIMESTAMP(3)`（05 自身与 `90_verify` 都断言此点）。`aerps` 上「非 `TRANSPORT/AUXILIARY` 行的 `update_time` 与旧表差值」= **0**，全表差值仍为 186（= `04` 补录时留下的既有差值，本轮一条没新增）。
+  - 临时库重放 `01`+`02`+`04`+`05` 两遍：rc 均 0、终态一致 ⇒ `02` 自己已经写 `asset_code`，全新库上 `05` 是空操作。
+  - 三条新断言的变异验证（均在 `eqp_v11_scratch`，验后还原并核对全表指纹 `rows=1041 fp=2346066397288` 与变异前逐字节相同）：M-a 把一行 `asset_code` 加后缀 `_MUT` → `05 asset_code 逐行等于来源资产编号` 0→1 FAIL，且同一条 UPDATE 顺带让 `05 补录没把 update_time 刷成执行时刻` 变红（两条都抓到）；M-b `DROP INDEX idx_equipment_asset_code` → `05 asset_code 列与普通索引已就位` 2→1 FAIL，其余仍绿；M-c 只删回填语句里的 `m.update_time = m.update_time` 跑 2 行 → 守卫缺失漂移 = 2、恢复守卫后漂移 = 0。改后终态 **23 项全 PASS / 0 FAIL / 16 组 NOTE**，`aerps` 与临时库各一遍、`mysql` 退出码都是 0。
+  - **跨表比较的排序规则坑**：`asset_info` 是 `utf8mb4_0900_ai_ci`，`eam_equipment`/`md_equipment` 是 `utf8mb4_unicode_ci`，`md.asset_code = a.asset_code` 直接比会 `ERROR 1267`。本批断言一律 `BINARY` 比；**后续查询侧若联 `asset_info` 做模糊检索，要么 `COLLATE utf8mb4_unicode_ci` 要么走索引列单表过滤**，否则报错或走不了索引。
+
+## 已知遗留（本批故意没做）
+
+1. `03_rename_to_md.sql` 未执行（停机窗口 + `qm_patrol_*` 归属待确认）。
+2. 组件安装唯一性、`usage_status='IN_USE'` 死枚举、维修/点检落库后的身份列改名 —— 属后端方案缺陷清单，见记忆 `project-benerp-equipment-v11-rulings.md` 第八节。
+3. `md_equipment` 建好并灌数后，**写入路径仍指向 `eam_equipment`** → 两表会漂移。`02` 是 INSERT-only（只补新增，不追改、不追删），所以切换读之前必须重放一次；切读之后旧表必须停写，否则映射永久失真。
+4. `asset_info.introduce_status` 的 1038 行错配（见 `../ams_baseline/00_README.md` 已知遗留 #5）与本批同源，仍按 A/B 两条路等你选，未动。
+5. `sql/equipment/01~03`（第三套设备档案 `eqp_*`）在本轮裁定里仍未提及，未执行、Java 零引用、库里 0 张 `eqp_` 表。
+6. **改口后仍写着旧口径的两处 DDL 文本**：`../ams_baseline/01_ddl_asset_domain.sql:1092`（`COMMENT '设备编码(=资产编号快照)'`）与 `../../sql/aerps.sql:2403`。前者是基线建表脚本，新库执行顺序里 `04` 会把它改口，终态一致，所以不改源文件（它是共享门禁的基线，改动要连带动 `ams_baseline/90_verify`）；后者是开发库历史 dump，快照不该被事后编辑。两者都只在 `04` 执行后才正确。
+7. ~~**裁定③ 带来的检索口径缺口**~~ → **DB 侧已闭合（2026-12-09，`05`）**：`md_equipment.asset_code` 存来源资产编号 + `idx_equipment_asset_code`，与「两套编号独立」不冲突（它是快照字段，不参与取号）。**剩下的在读取侧，且必须和 03 同批做**：现网台账页仍读 `eam_equipment`（该表没有资产编号列），`selectEamEquipmentPage` 只 `like equip_code / asset_name`；`md_equipment` 目前也没有 Java 实体/mapper。所以「按资产编号搜设备」要等切读到 `md_equipment` 并给查询加 `asset_code` 条件后才生效——本批只把数据备好，未擅自改查询与界面。
