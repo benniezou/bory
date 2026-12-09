@@ -12,7 +12,7 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
 /**
  * 巡检任务现场实测明细，对应数据库表 prod_insp_task_item
  * <p>
- * 建任务时按检验标准基线（quality_item）展开为快照行，之后基线改版不影响已生成任务；
+ * 建任务时按 QMS 检验方案项目展开为快照行，之后方案改版不影响已生成任务；
  * 执行时回填实测值/定性结果/异常描述，单项判定由服务端按上下限重算，不信任前端结论。
  * </p>
  *
@@ -33,7 +33,7 @@ public class ProdInspTaskItem extends BaseEntity
     @JsonSerialize(using = ToStringSerializer.class)
     private Long taskId;
 
-    /** 关联检验标准项目ID（quality_item.id） */
+    /** 关联检验方案项目ID（qm_inspection_plan_item.id） */
     @JsonSerialize(using = ToStringSerializer.class)
     private Long baselineItemId;
 

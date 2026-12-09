@@ -94,10 +94,10 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-purchase</artifactId>
         </dependency>
-        <!-- 生产巡检质量联动：复用检验标准（质量基线/项目）与不合格品单（NCR） -->
+        <!-- 生产巡检质量联动：复用 QMS 检验方案/项目与不合格品单（NCR） -->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-qc</artifactId>
+            <artifactId>bory-qms</artifactId>
         </dependency>
         <!-- 模具并入资产模块后由其定义工单查询端口（IMoldProductionQueryPort），
              本模块提供适配实现；方向 production → asset，与 purchase → asset 同向，无环 -->

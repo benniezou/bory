@@ -58,10 +58,10 @@ public class ProdInspPlanSaveDTO
     /** 预留：生产工序名称快照 */
     private String processName;
 
-    /** 关联检验标准ID（quality_baseline.id，必填） */
+    /** 关联 QMS 检验方案ID（qm_inspection_plan.id，必填） */
     private Long baselineId;
 
-    /** 检验标准名称快照（可空，服务端按基线回填） */
+    /** 检验方案名称快照（可空，服务端按方案回填） */
     private String baselineName;
 
     /** 时间规则：INTERVAL/FIXED_TIME/SHIFT */

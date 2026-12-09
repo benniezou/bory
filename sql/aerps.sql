@@ -4610,7 +4610,7 @@ create table prod_insp_plan
     prod_order_no       varchar(64)                    null comment '生产工单号快照',
     process_id          bigint                         null comment '预留：生产工序ID（V1 无工序主档，不填）',
     process_name        varchar(64)                    null comment '预留：生产工序名称快照',
-    baseline_id         bigint                         not null comment '关联检验标准ID（quality_baseline.id）',
+    baseline_id         bigint                         not null comment '关联检验方案ID（qm_inspection_plan.id）',
     baseline_name       varchar(128)                   not null comment '检验标准名称快照',
     rule_type           varchar(20)                    not null comment '时间规则：字典 prod_insp_rule_type（INTERVAL/FIXED_TIME/SHIFT）',
     interval_value      int                            null comment '固定间隔数值（rule_type=INTERVAL 必填）',
@@ -4684,7 +4684,7 @@ create table prod_insp_task
     prod_order_no       varchar(64)                   null comment '生产工单号快照',
     process_id          bigint                        null comment '预留：生产工序ID',
     process_name        varchar(64)                   null comment '预留：生产工序名称快照',
-    baseline_id         bigint                        not null comment '检验标准ID（quality_baseline.id）',
+    baseline_id         bigint                        not null comment '检验方案ID（qm_inspection_plan.id）',
     scheduled_at        datetime(3)                   not null comment '计划执行时间',
     deadline_at         datetime(3)                   not null comment '最晚允许完成时间（scheduled_at + allow_delay_minutes）',
     is_overdue          char        default '0'       not null comment '是否逾期（独立于生命周期状态：0正常 1已逾期）',
@@ -4694,9 +4694,9 @@ create table prod_insp_task
     started_at          datetime(3)                   null comment '实际开始执行时间',
     completed_at        datetime(3)                   null comment '实际提交完成时间',
     biz_result          varchar(20) default 'NONE'    null comment '业务结论：字典 prod_insp_biz_result（NONE/PASS/FAIL）',
-    qc_insp_id          bigint                        null comment '预留：关联质量检验批ID（IPQC 不落 quality_insp_lot）',
+    qc_insp_id          bigint                        null comment '预留：关联检验单ID',
     qc_insp_no          varchar(64)                   null comment '预留：关联质量检验单号快照',
-    qc_ncr_id           bigint                        null comment '不合格时关联NCR单据ID（quality_ncr.id）',
+    qc_ncr_id           bigint                        null comment '不合格时关联NCR单据ID（qm_nonconformance.id）',
     qc_ncr_no           varchar(64)                   null comment '关联NCR单号快照',
     exec_remark         varchar(500)                  null comment '现场执行备注/异常总述',
     remark              varchar(500)                  null comment '备注',
@@ -4726,7 +4726,7 @@ create table prod_insp_task_item
     id                bigint                          not null comment '主键（雪花ID）'
         primary key,
     task_id           bigint                          not null comment '关联巡检任务ID（prod_insp_task.id）',
-    baseline_item_id  bigint                          not null comment '关联检验标准项目ID（quality_item.id）',
+    baseline_item_id  bigint                          not null comment '关联检验方案项目ID（qm_inspection_plan_item.id）',
     item_code         varchar(64)                     not null comment '检验项目编码快照',
     item_name         varchar(128)                    not null comment '检验项目名称快照',
     value_type        varchar(16) default 'NUMERIC'   not null comment '值类型：字典 prod_insp_value_type（NUMERIC/BOOLEAN/TEXT）',
@@ -5247,282 +5247,6 @@ create index idx_material_id
 
 create index idx_pr_mat
     on purchase_requisition_item (pr_id, material_id);
-
-create table quality_baseline
-(
-    id             bigint                                not null comment '主键（雪花ID）'
-        primary key,
-    baseline_code  varchar(64)                           not null comment '检验标准编码',
-    baseline_name  varchar(128)                          not null comment '检验标准名称',
-    insp_type      varchar(20)                           not null comment '检验类型：IQC/IPQC/FQC/OQC/RQC',
-    material_id    bigint                                null comment '适用物料ID（空=不限）',
-    material_code  varchar(64)                           null comment '适用物料编码快照',
-    category_id    bigint                                null comment '适用物料分类ID（空=不限）',
-    supplier_id    bigint                                null comment '特定供应商ID（空=不限）',
-    version        varchar(20)   default 'V1.0'          not null comment '版本号',
-    sampling_plan  varchar(32)   default 'GB2828_NORMAL' not null comment '抽样方案：FULL/GB2828_NORMAL/GB2828_TIGHT/GB2828_RELAXED/FIXED',
-    aql_major      decimal(8, 4) default 1.0000          null comment '主要缺陷 AQL',
-    aql_minor      decimal(8, 4) default 2.5000          null comment '次要缺陷 AQL',
-    status         char          default '0'             not null comment '状态：0正常 1停用 2草稿',
-    effective_date date                                  null comment '生效日期',
-    expiry_date    date                                  null comment '失效日期',
-    remark         varchar(500)                          null comment '备注',
-    del_flag       char          default '0'             not null comment '删除标志（0存在 2删除）',
-    create_by      varchar(64)   default ''              null comment '创建者',
-    create_time    datetime                              null comment '创建时间',
-    update_by      varchar(64)   default ''              null comment '更新者',
-    update_time    datetime                              null comment '更新时间',
-    constraint uk_baseline_code_ver
-        unique (baseline_code, version)
-)
-    comment 'QC检验标准基线主表' charset = utf8mb4;
-
-create index idx_baseline_match
-    on quality_baseline (insp_type, material_id, supplier_id, status);
-
-create table quality_capa
-(
-    id                  bigint                           not null comment '主键（雪花ID）'
-        primary key,
-    capa_no             varchar(64)                      not null comment 'CAPA编号（CAPA + yyyyMM + 4位流水）',
-    ncr_id              bigint                           null comment '关联不合格品单ID（quality_ncr.id）',
-    capa_type           varchar(16) default 'CORRECTIVE' not null comment '措施类型：CORRECTIVE/PREVENTIVE',
-    problem_desc        varchar(1000)                    not null comment '问题描述与背景',
-    root_cause_analysis varchar(2000)                    null comment '根本原因深度分析',
-    containment_action  varchar(1000)                    null comment '围堵/临时遏制措施',
-    corrective_action   varchar(1000)                    null comment '长期纠正/预防行动计划',
-    owner_id            bigint                           null comment '责任人ID',
-    owner_name          varchar(64)                      null comment '责任人姓名',
-    dept_id             bigint                           null comment '责任部门ID',
-    supplier_id         bigint                           null comment '责任供应商ID',
-    due_date            date                             null comment '计划完成日期',
-    actual_finish_date  date                             null comment '实际完成日期',
-    verification_result varchar(1000)                    null comment '效果验证结论',
-    verifier_id         bigint                           null comment '验证人ID',
-    verified_at         datetime                         null comment '验证时间',
-    capa_status         varchar(20) default 'OPEN'       not null comment '状态：OPEN/IN_PROGRESS/VERIFYING/CLOSED',
-    remark              varchar(500)                     null comment '备注',
-    del_flag            char        default '0'          not null comment '删除标志（0存在 2删除）',
-    create_by           varchar(64) default ''           null comment '创建者',
-    create_time         datetime                         null comment '创建时间',
-    update_by           varchar(64) default ''           null comment '更新者',
-    update_time         datetime                         null comment '更新时间',
-    constraint uk_capa_no
-        unique (capa_no)
-)
-    comment 'QC纠正与预防措施表(CAPA)' charset = utf8mb4;
-
-create index idx_capa_ncr
-    on quality_capa (ncr_id);
-
-create index idx_capa_status
-    on quality_capa (capa_status, due_date);
-
-create table quality_insp_lot
-(
-    id                  bigint                                not null comment '主键（雪花ID）'
-        primary key,
-    insp_no             varchar(64)                           not null comment '检验单号（IQC + yyyyMMdd + 4位流水）',
-    insp_type           varchar(20)                           not null comment '检验类型：IQC/IPQC/FQC/OQC/RQC',
-    inspection_round    int            default 1              not null comment '检验轮次（V1 固定 1，复检递增）',
-    baseline_id         bigint                                null comment '匹配的标准基线ID',
-    source_type         varchar(32)                           not null comment '来源单据类型：PURCHASE_RECEIPT/PROD_ORDER/SALES_DELIVERY/STOCK_RECHECK',
-    source_id           bigint                                not null comment '来源单据主表ID',
-    source_no           varchar(64)                           not null comment '来源单据编号快照',
-    source_line_id      bigint                                not null comment '来源单据明细ID',
-    source_line_no      varchar(32)                           null comment '来源单据行号快照',
-    supplier_id         bigint                                null comment '供应商ID（IQC 场景）',
-    supplier_name       varchar(128)                          null comment '供应商名称快照',
-    material_id         bigint                                not null comment '物料ID',
-    material_code       varchar(64)                           not null comment '物料编码快照',
-    material_name       varchar(128)                          not null comment '物料名称快照',
-    unit                varchar(32)                           not null comment '计量单位',
-    warehouse_id        bigint                                not null comment '仓库ID（site.id，usage=WAREHOUSE）',
-    wh_code             varchar(64)                           not null comment '仓库编码快照',
-    location_id         bigint                                null comment '主收货库位ID（site.id，usage=BIN）',
-    inventory_lot_id    bigint                                not null comment '仓库批次ID（inv_lot.id，无批次为0）',
-    batch_no            varchar(64)    default ''             not null comment '批次号快照',
-    total_qty           decimal(18, 6) default 0.000000       not null comment '报检总数量',
-    sample_qty          decimal(18, 6) default 0.000000       not null comment '应抽检数量',
-    qty_pass            decimal(18, 6) default 0.000000       not null comment '判定合格数量',
-    qty_rej             decimal(18, 6) default 0.000000       not null comment '判定不合格数量',
-    release_qty         decimal(18, 6) default 0.000000       not null comment '已通知仓库实际放行总数',
-    insp_status         varchar(20)    default 'PENDING'      not null comment '检验单状态：PENDING/IN_PROGRESS/COMPLETED/CANCELLED',
-    insp_result         varchar(20)    default 'NONE'         null comment '质量判定结论：NONE/PASS/PARTIAL_PASS/REJECT/CONCESSION',
-    expected_release_at datetime                              null comment '预计检验完成放行时间（供 MRP 未来供应）',
-    release_status      varchar(20)    default 'NOT_RELEASED' not null comment '库存放行状态：NOT_RELEASED/PARTIAL_RELEASED/RELEASED/FAILED',
-    last_release_at     datetime                              null comment '最近一次执行库存放行时间',
-    inspector_id        bigint                                null comment '检验员ID',
-    inspector_name      varchar(64)                           null comment '检验员姓名',
-    inspected_at        datetime                              null comment '检验完成判定时间',
-    idempotency_key     varchar(64)                           not null comment '来源业务触发幂等键（防重复建批）',
-    remark              varchar(500)                          null comment '备注',
-    del_flag            char           default '0'            not null comment '删除标志（0存在 2删除）',
-    create_by           varchar(64)    default ''             null comment '创建者',
-    create_time         datetime                              null comment '创建时间',
-    update_by           varchar(64)    default ''             null comment '更新者',
-    update_time         datetime                              null comment '更新时间',
-    constraint uk_insp_lot_idempotency
-        unique (idempotency_key),
-    constraint uk_insp_no
-        unique (insp_no)
-)
-    comment 'QC检验批主表' charset = utf8mb4;
-
-create index idx_insp_lot_inv_lot
-    on quality_insp_lot (inventory_lot_id);
-
-create index idx_insp_lot_material
-    on quality_insp_lot (material_id, insp_status);
-
-create index idx_insp_lot_mrp_supply
-    on quality_insp_lot (release_status, expected_release_at);
-
-create index idx_insp_lot_source
-    on quality_insp_lot (source_type, source_id, source_line_id);
-
-create table quality_insp_result
-(
-    id              bigint                           not null comment '主键（雪花ID）'
-        primary key,
-    insp_id         bigint                           not null comment '检验批ID（quality_insp_lot.id）',
-    item_id         bigint                           not null comment '检验项目ID（quality_item.id）',
-    item_code       varchar(64)                      not null comment '检验项目编码快照',
-    item_name       varchar(128)                     not null comment '检验项目名称快照',
-    sample_seq      int            default 1         not null comment '样本序号（汇总记录为0）',
-    value_type      varchar(16)    default 'NUMERIC' not null comment '值类型：NUMERIC/BOOLEAN/TEXT',
-    measured_val    decimal(18, 6)                   null comment '实测数值',
-    measured_text   varchar(255)                     null comment '实测文本/外观描述',
-    standard_val    decimal(18, 6)                   null comment '标准值快照',
-    upper_limit     decimal(18, 6)                   null comment '上限值快照',
-    lower_limit     decimal(18, 6)                   null comment '下限值快照',
-    item_result     varchar(16)    default 'PASS'    not null comment '单项判定：PASS/FAIL',
-    defect_qty      decimal(18, 6) default 0.000000  not null comment '该项发现不良数量',
-    defect_code     varchar(64)                      null comment '不良现象代码',
-    defect_desc     varchar(500)                     null comment '不良现象描述',
-    attachment_urls varchar(1000)                    null comment '检测图片/附件URL',
-    remark          varchar(500)                     null comment '备注',
-    create_by       varchar(64)    default ''        null comment '创建者',
-    create_time     datetime                         null comment '创建时间',
-    update_by       varchar(64)    default ''        null comment '更新者',
-    update_time     datetime                         null comment '更新时间'
-)
-    comment 'QC检验实测结果记录表' charset = utf8mb4;
-
-create index idx_result_insp_item
-    on quality_insp_result (insp_id, item_id, sample_seq);
-
-create table quality_insp_stock_link
-(
-    id               bigint                           not null comment '主键（雪花ID）'
-        primary key,
-    insp_id          bigint                           not null comment 'QC检验批ID（quality_insp_lot.id）',
-    stock_id         bigint                           not null comment '仓库库存余额ID（inv_balance.id）',
-    warehouse_id     bigint                           not null comment '仓库ID（site.id）',
-    location_id      bigint                           not null comment '库位ID（site.id）',
-    inventory_lot_id bigint                           not null comment '仓库批次ID（inv_lot.id）',
-    qty_source       decimal(18, 6) default 0.000000  not null comment '初始关联待检数量',
-    qty_released     decimal(18, 6) default 0.000000  not null comment '已放行转合格数量',
-    qty_rejected     decimal(18, 6) default 0.000000  not null comment '已判不合格数量',
-    qty_hold         decimal(18, 6) default 0.000000  not null comment '已冻结隔离数量',
-    status           varchar(20)    default 'PENDING' not null comment '处理状态：PENDING/PARTIAL/COMPLETED',
-    remark           varchar(500)                     null comment '备注',
-    create_by        varchar(64)    default ''        null comment '创建者',
-    create_time      datetime                         null comment '创建时间',
-    update_by        varchar(64)    default ''        null comment '更新者',
-    update_time      datetime                         null comment '更新时间',
-    constraint uk_insp_stock
-        unique (insp_id, stock_id)
-)
-    comment 'QC检验批与库存余额关联表' charset = utf8mb4;
-
-create index idx_link_lot_id
-    on quality_insp_stock_link (inventory_lot_id);
-
-create index idx_link_stock_id
-    on quality_insp_stock_link (stock_id);
-
-create table quality_item
-(
-    id                bigint                          not null comment '主键（雪花ID）'
-        primary key,
-    baseline_id       bigint                          not null comment '所属检验标准ID（quality_baseline.id）',
-    item_code         varchar(64)                     not null comment '检验项目编码',
-    item_name         varchar(128)                    not null comment '检验项目名称',
-    item_category     varchar(32) default 'DIMENSION' null comment '项目分类：APPEARANCE/DIMENSION/FUNCTION/CHEMICAL/PACKAGING',
-    defect_level      varchar(16) default 'MAJOR'     not null comment '缺陷等级：CR/MAJOR/MINOR',
-    value_type        varchar(16) default 'NUMERIC'   not null comment '值类型：NUMERIC/BOOLEAN/TEXT',
-    standard_val      decimal(18, 6)                  null comment '标准值（定量有效）',
-    upper_limit       decimal(18, 6)                  null comment '上限值 USL',
-    lower_limit       decimal(18, 6)                  null comment '下限值 LSL',
-    unit              varchar(32)                     null comment '计量单位',
-    inspection_tool   varchar(64)                     null comment '检测工具/仪器',
-    inspection_method varchar(500)                    null comment '检测方法与判定标准描述',
-    is_mandatory      char        default '1'         not null comment '是否必检项：1是 0否',
-    sort_order        int         default 0           not null comment '显示排序',
-    remark            varchar(500)                    null comment '备注',
-    del_flag          char        default '0'         not null comment '删除标志（0存在 2删除）',
-    create_by         varchar(64) default ''          null comment '创建者',
-    create_time       datetime                        null comment '创建时间',
-    update_by         varchar(64) default ''          null comment '更新者',
-    update_time       datetime                        null comment '更新时间'
-)
-    comment 'QC检验标准项目明细表' charset = utf8mb4;
-
-create index idx_item_baseline
-    on quality_item (baseline_id, sort_order);
-
-create table quality_ncr
-(
-    id                  bigint                           not null comment '主键（雪花ID）'
-        primary key,
-    ncr_no              varchar(64)                      not null comment '不合格品单号（NCR + yyyyMMdd + 4位流水）',
-    insp_id             bigint                           null comment '关联检验批ID（quality_insp_lot.id）',
-    source_stock_id     bigint                           null comment '来源库存余额ID（inv_balance.id，多库位时为空）',
-    source_type         varchar(32)                      not null comment '来源环节：IQC/IPQC/FQC/CUSTOMER/STOCK',
-    material_id         bigint                           not null comment '物料ID',
-    material_code       varchar(64)                      not null comment '物料编码快照',
-    material_name       varchar(128)                     not null comment '物料名称快照',
-    inventory_lot_id    bigint                           null comment '仓库批次ID（inv_lot.id）',
-    batch_no            varchar(64)                      null comment '批次号快照',
-    warehouse_id        bigint                           null comment '所在仓库ID（site.id）',
-    location_id         bigint                           null comment '所在库位ID（site.id）',
-    supplier_id         bigint                           null comment '责任供应商ID',
-    qty_ng              decimal(18, 6) default 0.000000  not null comment '不合格总数量',
-    qty_hold            decimal(18, 6) default 0.000000  not null comment '当前已冻结隔离数量',
-    qty_disposed        decimal(18, 6) default 0.000000  not null comment '已完成处置数量',
-    defect_level        varchar(16)    default 'MAJOR'   not null comment '严重程度：CR/MAJOR/MINOR',
-    defect_summary      varchar(500)                     not null comment '不合格现象描述',
-    root_cause_type     varchar(32)                      null comment '原因归类：SUPPLIER/MATERIAL/PROCESS/EQUIPMENT/HUMAN',
-    root_cause_desc     varchar(1000)                    null comment '根本原因分析',
-    disposition_type    varchar(24)    default 'PENDING' null comment '处置方式：PENDING/RTV/REWORK/CONCESSION/SCRAP/DOWNGRADE',
-    disposition_opinion varchar(1000)                    null comment 'MRB评审意见',
-    ncr_status          varchar(20)    default 'OPEN'    not null comment '单据状态：OPEN/REVIEWING/DISPOSING/CLOSED',
-    handler_id          bigint                           null comment '当前处理人ID',
-    handler_name        varchar(64)                      null comment '当前处理人姓名',
-    closed_at           datetime                         null comment '关闭时间',
-    remark              varchar(500)                     null comment '备注',
-    del_flag            char           default '0'       not null comment '删除标志（0存在 2删除）',
-    create_by           varchar(64)    default ''        null comment '创建者',
-    create_time         datetime                         null comment '创建时间',
-    update_by           varchar(64)    default ''        null comment '更新者',
-    update_time         datetime                         null comment '更新时间',
-    constraint uk_ncr_no
-        unique (ncr_no)
-)
-    comment 'QC不合格品管理表(NCR)' charset = utf8mb4;
-
-create index idx_ncr_insp
-    on quality_ncr (insp_id);
-
-create index idx_ncr_lot
-    on quality_ncr (inventory_lot_id);
-
-create index idx_ncr_status
-    on quality_ncr (ncr_status);
-
-create index idx_ncr_stock
-    on quality_ncr (source_stock_id);
 
 create table sales_delivery
 (

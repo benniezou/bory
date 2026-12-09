@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcMonitorSourceMapper">
+
+    <!-- 跨表只读聚合：对别人的业务表一律 SELECT。工单口径限定在「排程任务已建的工单」，
+         保证快照统计与 PMC 计划域一致，不把历史遗留工单混进趋势。 -->
+
+    <select id="selectSiteStats" resultType="com.bory.pmc.domain.PmcMonitorSnapshot">
+        select s.site_id                                                     as siteId,
+               coalesce(t.site_name, o.site_name, concat('车间#', s.site_id)) as siteName,
+               coalesce(t.task_total, 0)                                     as taskTotal,
+               coalesce(t.task_ordered, 0)                                   as taskOrdered,
+               coalesce(t.task_released, 0)                                  as taskReleased,
+               coalesce(t.task_completed, 0)                                 as taskCompleted,
+               coalesce(t.task_delayed, 0)                                   as taskDelayed,
+               coalesce(o.order_shortage, 0)                                 as orderShortage,
+               coalesce(t.plan_qty, 0)                                       as planQty,
+               coalesce(o.completed_qty, 0)                                  as completedQty
+          from (
+                select workshop_site_id as site_id
+                  from pmc_schedule_task
+                 where del_flag = '0'
+                 union
+                select po.workshop_site_id as site_id
+                  from production_order po
+                  join (select distinct production_order_id as id
+                          from pmc_schedule_task
+                         where del_flag = '0' and production_order_id is not null) k
+                    on k.id = po.id
+                 where po.del_flag = '0' and po.workshop_site_id is not null
+               ) s
+          left join (
+                select workshop_site_id as site_id,
+                       max(workshop_site_name) as site_name,
+                       count(*) as task_total,
+                       sum(case when production_order_id is not null then 1 else 0 end) as task_ordered,
+                       sum(case when task_status in ('RELEASED', 'IN_PROGRESS') then 1 else 0 end) as task_released,
+                       sum(case when task_status = 'COMPLETED' then 1 else 0 end) as task_completed,
+                       sum(case when task_status not in ('COMPLETED', 'CANCELLED')
+                                 and plan_end_date &lt; curdate() then 1 else 0 end) as task_delayed,
+                       sum(case when task_status &lt;&gt; 'CANCELLED' then schedule_qty else 0 end) as plan_qty
+                  from pmc_schedule_task
+                 where del_flag = '0'
+                 group by workshop_site_id
+               ) t on t.site_id = s.site_id
+          left join (
+                select po.workshop_site_id as site_id,
+                       max(po.workshop_site_name) as site_name,
+                       sum(case when po.material_reserve_status = 'PARTIAL'
+                                  or po.kitting_shortage_count &gt; 0 then 1 else 0 end) as order_shortage,
+                       sum(po.completed_qty) as completed_qty
+                  from production_order po
+                  join (select distinct production_order_id as id
+                          from pmc_schedule_task
+                         where del_flag = '0' and production_order_id is not null) k
+                    on k.id = po.id
+                 where po.del_flag = '0' and po.mo_status &lt;&gt; 'CANCELLED'
+                 group by po.workshop_site_id
+               ) o on o.site_id = s.site_id
+         order by s.site_id
+    </select>
+
+    <select id="selectTaskStatusFunnel"
+            resultType="com.bory.pmc.domain.vo.PmcMonitorOverviewVO$FunnelStat">
+        select task_status as taskStatus, count(*) as taskCount
+          from pmc_schedule_task
+         where del_flag = '0'
+         group by task_status
+         order by field(task_status, 'PENDING', 'ORDERED', 'RELEASED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')
+    </select>
+
+    <select id="selectDelayTaskRows" resultType="java.util.LinkedHashMap">
+        select t.id                                        as bizId,
+               t.production_order_no                       as bizNo,
+               t.material_id                               as materialId,
+               t.material_code                             as materialCode,
+               t.material_name                             as materialName,
+               t.workshop_site_name                        as siteName,
+               t.plan_end_date                             as planEndDate,
+               datediff(curdate(), t.plan_end_date)        as delayDays
+          from pmc_schedule_task t
+         where t.del_flag = '0'
+           and t.task_status not in ('COMPLETED', 'CANCELLED')
+           and t.plan_end_date &lt; curdate()
+         order by delayDays desc, t.priority, t.id
+    </select>
+
+    <!-- 最近一次成功齐套检查 = check_time 最新的 COMPLETED 单；按工单聚合后，
+         物料快照取缺口最大的一行（并列取行ID最小），保证 (SHORTAGE, PRODUCTION_ORDER, orderId)
+         一条预警的字段可复现。 -->
+    <select id="selectKitShortageOrderRows" resultType="java.util.LinkedHashMap">
+        select x.bizId, x.bizNo, x.materialId, x.materialCode, x.materialName,
+               x.shortageLineCount, x.shortageQty, x.requiredQty
+          from (
+                select l.production_order_id as bizId,
+                       l.production_order_no as bizNo,
+                       l.material_id         as materialId,
+                       l.material_code       as materialCode,
+                       l.material_name       as materialName,
+                       count(*)    over (partition by l.production_order_id) as shortageLineCount,
+                       sum(l.shortage_qty)  over (partition by l.production_order_id) as shortageQty,
+                       sum(l.required_qty)  over (partition by l.production_order_id) as requiredQty,
+                       row_number() over (partition by l.production_order_id
+                                          order by l.shortage_qty desc, l.id) as rn
+                  from pmc_kit_check_line l
+                  join pmc_kit_check c on c.id = l.check_id and c.del_flag = '0'
+                 where l.del_flag = '0'
+                   and l.line_status = 'SHORTAGE'
+                   and c.id = (select c2.id
+                                 from pmc_kit_check c2
+                                where c2.del_flag = '0' and c2.status = 'COMPLETED'
+                                order by c2.check_time desc, c2.id desc
+                                limit 1)
+               ) x
+         where x.rn = 1
+         order by x.shortageQty desc, x.bizId
+    </select>
+
+    <!-- 同 (车间, 计划完工日) 的未完结任务按 sequence_no 累计排程量，
+         越过当日产能的第一个任务即该超限日的代表行（每超限日一条）。 -->
+    <select id="selectCapacityOverloadRows" resultType="java.util.LinkedHashMap">
+        select y.bizId, y.bizNo, y.materialId, y.materialCode, y.materialName,
+               y.siteId, y.siteName, y.loadDate, y.capacityQty, y.cumQty, y.scheduleQty
+          from (
+                select t.id                 as bizId,
+                       t.production_order_no as bizNo,
+                       t.material_id        as materialId,
+                       t.material_code      as materialCode,
+                       t.material_name      as materialName,
+                       t.workshop_site_id   as siteId,
+                       t.workshop_site_name as siteName,
+                       t.plan_end_date      as loadDate,
+                       c.capacity_qty       as capacityQty,
+                       t.schedule_qty       as scheduleQty,
+                       sum(t.schedule_qty) over (partition by t.workshop_site_id, t.plan_end_date
+                                                 order by t.sequence_no, t.id) as cumQty
+                  from pmc_schedule_task t
+                  join pmc_schedule_calendar c
+                    on c.site_id = t.workshop_site_id
+                   and c.calendar_date = t.plan_end_date
+                   and c.del_flag = '0'
+                   and c.day_type = 'WORK'
+                 where t.del_flag = '0'
+                   and t.task_status not in ('COMPLETED', 'CANCELLED')
+               ) y
+         where y.cumQty &gt; y.capacityQty
+           and y.cumQty - y.scheduleQty &lt;= y.capacityQty
+         order by y.loadDate, y.siteId, y.bizId
+    </select>
+
+    <select id="selectQtyDeviationOrderRows" resultType="java.util.LinkedHashMap">
+        select po.id                          as bizId,
+               po.mo_no                       as bizNo,
+               po.product_id                  as materialId,
+               po.product_code                as materialCode,
+               po.product_name                as materialName,
+               po.base_uom                    as baseUom,
+               po.plan_qty                    as planQty,
+               po.completed_qty               as completedQty,
+               po.completed_qty - po.plan_qty as overQty
+          from production_order po
+         where po.del_flag = '0'
+           and po.mo_status &lt;&gt; 'CANCELLED'
+           and po.completed_qty &gt; po.plan_qty
+           and po.id in (select distinct t.production_order_id
+                           from pmc_schedule_task t
+                          where t.del_flag = '0' and t.production_order_id is not null)
+         order by po.completed_qty - po.plan_qty desc, po.id
+    </select>
+
+</mapper>

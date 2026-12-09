@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.asset.mapper.AssetEquipmentLinkMapper">
+
+    <!-- 同一资产若存在多条历史身份行，只取有效行中 id 最大的一条（确定性） -->
+    <select id="selectByAssetId" resultType="com.bory.asset.domain.vo.ItEquipmentLinkVO">
+        SELECT id             AS equipmentId,
+               company_id     AS companyId,
+               factory_id     AS factoryId,
+               plant_code     AS plantCode,
+               equipment_code AS equipmentCode,
+               equipment_name AS equipmentName
+        FROM md_equipment
+        WHERE asset_id = #{assetId}
+          AND is_deleted = 0
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+</mapper>

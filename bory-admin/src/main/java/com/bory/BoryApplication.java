@@ -11,18 +11,11 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
  * @author bory
  */
 @SpringBootApplication(exclude = { DataSourceAutoConfiguration.class })
-// Mapper 扫描必须在装配层声明：只有 bory-admin 同时依赖 system/quartz/dataproc，
-// 写在这里每个包都能被 IDEA 解析到；放在 bory-framework 会因跨模块包不存在而误报“找不到 Bean”。
-// 新增模块的 mapper 包需要同步加到这个列表。
-@MapperScan({ "com.bory.system.mapper", "com.bory.system.number.mapper", "com.bory.quartz.mapper", "com.bory.dataproc.mapper",
-        "com.bory.weaver.mapper", "com.bory.supplier.mapper", "com.bory.customer.mapper",
-        "com.bory.customer.contract.mapper",
-        "com.bory.material.mapper", "com.bory.site.mapper", "com.bory.purchase.mapper",
-        "com.bory.inv.mapper", "com.bory.qc.mapper", "com.bory.sales.mapper",
-        "com.bory.production.mapper", "com.bory.asset.mapper",
-        "com.bory.outsource.mapper", "com.bory.mold.mapper",
-        "com.bory.eam.mapper", "com.bory.equipment.mapper",
-        "com.bory.exchange.mapper" })
+// MyBatis-Plus 统一通配扫描：所有模块的 Mapper 接口均位于 com.bory.<模块>.mapper（含多级子包），
+// 通配模式在新增/重命名模块（如 inv → inventory）时无需同步维护包列表。
+// 扫描声明必须在装配层（bory-admin）：只有这里同时依赖 system/quartz/dataproc，
+// 放在 bory-framework 会因跨模块包不存在而误报“找不到 Bean”。
+@MapperScan("com.bory.**.mapper")
 public class BoryApplication
 {
     public static void main(String[] args)

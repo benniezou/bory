@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcDemandSourceMapper">
+
+    <sql id="salesLineColumns">
+        o.id as orderId, o.order_no as orderNo, o.order_date as orderDate,
+        o.customer_id as customerId, o.customer_name as customerName,
+        l.id as lineId, l.line_no as lineNo,
+        l.material_id as materialId, l.material_code as materialCode, l.material_name as materialName,
+        l.spec_model as specModel, l.base_unit_id as baseUnitId, l.base_uom as baseUom,
+        l.order_qty as orderQty, coalesce(l.delivered_qty, 0) as deliveredQty,
+        coalesce(l.reserved_qty, 0) as reservedQty,
+        (l.order_qty - coalesce(l.delivered_qty, 0)) as netQty,
+        coalesce(l.line_delivery_date, o.delivery_date) as requiredDate
+    </sql>
+
+    <!-- 可导入的销售订单行：订单已生效且未终结、行未关闭、还有未交付量 -->
+    <select id="selectImportableSalesOrderLines" resultType="com.bory.pmc.domain.vo.PmcSalesOrderLineVO">
+        select <include refid="salesLineColumns"/>
+          from sales_order o
+          join sales_order_line l on l.order_id = o.id
+         where o.del_flag = '0' and l.del_flag = '0'
+           and o.order_status in ('APPROVED','PARTIAL_DELIVERED')
+           and l.line_status in ('OPEN','PARTIAL')
+           and l.order_qty - coalesce(l.delivered_qty, 0) &gt; 0
+        <if test="q != null">
+           <if test="q.orderNo != null and q.orderNo != ''">
+             and o.order_no like concat('%', #{q.orderNo}, '%')
+           </if>
+           <if test="q.customerName != null and q.customerName != ''">
+             and o.customer_name like concat('%', #{q.customerName}, '%')
+           </if>
+           <if test="q.materialKeyword != null and q.materialKeyword != ''">
+             and (l.material_code like concat('%', #{q.materialKeyword}, '%')
+                  or l.material_name like concat('%', #{q.materialKeyword}, '%'))
+           </if>
+           <if test="q.requiredFrom != null">
+             and coalesce(l.line_delivery_date, o.delivery_date) &gt;= #{q.requiredFrom}
+           </if>
+           <if test="q.requiredTo != null">
+             and coalesce(l.line_delivery_date, o.delivery_date) &lt;= #{q.requiredTo}
+           </if>
+        </if>
+         order by coalesce(l.line_delivery_date, o.delivery_date), o.order_no, l.line_no
+    </select>
+
+    <!-- 导入落库前的二次取数：不复制前端传来的物料/数量快照 -->
+    <select id="selectSalesOrderLinesByIds" resultType="com.bory.pmc.domain.vo.PmcSalesOrderLineVO">
+        select <include refid="salesLineColumns"/>
+          from sales_order o
+          join sales_order_line l on l.order_id = o.id
+         where o.del_flag = '0' and l.del_flag = '0'
+           and o.order_status in ('APPROVED','PARTIAL_DELIVERED')
+           and l.line_status in ('OPEN','PARTIAL')
+           and l.order_qty - coalesce(l.delivered_qty, 0) &gt; 0
+           and l.id in
+           <foreach collection='lineIds' item='lid' open='(' separator=',' close=')'>#{lid}</foreach>
+    </select>
+
+    <select id="selectProjectOptions" resultType="com.bory.pmc.domain.vo.PmcProjectOptionVO">
+        select p.id as id, p.project_no as projectNo, p.project_name as projectName, p.status as status
+          from pm_project p
+         where p.is_deleted = 0
+        <if test="keyword != null and keyword != ''">
+           and (p.project_no like concat('%', #{keyword}, '%')
+                or p.project_name like concat('%', #{keyword}, '%'))
+        </if>
+         order by p.project_no
+    </select>
+
+</mapper>

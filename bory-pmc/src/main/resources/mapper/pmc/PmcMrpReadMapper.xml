@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcMrpReadMapper">
+
+    <!-- 审计列必须显式改名：BaseEntity 的属性是 gmtCreate/gmtModified，列是 create_time/update_time，
+         靠驼峰推导映射不上（先例见 system/SysNoticeReadMapper.xml） -->
+
+    <!-- 启用计划唯一由 uk_plan_active 保证，这里 limit 1 只是防御性收口 -->
+    <select id="selectActivePlan" resultType="com.bory.production.domain.MrpPlan">
+        select id, plan_no, plan_name, plan_type, horizon_start, horizon_end,
+               running_run_id, latest_run_id, status, remark,
+               create_by, create_time as gmtCreate,
+               update_by, update_time as gmtModified
+          from mrp_plan
+         where del_flag = '0' and status = 'ACTIVE'
+         limit 1
+    </select>
+
+    <select id="selectLatestSuccessRun" resultType="com.bory.production.domain.MrpPlanRun">
+        select id, plan_id, run_no, run_type, run_mode, trigger_source, trigger_biz_no,
+               status, mo_count, material_count, shortage_material_count, created_count,
+               production_suggestion_count, cost_millis, error_message, start_time, finish_time,
+               remark, create_by, create_time as gmtCreate
+          from mrp_plan_run
+         where del_flag = '0' and status = 'SUCCESS'
+           and plan_id = #{planId}
+         order by start_time desc, id desc
+         limit 1
+    </select>
+
+    <!-- mrp_shortage 无 del_flag，行随批次删除而失效，只按批次取 -->
+    <select id="selectShortageSummary" resultType="com.bory.pmc.domain.vo.PmcShortageSumVO">
+        select s.material_id as materialId, min(s.material_code) as materialCode,
+               min(s.material_name) as materialName, min(s.base_uom) as baseUom,
+               coalesce(sum(s.shortage_qty), 0) as shortageQty,
+               min(s.required_date) as earliestRequiredDate, count(*) as lineCount
+          from mrp_shortage s
+         where s.plan_run_id = #{planRunId}
+         group by s.material_id
+         order by coalesce(sum(s.shortage_qty), 0) desc, min(s.required_date)
+    </select>
+
+    <select id="selectShortagePage" resultType="com.bory.production.domain.MrpShortage">
+        select id, plan_run_id, requirement_id, material_id, material_code, material_name,
+               base_unit_id, base_uom, shortage_qty, required_date, bom_state, remark,
+               create_by, create_time as gmtCreate
+          from mrp_shortage
+         where plan_run_id = #{planRunId}
+        <if test="materialKeyword != null and materialKeyword != ''">
+           and (material_code like concat('%', #{materialKeyword}, '%')
+                or material_name like concat('%', #{materialKeyword}, '%'))
+        </if>
+         order by required_date, material_code
+    </select>
+
+</mapper>

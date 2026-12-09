@@ -21,11 +21,12 @@ import com.bory.production.domain.vo.ProdInspTaskDetailVO;
 import com.bory.production.mapper.ProdInspTaskItemMapper;
 import com.bory.production.mapper.ProdInspTaskMapper;
 import com.bory.production.service.IProdInspTaskService;
-import com.bory.qc.domain.QcBaseline;
-import com.bory.qc.domain.QcNcr;
-import com.bory.qc.mapper.QcBaselineMapper;
-import com.bory.qc.mapper.QcNcrMapper;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.qms.domain.QmInspectionPlan;
+import com.bory.qms.domain.QmNonconformance;
+import com.bory.qms.domain.dto.QmsDtos.NcrCreateDTO;
+import com.bory.qms.mapper.QmInspectionPlanMapper;
+import com.bory.qms.service.INonconformanceService;
+import com.bory.common.utils.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,8 +36,8 @@ import org.springframework.util.StringUtils;
  * 生产巡检任务服务实现
  * <p>
  * 提交事务内先对任务行加锁（FOR UPDATE），再逐条重算单项判定并回写；
- * 不合格项生成 NCR 时 inspId 留空、qtyHold=0——品保处置环节会因 inspId 为空跳过
- * HOLD 库存移动（QcNcrServiceImpl.dispose），因此 IPQC 巡检只落质量单据、不触碰库存。
+ * 不合格项生成 source_type=IPQC 的 QMS 不合格单（holdRequired=false），
+ * 因此 IPQC 巡检只落质量单据、不触碰库存。
  * </p>
  *
  * @author bory
@@ -81,16 +82,10 @@ public class ProdInspTaskServiceImpl implements IProdInspTaskService
     /** 逾期标识 */
     private static final String OVERDUE_YES = "1";
 
-    /** NCR 联动：来源类型、初始状态、默认缺陷等级 */
+    /** NCR 联动：来源类型、默认缺陷等级 */
     private static final String SOURCE_TYPE_IPQC = "IPQC";
 
-    private static final String NCR_DISPOSITION_PENDING = "PENDING";
-
-    private static final String NCR_STATUS_OPEN = "OPEN";
-
     private static final String DEFAULT_DEFECT_LEVEL = "MAJOR";
-
-    private static final String RULE_NCR = "QC_NCR";
 
     /** 文本列长度上限 */
     private static final int DEFECT_SUMMARY_MAX_LENGTH = 500;
@@ -104,13 +99,10 @@ public class ProdInspTaskServiceImpl implements IProdInspTaskService
     private ProdInspTaskItemMapper taskItemMapper;
 
     @Autowired
-    private QcBaselineMapper baselineMapper;
+    private QmInspectionPlanMapper inspectionPlanMapper;
 
     @Autowired
-    private QcNcrMapper ncrMapper;
-
-    @Autowired
-    private IBusinessCodeService businessCodeService;
+    private INonconformanceService nonconformanceService;
 
     @Override
     public IPage<ProdInspTask> selectTaskPage(Page<ProdInspTask> page, ProdInspTask query,
@@ -148,8 +140,9 @@ public class ProdInspTaskServiceImpl implements IProdInspTaskService
         ProdInspTaskDetailVO vo = new ProdInspTaskDetailVO();
         vo.setTask(task);
         vo.setItems(items);
-        QcBaseline baseline = task.getBaselineId() == null ? null : baselineMapper.selectById(task.getBaselineId());
-        vo.setBaselineName(baseline == null ? null : baseline.getBaselineName());
+        QmInspectionPlan baseline = task.getBaselineId() == null ? null
+                : inspectionPlanMapper.selectById(task.getBaselineId());
+        vo.setBaselineName(baseline == null ? null : baseline.getPlanName());
         return vo;
     }
 
@@ -198,7 +191,7 @@ public class ProdInspTaskServiceImpl implements IProdInspTaskService
         task.setBizResult(hasFail ? BIZ_FAIL : BIZ_PASS);
         if (hasFail)
         {
-            QcNcr ncr = createNcr(task, dto, items, operator);
+            QmNonconformance ncr = createNcr(task, dto, items, operator);
             task.setQcNcrId(ncr.getId());
             task.setQcNcrNo(ncr.getNcrNo());
         }
@@ -351,32 +344,27 @@ public class ProdInspTaskServiceImpl implements IProdInspTaskService
     }
 
     /**
-     * 不合格联动：生成 source_type=IPQC 的 NCR，inspId 留空（处置时跳过库存移动），
-     * qtyNg 以 1 作批次数占位，批次号沿用生产工单号便于追溯。
+     * 不合格联动：生成 source_type=IPQC 的 QMS 不合格单，不建冻结（不动库存），
+     * 不合格数以 1 作批次数占位，批次号沿用生产工单号便于追溯。
      */
-    private QcNcr createNcr(ProdInspTask task, ProdInspTaskSubmitDTO dto, List<ProdInspTaskItem> items,
+    private QmNonconformance createNcr(ProdInspTask task, ProdInspTaskSubmitDTO dto, List<ProdInspTaskItem> items,
             String operator)
     {
-        QcNcr ncr = new QcNcr();
-        ncr.setNcrNo(businessCodeService.generate(RULE_NCR));
-        ncr.setSourceType(SOURCE_TYPE_IPQC);
-        ncr.setMaterialId(task.getMaterialId());
-        ncr.setMaterialCode(task.getMaterialCode());
-        ncr.setMaterialName(task.getMaterialName());
-        ncr.setBatchNo(task.getProdOrderNo());
-        ncr.setQtyNg(BigDecimal.ONE);
-        ncr.setQtyHold(BigDecimal.ZERO);
-        ncr.setQtyDisposed(BigDecimal.ZERO);
-        ncr.setDefectLevel(dto != null && StringUtils.hasText(dto.getDefectLevel()) ? dto.getDefectLevel()
+        NcrCreateDTO create = new NcrCreateDTO();
+        create.setSourceType(SOURCE_TYPE_IPQC);
+        create.setMaterialId(task.getMaterialId());
+        create.setMaterialCodeSnapshot(task.getMaterialCode());
+        create.setMaterialNameSnapshot(task.getMaterialName());
+        create.setProductionOrderId(task.getProdOrderId());
+        create.setBatchNo(task.getProdOrderNo());
+        create.setAffectedQty(BigDecimal.ONE);
+        create.setDefectQty(BigDecimal.ONE);
+        create.setDefectLevel(dto != null && StringUtils.hasText(dto.getDefectLevel()) ? dto.getDefectLevel()
                 : DEFAULT_DEFECT_LEVEL);
-        ncr.setDefectSummary(resolveDefectSummary(task, dto, items));
-        ncr.setDispositionType(NCR_DISPOSITION_PENDING);
-        ncr.setNcrStatus(NCR_STATUS_OPEN);
-        ncr.setHandlerName(operator);
-        ncr.setCreateBy(operator);
-        ncr.setUpdateBy(operator);
-        ncrMapper.insert(ncr);
-        return ncr;
+        create.setDefectDescription(resolveDefectSummary(task, dto, items));
+        create.setHoldRequired(false);
+        Long ncrId = nonconformanceService.create(create, SecurityUtils.getUserId());
+        return nonconformanceService.get(ncrId);
     }
 
     /**

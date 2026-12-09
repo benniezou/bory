@@ -14,7 +14,7 @@ import com.bory.production.domain.vo.ProdInspTaskDetailVO;
  * <p>
  * 现场执行回填实测事实，单项判定由服务端按标准上下限重算，不信任前端结论；
  * 正式提交拦截必检未检与不合格未填异常描述；
- * 有不合格项时联动品保生成 quality_ncr（source_type=IPQC，不落检验批、不动库存），
+ * 有不合格项时联动 QMS 生成不合格单（source_type=IPQC，不建冻结、不动库存），
  * 并回写任务 qc_ncr_id/qc_ncr_no。
  * </p>
  *

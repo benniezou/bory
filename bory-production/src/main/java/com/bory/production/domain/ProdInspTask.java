@@ -18,7 +18,7 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
  * 唯一索引兜底并发防重；plan_snapshot_json 保留生成时的计划规则。
  * 生命周期状态 task_status 与逾期标识 is_overdue 相互独立：
  * 逾期只打标记不改状态，取消/完成才流转生命周期。
- * 提交时若有不合格项，联动品保模块生成 quality_ncr 并回写 qc_ncr_id/qc_ncr_no。
+ * 提交时若有不合格项，联动 QMS 生成不合格单并回写 qc_ncr_id/qc_ncr_no。
  * </p>
  *
  * @author bory
@@ -80,7 +80,7 @@ public class ProdInspTask extends BaseEntity
     /** 预留：生产工序名称快照 */
     private String processName;
 
-    /** 检验标准ID（quality_baseline.id） */
+    /** 检验方案ID（qm_inspection_plan.id） */
     @JsonSerialize(using = ToStringSerializer.class)
     private Long baselineId;
 
@@ -116,14 +116,14 @@ public class ProdInspTask extends BaseEntity
     /** 业务结论：字典 prod_insp_biz_result（NONE/PASS/FAIL） */
     private String bizResult;
 
-    /** 预留：关联质量检验批ID（IPQC 不落 quality_insp_lot） */
+    /** 预留：关联质量检验批ID（IPQC 不落质量检验批） */
     @JsonSerialize(using = ToStringSerializer.class)
     private Long qcInspId;
 
     /** 预留：关联质量检验单号快照 */
     private String qcInspNo;
 
-    /** 不合格时关联NCR单据ID（quality_ncr.id） */
+    /** 不合格时关联NCR单据ID（qm_nonconformance.id） */
     @JsonSerialize(using = ToStringSerializer.class)
     private Long qcNcrId;
 

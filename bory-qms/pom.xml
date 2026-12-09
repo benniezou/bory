@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>bory</artifactId>
+        <groupId>com.bory</groupId>
+        <version>3.9.2</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>bory-qms</artifactId>
+
+    <description>
+        质量管理模块（QMS V1.0，按《QMS_V1.0_品质管理系统数据库与业务设计说明》实现）。
+        包名 com.bory.qms，表前缀 qm_，REST 前缀 /qms。
+        二十六张表：检验项目/缺陷代码/抽样方案与规则/检验方案（版本化）与适用范围/巡检规则与排程/
+        检验任务与项目快照/检验执行单与测量结果/缺陷明细/不合格品 NCR 与处置决定、执行记录/
+        质量冻结与事件/ CAPA 与措施、验证/批次追溯/状态审计/集成发件箱/附件关联。
+        业务要点：检验方案与抽样方案发布后不可变（新版本代替修改）；任务项目落快照（含抽样 Ac/Re）；
+        单项数值自动判定上下限、人工复判留痕；判定不合格时同事务生成 NCR + 质量冻结 + Outbox 事件；
+        冻结释放必须质量授权（authorized_by/authorized_at）且释放数量不超过冻结数量；
+        NCR 处置数量闭合（拆分处置，不得超处置、不得带余量关闭）。
+        依赖方向：qms → md / system（发号与字典），不反向依赖其他业务模块；
+        跨模块引用一律逻辑引用，集成经 qm_integration_outbox。
+    </description>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- 与 bory-production 同口径：Boot 4 BOM 的 JUnit 6 在离线仓库缺 launcher，
+                 单测栈锁定 JUnit 5.12.2 / Platform 1.12.2 -->
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-api</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-engine</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-params</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-commons</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-engine</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-launcher</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-common</artifactId>
+        </dependency>
+        <!-- 物料主档与组织档案（任务/不合格单的维度快照逻辑引用） -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-md</artifactId>
+        </dependency>
+        <!-- 编码规则发号（IBusinessCodeService） -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-system</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>

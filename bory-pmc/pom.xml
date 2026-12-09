@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>bory</artifactId>
+        <groupId>com.bory</groupId>
+        <version>3.9.2</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>bory-pmc</artifactId>
+
+    <description>
+        生产计划管理中心 PMC（需求池 / 主生产计划 MPS / 生产排程 / 工作日历 / 齐套模拟 / 计划监控 / 计划变更）。
+        包名 com.bory.pmc，REST 前缀 /pmc，表前缀 pmc_。
+        定位：现有 MRP 继续负责物料需求计算，PMC 负责计划统筹。缺料表、采购建议表、MRP 结果表
+        一律读 mrp_* 现有数据（见 PmcMrpReadMapper），本模块不重建第二套 MRP，也不产生 mrp_* 行。
+        依赖方向：pmc → production/inventory/md/system/common，下游模块不反向依赖 pmc。
+        跨模块读表（purchase_order / os_order / sales_order / pm_project / site / mrp_*）
+        沿用 bory-production MrpSourceMapper 的只读先例，集中在 PmcSupplySourceMapper 与
+        PmcDemandSourceMapper，不引入 purchase/outsource/customer 的编译依赖，避免模块成环。
+        建单动作复用 IProductionOrderService.createMo，且只建 DRAFT：MRP 只消费
+        RELEASED/IN_PROGRESS/PARTIAL_COMPLETED 的工单，而下达会立刻锁库存，
+        「何时下达」属排程层决策。
+    </description>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- 与 bory-production 同因：父 POM 的 Boot 4 BOM 把 JUnit 统一到 6.0.3，
+                 离线仓库无对应 junit-platform-launcher，单测栈锁 5.12.2 / Platform 1.12.2 -->
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-api</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-engine</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-commons</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-engine</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-launcher</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-common</artifactId>
+        </dependency>
+        <!-- 编码中心 IBusinessCodeService（DEM/MPS/SCH/KIT/ALT/CHG 发号）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-system</artifactId>
+        </dependency>
+        <!-- 物料主档快照填充（MaterialInfoFiller）+ 地点树（车间/产线）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-md</artifactId>
+        </dependency>
+        <!-- 库存可用量：MPS 净需求与齐套模拟的 STOCK 供应来源 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-inventory</artifactId>
+        </dependency>
+        <!-- 工单创建（createMo，只建 DRAFT）与车间负荷汇总；MRP 结果表按只读复用 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-production</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.4</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>

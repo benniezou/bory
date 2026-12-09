@@ -80,11 +80,11 @@ public class ProdInspPlan extends BaseEntity
     /** 预留：生产工序名称快照 */
     private String processName;
 
-    /** 关联检验标准ID（quality_baseline.id） */
+    /** 关联 QMS 检验方案ID（qm_inspection_plan.id） */
     @JsonSerialize(using = ToStringSerializer.class)
     private Long baselineId;
 
-    /** 检验标准名称快照 */
+    /** 检验方案名称快照 */
     private String baselineName;
 
     /** 时间规则：字典 prod_insp_rule_type（INTERVAL/FIXED_TIME/SHIFT） */

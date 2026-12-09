@@ -41,11 +41,6 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-inventory</artifactId>
         </dependency>
-        <!-- 品保：收货按检验基线决定 IQC_PENDING，过账后建检验批，作废前取消未完成批 -->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-qc</artifactId>
-        </dependency>
         <!-- 资产：收货确认写入待转固池，作废前校验已转固（IAssetCapitalizationService） -->
         <dependency>
             <groupId>com.bory</groupId>

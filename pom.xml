@@ -207,10 +207,10 @@
                 <version>${bory.version}</version>
             </dependency>
 
-            <!-- 品保模块（检验基线/检验批/NCR，判定后驱动库存状态转换）-->
+            <!-- 质量管理模块（QMS V1.0：检验方案/任务/执行/NCR/冻结/CAPA/追溯）-->
             <dependency>
                 <groupId>com.bory</groupId>
-                <artifactId>bory-qc</artifactId>
+                <artifactId>bory-qms</artifactId>
                 <version>${bory.version}</version>
             </dependency>
 
@@ -225,6 +225,20 @@
             <dependency>
                 <groupId>com.bory</groupId>
                 <artifactId>bory-outsource</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 项目管理模块（档案/任务多人/工时/预算分配/成本/研发交付/严格结项/文件中心）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-pm</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
+            <!-- 生产计划管理中心 PMC（需求池/MPS/排程/齐套/监控/变更；MRP 结果只读复用）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-pmc</artifactId>
                 <version>${bory.version}</version>
             </dependency>
             
@@ -263,9 +277,11 @@
         <module>bory-ams</module>
         <module>bory-purchase</module>
         <module>bory-inventory</module>
-        <module>bory-qc</module>
+        <module>bory-qms</module>
         <module>bory-production</module>
         <module>bory-outsource</module>
+        <module>bory-pm</module>
+        <module>bory-pmc</module>
         <module>bory-common</module>
     </modules>
     <packaging>pom</packaging>

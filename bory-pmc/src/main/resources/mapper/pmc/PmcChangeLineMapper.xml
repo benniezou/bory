@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcChangeLineMapper">
+
+    <!-- 列表页行数统计：一次 group by 回填整页，避免 N+1（先例见 PmcMpsLineMapper.selectPlanStats）。
+         pmc_change_line 无 del_flag（审计记录不逻辑删），count 即全量 -->
+    <select id="selectLineCounts" resultType="com.bory.pmc.domain.vo.PmcChangeOrderVO">
+        select change_id as id, count(*) as lineCount
+          from pmc_change_line
+         where change_id in
+        <foreach collection="changeIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+         group by change_id
+    </select>
+
+</mapper>
