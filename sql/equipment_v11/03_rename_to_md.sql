@@ -6,8 +6,13 @@
 --      ps -eo pid,command | grep com.bory.BoryApplication（2026-12-09 实测 1 个，:8080；
 --      同日早先曾同时挂 jar 实例 + :8082 devtools 两个）。MyBatis 预编译语句与实体
 --      @TableName 是按启动时的表名绑定的，运行中改名 = 进程立刻全部报表不存在。
---   2. 代码已改完并重新打包：约 160 处引用、56 个文件（node fs 全仓统计，含 bory-ui）。
---      本脚本只动数据库，Java @TableName / mapper XML / 前端 api 路径要同一批改完。
+--   2. 代码已改完并重新打包：**27 处硬引用 / 14 个文件**（node fs 逐行、只取 snake_case 表名，
+--      谓词与逐表拆分见 00_README「改名（裁定②）的实测爆炸半径」）= 10 个 `@TableName`
+--      + `AssetBusinessRecordViewMapper` 5 段内联 `@Select` + 3 个 mapper XML 共 12 处。
+--      另有 20 处注释（Java javadoc 11 + bory-ui `.ts` 9）不影响运行但要跟改。
+--      前端 api 路径不含表名，**没有接口层要改**。本脚本只动数据库。
+--      ⚠ 早前这里写的「约 160 处 / 56 文件」把 Java 驼峰字段名和 .md/.sql 文档命中算进来了，
+--        作为改名工作量是错的，已按上面的谓词替换。
 --   3. qm_patrol_rule / qm_patrol_schedule 的归属变更已确认 —— 把巡检改名进 md_
 --      等于把所有权从 bory-qms 挪到设备域。不认可就把这两行注掉。
 --   4. 下面「前置闸 2」的 9 个位置全 0 命中 —— 库里存 SQL 的加工配置（dispatch_* / dat_*）
