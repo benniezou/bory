@@ -2,8 +2,10 @@ package com.bory.asset.service.impl;
 
 import com.bory.asset.domain.AssetCameraInfo;
 import com.bory.asset.domain.AssetCameraSnapshot;
+import com.bory.asset.domain.vo.ItEquipmentLinkVO;
 import com.bory.asset.mapper.AssetCameraInfoMapper;
 import com.bory.asset.mapper.AssetCameraSnapshotMapper;
+import com.bory.asset.mapper.AssetEquipmentLinkMapper;
 import com.bory.asset.service.IAssetCameraInfoService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -22,11 +24,14 @@ public class AssetCameraInfoServiceImpl implements IAssetCameraInfoService {
 
     private final AssetCameraInfoMapper cameraMapper;
     private final AssetCameraSnapshotMapper snapshotMapper;
+    private final AssetEquipmentLinkMapper equipmentLinkMapper;
 
     public AssetCameraInfoServiceImpl(AssetCameraInfoMapper cameraMapper,
-                                      AssetCameraSnapshotMapper snapshotMapper) {
+                                      AssetCameraSnapshotMapper snapshotMapper,
+                                      AssetEquipmentLinkMapper equipmentLinkMapper) {
         this.cameraMapper = cameraMapper;
         this.snapshotMapper = snapshotMapper;
+        this.equipmentLinkMapper = equipmentLinkMapper;
     }
 
     @Override
@@ -69,6 +74,7 @@ public class AssetCameraInfoServiceImpl implements IAssetCameraInfoService {
     public Long createCamera(AssetCameraInfo camera) {
         if (camera == null) throw new ServiceException("摄像头参数不能为空");
         validateCreate(camera);
+        camera.setEquipmentId(equipmentIdOf(camera.getAssetId()));
         checkUniqueConstraints(camera, null);
 
         if (camera.getCompanyId() == null) camera.setCompanyId(0L);
@@ -99,6 +105,7 @@ public class AssetCameraInfoServiceImpl implements IAssetCameraInfoService {
         if (incoming.getFactoryId() != null) existing.setFactoryId(incoming.getFactoryId());
         if (incoming.getPlantCode() != null) existing.setPlantCode(incoming.getPlantCode());
         existing.setAssetId(incoming.getAssetId());
+        existing.setEquipmentId(equipmentIdOf(existing.getAssetId()));
         existing.setSurveillanceDeviceId(incoming.getSurveillanceDeviceId());
         existing.setCameraType(incoming.getCameraType());
         existing.setBrand(incoming.getBrand());
@@ -193,5 +200,20 @@ public class AssetCameraInfoServiceImpl implements IAssetCameraInfoService {
                 throw new ServiceException("该资产已绑定其他有效摄像头: assetId=" + target.getAssetId());
             }
         }
+
+        if (target.getEquipmentId() != null) {
+            LambdaQueryWrapper<AssetCameraInfo> byEquipment = new LambdaQueryWrapper<>();
+            byEquipment.eq(AssetCameraInfo::getEquipmentId, target.getEquipmentId());
+            if (excludeId != null) byEquipment.ne(AssetCameraInfo::getId, excludeId);
+            if (cameraMapper.selectCount(byEquipment) > 0) {
+                throw new ServiceException("该设备身份已绑定其他有效摄像头: equipmentId=" + target.getEquipmentId());
+            }
+        }
+    }
+
+    private Long equipmentIdOf(Long assetId) {
+        if (assetId == null) return null;
+        ItEquipmentLinkVO link = equipmentLinkMapper.selectByAssetId(assetId);
+        return link == null ? null : link.getEquipmentId();
     }
 }

@@ -22,6 +22,9 @@ public class AssetItInfoDevice extends BaseEntity {
 
     private Long assetId;
 
+    /** 统一设备身份ID（md_equipment.id；无身份登记时为空） */
+    private Long equipmentId;
+
     private String deviceCategory;
 
     private String deviceSubCategory;
@@ -66,6 +69,14 @@ public class AssetItInfoDevice extends BaseEntity {
 
     public void setAssetId(Long assetId) {
         this.assetId = assetId;
+    }
+
+    public Long getEquipmentId() {
+        return equipmentId;
+    }
+
+    public void setEquipmentId(Long equipmentId) {
+        this.equipmentId = equipmentId;
     }
 
     public String getDeviceCategory() {

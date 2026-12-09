@@ -15,6 +15,12 @@
 --   （`update_by='migration'` 留下的「超级管理员」）在新表是 0 行 —— 第七轮台账里
 --   「丢写风险已由 07 消除」的说法因此被推翻，见 00_README 第八轮与遗留 #16。
 --   r3 现跑：**27 PASS / 0 FAIL / 19 NOTE**；变异对照：把搬运值改一个字符 → 该条计 3（会红）。
+--
+-- 尺子版本 r4（2026-12-09 第九/十轮 · 第五阶段 IT 专业设备）。新增 6 条断言 + 2 条观测：
+--   09 的 7 张 IT 主体表身份列/唯一键、equipment_id 悬空、asset_server_info 31 专业列、
+--   两张配置历史表的挂点注释、10 的菜单 1+3+6。菜单断言不写死 menu_id（自增随库不同），
+--   只按 3410 子树 + component/perms 判重。
+--   r4 现跑：**33 PASS / 0 FAIL / 21 NOTE**（本库）。
 
 SELECT '01 两张新表齐备' AS `检查项`, 2 AS `期望`,
        COUNT(*) AS `实际`,
@@ -267,3 +273,106 @@ SELECT 'N11 update_by_name 填充数（旧表 / 新表）' AS `检查项`,
        CONCAT('eam=', (SELECT COUNT(*) FROM eam_equipment WHERE update_by_name IS NOT NULL AND update_by_name <> ''),
               ' / md=', (SELECT COUNT(*) FROM md_equipment WHERE update_by_name IS NOT NULL AND update_by_name <> '')) AS `实际`,
        'NOTE' AS `结论`;
+
+-- ---------- r4 · 第五阶段 IT 专业设备（09 身份链 / 10 菜单） ----------
+-- 身份链断在哪一环都不会报错：列缺 → 1054 只在写路径炸；唯一键缺 → 同一设备可挂两台服务器；
+-- equipment_id 悬空 → 档案与设备身份静默分叉。这三类都必须由尺子自己抓。
+SELECT '09 IT 身份列齐备（7 张主体表 equipment_id + active_flag）' AS `检查项`,
+       14 AS `期望`, x.hit AS `实际`, IF(x.hit = 14, 'PASS', 'FAIL') AS `结论`
+  FROM (SELECT COUNT(*) AS hit FROM information_schema.columns
+         WHERE table_schema = DATABASE()
+           AND ((table_name = 'asset_it_computer'   AND COLUMN_NAME IN ('equipment_id','active_equipment_flag'))
+             OR (table_name = 'asset_it_portable'   AND COLUMN_NAME IN ('equipment_id','active_equipment_flag'))
+             OR (table_name = 'asset_it_server'     AND COLUMN_NAME IN ('equipment_id','active_equipment_flag'))
+             OR (table_name = 'asset_it_info_device' AND COLUMN_NAME IN ('equipment_id','active_equipment_flag'))
+             OR (table_name = 'asset_server_info'   AND COLUMN_NAME IN ('equipment_id','active_equipment_flag'))
+             OR (table_name = 'asset_surveillance_device' AND COLUMN_NAME IN ('equipment_id','active_equipment_flag'))
+             OR (table_name = 'asset_camera_info'   AND COLUMN_NAME IN ('equipment_id','active_equipment_flag')))) x
+UNION ALL
+SELECT '09 有效身份唯一键齐备（7 个，equipment_id+active_flag）', 7, y.hit,
+       IF(y.hit = 7, 'PASS', 'FAIL')
+  FROM (SELECT COUNT(*) AS hit FROM information_schema.statistics
+         WHERE table_schema = DATABASE() AND non_unique = 0
+           AND index_name IN ('uk_it_comp_equipment_active','uk_it_port_equipment_active',
+                              'uk_it_srv_equipment_active','uk_it_info_equipment_active',
+                              'uk_server_equipment_active','uk_surv_dev_equipment_active',
+                              'uk_camera_equipment_active')
+           AND seq_in_index = 1) y
+UNION ALL
+SELECT '09 equipment_id 非空行全部命中 md_equipment（悬空=0）', 0, z.orphan,
+       IF(z.orphan = 0, 'PASS', 'FAIL')
+  FROM (SELECT
+          (SELECT COUNT(*) FROM asset_it_computer c
+            WHERE c.equipment_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM md_equipment m WHERE m.id = c.equipment_id))
+        + (SELECT COUNT(*) FROM asset_it_portable p
+            WHERE p.equipment_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM md_equipment m WHERE m.id = p.equipment_id))
+        + (SELECT COUNT(*) FROM asset_it_server s
+            WHERE s.equipment_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM md_equipment m WHERE m.id = s.equipment_id))
+        + (SELECT COUNT(*) FROM asset_it_info_device i
+            WHERE i.equipment_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM md_equipment m WHERE m.id = i.equipment_id))
+        + (SELECT COUNT(*) FROM asset_server_info v
+            WHERE v.equipment_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM md_equipment m WHERE m.id = v.equipment_id))
+        + (SELECT COUNT(*) FROM asset_surveillance_device d
+            WHERE d.equipment_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM md_equipment m WHERE m.id = d.equipment_id))
+        + (SELECT COUNT(*) FROM asset_camera_info k
+            WHERE k.equipment_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM md_equipment m WHERE m.id = k.equipment_id)) AS orphan) z
+UNION ALL
+SELECT '09 asset_server_info 合并口径专业列齐备（31 列）', 31, w.hit,
+       IF(w.hit = 31, 'PASS', 'FAIL')
+  FROM (SELECT COUNT(*) AS hit FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'asset_server_info'
+           AND COLUMN_NAME IN ('form_factor','rack_units','chassis_no','cabinet_asset_id','cabinet_no',
+                               'start_u','end_u','business_system','env_type','criticality_level',
+                               'sa_owner_id','sa_owner_name','app_owner_id','app_owner_name',
+                               'backup_owner_name','cpu_sockets','cpu_total_cores','memory_gb',
+                               'memory_detail','storage_raid_config','network_config','power_config',
+                               'business_ip','oob_mgmt_ip','oob_mgmt_url','os_hypervisor',
+                               'monitor_agent_status','warranty_level','key_spare_parts','run_status',
+                               'host_server_id')) w
+UNION ALL
+SELECT '09 配置历史两处挂点注释已改口', 2, vh.hit, IF(vh.hit = 2, 'PASS', 'FAIL')
+  FROM (SELECT (SELECT COUNT(*) FROM information_schema.columns
+                 WHERE table_schema = DATABASE() AND table_name = 'asset_computer_config_history'
+                   AND column_name = 'computer_id'
+                   AND COLUMN_COMMENT LIKE '%asset_it_computer%')
+             + (SELECT COUNT(*) FROM information_schema.columns
+                 WHERE table_schema = DATABASE() AND table_name = 'asset_server_config_history'
+                   AND column_name = 'server_id'
+                   AND COLUMN_COMMENT LIKE '%asset_server_info%') AS hit) vh
+UNION ALL
+SELECT '10 IT 菜单子树齐备（目录1 + 页面3 + 按钮6）', '1/3/6',
+       CONCAT(m.n, '/', p.n, '/', b.n),
+       IF(m.n = 1 AND p.n = 3 AND b.n = 6, 'PASS', 'FAIL')
+  FROM (SELECT COUNT(*) AS n FROM sys_menu WHERE parent_id = 3410 AND path = 'it' AND menu_type = 'M') m,
+       (SELECT COUNT(*) AS n FROM sys_menu WHERE menu_type = 'C' AND component IN
+           ('asset/it/computer/index','asset/it/portable/index','asset/it/server/index')) p,
+       (SELECT COUNT(*) AS n FROM sys_menu WHERE menu_type = 'F'
+          AND perms IN ('asset:it:import','asset:it:edit')
+          AND parent_id IN (SELECT menu_id FROM sys_menu WHERE component IN
+              ('asset/it/computer/index','asset/it/portable/index','asset/it/server/index'))) b;
+
+SELECT 'N12 IT 各主体表 equipment_id 填充数（导入/建档后应 >0）' AS `检查项`,
+       CONCAT('comp=', (SELECT COUNT(*) FROM asset_it_computer WHERE equipment_id IS NOT NULL),
+              ' port=', (SELECT COUNT(*) FROM asset_it_portable WHERE equipment_id IS NOT NULL),
+              ' srv=', (SELECT COUNT(*) FROM asset_it_server WHERE equipment_id IS NOT NULL),
+              ' info=', (SELECT COUNT(*) FROM asset_it_info_device WHERE equipment_id IS NOT NULL),
+              ' server=', (SELECT COUNT(*) FROM asset_server_info WHERE equipment_id IS NOT NULL),
+              ' surv=', (SELECT COUNT(*) FROM asset_surveillance_device WHERE equipment_id IS NOT NULL),
+              ' cam=', (SELECT COUNT(*) FROM asset_camera_info WHERE equipment_id IS NOT NULL)) AS `实际`,
+       'NOTE' AS `结论`;
+
+SELECT 'N13 IT 菜单 id 区间与可见性' AS `检查项`,
+       CONCAT('ids=', IFNULL(MIN(menu_id),'无'), '..', IFNULL(MAX(menu_id),'无'),
+              ' / visible=0行数=', SUM(visible = '0'), ' / status=0行数=', SUM(status = '0')) AS `实际`,
+       'NOTE' AS `结论`
+  FROM sys_menu
+ WHERE parent_id = 3410 OR menu_id IN (SELECT menu_id FROM sys_menu WHERE parent_id = 3410)
+    OR parent_id IN (SELECT menu_id FROM sys_menu WHERE component IN
+       ('asset/it/computer/index','asset/it/portable/index','asset/it/server/index'));

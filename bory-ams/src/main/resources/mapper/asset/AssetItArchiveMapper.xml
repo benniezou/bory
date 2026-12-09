@@ -36,7 +36,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           AND NOT EXISTS (SELECT 1 FROM asset_it_portable q WHERE q.asset_id = a.id AND q.del_flag = '0')
             </when>
             <otherwise>
-          AND NOT EXISTS (SELECT 1 FROM asset_it_server q WHERE q.asset_id = a.id AND q.del_flag = '0')
+          AND NOT EXISTS (SELECT 1 FROM asset_server_info q WHERE q.asset_id = a.id AND q.is_deleted = 0)
             </otherwise>
         </choose>
         <if test="keyword != null and keyword != ''">
@@ -83,10 +83,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         ORDER BY q.update_time DESC, q.id DESC
     </select>
 
-    <!-- 服务器档案分页：扩展行关联主档，主档摘要供编辑抽屉面板使用 -->
+    <!-- 服务器档案分页：asset_server_info 为档案主体（虚拟机无资产卡，LEFT JOIN + 身份回落），主档摘要供编辑抽屉面板使用 -->
     <select id="selectServerArchivePage" resultType="com.bory.asset.domain.vo.ItArchiveServerVO">
         SELECT q.id,
                q.asset_id          AS assetId,
+               q.server_code       AS serverCode,
+               q.server_name       AS serverName,
+               q.server_type       AS serverType,
                q.hostname,
                q.cabinet_no        AS cabinetNo,
                q.start_u           AS startU,
@@ -100,8 +103,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                q.business_ip       AS businessIp,
                q.os_hypervisor     AS osHypervisor,
                q.run_status        AS runStatus,
-               a.asset_code        AS assetCode,
-               a.asset_name        AS assetName,
+               COALESCE(a.asset_code, q.server_code) AS assetCode,
+               COALESCE(a.asset_name, q.server_name) AS assetName,
                a.asset_status      AS assetStatus,
                a.brand,
                a.spec_model        AS specModel,
@@ -109,12 +112,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                a.dept_name         AS deptName,
                a.custodian_name    AS custodianName,
                a.site_name         AS siteName
-        FROM asset_it_server q
-        JOIN asset_info a ON a.id = q.asset_id AND a.del_flag = '0'
-        WHERE q.del_flag = '0'
+        FROM asset_server_info q
+        LEFT JOIN asset_info a ON a.id = q.asset_id AND a.del_flag = '0'
+        WHERE q.is_deleted = 0
         <if test="keyword != null and keyword != ''">
             AND (a.asset_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR a.asset_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.server_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.server_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.hostname LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.business_ip LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.cabinet_no LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')

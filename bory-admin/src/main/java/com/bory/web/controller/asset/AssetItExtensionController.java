@@ -5,7 +5,7 @@ import java.util.List;
 import com.bory.asset.domain.AssetItComputer;
 import com.bory.asset.domain.AssetItInfoDevice;
 import com.bory.asset.domain.AssetItPortable;
-import com.bory.asset.domain.AssetItServer;
+import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.AssetTransferLog;
 import com.bory.asset.service.IAssetItExtensionService;
 import com.bory.common.annotation.Log;
@@ -81,7 +81,7 @@ public class AssetItExtensionController extends BaseController
     @PreAuthorize("@ss.hasAnyPermi('asset:info:edit,asset:it:edit')")
     @Log(title = "IT资产扩展-服务器", businessType = BusinessType.UPDATE)
     @PostMapping("/server/save")
-    public AjaxResult saveServer(@RequestBody AssetItServer body)
+    public AjaxResult saveServer(@RequestBody AssetServerInfo body)
     {
         return toAjax(extensionService.saveOrUpdateServer(body));
     }

@@ -6,6 +6,8 @@ import com.bory.asset.domain.AssetServerDisk;
 import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.AssetServerNetwork;
 import com.bory.asset.domain.AssetServerService;
+import com.bory.asset.domain.vo.ItEquipmentLinkVO;
+import com.bory.asset.mapper.AssetEquipmentLinkMapper;
 import com.bory.asset.mapper.AssetServerConfigHistoryMapper;
 import com.bory.asset.mapper.AssetServerDiskMapper;
 import com.bory.asset.mapper.AssetServerInfoMapper;
@@ -15,8 +17,6 @@ import com.bory.asset.service.IAssetServerInfoService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
 import org.springframework.stereotype.Service;
@@ -24,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,20 +36,23 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
     private final AssetServerDiskMapper diskMapper;
     private final AssetServerNetworkMapper networkMapper;
     private final AssetServerServiceMapper serviceMapper;
-    private final ObjectMapper objectMapper;
+    private final AssetEquipmentLinkMapper equipmentLinkMapper;
+    private final AssetConfigSnapshotSupport snapshotSupport;
 
     public AssetServerInfoServiceImpl(AssetServerInfoMapper serverMapper,
                                       AssetServerConfigHistoryMapper configHistoryMapper,
                                       AssetServerDiskMapper diskMapper,
                                       AssetServerNetworkMapper networkMapper,
                                       AssetServerServiceMapper serviceMapper,
-                                      ObjectMapper objectMapper) {
+                                      AssetEquipmentLinkMapper equipmentLinkMapper,
+                                      AssetConfigSnapshotSupport snapshotSupport) {
         this.serverMapper = serverMapper;
         this.configHistoryMapper = configHistoryMapper;
         this.diskMapper = diskMapper;
         this.networkMapper = networkMapper;
         this.serviceMapper = serviceMapper;
-        this.objectMapper = objectMapper;
+        this.equipmentLinkMapper = equipmentLinkMapper;
+        this.snapshotSupport = snapshotSupport;
     }
 
     @Override
@@ -104,12 +106,16 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
     public Long createServer(AssetServerSaveDTO dto) {
         if (dto == null || dto.getServer() == null) throw new ServiceException("服务器台账参数不能为空");
         AssetServerInfo target = dto.getServer();
+        ItEquipmentLinkVO link = target.getAssetId() == null ? null : equipmentLinkMapper.selectByAssetId(target.getAssetId());
+        if (target.getAssetId() != null) {
+            target.setEquipmentId(link == null ? null : link.getEquipmentId());
+        }
         validateCreate(target);
         checkUniqueConstraints(target, null);
 
-        if (target.getCompanyId() == null) target.setCompanyId(0L);
-        if (target.getFactoryId() == null) target.setFactoryId(0L);
-        if (!StringUtils.hasText(target.getPlantCode())) target.setPlantCode("");
+        if (target.getCompanyId() == null) target.setCompanyId(link != null && link.getCompanyId() != null ? link.getCompanyId() : 0L);
+        if (target.getFactoryId() == null) target.setFactoryId(link != null && link.getFactoryId() != null ? link.getFactoryId() : 0L);
+        if (!StringUtils.hasText(target.getPlantCode())) target.setPlantCode(link != null && link.getPlantCode() != null ? link.getPlantCode() : "");
         if (target.getVersion() == null) target.setVersion(0);
 
         serverMapper.insert(target);
@@ -147,9 +153,16 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
         if (incoming.getFactoryId() != null) existing.setFactoryId(incoming.getFactoryId());
         if (incoming.getPlantCode() != null) existing.setPlantCode(incoming.getPlantCode());
         if (incoming.getAssetId() != null) existing.setAssetId(incoming.getAssetId());
+        if (existing.getAssetId() != null) {
+            ItEquipmentLinkVO link = equipmentLinkMapper.selectByAssetId(existing.getAssetId());
+            existing.setEquipmentId(link == null ? null : link.getEquipmentId());
+        } else if (incoming.getEquipmentId() != null) {
+            existing.setEquipmentId(incoming.getEquipmentId());
+        }
         if (StringUtils.hasText(incoming.getServerCode())) existing.setServerCode(incoming.getServerCode().trim());
         if (StringUtils.hasText(incoming.getServerName())) existing.setServerName(incoming.getServerName().trim());
         if (StringUtils.hasText(incoming.getServerType())) existing.setServerType(incoming.getServerType().trim());
+        existing.setHostServerId(incoming.getHostServerId());
         existing.setManufacturer(incoming.getManufacturer());
         existing.setServerModel(incoming.getServerModel());
         existing.setCpuModel(incoming.getCpuModel());
@@ -165,6 +178,36 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
         if (StringUtils.hasText(incoming.getServiceStatus())) existing.setServiceStatus(incoming.getServiceStatus().trim());
         existing.setOnlineDate(incoming.getOnlineDate());
         existing.setWarrantyEndDate(incoming.getWarrantyEndDate());
+        existing.setFormFactor(incoming.getFormFactor());
+        existing.setRackUnits(incoming.getRackUnits());
+        existing.setChassisNo(incoming.getChassisNo());
+        existing.setCabinetAssetId(incoming.getCabinetAssetId());
+        existing.setCabinetNo(incoming.getCabinetNo());
+        existing.setStartU(incoming.getStartU());
+        existing.setEndU(incoming.getEndU());
+        existing.setBusinessSystem(incoming.getBusinessSystem());
+        existing.setEnvType(incoming.getEnvType());
+        existing.setCriticalityLevel(incoming.getCriticalityLevel());
+        existing.setSaOwnerId(incoming.getSaOwnerId());
+        existing.setSaOwnerName(incoming.getSaOwnerName());
+        existing.setAppOwnerId(incoming.getAppOwnerId());
+        existing.setAppOwnerName(incoming.getAppOwnerName());
+        existing.setBackupOwnerName(incoming.getBackupOwnerName());
+        existing.setCpuSockets(incoming.getCpuSockets());
+        existing.setCpuTotalCores(incoming.getCpuTotalCores());
+        existing.setMemoryGb(incoming.getMemoryGb());
+        existing.setMemoryDetail(incoming.getMemoryDetail());
+        existing.setStorageRaidConfig(incoming.getStorageRaidConfig());
+        existing.setNetworkConfig(incoming.getNetworkConfig());
+        existing.setPowerConfig(incoming.getPowerConfig());
+        existing.setBusinessIp(incoming.getBusinessIp());
+        existing.setOobMgmtIp(incoming.getOobMgmtIp());
+        existing.setOobMgmtUrl(incoming.getOobMgmtUrl());
+        existing.setOsHypervisor(incoming.getOsHypervisor());
+        existing.setMonitorAgentStatus(incoming.getMonitorAgentStatus());
+        existing.setWarrantyLevel(incoming.getWarrantyLevel());
+        existing.setKeySpareParts(incoming.getKeySpareParts());
+        existing.setRunStatus(incoming.getRunStatus());
         existing.setRemark(incoming.getRemark());
         if (incoming.getUpdateBy() != null) existing.setUpdateBy(incoming.getUpdateBy());
 
@@ -314,11 +357,22 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
     }
 
     private void checkUniqueConstraints(AssetServerInfo target, Long excludeId) {
-        LambdaQueryWrapper<AssetServerInfo> byAsset = new LambdaQueryWrapper<>();
-        byAsset.eq(AssetServerInfo::getAssetId, target.getAssetId());
-        if (excludeId != null) byAsset.ne(AssetServerInfo::getId, excludeId);
-        if (serverMapper.selectCount(byAsset) > 0) {
-            throw new ServiceException("该资产已绑定其他有效服务器台账: assetId=" + target.getAssetId());
+        if (target.getAssetId() != null) {
+            LambdaQueryWrapper<AssetServerInfo> byAsset = new LambdaQueryWrapper<>();
+            byAsset.eq(AssetServerInfo::getAssetId, target.getAssetId());
+            if (excludeId != null) byAsset.ne(AssetServerInfo::getId, excludeId);
+            if (serverMapper.selectCount(byAsset) > 0) {
+                throw new ServiceException("该资产已绑定其他有效服务器台账: assetId=" + target.getAssetId());
+            }
+        }
+
+        if (target.getEquipmentId() != null) {
+            LambdaQueryWrapper<AssetServerInfo> byEquipment = new LambdaQueryWrapper<>();
+            byEquipment.eq(AssetServerInfo::getEquipmentId, target.getEquipmentId());
+            if (excludeId != null) byEquipment.ne(AssetServerInfo::getId, excludeId);
+            if (serverMapper.selectCount(byEquipment) > 0) {
+                throw new ServiceException("该设备身份已绑定其他有效服务器台账: equipmentId=" + target.getEquipmentId());
+            }
         }
 
         if (StringUtils.hasText(target.getServerCode())) {
@@ -332,23 +386,7 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
     }
 
     private Map<String, Object> extractConfigSnapshot(AssetServerInfo info) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("serverName", info.getServerName());
-        map.put("serverType", info.getServerType());
-        map.put("manufacturer", info.getManufacturer());
-        map.put("serverModel", info.getServerModel());
-        map.put("cpuModel", info.getCpuModel());
-        map.put("cpuCores", info.getCpuCores());
-        map.put("memorySize", info.getMemorySize());
-        map.put("diskConfig", info.getDiskConfig());
-        map.put("operatingSystem", info.getOperatingSystem());
-        map.put("ipAddress", info.getIpAddress());
-        map.put("managementIp", info.getManagementIp());
-        map.put("hostname", info.getHostname());
-        map.put("rackLocation", info.getRackLocation());
-        map.put("serverPurpose", info.getServerPurpose());
-        map.put("serviceStatus", info.getServiceStatus());
-        return map;
+        return snapshotSupport.server(info);
     }
 
     private AssetServerConfigHistory buildConfigHistory(AssetServerInfo info,
@@ -362,19 +400,11 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
         history.setPlantCode(info.getPlantCode());
         history.setServerId(info.getId());
         history.setChangeTime(LocalDateTime.now());
-        history.setBeforeConfig(beforeMap == null ? null : toJson(beforeMap));
-        history.setAfterConfig(toJson(afterMap));
+        history.setBeforeConfig(beforeMap == null ? null : snapshotSupport.toJson(beforeMap));
+        history.setAfterConfig(snapshotSupport.toJson(afterMap));
         history.setChangeReason(changeReason);
         history.setOperatorId(operatorId);
         history.setVersion(0);
         return history;
-    }
-
-    private String toJson(Object obj) {
-        try {
-            return objectMapper.writeValueAsString(obj);
-        } catch (JacksonException e) {
-            throw new ServiceException("序列化服务器配置快照失败");
-        }
     }
 }

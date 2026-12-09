@@ -27,6 +27,10 @@ public class AssetSurveillanceDevice extends BaseEntity {
     @TableField("asset_id")
     private Long assetId;
 
+    /** 统一设备身份ID（md_equipment.id；无身份登记时为空） */
+    @TableField("equipment_id")
+    private Long equipmentId;
+
     @TableField("device_code")
     private String deviceCode;
 
@@ -117,6 +121,14 @@ public class AssetSurveillanceDevice extends BaseEntity {
 
     public void setAssetId(Long assetId) {
         this.assetId = assetId;
+    }
+
+    public Long getEquipmentId() {
+        return equipmentId;
+    }
+
+    public void setEquipmentId(Long equipmentId) {
+        this.equipmentId = equipmentId;
     }
 
     public String getDeviceCode() {

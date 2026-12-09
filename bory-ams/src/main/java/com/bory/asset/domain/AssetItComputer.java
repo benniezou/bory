@@ -21,6 +21,9 @@ public class AssetItComputer extends BaseEntity {
 
     private Long assetId;
 
+    /** 统一设备身份ID（md_equipment.id；无身份登记时为空） */
+    private Long equipmentId;
+
     private String hostname;
 
     private String domainStatus;
@@ -46,6 +49,8 @@ public class AssetItComputer extends BaseEntity {
     private Integer dataDiskGb;
 
     private String gpuModel;
+
+    private String motherboard;
 
     private String monitorAssetIds;
 
@@ -81,6 +86,14 @@ public class AssetItComputer extends BaseEntity {
 
     public void setAssetId(Long assetId) {
         this.assetId = assetId;
+    }
+
+    public Long getEquipmentId() {
+        return equipmentId;
+    }
+
+    public void setEquipmentId(Long equipmentId) {
+        this.equipmentId = equipmentId;
     }
 
     public String getHostname() {
@@ -185,6 +198,14 @@ public class AssetItComputer extends BaseEntity {
 
     public void setGpuModel(String gpuModel) {
         this.gpuModel = gpuModel;
+    }
+
+    public String getMotherboard() {
+        return motherboard;
+    }
+
+    public void setMotherboard(String motherboard) {
+        this.motherboard = motherboard;
     }
 
     public String getMonitorAssetIds() {
