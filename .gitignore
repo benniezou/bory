@@ -14,4 +14,5 @@ logs/
 
 # 本地临时脚本（启动/调试用，不入库）
 .tmp-*
+tmp-ui-work/
 /bory-eam/src/test/
