@@ -73,7 +73,13 @@
 
 ## 改名（裁定②）的实测爆炸半径
 
-- **DB 侧无依赖**：`information_schema` 实测 `aerps` 无视图、无存储过程；FK 只有 `QRTZ_*` 与 `supplier_*`；6 个触发器全在 `site/customer/inv` 的 append-only 表上。12 张候选表**没有任何视图/触发器/外键指向**，`RENAME TABLE` 在库内是纯改名。
+- **DB 侧无库内对象依赖**：`information_schema` 实测 `aerps` 无视图、无存储过程；FK 只有 `QRTZ_*` 与 `supplier_*`；6 个触发器全在 `site/customer/inv` 的 append-only 表上。12 张候选表**没有任何视图/触发器/外键指向**，`RENAME TABLE` 在库内是纯改名。
+- **DB 侧也无「按表名硬编码」的配置引用**（2026-12-09 第二轮补测，光看视图/存储过程/FK 不够——**库里存 SQL 的配置表改名不会报错，只会在下次跑任务时静默失效**）：
+  - 把 10 个旧表名 + 3 个对照名（`asset_info`/`eam_equipment`/`asset_equipment_info`）拿到 `aerps.dispatch_*`、`borys.dat_*`、`oldbory.dat_*` 的**全部 360 个文本列**（排除 `*_run_log%`/`*_run_error` 这类历史表）做 `LIKE` 扫描：**0 命中**。
+  - 这个 0 不是空表造成的假清白，逐条读实数验过：`aerps.dispatch_info` 2 条（`用户账户同步`/`同步部门信息`，目标是 `aerps.sys_user`/`sys_dept`，来源是 ecology10/eteams 两套 OA）、`dispatch_sql_view` 3 条（全打在 CNERP/ecology10/eteams 外部库）、`dispatch_sql_template` 与 `dispatch_version` **0 行**；`borys.dat_dispatch` 9 条 + `dat_sql_view` 9 条全是 CNERP → `borys.material_*`/`pu_*`/`customer_*`。
+  - **加工引擎根本不连 `aerps`**：`borys.dat_source` 只有两条连接——`borys-local=localhost:3306/borys`、`cnerp=192.168.0.85:1433`。所以在 `aerps` 里改名不会打断任何同步任务。
+  - `borys.gen_table`（若依代码生成器登记表）**0 行** → 不存在「改了名之后重新生成代码会拿旧表名」的残留登记。注意这条是「登记表本来就是空的」，不是「登记了但没有这些表」。
+- **从库不需要一起改**：`application-druid.yml:22` 是 `slave.enabled: false`（且注释写明该从库只在 `sharding.enabled=true` 时作为分片库 ds1），全仓 `node fs` 扫 2233 个 `.java/.xml/.yml` 只找到 6 处 `SLAVE` 字样——枚举定义、`DruidConfig:58` 的 bean 装配、yml 本身，**没有任何一处 `@DataSource(... SLAVE)` 使用点**。另实测 `3307` 上的 `aerps` 只有 31 张框架表（`sys_*`/`QRTZ_*`/`gen_table`），连 `eam_equipment`、`asset_info` 都不存在 → 它不是主库副本，`03` 只在 3306 跑一次即可。
 - **代码侧引用量**（node `fs` 全仓统计，含 `bory` + `bory-ui`，非 grep）：`eam_equipment` 10 文件 37 处、`asset_repair_record` 10/23、`asset_inspection_record` 6/18、`asset_inspection_template` 5/17、`asset_equipment_info` 5/13、`asset_repair_part` 5/12、`qm_patrol_schedule` 4/9、`eam_maintenance_task` 5/7、`qm_patrol_rule` 4/8、`eam_calibration_record` 4/5、`asset_inspection_item` 4/7、`asset_equipment_inspection_binding` 3/5。合计约 160 处、56 个文件命中。
 - **停机要求**：实例数会飘，**每次执行前现查**：2026-12-09 早先记录是「jar 实例 + `:8082` devtools 两个 JVM 同时在跑」，同日 05:30 复测只剩 **1 个**（IDEA 启的 `com.bory.BoryApplication`，监听 `:8080`，PID 52322）。另外 `sys_job` 启用 6 条（`status='0'`）。改名瞬间在跑的进程持有的 MyBatis 语句缓存全部指向不存在的表 → 必须在**所有实例都停**、代码已改完并重新打包的同一窗口内执行 `03`。这也是本批不执行它的原因。
 - `qm_patrol_*` 属 `bory-qms` 模块（1 条规则 + 12 条排程，`equipment_id` 现网**全为 NULL**）。把它们改名为 `md_*` 等于把巡检的所有权从 QMS 移到设备域，这是模块归属变更，改名映射里单列出来等你点头。
@@ -117,6 +123,14 @@
   - 临时库重放 `01`+`02`+`04`+`05` 两遍：rc 均 0、终态一致 ⇒ `02` 自己已经写 `asset_code`，全新库上 `05` 是空操作。
   - 三条新断言的变异验证（均在 `eqp_v11_scratch`，验后还原并核对全表指纹 `rows=1041 fp=2346066397288` 与变异前逐字节相同）：M-a 把一行 `asset_code` 加后缀 `_MUT` → `05 asset_code 逐行等于来源资产编号` 0→1 FAIL，且同一条 UPDATE 顺带让 `05 补录没把 update_time 刷成执行时刻` 变红（两条都抓到）；M-b `DROP INDEX idx_equipment_asset_code` → `05 asset_code 列与普通索引已就位` 2→1 FAIL，其余仍绿；M-c 只删回填语句里的 `m.update_time = m.update_time` 跑 2 行 → 守卫缺失漂移 = 2、恢复守卫后漂移 = 0。改后终态 **23 项全 PASS / 0 FAIL / 16 组 NOTE**，`aerps` 与临时库各一遍、`mysql` 退出码都是 0。
   - **跨表比较的排序规则坑**：`asset_info` 是 `utf8mb4_0900_ai_ci`，`eam_equipment`/`md_equipment` 是 `utf8mb4_unicode_ci`，`md.asset_code = a.asset_code` 直接比会 `ERROR 1267`。本批断言一律 `BINARY` 比；**后续查询侧若联 `asset_info` 做模糊检索，要么 `COLLATE utf8mb4_unicode_ci` 要么走索引列单表过滤**，否则报错或走不了索引。
+- **2026-12-09 第三轮：把 03 的库内依赖从「只量对象」补成「连库里存的 SQL 也量」**，并把结论做成脚本里能跑的一道闸（见 `03_rename_to_md.sql` 的「前置闸 2」，四条前置条件也补到四条）。取证过程与踩坑：
+  - 生成器三度翻车，都靠自证拦下：`GROUP_CONCAT` 拼分支时列名收尾写成单引号（`x.\`sql_content' LIKE`）→ `1064`；漏 `SET NAMES utf8mb4` → 中文别名变乱码 `旧è¡` 也是 `1064`；用临时表当名字清单再在 31 个分支里 JOIN 它 → `ERROR 1137 Can't reopen table`（**临时表在一条语句里不能被引用两次**）。最后改成 node 生成、把表名列名全烘焙成字面量。
+  - `REGEXP` 也撞排序规则（`ERROR 1267 … for operation 'regexp_like'`，`aerps` 与 `borys` 的列分别是 `0900_ai_ci` / `general_ci`）⇒ 谓词统一 `CAST(CONCAT_WS(…) AS BINARY) REGEXP CAST(@alt AS BINARY)`。
+  - 覆盖：`aerps.dispatch_*` + `borys.dat_*` + `oldbory.dat_*` 的 **360 个文本列 × 13 个名字**（10 个改名目标 + `asset_info`/`eam_equipment`/`asset_equipment_info` 三个对照名）**0 命中**。
+  - 0 命中不是空表假象，逐条读实数验过：`dispatch_info` 2 条（`用户账户同步`/`同步部门信息` → 目标 `aerps.sys_user`/`sys_dept`，源是 ecology10/eteams 两套 OA）、`dispatch_sql_view` 3 条（全打在外部库）、`borys.dat_dispatch` 9 条 + `dat_sql_view` 9 条全是 `CNERP → borys.material_*/pu_*/customer_*`；`dispatch_sql_template`/`dispatch_version`/`borys.dat_source_table`/`oldbory.dat_dispatch` 确实 0 行。对照谓词（`sys_user|sys_dept`）在同一张表上报 **2**，证明这条 `REGEXP` 有牙齿。
+  - **从库不用跟着改**（原来只在脑子里挂着「可能有主从」这一条，现在量了）：`application-druid.yml:22` 是 `slave.enabled: false`，注释写明该从库只在 `sharding.enabled=true` 时作为分片库 ds1；全仓 `node fs` 扫 2233 个 `.java/.xml/.yml` 只有 6 处 `SLAVE`（枚举定义、`DruidConfig:58` 装配、yml 自身），**没有任何 `@DataSource(SLAVE)` 使用点**；`3307` 上的 `aerps` 只有 31 张框架表（`sys_*`/`QRTZ_*`/`gen_table`），连 `eam_equipment`、`asset_info` 都不存在 ⇒ 它是独立骨架库、不是副本，`03` 只需在 3306 跑一次。
+  - `borys.gen_table` 存在但 **0 行** ⇒ 没有「代码生成器登记表里留着旧表名，将来重新生成会写回旧名」的残留。（这条是「本来就是空表」，不是「登记了但没有这些表」，别把它当成前者的证据。）
+  - 当前停机窗口实况：仍是 **1 个** JVM（PID 52322，`:8080`，已连续跑 1h32m），另有 `node :80` 一个——改名前必须现场再查一次，实例数会飘。
 
 ## 已知遗留（本批故意没做）
 
@@ -127,3 +141,5 @@
 5. `sql/equipment/01~03`（第三套设备档案 `eqp_*`）在本轮裁定里仍未提及，未执行、Java 零引用、库里 0 张 `eqp_` 表。
 6. **改口后仍写着旧口径的两处 DDL 文本**：`../ams_baseline/01_ddl_asset_domain.sql:1092`（`COMMENT '设备编码(=资产编号快照)'`）与 `../../sql/aerps.sql:2403`。前者是基线建表脚本，新库执行顺序里 `04` 会把它改口，终态一致，所以不改源文件（它是共享门禁的基线，改动要连带动 `ams_baseline/90_verify`）；后者是开发库历史 dump，快照不该被事后编辑。两者都只在 `04` 执行后才正确。
 7. ~~**裁定③ 带来的检索口径缺口**~~ → **DB 侧已闭合（2026-12-09，`05`）**：`md_equipment.asset_code` 存来源资产编号 + `idx_equipment_asset_code`，与「两套编号独立」不冲突（它是快照字段，不参与取号）。**剩下的在读取侧，且必须和 03 同批做**：现网台账页仍读 `eam_equipment`（该表没有资产编号列），`selectEamEquipmentPage` 只 `like equip_code / asset_name`；`md_equipment` 目前也没有 Java 实体/mapper。所以「按资产编号搜设备」要等切读到 `md_equipment` 并给查询加 `asset_code` 条件后才生效——本批只把数据备好，未擅自改查询与界面。
+8. **改名后会长得不对但不会坏的字典码**：`sys_dict_type` 里设备域用的是 `erp_eam_equipment_status`（设备状态）、`erp_asset_equipment_type`（设备类型，资产侧 4 值同形异义）、`erp_asset_running_status` 等**前缀是 `erp_eam_` / `erp_asset_`** 的字典码。它们是字典编码不是表名，改名不影响解析，所以**不在 03 里动**；真要统一口径只能在 `md_` 切换后单独一轮，且必须连前端 `useDict('…')` 的调用点一起改（同形字典码按上下文改，不能目录式替换）。
+9. `03` 的从库问题已排除，但**加工引擎的调度库不在本仓**：`borys.dat_source` 只有 `borys-local=localhost:3306/borys` 与 `cnerp=192.168.0.85:1433` 两条连接，没有一条指向 `aerps`。若将来给设备域配加工任务，那条任务的源表名要按 `md_*` 写，别照抄旧文档里的 `eam_equipment`。
