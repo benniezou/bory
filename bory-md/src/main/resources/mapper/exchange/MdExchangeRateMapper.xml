@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.exchange.mapper.MdExchangeRateMapper">
+
+    <!-- 按业务日期取当日或此前最近一个有效汇率，永不使用未来日期 -->
+    <select id="selectEffectiveRate" resultType="MdExchangeRate">
+        SELECT id, currency_code, base_currency_code, rate_type, exchange_rate,
+               effective_date, provider_code, source_rate, source_base_currency,
+               fetched_at, status, is_latest, remark, create_time
+        FROM md_exchange_rate
+        WHERE currency_code = #{currencyCode}
+          AND base_currency_code = #{baseCurrencyCode}
+          AND rate_type = #{rateType}
+          AND status = 1
+        <if test="providerCode != null and providerCode != ''">
+          AND provider_code = #{providerCode}
+        </if>
+          AND effective_date &lt;= #{effectiveDate}
+        ORDER BY effective_date DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 汇率档案分页（联表币种档案补中文名/符号） -->
+    <select id="selectRatePage" resultType="ExchangeRateVO">
+        SELECT r.id, r.currency_code, c.currency_name_cn, c.currency_symbol,
+               r.base_currency_code, r.rate_type, r.exchange_rate, r.effective_date,
+               r.provider_code, r.source_rate, r.source_base_currency, r.fetched_at,
+               r.status, r.is_latest, r.create_time
+        FROM md_exchange_rate r
+        LEFT JOIN md_currency c ON c.currency_code = r.currency_code
+        <where>
+            <if test="q.currencyCode != null and q.currencyCode != ''">
+                AND r.currency_code = #{q.currencyCode}
+            </if>
+            <if test="q.rateType != null and q.rateType != ''">
+                AND r.rate_type = #{q.rateType}
+            </if>
+            <if test="q.providerCode != null and q.providerCode != ''">
+                AND r.provider_code = #{q.providerCode}
+            </if>
+            <if test="q.startDate != null">
+                AND r.effective_date &gt;= #{q.startDate}
+            </if>
+            <if test="q.endDate != null">
+                AND r.effective_date &lt;= #{q.endDate}
+            </if>
+        </where>
+        ORDER BY r.effective_date DESC, r.currency_code ASC
+    </select>
+
+    <!-- 历史汇率序列（按生效日期倒序，上限保护防止误拉全表） -->
+    <select id="selectHistory" resultType="ExchangeRateVO">
+        SELECT r.id, r.currency_code, c.currency_name_cn, c.currency_symbol,
+               r.base_currency_code, r.rate_type, r.exchange_rate, r.effective_date,
+               r.provider_code, r.source_rate, r.source_base_currency, r.fetched_at,
+               r.status, r.is_latest, r.create_time
+        FROM md_exchange_rate r
+        LEFT JOIN md_currency c ON c.currency_code = r.currency_code
+        WHERE r.currency_code = #{currencyCode}
+          AND r.rate_type = #{rateType}
+        <if test="providerCode != null and providerCode != ''">
+          AND r.provider_code = #{providerCode}
+        </if>
+        <if test="startDate != null">
+          AND r.effective_date &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+          AND r.effective_date &lt;= #{endDate}
+        </if>
+        ORDER BY r.effective_date DESC, r.id DESC
+        LIMIT 2000
+    </select>
+
+    <!-- 每个币种的最新存量汇率（is_latest=1，由同步流程维护） -->
+    <select id="selectLatestList" resultType="ExchangeRateVO">
+        SELECT r.id, r.currency_code, c.currency_name_cn, c.currency_symbol,
+               r.base_currency_code, r.rate_type, r.exchange_rate, r.effective_date,
+               r.provider_code, r.source_rate, r.source_base_currency, r.fetched_at,
+               r.status, r.is_latest, r.create_time
+        FROM md_exchange_rate r
+        LEFT JOIN md_currency c ON c.currency_code = r.currency_code
+        WHERE r.is_latest = 1
+          AND r.status = 1
+        <if test="rateType != null and rateType != ''">
+          AND r.rate_type = #{rateType}
+        </if>
+        <if test="providerCode != null and providerCode != ''">
+          AND r.provider_code = #{providerCode}
+        </if>
+        ORDER BY c.sort_order ASC, r.currency_code ASC
+    </select>
+
+    <!-- 同 (币种,本位币,类型,数据源) 下的其他记录 is_latest 清零 -->
+    <update id="clearLatestFlags">
+        UPDATE md_exchange_rate
+        SET is_latest = 0
+        WHERE currency_code = #{currencyCode}
+          AND base_currency_code = #{baseCurrencyCode}
+          AND rate_type = #{rateType}
+          AND provider_code = #{providerCode}
+          AND is_latest = 1
+        <if test="keepId != null">
+          AND id &lt;&gt; #{keepId}
+        </if>
+    </update>
+
+    <!-- 将指定记录标记为最新 -->
+    <update id="markLatest">
+        UPDATE md_exchange_rate
+        SET is_latest = 1
+        WHERE id = #{id}
+    </update>
+
+</mapper>

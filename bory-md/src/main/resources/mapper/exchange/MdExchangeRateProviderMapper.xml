@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.exchange.mapper.MdExchangeRateProviderMapper">
+
+    <!-- 启用数据源，按 priority 升序（数值越小越优先） -->
+    <select id="selectEnabledProviders" resultType="MdExchangeRateProvider">
+        SELECT id, provider_code, provider_name, api_base_url, api_path, api_base_currency,
+               auth_type, credential_ref, request_config, response_config,
+               priority, timeout_seconds, enabled, create_time, update_time
+        FROM md_exchange_rate_provider
+        WHERE enabled = 1
+        ORDER BY priority ASC, id ASC
+    </select>
+
+    <!-- 按编码查询数据源 -->
+    <select id="selectByCode" resultType="MdExchangeRateProvider">
+        SELECT id, provider_code, provider_name, api_base_url, api_path, api_base_currency,
+               auth_type, credential_ref, request_config, response_config,
+               priority, timeout_seconds, enabled, create_time, update_time
+        FROM md_exchange_rate_provider
+        WHERE provider_code = #{providerCode}
+        LIMIT 1
+    </select>
+
+</mapper>
