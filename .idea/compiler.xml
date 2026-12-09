@@ -7,28 +7,27 @@
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
         <module name="bory-ams" />
+        <module name="bory-qc" />
         <module name="bory-quartz" />
-        <module name="bory-pmc" />
         <module name="bory-framework" />
         <module name="bory-admin" />
         <module name="bory-common" />
         <module name="bory-inventory" />
         <module name="bory-system" />
         <module name="bory-dataproc" />
-        <module name="bory-qms" />
         <module name="bory-customer" />
         <module name="bory-purchase" />
         <module name="bory-md" />
         <module name="bory-production" />
         <module name="bory-outsource" />
-        <module name="bory-pm" />
       </profile>
     </annotationProcessing>
     <bytecodeTargetLevel>
       <module name="bory-asset" target="25" />
       <module name="bory-eam" target="25" />
       <module name="bory-equipment" target="25" />
-      <module name="bory-qc" target="25" />
+      <module name="bory-pm" target="25" />
+      <module name="bory-pmc" target="25" />
     </bytecodeTargetLevel>
   </component>
   <component name="JavacSettings">
@@ -46,12 +45,9 @@
       <module name="bory-inventory" options="-parameters" />
       <module name="bory-md" options="-parameters" />
       <module name="bory-outsource" options="-parameters" />
-      <module name="bory-pm" options="-parameters" />
-      <module name="bory-pmc" options="-parameters" />
       <module name="bory-production" options="-parameters" />
       <module name="bory-purchase" options="-parameters" />
       <module name="bory-qc" options="-parameters" />
-      <module name="bory-qms" options="-parameters" />
       <module name="bory-quartz" options="-parameters" />
       <module name="bory-system" options="-parameters" />
     </option>
