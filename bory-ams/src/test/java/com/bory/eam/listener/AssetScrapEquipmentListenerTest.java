@@ -1,5 +1,6 @@
 package com.bory.eam.listener;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,8 +31,9 @@ import com.bory.eam.mapper.EamEquipmentMapper;
 /**
  * {@link AssetScrapEquipmentListener} 的联动断言。
  * <p>
- * 断言的是"改写语句的形状"而非行数：谓词少了 {@code status <> 'SCRAPPED'} 就不幂等，
+ * 断言的是"改写语句的形状"而非行数：谓词少了 {@code equipment_status <> 'SCRAPPED'} 就不幂等，
  * 少了 {@code asset_id =} 会全表刷状态，少了 version 递增会绕过乐观锁。
+ * 列名断言用 md_equipment 的词表，实体改回旧表时会红。
  * </p>
  *
  * @author bory
@@ -66,6 +68,14 @@ class AssetScrapEquipmentListenerTest
         return (LambdaUpdateWrapper<EamEquipment>) captor.getValue();
     }
 
+    /** 落点必须在身份主表上：改回 eam_equipment 会让联动写进已停写的旧表，界面读不到 */
+    @Test
+    void equipmentTableIsIdentityMaster()
+    {
+        assertEquals("md_equipment",
+                TableInfoHelper.getTableInfo(EamEquipment.class).getTableName());
+    }
+
     @Test
     void scrapEventRewritesLinkedEquipmentWithGuardedSparseUpdate()
     {
@@ -79,8 +89,9 @@ class AssetScrapEquipmentListenerTest
         Collection<Object> params = wrapper.getParamNameValuePairs().values();
 
         assertTrue(where.contains("asset_id = "), "缺少资产定位条件会全表刷状态: " + where);
-        assertTrue(where.contains("status <> "), "缺少状态谓词则重复投递不幂等: " + where);
-        assertTrue(set.contains("status=") || set.contains("status ="), "未写设备状态: " + set);
+        assertTrue(where.contains("equipment_status <> "), "缺少状态谓词则重复投递不幂等: " + where);
+        assertTrue(set.contains("equipment_status=") || set.contains("equipment_status ="), "未写设备状态: " + set);
+        assertTrue(set.contains("update_by_name="), "未写更新人姓名快照: " + set);
         assertTrue(set.contains("version = version + 1"), "未递增乐观锁版本: " + set);
         assertTrue(params.contains(1001L), "参数里没有事件携带的 assetId: " + params);
         assertTrue(params.contains("SCRAPPED"), "参数里没有 SCRAPPED: " + params);

@@ -2,13 +2,14 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.bory.eam.mapper.EamStatisticsMapper">
 
+    <!-- 设备统计口径 2026-12-09 起统一到 md_equipment（eam_equipment 已停写） -->
     <select id="countEquipmentByStatus" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM eam_equipment WHERE is_deleted = 0
-        <if test="status != null and status != ''">AND status = #{status}</if>
+        SELECT COUNT(*) FROM md_equipment WHERE is_deleted = 0
+        <if test="status != null and status != ''">AND equipment_status = #{status}</if>
     </select>
 
     <select id="countEquipmentTotal" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM eam_equipment WHERE is_deleted = 0
+        SELECT COUNT(*) FROM md_equipment WHERE is_deleted = 0
     </select>
 
     <!-- 近 N 月故障次数（维修单按报修时间 create_time 归月） -->
@@ -32,14 +33,16 @@
     </select>
 
     <!-- 车间维度：设备数/故障次数/停机分钟/维修中数（区间边界均可为空，endTime 为排他上界；
-         repairingCount 必须按设备去重，JOIN 后一台设备会展开为多条维修单行 -->
+         repairingCount 必须按设备去重，JOIN 后一台设备会展开为多条维修单行
+         workshop 是 md_equipment 上的过渡文本列（现网无车间主数据表，见 00_README #14），
+         所以未录入车间时全部归入“未分配”，与切换前形状一致 -->
     <select id="selectWorkshopStatistics" resultType="java.util.Map">
         SELECT IFNULL(e.workshop, '未分配') AS workshop,
                COUNT(DISTINCT e.id) AS equipCount,
                COUNT(r.id) AS faultCount,
                IFNULL(SUM(r.downtime_minutes), 0) AS downtimeMinutes,
-               COUNT(DISTINCT CASE WHEN e.status = 'REPAIRING' THEN e.id END) AS repairingCount
-        FROM eam_equipment e
+               COUNT(DISTINCT CASE WHEN e.equipment_status = 'REPAIRING' THEN e.id END) AS repairingCount
+        FROM md_equipment e
         LEFT JOIN md_equipment_repair r ON r.asset_id = e.asset_id
             <if test="beginTime != null">AND r.create_time &gt;= #{beginTime}</if>
             <if test="endTime != null">AND r.create_time &lt; #{endTime}</if>

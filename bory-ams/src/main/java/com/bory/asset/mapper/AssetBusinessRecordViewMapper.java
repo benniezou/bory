@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Select;
  * <p>
  * 点检/维修业务已迁入 bory-eam，资产域不反向依赖 eam，仅以原生 SQL 读取共享旧表：
  * md_equipment_inspection（is_deleted 逻辑删除）、md_equipment_repair（无逻辑删除列）、
- * eam_equipment（is_deleted 逻辑删除，只读计数，删除守卫用）。
+ * md_equipment（is_deleted 逻辑删除，只读计数，删除守卫用；2026-12-09 起取代 eam_equipment）。
  * 此处只做只读查询，表结构归属 eam 业务。
  * </p>
  *
@@ -43,7 +43,7 @@ public interface AssetBusinessRecordViewMapper
             + "AND asset_id = #{assetId} AND repair_status IN ('PENDING', 'REPAIRING')")
     long countOpenRepairs(@Param("companyId") Long companyId, @Param("assetId") Long assetId);
 
-    /** 资产已引入的设备档案数（删除守卫用；eam_equipment 逻辑删除 is_deleted） */
-    @Select("SELECT COUNT(1) FROM eam_equipment WHERE asset_id = #{assetId} AND is_deleted = 0")
+    /** 资产已引入的设备档案数（删除守卫用；md_equipment 逻辑删除 is_deleted） */
+    @Select("SELECT COUNT(1) FROM md_equipment WHERE asset_id = #{assetId} AND is_deleted = 0")
     long countEamEquipments(@Param("assetId") Long assetId);
 }

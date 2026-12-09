@@ -1,6 +1,7 @@
 package com.bory.eam.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -25,6 +27,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableFieldInfo;
+import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.asset.domain.AssetCategory;
 import com.bory.asset.domain.AssetEquipmentInfo;
@@ -167,6 +171,84 @@ class EamEquipmentCodeTest
         assertNull(snapshot.getEquipCode());
         assertEquals("贴片机", snapshot.getAssetName());
         assertEquals("B040208", snapshot.getCategoryCode());
+        // md_equipment 的 NOT NULL 列必须显式给值，缺一个就 1048（严格模式）
+        assertEquals("ZC-0001", snapshot.getAssetCode());
+        assertEquals("PRODUCTION", snapshot.getEquipmentType());
+        assertEquals("ASSET_IMPORT", snapshot.getManagementSource());
+    }
+
+    /** B03/B05 是补的两档，B010101 必须抢在 B01 前面，否则服务器全被并进 COMPUTE 口径 */
+    @Test
+    void equipmentTypeFollowsCategoryPrefixOrder()
+    {
+        assertEquals("SERVER", typeOf("B010101"));
+        assertEquals("COMPUTER", typeOf("B010203"));
+        assertEquals("TRANSPORT", typeOf("B0301"));
+        assertEquals("AUXILIARY", typeOf("B05"));
+        assertEquals("INSPECTION", typeOf("B08"));
+        assertEquals("OTHER", typeOf("C01"));
+        assertEquals("OTHER", typeOf(null));
+    }
+
+    private String typeOf(String categoryCode)
+    {
+        AssetCategory category = categoryB();
+        category.setCategoryCode(categoryCode);
+        return service.buildSnapshot(asset(1001L, "ZC-0001", "贴片机"), category, null).getEquipmentType();
+    }
+
+    /**
+     * 读取侧切换的列词表断言：Java 属性名与前端 JSON 字段不动，落点必须是 md_equipment 的列名。
+     * <p>
+     * 反向守护：把 {@code @TableName} 改回 eam_equipment 会红；某一列漏换算（还是 equip_code）
+     * 会红；把 asset_info 派生的四列写成真列（等于把资产快照复制一份到设备表）也会红。
+     * </p>
+     */
+    @Test
+    void entityMapsIdentityMasterColumnsOnly()
+    {
+        TableInfo info = TableInfoHelper.getTableInfo(EamEquipment.class);
+        assertEquals("md_equipment", info.getTableName());
+
+        Map<String, String> columnByProperty = new HashMap<>();
+        for (TableFieldInfo field : info.getFieldList())
+        {
+            columnByProperty.put(field.getProperty(), field.getColumn());
+        }
+        Map<String, String> expected = Map.ofEntries(
+                Map.entry("companyId", "company_id"),
+                Map.entry("factoryId", "factory_id"),
+                Map.entry("plantCode", "plant_code"),
+                Map.entry("assetId", "asset_id"),
+                Map.entry("equipCode", "equipment_code"),
+                Map.entry("assetCode", "asset_code"),
+                Map.entry("assetName", "equipment_name"),
+                Map.entry("categoryCode", "equipment_category"),
+                Map.entry("equipmentType", "equipment_type"),
+                Map.entry("managementSource", "management_source"),
+                Map.entry("modelSpec", "equipment_model"),
+                Map.entry("manufacturer", "manufacturer"),
+                Map.entry("serialNo", "serial_number"),
+                Map.entry("enableDate", "commission_date"),
+                Map.entry("status", "equipment_status"),
+                Map.entry("workshop", "workshop"),
+                Map.entry("lineName", "line_name"),
+                Map.entry("responsiblePerson", "responsible_person"),
+                Map.entry("updateByName", "update_by_name"),
+                Map.entry("remark", "remark"),
+                Map.entry("gmtCreate", "create_time"),
+                Map.entry("createBy", "create_by"),
+                Map.entry("gmtModified", "update_time"),
+                Map.entry("updateBy", "update_by"),
+                Map.entry("isDeleted", "is_deleted"),
+                Map.entry("version", "version"));
+        assertEquals(expected, columnByProperty);
+
+        for (String derived : List.of("categoryId", "categoryName", "unit", "assetValue"))
+        {
+            assertFalse(columnByProperty.containsKey(derived),
+                    derived + " 应由 asset_info 现取，不该在设备表复制一份");
+        }
     }
 
     @Test

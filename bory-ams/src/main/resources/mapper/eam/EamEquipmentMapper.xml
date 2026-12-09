@@ -2,6 +2,82 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.bory.eam.mapper.EamEquipmentMapper">
 
+    <!-- 台账列词表：md_equipment 的列名换回实体属性名（前端 JSON 字段沿用旧口径）。
+         别名一律写成驼峰，避免依赖 map-underscore-to-camel-case 的开/关；
+         BaseEntity 的审计属性名是 gmtCreate/gmtModified，列名却是 create_time/update_time，
+         这类「属性名≠列名驼峰值」的必须显式别名，否则自动映射直接丢字段。
+         categoryId / categoryName / unit / assetValue 在 md_equipment 里没有列，现取 asset_info。 -->
+    <sql id="ledgerColumns">
+        m.id,
+        m.company_id AS companyId,
+        m.factory_id AS factoryId,
+        m.plant_code AS plantCode,
+        m.asset_id AS assetId,
+        m.equipment_code AS equipCode,
+        m.asset_code AS assetCode,
+        m.equipment_name AS assetName,
+        m.equipment_category AS categoryCode,
+        m.equipment_type AS equipmentType,
+        m.management_source AS managementSource,
+        m.equipment_model AS modelSpec,
+        m.manufacturer AS manufacturer,
+        m.serial_number AS serialNo,
+        m.commission_date AS enableDate,
+        m.equipment_status AS status,
+        m.workshop AS workshop,
+        m.line_name AS lineName,
+        m.responsible_person AS responsiblePerson,
+        m.remark AS remark,
+        m.create_by AS createBy,
+        m.create_time AS gmtCreate,
+        m.update_by AS updateBy,
+        m.update_by_name AS updateByName,
+        m.update_time AS gmtModified,
+        m.is_deleted AS isDeleted,
+        m.version AS version,
+        a.category_id AS categoryId,
+        a.category_name AS categoryName,
+        a.unit AS unit,
+        a.original_value AS assetValue
+    </sql>
+
+    <!-- 设备台账分页/导出：行主表是 md_equipment，asset_info 只补四个派生列。
+         关键字已在服务层做过 LIKE 通配符转义，这里统一 ESCAPE '\\'。 -->
+    <select id="selectEquipmentLedgerPage" resultType="com.bory.eam.domain.EamEquipment">
+        SELECT <include refid="ledgerColumns"/>
+        FROM md_equipment m
+        LEFT JOIN asset_info a ON a.id = m.asset_id
+        WHERE m.is_deleted = 0
+        <if test="q.equipCode != null and q.equipCode != ''">
+            AND m.equipment_code LIKE CONCAT('%', #{q.equipCode}, '%') ESCAPE '\\'
+        </if>
+        <if test="q.assetName != null and q.assetName != ''">
+            AND m.equipment_name LIKE CONCAT('%', #{q.assetName}, '%') ESCAPE '\\'
+        </if>
+        <if test="q.assetCode != null and q.assetCode != ''">
+            AND m.asset_code LIKE CONCAT('%', #{q.assetCode}, '%') ESCAPE '\\'
+        </if>
+        <if test="q.status != null and q.status != ''">
+            AND m.equipment_status = #{q.status}
+        </if>
+        <if test="q.workshop != null and q.workshop != ''">
+            AND m.workshop = #{q.workshop}
+        </if>
+        <if test="categoryScope != null and categoryScope.size() > 0">
+            AND a.category_id IN
+            <foreach collection="categoryScope" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        ORDER BY m.equipment_code
+    </select>
+
+    <!-- 设备详情：同一套列词表，单行 -->
+    <select id="selectEquipmentLedgerById" resultType="com.bory.eam.domain.EamEquipment">
+        SELECT <include refid="ledgerColumns"/>
+        FROM md_equipment m
+        LEFT JOIN asset_info a ON a.id = m.asset_id
+        WHERE m.is_deleted = 0 AND m.id = #{id}
+    </select>
+
     <select id="selectImportCandidates" resultType="com.bory.eam.domain.vo.AssetImportCandidateVO">
         SELECT a.id                AS assetId,
                a.asset_code        AS assetCode,
@@ -18,7 +94,7 @@
         WHERE a.del_flag = '0'
           AND c.category_code LIKE 'B%'
           AND a.asset_status &lt;&gt; 'SCRAPPED'
-          AND NOT EXISTS (SELECT 1 FROM eam_equipment q WHERE q.asset_id = a.id AND q.is_deleted = 0)
+          AND NOT EXISTS (SELECT 1 FROM md_equipment q WHERE q.asset_id = a.id AND q.is_deleted = 0)
         <if test="query.keyword != null and query.keyword != ''">
             AND (a.asset_code LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\'
                  OR a.asset_name LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\')

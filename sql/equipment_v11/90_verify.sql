@@ -2,6 +2,12 @@
 -- 用法：docker exec -i -e MYSQL_PWD=$PWD mysql mysql -uroot aerps -t < sql/equipment_v11/90_verify.sql
 -- 期望：结论列全部 PASS；NOTE 行是登记项，不是缺陷。
 -- 行数断言一律现跑（eam_equipment 在实时增长，任何写死的期望值都会假绿/假红）。
+--
+-- 尺子版本 r2（2026-12-09 第七轮 · 读取侧切换）。r1 的四条等值断言在切换前成立、切换后必红，
+-- 因为 md_equipment 自 07 起是唯一读写落点、eam_equipment 停写，两表不再逐行一一对应：
+--   「md 行数 = eam 行数」「id 双向无缺失」的 md→eam 方向、「映射表行数 = md 行数」
+--   「04 TRANSPORT+AUXILIARY = 来源 B03+B05」→ 改为下界断言，差值本身即切换后新建档数。
+-- 逐列等值类断言仍走 JOIN 交集，不受影响。r1 基线（切换前）实测：0 条 FAIL。
 
 SELECT '01 两张新表齐备' AS `检查项`, 2 AS `期望`,
        COUNT(*) AS `实际`,
@@ -10,15 +16,14 @@ SELECT '01 两张新表齐备' AS `检查项`, 2 AS `期望`,
  WHERE table_schema = DATABASE()
    AND table_name IN ('md_equipment', 'md_equipment_migration_map')
 UNION ALL
-SELECT '02 md 行数 = eam 行数', -1, x.c, IF(x.d = 0, 'PASS', 'FAIL')
+SELECT '02 md 行数 >= eam 行数（差值=切换后新建档）', -1, CONCAT(x.eam, ' <= ', x.md), IF(x.d >= 0, 'PASS', 'FAIL')
   FROM (SELECT (SELECT COUNT(*) FROM md_equipment) - (SELECT COUNT(*) FROM eam_equipment) AS d,
-               (SELECT COUNT(*) FROM eam_equipment) AS c) x
+               (SELECT COUNT(*) FROM eam_equipment) AS eam,
+               (SELECT COUNT(*) FROM md_equipment) AS md) x
 UNION ALL
-SELECT '02 id 双向无缺失', 0, a.missing + b.ghost, IF(a.missing + b.ghost = 0, 'PASS', 'FAIL')
+SELECT '02 eam 每行都在 md（迁移无丢失）', 0, a.missing, IF(a.missing = 0, 'PASS', 'FAIL')
   FROM (SELECT COUNT(*) AS missing FROM eam_equipment e
-         WHERE NOT EXISTS (SELECT 1 FROM md_equipment m WHERE m.id = e.id)) a,
-       (SELECT COUNT(*) AS ghost FROM md_equipment m
-         WHERE NOT EXISTS (SELECT 1 FROM eam_equipment e WHERE e.id = m.id)) b
+         WHERE NOT EXISTS (SELECT 1 FROM md_equipment m WHERE m.id = e.id)) a
 UNION ALL
 SELECT '02 equipment_code 逐行等值 equip_code', 0, c.diff, IF(c.diff = 0, 'PASS', 'FAIL')
   FROM (SELECT COUNT(*) AS diff FROM md_equipment m JOIN eam_equipment e ON e.id = m.id
@@ -43,9 +48,12 @@ SELECT '02 旧表无对应列时填的是 NULL（brand/车间/部门）', 0, g.n
              + (SELECT COUNT(*) FROM md_equipment WHERE responsible_user_id IS NOT NULL)
              + (SELECT COUNT(*) FROM md_equipment WHERE install_date IS NOT NULL) AS nonnull) g
 UNION ALL
-SELECT '02 状态枚举无旧值残留（STANDBY/REPAIRING）', 0, h.bad, IF(h.bad = 0, 'PASS', 'FAIL')
-  FROM (SELECT COUNT(*) AS bad FROM md_equipment
-         WHERE equipment_status NOT IN ('IDLE','RUNNING','STOPPED','MAINTENANCE','REPAIR','SCRAPPED')) h
+SELECT '02 状态值都在字典 erp_eam_equipment_status 内（#13：字典为准）', 0, CONCAT(h.bad, '/', h.dictn), IF(h.bad = 0 AND h.dictn > 0, 'PASS', 'FAIL')
+  FROM (SELECT (SELECT COUNT(*) FROM md_equipment
+                 WHERE BINARY equipment_status NOT IN (SELECT BINARY dict_value FROM sys_dict_data
+                                                        WHERE dict_type = 'erp_eam_equipment_status' AND status = '0')) AS bad,
+               (SELECT COUNT(*) FROM sys_dict_data
+                 WHERE dict_type = 'erp_eam_equipment_status' AND status = '0') AS dictn) h
 UNION ALL
 SELECT '02 建档来源全为 ASSET_IMPORT（现网无手工建档）', 0, i.bad, IF(i.bad = 0, 'PASS', 'FAIL')
   FROM (SELECT COUNT(*) AS bad FROM md_equipment WHERE management_source <> 'ASSET_IMPORT') i
@@ -58,10 +66,9 @@ SELECT '02 有效设备内 equipment_code 公司内无重复', 0, k.dup, IF(k.du
   FROM (SELECT COUNT(*) AS dup FROM (SELECT company_id, equipment_code FROM md_equipment
           WHERE is_deleted = 0 GROUP BY company_id, equipment_code HAVING COUNT(*) > 1) t) k
 UNION ALL
-SELECT '映射表行数 = md 行数', -1, l.c, IF(l.d = 0, 'PASS', 'FAIL')
-  FROM (SELECT (SELECT COUNT(*) FROM md_equipment_migration_map)
-             - (SELECT COUNT(*) FROM md_equipment) AS d,
-             (SELECT COUNT(*) FROM md_equipment) AS c) l
+SELECT '映射表行数 <= md 行数（差额=切换后新建档，无迁移映射）', -1, CONCAT(l.map, ' <= ', l.md), IF(l.map <= l.md, 'PASS', 'FAIL')
+  FROM (SELECT (SELECT COUNT(*) FROM md_equipment_migration_map) AS map,
+               (SELECT COUNT(*) FROM md_equipment) AS md) l
 UNION ALL
 SELECT '映射表 equipment_id 全部命中 md', 0, m.orphan, IF(m.orphan = 0, 'PASS', 'FAIL')
   FROM (SELECT COUNT(*) AS orphan FROM md_equipment_migration_map x
@@ -94,8 +101,8 @@ SELECT '04 类型逐行等于按分类前缀重算值', 0, q.diff, IF(q.diff = 0
                       OR m.equipment_category LIKE 'B11%'                      THEN 'PRODUCTION'
                  ELSE 'OTHER' END))) q
 UNION ALL
-SELECT '04 TRANSPORT+AUXILIARY 行数 = 来源 B03+B05 行数', r.src, r.migrated,
-       IF(r.src = r.migrated, 'PASS', 'FAIL')
+SELECT '04 TRANSPORT+AUXILIARY 行数 >= 来源 B03+B05 行数', r.src, r.migrated,
+       IF(r.migrated >= r.src, 'PASS', 'FAIL')
   FROM (SELECT (SELECT COUNT(*) FROM eam_equipment
                  WHERE category_code LIKE 'B03%' OR category_code LIKE 'B05%') AS src,
                (SELECT COUNT(*) FROM md_equipment
@@ -166,8 +173,10 @@ SELECT 'N3 残留 OTHER 行数（来源里未匹配任何分类前缀的行，�
                  AND category_code NOT LIKE 'B1%')) AS `实际`,
        'NOTE' AS `结论`;
 
-SELECT 'N4 eam_equipment 文本列是否仍全空（workshop/line_name/responsible_person）' AS `检查项`,
-       (SELECT COUNT(*) FROM eam_equipment WHERE is_deleted = 0
+-- 切换前两侧（eam / md）这三个文本列填充率都是 0；07 之后 md 是唯一写入落点，
+-- 此数 = 台账里已录入的运营字段行数（旧表恒为 0，量它没有信息量）。
+SELECT 'N4 md_equipment 运营文本列已录入行数（workshop/line_name/responsible_person）' AS `检查项`,
+       (SELECT COUNT(*) FROM md_equipment WHERE is_deleted = 0
           AND (NULLIF(workshop,'') IS NOT NULL OR NULLIF(line_name,'') IS NOT NULL
                OR NULLIF(responsible_person,'') IS NOT NULL)) AS `实际`,
        'NOTE' AS `结论`;
@@ -194,4 +203,44 @@ SELECT 'N7 停机前置计量（应用实例数须现场 ps 核，SQL 看不到�
               IF(EXISTS(SELECT 1 FROM information_schema.tables
                          WHERE table_schema = DATABASE() AND table_name = 'QRTZ_TRIGGERS'),
                 '存在(内存 JobStore 不参与调度)', '不存在')) AS `实际`,
+       'NOTE' AS `结论`;
+
+-- ---------- r2 · 07 读取侧切换 ----------
+-- 切换把「台账读写」整体搬到 md_equipment。以下三条是切换的落地前提，缺一条即红：
+--   桥接列没跑 07（台账读写运营字段直接 1054）、旧词表列被重新加回（两套列并存、写入分叉）、
+--   状态列注释改回文档口径（#13 的裁定现场丢失）。
+SELECT '07 桥接列齐备（workshop/line_name/responsible_person/update_by_name）' AS `检查项`,
+       4 AS `期望`, y.hit AS `实际`, IF(y.hit = 4, 'PASS', 'FAIL') AS `结论`
+  FROM (SELECT COUNT(*) AS hit FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'md_equipment'
+           AND column_name IN ('workshop','line_name','responsible_person','update_by_name')) y
+UNION ALL
+SELECT '07 旧词表列未在 md 复活（eam 口径列名应为 0）', 0, z.hit, IF(z.hit = 0, 'PASS', 'FAIL')
+  FROM (SELECT COUNT(*) AS hit FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'md_equipment'
+           AND column_name IN ('equip_code','asset_name','serial_no','model_spec',
+                               'category_id','category_name','unit','asset_value')) z
+UNION ALL
+SELECT '07 状态列注释已指向字典（#13 落库）', 1, w.hit, IF(w.hit = 1, 'PASS', 'FAIL')
+  FROM (SELECT COUNT(*) AS hit FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'md_equipment'
+           AND column_name = 'equipment_status'
+           AND COLUMN_COMMENT LIKE '%erp_eam_equipment_status%') w;
+
+-- N9/N10 是切换的观测项，不是门禁：现网 md 独有行数仍为 0（应用未重启，尚无 EQP- 建档），
+-- 重启并跑一次引入后 EQP- 前缀数应 >0；eam 最后写入时间应停在切换前的 2026-12-09 09:41:57。
+SELECT 'N9 md 独有行数 / 其中 EQP- 前缀 / 建档来源分布' AS `检查项`,
+       CONCAT(v.only, ' / ', IFNULL(v.eqp, 0), ' / ', IFNULL(v.srcs, '无')) AS `实际`,
+       'NOTE' AS `结论`
+  FROM (SELECT COUNT(*) AS only,
+               SUM(v.equipment_code LIKE 'EQP-%') AS eqp,
+               GROUP_CONCAT(DISTINCT v.management_source ORDER BY v.management_source) AS srcs
+          FROM md_equipment v
+         WHERE NOT EXISTS (SELECT 1 FROM eam_equipment e WHERE e.id = v.id)) v;
+
+SELECT 'N10 两表最后写入时间（eam 停写证据）' AS `检查项`,
+       CONCAT('md=', IFNULL(DATE_FORMAT((SELECT MAX(update_time) FROM md_equipment),'%Y-%m-%d %H:%i:%s'),'无'),
+              ' / eam=', IFNULL(DATE_FORMAT((SELECT MAX(update_time) FROM eam_equipment),'%Y-%m-%d %H:%i:%s'),'无'),
+              ' / md 总行=', (SELECT COUNT(*) FROM md_equipment),
+              ' / eam 总行=', (SELECT COUNT(*) FROM eam_equipment)) AS `实际`,
        'NOTE' AS `结论`;
