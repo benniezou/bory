@@ -8,6 +8,13 @@
 --   「md 行数 = eam 行数」「id 双向无缺失」的 md→eam 方向、「映射表行数 = md 行数」
 --   「04 TRANSPORT+AUXILIARY = 来源 B03+B05」→ 改为下界断言，差值本身即切换后新建档数。
 -- 逐列等值类断言仍走 JOIN 交集，不受影响。r1 基线（切换前）实测：0 条 FAIL。
+--
+-- 尺子版本 r3（2026-12-09 第八轮 · 运行时取证时抓到一个丢值）：新增
+--   「08 update_by_name 两侧逐行一致（差值=0）」+ 观测 N11。
+--   这条不是补装饰：07 只做了 ADD COLUMN 没回填，旧表 `update_by_name` 的 3 行值
+--   （`update_by='migration'` 留下的「超级管理员」）在新表是 0 行 —— 第七轮台账里
+--   「丢写风险已由 07 消除」的说法因此被推翻，见 00_README 第八轮与遗留 #16。
+--   r3 现跑：**27 PASS / 0 FAIL / 19 NOTE**；变异对照：把搬运值改一个字符 → 该条计 3（会红）。
 
 SELECT '01 两张新表齐备' AS `检查项`, 2 AS `期望`,
        COUNT(*) AS `实际`,
@@ -243,4 +250,20 @@ SELECT 'N10 两表最后写入时间（eam 停写证据）' AS `检查项`,
               ' / eam=', IFNULL(DATE_FORMAT((SELECT MAX(update_time) FROM eam_equipment),'%Y-%m-%d %H:%i:%s'),'无'),
               ' / md 总行=', (SELECT COUNT(*) FROM md_equipment),
               ' / eam 总行=', (SELECT COUNT(*) FROM eam_equipment)) AS `实际`,
+       'NOTE' AS `结论`;
+
+-- ---------- r3 · 08 update_by_name 带过来 ----------
+-- 第八轮实测：07 只做了 ADD COLUMN、没有回填，`eam_equipment.update_by_name` 有
+-- 3 行值（其中 2 行 is_deleted=0）而 `md_equipment` 侧 0 行 ⇒ 旧表按 #12 退场时会永久丢。
+-- 这条断言把「搬运已完成且逐行一致」钉住；同批还钉住「搬运没把 update_time 刷成执行时刻」
+-- （见上面 05 段那条，它是本次改脚本时真正变红过一次的那条 —— 显式 `update_time = update_time` 才压得住 ON UPDATE CURRENT_TIMESTAMP(3)）。
+-- 前提：eam_equipment 仍在（#12 未执行）；旧表退场时这条与 05 段的同类断言一起摘掉。
+SELECT '08 update_by_name 两侧逐行一致（差值=0）' AS `检查项`,
+       0 AS `期望`, u.diff AS `实际`, IF(u.diff = 0, 'PASS', 'FAIL') AS `结论`
+  FROM (SELECT COUNT(*) AS diff FROM md_equipment m JOIN eam_equipment e ON e.id = m.id
+         WHERE NOT (BINARY IFNULL(e.update_by_name,'') <=> BINARY IFNULL(m.update_by_name,''))) u;
+
+SELECT 'N11 update_by_name 填充数（旧表 / 新表）' AS `检查项`,
+       CONCAT('eam=', (SELECT COUNT(*) FROM eam_equipment WHERE update_by_name IS NOT NULL AND update_by_name <> ''),
+              ' / md=', (SELECT COUNT(*) FROM md_equipment WHERE update_by_name IS NOT NULL AND update_by_name <> '')) AS `实际`,
        'NOTE' AS `结论`;
