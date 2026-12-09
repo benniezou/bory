@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.asset.mapper.AssetDepreciationMapper">
+
+    <!-- 冲销前锁批次行，防止并发下重复冲销；审计列另起别名回填 -->
+    <select id="selectByIdForUpdate" resultType="AssetDepreciation">
+        SELECT *, create_time AS gmt_create, update_time AS gmt_modified FROM asset_depreciation WHERE id = #{id} FOR UPDATE
+    </select>
+
+</mapper>

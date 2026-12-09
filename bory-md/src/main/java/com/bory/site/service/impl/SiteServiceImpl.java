@@ -201,18 +201,12 @@ public class SiteServiceImpl implements ISiteService
         validateStatus(status);
         String operator = currentOperator();
 
-        long duplicates = siteMapper.selectCount(new LambdaQueryWrapper<Site>()
-                .eq(Site::getSiteCode, dto.getSiteCode().trim()));
-        if (duplicates > 0)
-        {
-            throw new ServiceException("地点编码已存在：" + dto.getSiteCode());
-        }
-
         String parentPath = ROOT_PATH;
         int parentLevel = 0;
+        Site parent = null;
         if (dto.getParentId() != null && dto.getParentId() > ROOT_ID)
         {
-            Site parent = requireSite(dto.getParentId());
+            parent = requireSite(dto.getParentId());
             if (STATUS_DISABLED.equals(parent.getStatus()))
             {
                 throw new ServiceException("父级地点已停用，禁止在其下新增子地点");
@@ -221,8 +215,19 @@ public class SiteServiceImpl implements ISiteService
             parentLevel = parent.getNodeLevel();
         }
 
+        // 编码留空自动生成（一级分配 A-Z 字母，下级为「上级编码 + 两位序号」）；手工填写优先
+        String siteCode = StringUtils.isEmpty(dto.getSiteCode())
+                ? generateSiteCode(parent)
+                : dto.getSiteCode().trim();
+        long duplicates = siteMapper.selectCount(new LambdaQueryWrapper<Site>()
+                .eq(Site::getSiteCode, siteCode));
+        if (duplicates > 0)
+        {
+            throw new ServiceException("地点编码已存在：" + siteCode);
+        }
+
         Site site = new Site();
-        site.setSiteCode(dto.getSiteCode().trim());
+        site.setSiteCode(siteCode);
         site.setSiteName(dto.getSiteName().trim());
         site.setParentId(dto.getParentId() == null ? ROOT_ID : dto.getParentId());
         site.setNodePath(parentPath);
@@ -241,7 +246,8 @@ public class SiteServiceImpl implements ISiteService
         }
         catch (DuplicateKeyException e)
         {
-            throw new ServiceException("地点编码已存在：" + dto.getSiteCode());
+            // 预检与 insert 之间有并发窗口：兜住唯一索引冲突，不把 SQL 原文泄露给前端
+            throw new ServiceException("地点编码已存在：" + siteCode);
         }
 
         // 物化路径依赖自增主键，插入拿到 ID 后回填
@@ -261,6 +267,60 @@ public class SiteServiceImpl implements ISiteService
 
         appendLog(site, OP_CREATE, null, toJson(siteSnapshot(site)), "新增地点档案", operator);
         return site.getId();
+    }
+
+    /**
+     * 自动生成地点编码：
+     * - 一级地点：按 A~Z 取第一个未被使用的字母；
+     * - 下级地点：上级编码 + 两位序号（01 起），序号取同级已有编码尾两位的最大值 +1。
+     * <p>唯一索引 uk_site_code 建在生成列 code_active 上，只约束未删除行（已删编码可复用），
+     * 因此取号仅统计存活行；同一上级下并发建档时锁父行串行化取号。</p>
+     */
+    private String generateSiteCode(Site parent)
+    {
+        if (parent == null)
+        {
+            for (char letter = 'A'; letter <= 'Z'; letter++)
+            {
+                String candidate = String.valueOf(letter);
+                if (siteMapper.selectCount(new LambdaQueryWrapper<Site>()
+                        .eq(Site::getSiteCode, candidate)) == 0)
+                {
+                    return candidate;
+                }
+            }
+            throw new ServiceException("一级地点编码 A-Z 已全部使用，请手工指定地点编码");
+        }
+
+        // 锁父行：同一上级下的并发新增串行取号，避免生成重复序号
+        siteMapper.selectOne(new LambdaQueryWrapper<Site>()
+                .eq(Site::getId, parent.getId())
+                .last("FOR UPDATE"));
+
+        String prefix = parent.getSiteCode();
+        int maxSeq = 0;
+        for (Site sibling : siteMapper.selectList(new LambdaQueryWrapper<Site>()
+                .select(Site::getSiteCode)
+                .eq(Site::getParentId, parent.getId())))
+        {
+            String childCode = sibling.getSiteCode();
+            if (childCode == null || childCode.length() != prefix.length() + 2
+                    || !childCode.startsWith(prefix))
+            {
+                continue;
+            }
+            String suffix = childCode.substring(prefix.length());
+            if (suffix.matches("\\d{2}"))
+            {
+                maxSeq = Math.max(maxSeq, Integer.parseInt(suffix));
+            }
+        }
+        if (maxSeq >= 99)
+        {
+            throw new ServiceException("上级地点「" + parent.getSiteName()
+                    + "」下的两位序号已用完，请手工指定地点编码");
+        }
+        return prefix + String.format("%02d", maxSeq + 1);
     }
 
     @Override

@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
-import com.bory.inv.service.IInventoryPostingService;
+import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.production.domain.MrpSupply;

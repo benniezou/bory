@@ -10,11 +10,11 @@ import java.util.List;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bory.common.exception.ServiceException;
-import com.bory.inv.domain.InventoryBalance;
-import com.bory.inv.domain.dto.QcTransitionCommand;
-import com.bory.inv.domain.dto.QcTransitionLine;
-import com.bory.inv.mapper.InventoryBalanceMapper;
-import com.bory.inv.service.IInventoryPostingService;
+import com.bory.inventory.domain.InventoryBalance;
+import com.bory.inventory.domain.dto.QcTransitionCommand;
+import com.bory.inventory.domain.dto.QcTransitionLine;
+import com.bory.inventory.mapper.InventoryBalanceMapper;
+import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.outsource.domain.OsAlertLog;
 import com.bory.outsource.domain.OsCostRecord;
 import com.bory.outsource.domain.OsMaterialIssue;

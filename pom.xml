@@ -186,10 +186,10 @@
                 <version>${bory.version}</version>
             </dependency>
 
-            <!-- 资产管理模块（台账/区域/变更/点检/维修/折旧/报废）-->
+            <!-- 资产管理模块（台账/区域/变更/折旧/报废）-->
             <dependency>
                 <groupId>com.bory</groupId>
-                <artifactId>bory-asset</artifactId>
+                <artifactId>bory-ams</artifactId>
                 <version>${bory.version}</version>
             </dependency>
 
@@ -260,7 +260,7 @@
         <module>bory-dataproc</module>
         <module>bory-customer</module>
         <module>bory-md</module>
-        <module>bory-asset</module>
+        <module>bory-ams</module>
         <module>bory-purchase</module>
         <module>bory-inventory</module>
         <module>bory-qc</module>

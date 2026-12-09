@@ -6,10 +6,8 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.production.domain.ProductionOrderMaterial;
 import com.bory.production.domain.vo.MaterialQtySumVO;
 import com.bory.production.domain.vo.MrpRequirementVO;
-import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * 生产工单用料 Mapper
@@ -33,27 +31,11 @@ public interface ProductionOrderMaterialMapper extends BaseMapper<ProductionOrde
      * 因此草稿整单替换必须物理删除。
      * </p>
      */
-    @Delete("delete from production_order_material where mo_id = #{moId}")
     int deleteByMoIdPhysical(@Param("moId") Long moId);
 
     /**
      * 未结案工单的物料毛需求：Σ(需求 − 已领 + 已退)，退料视为需要重新补领。
      */
-    @Select("select m.material_id as materialId, "
-            + "       max(m.material_code) as materialCode, "
-            + "       max(m.material_name) as materialName, "
-            + "       max(m.base_unit_id) as baseUnitId, "
-            + "       max(m.base_uom) as baseUom, "
-            + "       sum(greatest(m.required_qty - m.issued_qty + m.returned_qty, 0)) as grossReqQty, "
-            + "       min(o.plan_end_date) as requiredDate, "
-            + "       count(distinct o.id) as moCount "
-            + "  from production_order_material m "
-            + "  join production_order o on o.id = m.mo_id and o.del_flag = '0' "
-            + "       and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED') "
-            + " where m.del_flag = '0' "
-            + " group by m.material_id "
-            + "having sum(greatest(m.required_qty - m.issued_qty + m.returned_qty, 0)) > 0 "
-            + " order by grossReqQty desc, materialCode")
     List<MrpRequirementVO> selectOpenRequirements();
 
     /**
@@ -63,22 +45,6 @@ public interface ProductionOrderMaterialMapper extends BaseMapper<ProductionOrde
      * 通过 parent_id 挂到对应顶层行，缺口仍按物料聚合生成建议。
      * </p>
      */
-    @Select("select m.mo_id as moId, "
-            + "       o.mo_no as moNo, "
-            + "       m.material_id as materialId, "
-            + "       max(m.material_code) as materialCode, "
-            + "       max(m.material_name) as materialName, "
-            + "       max(m.base_unit_id) as baseUnitId, "
-            + "       max(m.base_uom) as baseUom, "
-            + "       sum(greatest(m.required_qty - m.issued_qty + m.returned_qty, 0)) as grossReqQty, "
-            + "       min(o.plan_end_date) as requiredDate "
-            + "  from production_order_material m "
-            + "  join production_order o on o.id = m.mo_id and o.del_flag = '0' "
-            + "       and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED') "
-            + " where m.del_flag = '0' "
-            + " group by m.mo_id, o.mo_no, m.material_id "
-            + "having sum(greatest(m.required_qty - m.issued_qty + m.returned_qty, 0)) > 0 "
-            + " order by o.mo_no, m.material_id")
     List<MrpRequirementVO> selectOpenRequirementLines();
 
     /**
@@ -87,20 +53,10 @@ public interface ProductionOrderMaterialMapper extends BaseMapper<ProductionOrde
      * 净需求要把它当作在途供应扣掉，否则下达时已锁住的那部分会被重复建议采购。
      * </p>
      */
-    @Select("select r.material_id as materialId, "
-            + "       sum(greatest(r.reserved_qty - r.fulfilled_qty, 0)) as qty "
-            + "  from inv_reservation r "
-            + "  join production_order o on o.id = r.source_doc_id and o.del_flag = '0' "
-            + "       and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED') "
-            + " where r.del_flag = '0' and r.source_doc_type = 'PRODUCTION_ORDER' "
-            + "       and r.status in ('ACTIVE','PARTIAL') "
-            + " group by r.material_id")
     List<MaterialQtySumVO> selectActiveLockedQty();
 
     /**
      * 参与 MRP 运算的未结案工单数。
      */
-    @Select("select count(*) from production_order "
-            + "where del_flag = '0' and mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')")
     int countOpenOrders();
 }

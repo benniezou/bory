@@ -1,0 +1,18 @@
+package com.bory.asset.domain.dto;
+
+import com.bory.asset.domain.AssetComputerInfo;
+import java.io.Serializable;
+
+public class AssetComputerSaveDTO implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private AssetComputerInfo computer;
+    private String changeReason;
+    private Long operatorId;
+
+    public AssetComputerInfo getComputer() { return computer; }
+    public void setComputer(AssetComputerInfo computer) { this.computer = computer; }
+    public String getChangeReason() { return changeReason; }
+    public void setChangeReason(String changeReason) { this.changeReason = changeReason; }
+    public Long getOperatorId() { return operatorId; }
+    public void setOperatorId(Long operatorId) { this.operatorId = operatorId; }
+}

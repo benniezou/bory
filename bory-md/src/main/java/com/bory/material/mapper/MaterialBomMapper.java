@@ -3,7 +3,6 @@ package com.bory.material.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.material.domain.MaterialBom;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * BOM主表Mapper接口
@@ -24,6 +23,5 @@ public interface MaterialBomMapper extends BaseMapper<MaterialBom>
      * @param materialId 成品物料ID
      * @return 物料ID，物料不存在时返回 null
      */
-    @Select("SELECT id FROM material WHERE id = #{materialId} FOR UPDATE")
     Long lockParentMaterialForUpdate(@Param("materialId") Long materialId);
 }

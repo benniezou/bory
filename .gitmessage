@@ -1,0 +1,23 @@
+# ───────────── 提交信息模板（以 # 开头的行提交时会被忽略）─────────────
+#
+# 标题格式：<type>(<scope>): <subject>
+#   type    必填：feat fix docs style refactor perf test build ci chore revert
+#   scope   选填：模块名小写，如 admin system asset production purchase sales
+#                inventory qc outsource md customer dataproc quartz common framework
+#   subject 必填：中文简述，建议 ≤ 50 字，句末不加句号
+#
+# type 说明：
+#   feat     新功能            fix      缺陷修复
+#   docs     文档              style    格式调整（不影响逻辑）
+#   refactor 重构              perf     性能优化
+#   test     测试              build    构建 / 依赖变更
+#   ci       CI 配置           chore    杂项（工具、配置）
+#   revert   回滚
+#
+# 正文（选填）：空一行后说明「改了什么、为什么改、影响范围」，每行 ≤ 100 字符
+# 页脚（选填）：Refs #12 / Closes #34 / BREAKING CHANGE: xxx
+#
+# 示例：
+#   feat(asset): 新增固定资产分类树与折旧设置
+#   fix(system): 修复编码规则流水号并发重号问题
+#   docs: 补充编码引擎接入指南

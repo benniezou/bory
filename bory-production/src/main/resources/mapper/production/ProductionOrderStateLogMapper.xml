@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.production.mapper.ProductionOrderStateLogMapper">
+
+    <!-- 幂等键命中计数：同一工单同一幂等键只允许一次状态流转 -->
+    <select id="countByIdempotencyKey" resultType="int">
+        select count(*) from production_order_state_log where order_id = #{orderId} and idempotency_key = #{idempotencyKey}
+    </select>
+
+    <!-- 工单最近的状态流转日志（详情页审计时间线） -->
+    <select id="selectRecentByOrderId" resultType="ProductionOrderStateLog">
+        select * from production_order_state_log where order_id = #{orderId} order by operate_time desc, id desc limit 50
+    </select>
+
+</mapper>

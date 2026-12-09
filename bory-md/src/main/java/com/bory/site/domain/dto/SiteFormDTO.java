@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
  * 地点新增/修改表单 DTO
  * <p>
  * 编码只在新增时生效，修改接口忽略该字段（编码不可变更）。
+ * 新增时编码留空则自动生成（一级分配 A~Z 字母，下级为「上级编码 + 两位序号」），手工填写优先。
  * status 在修改时允许变更，后端会走与启停接口一致的父子守卫。
  * </p>
  *
@@ -19,8 +20,7 @@ public class SiteFormDTO
     /** 地点ID（修改时由路径参数传入，本字段仅回显用） */
     private Long id;
 
-    /** 地点编码（全局唯一） */
-    @NotBlank(message = "地点编码不能为空")
+    /** 地点编码（全局唯一，新增时留空自动生成） */
     @Size(max = 48, message = "地点编码长度不能超过48个字符")
     private String siteCode;
 

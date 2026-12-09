@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.production.domain.MrpPlan;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * MRP 计划 Mapper
@@ -22,6 +21,5 @@ public interface MrpPlanMapper extends BaseMapper<MrpPlan>
     /**
      * 按ID锁定计划行。
      */
-    @Select("select * from mrp_plan where id = #{id} and del_flag = '0' for update")
     MrpPlan selectByIdForUpdate(@Param("id") Long id);
 }

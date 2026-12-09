@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.production.mapper.MrpPurchaseSuggestionMapper">
+
+    <!-- 按ID锁定建议行 -->
+    <select id="selectByIdForUpdate" resultType="MrpPurchaseSuggestion">
+        select * from mrp_purchase_suggestion where id = #{id} and del_flag = '0' for update
+    </select>
+
+    <!-- 已占用（尚未消化）的建议量按物料汇总：OPEN 全量 + CONVERTED 且采购申请未删的行 -->
+    <select id="selectClaimedQtyByMaterial" resultType="com.bory.production.domain.vo.MaterialQtySumVO">
+        select s.material_id as materialId, coalesce(sum(s.shortage_qty), 0) as qty
+        from mrp_purchase_suggestion s
+        left join purchase_requisition r on r.id = s.requisition_id and r.del_flag = '0'
+        where s.del_flag = '0' and (s.status = 'OPEN' or (s.status = 'CONVERTED' and r.id is not null))
+        group by s.material_id
+    </select>
+
+</mapper>

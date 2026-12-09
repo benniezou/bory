@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.production.domain.ProdInspTask;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * 生产巡检任务 Mapper
@@ -22,6 +21,5 @@ public interface ProdInspTaskMapper extends BaseMapper<ProdInspTask>
     /**
      * 按任务ID锁定行，不存在返回 null。
      */
-    @Select("SELECT * FROM prod_insp_task WHERE id = #{id} FOR UPDATE")
     ProdInspTask selectByIdForUpdate(@Param("id") Long id);
 }

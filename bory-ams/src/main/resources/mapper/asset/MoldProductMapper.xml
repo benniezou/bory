@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.mold.mapper.MoldProductMapper">
+
+    <!-- 物理删除：删除模具时随主档同事务清理适用产品行（非逻辑删除） -->
+    <delete id="deleteByMoldId">
+        DELETE FROM mold_product WHERE mold_id = #{moldId}
+    </delete>
+
+</mapper>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.inventory.mapper.InventoryCountItemMapper">
+
+    <!-- 物理删除某盘点单的全部明细行，用于草稿重新快照 -->
+    <delete id="deleteByCountId">
+        DELETE FROM inv_count_item WHERE count_id = #{countId}
+    </delete>
+
+</mapper>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.production.mapper.ProductionOrderMapper">
+
+    <!-- 按ID锁定工单行（状态流转入口用） -->
+    <select id="selectByIdForUpdate" resultType="ProductionOrder">
+        select * from production_order where id = #{id} and del_flag = '0' for update
+    </select>
+
+    <!-- 按 MRP 生产建议ID查已建工单（下推幂等的第二道校验，第一道为 rel 表唯一键） -->
+    <select id="selectByMrpSuggestionId" resultType="ProductionOrder">
+        select * from production_order where mrp_suggestion_id = #{suggestionId} and del_flag = '0' limit 1
+    </select>
+
+    <!-- 直接子工单列表（父子树逐层组装用） -->
+    <select id="selectChildrenByParentIds" resultType="ProductionOrder">
+        select * from production_order where del_flag = '0' and parent_order_id in
+        <foreach collection='parentIds' item='pid' open='(' separator=',' close=')'>#{pid}</foreach>
+        order by bom_level, id
+    </select>
+
+    <!-- 统计未结案的子工单数（父工单作废/完工前的守卫） -->
+    <select id="countActiveChildOrders" resultType="int">
+        select count(*) from production_order where parent_order_id = #{parentOrderId} and del_flag = '0'
+        and mo_status not in ('COMPLETED','CANCELLED')
+    </select>
+
+    <!-- 向上递归查祖先链（含自身，当前工单在首位） -->
+    <select id="selectAncestorChain" resultType="ProductionOrder">
+        with recursive chain as (
+          select * from production_order where id = #{orderId} and del_flag = '0'
+          union all
+          select o.* from production_order o join chain c on o.id = c.parent_order_id where o.del_flag = '0'
+        ) select * from chain
+    </select>
+
+    <!-- 向下递归查整棵子树（不含 root 自身） -->
+    <select id="selectSubtree" resultType="ProductionOrder">
+        with recursive tree as (
+          select * from production_order where parent_order_id = #{rootId} and del_flag = '0'
+          union all
+          select o.* from production_order o join tree t on o.parent_order_id = t.id where o.del_flag = '0'
+        ) select * from tree
+    </select>
+
+    <!-- 按批次查询下推生成的工单（批次对比下钻） -->
+    <select id="selectByMrpBatchNo" resultType="ProductionOrder">
+        select * from production_order where mrp_batch_no = #{mrpBatchNo} and del_flag = '0' order by bom_level, id
+    </select>
+
+    <!-- 车间负荷汇总：按生产车间分组统计工单数与数量，未指定车间时返回全部车间 -->
+    <select id="selectWorkshopLoadSummary" resultType="com.bory.production.domain.vo.WorkshopLoadVO">
+        select o.workshop_site_id as workshopSiteId,
+               o.workshop_site_code as workshopSiteCode,
+               o.workshop_site_name as workshopSiteName,
+               count(*) as moCount,
+               sum(case when o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED') then 1 else 0 end) as openMoCount,
+               coalesce(sum(o.plan_qty), 0) as planQty,
+               coalesce(sum(o.completed_qty), 0) as completedQty,
+               coalesce(sum(o.scrap_qty), 0) as scrapQty
+          from production_order o
+         where o.del_flag = '0'
+        <if test='workshopSiteId != null'> and o.workshop_site_id = #{workshopSiteId} </if>
+        <if test='beginDate != null'> and o.plan_start_date &gt;= #{beginDate} </if>
+        <if test='endDate != null'> and o.plan_end_date &lt;= #{endDate} </if>
+         group by o.workshop_site_id, o.workshop_site_code, o.workshop_site_name
+         order by moCount desc, o.workshop_site_name
+    </select>
+
+</mapper>

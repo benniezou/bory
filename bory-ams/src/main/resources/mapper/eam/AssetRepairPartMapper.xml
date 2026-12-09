@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.eam.mapper.AssetRepairPartMapper">
+
+    <!-- 工单备件行 + 领料单 + 出库明细快照（join 用 source_line_id，出库行号会被库存服务重排） -->
+    <select id="selectPartVOs" resultType="com.bory.eam.domain.vo.AssetRepairPartVO">
+        SELECT rp.id, rp.repair_id, rp.asset_id, rp.line_no, rp.material_id, rp.material_code, rp.material_name, rp.spec_model, rp.unit_id, rp.unit_name, rp.plan_qty, rp.issue_id, i.issue_no, i.doc_status AS issue_status, CASE WHEN i.doc_status = 'POSTED' THEN ii.issue_qty END AS issued_qty, CASE WHEN i.doc_status = 'POSTED' THEN ii.unit_cost END AS unit_cost, ii.lot_no FROM asset_repair_part rp LEFT JOIN inv_issue i ON i.id = rp.issue_id AND i.del_flag = '0' LEFT JOIN inv_issue_item ii ON ii.issue_id = rp.issue_id AND ii.source_line_id = rp.id AND ii.del_flag = '0' WHERE rp.repair_id = #{repairId} ORDER BY rp.line_no
+    </select>
+
+    <!-- 工单累计备件成本：只算已过账出库单（design §4.10） -->
+    <select id="sumPostedCostByRepair" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(ii.issue_qty * ii.unit_cost), 0) FROM asset_repair_part rp
+        JOIN inv_issue i ON i.id = rp.issue_id AND i.doc_status = 'POSTED' AND i.del_flag = '0'
+        JOIN inv_issue_item ii ON ii.issue_id = i.id AND ii.source_line_id = rp.id AND ii.del_flag = '0'
+        WHERE rp.repair_id = #{repairId}
+    </select>
+
+    <!-- 单台设备累计备件成本：只算已过账出库单 -->
+    <select id="sumPostedCostByAsset" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(ii.issue_qty * ii.unit_cost), 0) FROM asset_repair_part rp
+        JOIN inv_issue i ON i.id = rp.issue_id AND i.doc_status = 'POSTED' AND i.del_flag = '0'
+        JOIN inv_issue_item ii ON ii.issue_id = i.id AND ii.source_line_id = rp.id AND ii.del_flag = '0'
+        WHERE rp.asset_id = #{assetId}
+    </select>
+
+    <!-- 工单内现有最大行号（追加式登记从 +10 开始），无行时返回 0 -->
+    <select id="maxLineNo" resultType="int">
+        SELECT COALESCE(MAX(line_no), 0) FROM asset_repair_part WHERE repair_id = #{repairId}
+    </select>
+
+</mapper>

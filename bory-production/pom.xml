@@ -103,7 +103,7 @@
              本模块提供适配实现；方向 production → asset，与 purchase → asset 同向，无环 -->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-asset</artifactId>
+            <artifactId>bory-ams</artifactId>
         </dependency>
         <!-- 引擎组件单测（JUnit 5，仅 test 范围）：父 POM 引入的 Boot BOM 未提供
              spring-boot-starter-test 工件，这里直接引 Jupiter，版本见上方 dependencyManagement -->

@@ -2,8 +2,6 @@ package com.bory.production.mapper;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.Update;
 
 /**
  * MRP 全局运算闸门 Mapper（mrp_run_lock 固定单行，id 恒为 1）
@@ -22,7 +20,6 @@ public interface MrpRunLockMapper
     /**
      * 锁定闸门单行并返回当前持有批次ID（NULL 表示空闲）。
      */
-    @Select("select holder_run_id from mrp_run_lock where id = 1 for update")
     Long selectHolderForUpdate();
 
     /**
@@ -30,14 +27,10 @@ public interface MrpRunLockMapper
      *
      * @return 影响行数；0 表示单行种子缺失，需执行 20261204 迁移
      */
-    @Update("update mrp_run_lock set holder_run_id = #{runId}, holder_plan_id = #{planId}, "
-            + "acquired_time = now(), update_time = now() where id = 1")
     int hold(@Param("runId") Long runId, @Param("planId") Long planId);
 
     /**
      * 释放闸门；带 holder_run_id 条件，旧批次收尾不会清掉新批次的持有。
      */
-    @Update("update mrp_run_lock set holder_run_id = null, holder_plan_id = null, "
-            + "acquired_time = null, update_time = now() where id = 1 and holder_run_id = #{runId}")
     int release(@Param("runId") Long runId);
 }

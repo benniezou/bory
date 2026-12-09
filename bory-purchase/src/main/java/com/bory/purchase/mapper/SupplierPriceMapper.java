@@ -7,7 +7,6 @@ import java.util.List;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.purchase.domain.SupplierPrice;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * 供应商采购价格 Mapper
@@ -24,12 +23,6 @@ public interface SupplierPriceMapper extends BaseMapper<SupplierPrice>
      * excludeId 用于修改时排除自身。
      * </p>
      */
-    @Select("select * from supplier_price where del_flag = '0' "
-            + "and supplier_material_id = #{supplierMaterialId} and price_type = #{priceType} "
-            + "and (#{excludeId} is null or id <> #{excludeId}) "
-            + "and effective_date <= #{expiryDate} and expiry_date >= #{effectiveDate} "
-            + "and (max_qty is null or min_qty <= #{maxQty} or #{maxQty} is null) "
-            + "and (max_qty is null or max_qty >= #{minQty})")
     List<SupplierPrice> selectOverlappingPrices(@Param("supplierMaterialId") Long supplierMaterialId,
                                                 @Param("priceType") String priceType,
                                                 @Param("effectiveDate") LocalDate effectiveDate,
@@ -45,11 +38,6 @@ public interface SupplierPriceMapper extends BaseMapper<SupplierPrice>
      * （更精准的阶梯），同档位取最新创建的一条。
      * </p>
      */
-    @Select("select * from supplier_price where del_flag = '0' and supplier_material_id = #{supplierMaterialId} "
-            + "and price_status = 'ACTIVE' "
-            + "and effective_date <= #{baseDate} and expiry_date >= #{baseDate} "
-            + "and min_qty <= #{qty} and (max_qty is null or max_qty >= #{qty}) "
-            + "order by field(price_type, 'SPECIAL', 'AGREEMENT', 'SPOT'), min_qty desc, create_time desc")
     List<SupplierPrice> selectValidPrices(@Param("supplierMaterialId") Long supplierMaterialId,
                                           @Param("baseDate") LocalDate baseDate,
                                           @Param("qty") BigDecimal qty);

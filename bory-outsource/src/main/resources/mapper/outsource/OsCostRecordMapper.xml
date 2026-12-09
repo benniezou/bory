@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.outsource.mapper.OsCostRecordMapper">
+
+    <!-- 汇总供应商在期间内未对账的金额 -->
+    <select id="sumUnreconciled" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(amount),0) FROM os_cost_record WHERE supplier_id=#{supplierId}
+        AND reconcile_status='UNRECONCILED' AND biz_date BETWEEN #{start} AND #{end}
+    </select>
+
+    <!-- 查询供应商在期间内未对账的费用行 -->
+    <select id="selectUnreconciled" resultType="OsCostRecord">
+        SELECT * FROM os_cost_record WHERE supplier_id=#{supplierId}
+        AND reconcile_status='UNRECONCILED' AND biz_date BETWEEN #{start} AND #{end} ORDER BY id
+    </select>
+
+    <!-- 按对账单号锁定费用行（确认时锁定对账单与费用记录，防止并发篡改） -->
+    <select id="selectByReconcileNoForUpdate" resultType="OsCostRecord">
+        SELECT * FROM os_cost_record WHERE reconcile_no=#{reconcileNo} ORDER BY id FOR UPDATE
+    </select>
+
+</mapper>

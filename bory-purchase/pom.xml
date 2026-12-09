@@ -49,7 +49,7 @@
         <!-- 资产：收货确认写入待转固池，作废前校验已转固（IAssetCapitalizationService） -->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-asset</artifactId>
+            <artifactId>bory-ams</artifactId>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

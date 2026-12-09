@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.asset.mapper.AssetCapitalizationMapper">
+
+    <!-- 转固确认/放弃前锁池行，防并发超量转固；审计列另起别名回填 -->
+    <select id="selectByIdForUpdate" resultType="AssetCapitalization">
+        SELECT *, create_time AS gmt_create, update_time AS gmt_modified
+        FROM asset_capitalization WHERE id = #{id} FOR UPDATE
+    </select>
+
+</mapper>

@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.qc.domain.QcNcr;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 /**
  * 不合格品单 NCR Mapper
@@ -22,6 +21,5 @@ public interface QcNcrMapper extends BaseMapper<QcNcr>
     /**
      * 按不合格品单ID锁定行，不存在返回 null。
      */
-    @Select("SELECT * FROM quality_ncr WHERE id = #{id} FOR UPDATE")
     QcNcr selectByIdForUpdate(@Param("id") Long id);
 }
