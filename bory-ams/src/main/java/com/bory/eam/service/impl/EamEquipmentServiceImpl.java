@@ -158,10 +158,11 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
             catch (DuplicateKeyException e)
             {
                 // 唯一键冲突降级为跳过，不拖垮整批（部分成功语义）：
-                // 资产维度（uk_equipment_asset_active）已存在多为并发重复引入；
-                // 设备编码维度（uk_equipment_code_active）冲突为跨公司同编号
+                // 资产维度（uk_equipment_asset_active = active_asset_id）已存在多为并发重复引入；
+                // 设备编号维度（uk_equipment_code_active = company_id, equipment_code, active_flag）
+                // 索引带 company_id，撞它只可能是「同一公司内编号重复」（即取号出了问题），不是跨公司
                 String msg = e.getMessage() == null ? "" : e.getMessage();
-                String reason = msg.contains("uk_equipment_code_active") ? "设备编码已被其他公司占用" : "已引入设备";
+                String reason = msg.contains("uk_equipment_code_active") ? "设备编号在本公司内重复（取号异常，请排查编号规则）" : "已引入设备";
                 skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), reason));
             }
         }

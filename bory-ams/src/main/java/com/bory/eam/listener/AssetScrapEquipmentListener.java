@@ -46,7 +46,7 @@ public class AssetScrapEquipmentListener
         {
             return;
         }
-        // 稀疏更新 + 状态谓词：uk_equip_asset_active 保证至多一行，重复投递不会二次改写。
+        // 稀疏更新 + 状态谓词：uk_equipment_asset_active 保证至多一行，重复投递不会二次改写。
         // 返回值不校验：rows==0 表示该资产没有设备档案、或设备已是 SCRAPPED，都不该让报废失败。
         equipmentMapper.update(null, new LambdaUpdateWrapper<EamEquipment>()
                 .eq(EamEquipment::getAssetId, event.getAssetId())
