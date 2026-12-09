@@ -42,7 +42,7 @@ public class EamEquipment extends BaseEntity
     @JsonSerialize(using = ToStringSerializer.class)
     private Long assetId;
 
-    /** 设备编码 = 资产编号快照 */
+    /** 设备运营编号（EQUIPMENT 编号规则生成，不等于资产编号） */
     @Excel(name = "设备编号")
     @TableField("equip_code")
     private String equipCode;

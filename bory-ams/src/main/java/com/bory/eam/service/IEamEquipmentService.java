@@ -36,7 +36,7 @@ public interface IEamEquipmentService
     AssetImportResultVO importEquipments(List<Long> assetIds);
 
     /**
-     * 构建设备档案快照（引入与单测共用）。
+     * 构建设备档案快照（引入与单测共用；不含设备编号，编号由建档取号写入）。
      *
      * @param asset     资产主表
      * @param category  资产分类（B 门类）

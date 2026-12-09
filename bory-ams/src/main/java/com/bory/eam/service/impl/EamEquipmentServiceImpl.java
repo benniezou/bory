@@ -24,12 +24,14 @@ import com.bory.eam.domain.vo.AssetImportResultVO;
 import com.bory.eam.domain.vo.EamEquipmentDetailVO;
 import com.bory.eam.mapper.EamEquipmentMapper;
 import com.bory.eam.service.IEamEquipmentService;
+import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -48,6 +50,9 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
 
     /** B 设备门类编码前缀 */
     private static final String CATEGORY_PREFIX_B = "B";
+
+    /** 设备运营编号规则（sys_number_rule.business_type）：EQP-yyyyMM-00001 */
+    private static final String RULE_CODE_EQUIPMENT = "EQUIPMENT";
 
     @Autowired
     private EamEquipmentMapper equipmentMapper;
@@ -69,6 +74,9 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
 
     @Autowired
     private EamCalibrationRecordMapper calibrationRecordMapper;
+
+    @Autowired
+    private BusinessNumberService businessNumberService;
 
     @Override
     public List<AssetImportCandidateVO> selectImportCandidates(AssetImportQuery query)
@@ -132,7 +140,10 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
                             .eq(AssetEquipmentInfo::getAssetId, assetId).last("LIMIT 1"));
             try
             {
-                equipmentMapper.insert(buildSnapshot(asset, category, extension));
+                EamEquipment equipment = buildSnapshot(asset, category, extension);
+                // 设备编号独立于固定资产编号，只在建档时取号；取号与插入同事务，整批回滚则不占号
+                equipment.setEquipCode(businessNumberService.generate(RULE_CODE_EQUIPMENT, Collections.emptyMap()));
+                equipmentMapper.insert(equipment);
                 success++;
             }
             catch (DuplicateKeyException e)
@@ -159,7 +170,6 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         eq.setFactoryId(extension != null && extension.getFactoryId() != null ? extension.getFactoryId() : 0L);
         eq.setPlantCode(extension != null && extension.getPlantCode() != null ? extension.getPlantCode() : "");
         eq.setAssetId(asset.getId());
-        eq.setEquipCode(asset.getAssetCode());
         eq.setAssetName(asset.getAssetName());
         eq.setCategoryId(category.getId());
         eq.setCategoryCode(category.getCategoryCode());
@@ -338,8 +348,7 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
                 new LambdaQueryWrapper<AssetEquipmentInfo>()
                         .eq(AssetEquipmentInfo::getAssetId, asset.getId()).last("LIMIT 1"));
         EamEquipment snapshot = buildSnapshot(asset, category, extension);
-        // 只刷新资产来源字段，运营字段（车间/产线/责任人/状态/备注）保留
-        eq.setEquipCode(snapshot.getEquipCode());
+        // 只刷新资产来源字段，运营字段（设备编号/车间/产线/责任人/状态/备注）保留
         eq.setAssetName(snapshot.getAssetName());
         eq.setCategoryId(snapshot.getCategoryId());
         eq.setCategoryCode(snapshot.getCategoryCode());
