@@ -21,6 +21,7 @@ public class ItArchivePortableVO
     private Long assetId;
 
     /* ---------- 扩展字段 ---------- */
+    private String deviceCode;
     private String deviceType;
     private String imei1;
     private String imei2;
@@ -56,6 +57,9 @@ public class ItArchivePortableVO
 
     public String getDeviceType() { return deviceType; }
     public void setDeviceType(String deviceType) { this.deviceType = deviceType; }
+
+    public String getDeviceCode() { return deviceCode; }
+    public void setDeviceCode(String deviceCode) { this.deviceCode = deviceCode; }
 
     public String getImei1() { return imei1; }
     public void setImei1(String imei1) { this.imei1 = imei1; }

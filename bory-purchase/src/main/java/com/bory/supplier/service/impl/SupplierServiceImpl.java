@@ -54,6 +54,9 @@ public class SupplierServiceImpl implements ISupplierService
     /** 默认国家/地区代码 */
     private static final String DEFAULT_COUNTRY = "ROC";
 
+    /** 企业登记状态默认值（字典 supplier_company_status） */
+    private static final String DEFAULT_COMPANY_STATUS = "营业中";
+
     @Autowired
     private SupplierMapper supplierMapper;
 
@@ -274,6 +277,8 @@ public class SupplierServiceImpl implements ISupplierService
                 ? DEFAULT_CURRENCY : supplier.getRegisteredCapitalCurrency().trim().toUpperCase());
         supplier.setCountryCode(StringUtils.isEmpty(supplier.getCountryCode())
                 ? DEFAULT_COUNTRY : supplier.getCountryCode().trim().toUpperCase());
+        supplier.setCompanyStatus(StringUtils.isEmpty(supplier.getCompanyStatus())
+                ? DEFAULT_COMPANY_STATUS : supplier.getCompanyStatus());
     }
 
     /**

@@ -18,6 +18,7 @@ public class ItArchiveServerVO
     private Long assetId;
 
     /* ---------- 档案主体身份 ---------- */
+    private String deviceCode;
     private String serverCode;
     private String serverName;
     private String serverType;
@@ -56,6 +57,9 @@ public class ItArchiveServerVO
 
     public String getServerCode() { return serverCode; }
     public void setServerCode(String serverCode) { this.serverCode = serverCode; }
+
+    public String getDeviceCode() { return deviceCode; }
+    public void setDeviceCode(String deviceCode) { this.deviceCode = deviceCode; }
 
     public String getServerName() { return serverName; }
     public void setServerName(String serverName) { this.serverName = serverName; }

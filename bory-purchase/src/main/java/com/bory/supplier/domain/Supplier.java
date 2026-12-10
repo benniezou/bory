@@ -78,7 +78,7 @@ public class Supplier implements Serializable
     @Excel(name = "统一社会信用代码")
     private String creditCode;
 
-    /** 企业登记状态 */
+    /** 企业登记状态：取字典 supplier_company_status（默认营业中） */
     @Size(max = 30, message = "企业登记状态长度不能超过30个字符")
     private String companyStatus;
 

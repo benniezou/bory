@@ -19,6 +19,7 @@ import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.text.Convert;
 import com.bory.common.exception.DemoModeException;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.exception.base.BaseException;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.html.EscapeUtil;
 
@@ -83,6 +84,24 @@ public class GlobalExceptionHandler
         log.error(e.getMessage(), e);
         Integer code = e.getCode();
         return StringUtils.isNotNull(code) ? AjaxResult.error(code, e.getMessage()) : AjaxResult.error(e.getMessage());
+    }
+
+    /**
+     * 用户信息异常（验证码错误/已失效、密码错误、账号锁定等）
+     *
+     * BaseException.getMessage() 是 i18n 键解析后的面向用户文案，原样下发；
+     * 落到 RuntimeException 处理只会回「系统内部错误」，登录类错误全部失真。
+     */
+    @ExceptionHandler(BaseException.class)
+    public AjaxResult handleBaseException(BaseException e, HttpServletRequest request)
+    {
+        String message = e.getMessage();
+        if (StringUtils.isEmpty(message))
+        {
+            message = "操作失败";
+        }
+        log.warn("请求地址'{}',发生用户异常'{}':{}", request.getRequestURI(), e.getCode(), message);
+        return AjaxResult.error(message);
     }
     
     /**

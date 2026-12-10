@@ -21,6 +21,9 @@ public class AssetItComputer extends BaseEntity {
 
     private Long assetId;
 
+    /** 设备编号（编码规则 IT_DEVICE 自动生成） */
+    private String deviceCode;
+
     /** 统一设备身份ID（md_equipment.id；无身份登记时为空） */
     private Long equipmentId;
 
@@ -86,6 +89,14 @@ public class AssetItComputer extends BaseEntity {
 
     public void setAssetId(Long assetId) {
         this.assetId = assetId;
+    }
+
+    public String getDeviceCode() {
+        return deviceCode;
+    }
+
+    public void setDeviceCode(String deviceCode) {
+        this.deviceCode = deviceCode;
     }
 
     public Long getEquipmentId() {

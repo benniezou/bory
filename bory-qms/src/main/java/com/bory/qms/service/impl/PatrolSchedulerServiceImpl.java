@@ -27,6 +27,7 @@ import com.bory.qms.service.IInspectionPlanService;
 import com.bory.qms.service.IInspectionTaskService;
 import com.bory.qms.service.IPatrolSchedulerService;
 import com.bory.qms.service.IQmsStatusLogService;
+import com.bory.system.service.IBusinessCodeService;
 
 /**
  * 定时巡检排程服务实现
@@ -56,6 +57,9 @@ public class PatrolSchedulerServiceImpl implements IPatrolSchedulerService
 
     @Autowired
     private IQmsStatusLogService statusLogService;
+
+    @Autowired
+    private IBusinessCodeService businessCodeService;
 
     @Override
     public IPage<QmPatrolRule> selectRulePage(Page<QmPatrolRule> page, QmPatrolRule query)
@@ -91,6 +95,10 @@ public class PatrolSchedulerServiceImpl implements IPatrolSchedulerService
     @Override
     public Long createRule(QmPatrolRule rule, Long userId)
     {
+        if (rule != null && !StringUtils.hasText(rule.getRuleCode()))
+        {
+            rule.setRuleCode(businessCodeService.generate(QmsStatus.CodeRule.PATROL));
+        }
         validateRule(rule);
         Long exists = ruleMapper.selectCount(new LambdaQueryWrapper<QmPatrolRule>()
                 .eq(QmPatrolRule::getRuleCode, rule.getRuleCode()));

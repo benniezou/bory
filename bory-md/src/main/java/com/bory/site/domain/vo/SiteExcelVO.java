@@ -28,7 +28,7 @@ public class SiteExcelVO
     @Excel(name = "上级编码", sort = 3, width = 22)
     private String parentCode;
 
-    /** 主要用途：WAREHOUSE/ZONE/BIN/PRODUCTION/EQUIPMENT/OFFICE/SAFETY/GENERAL */
+    /** 主要用途：WAREHOUSE/ZONE/BIN/PRODUCTION/EQUIPMENT/OFFICE/SAFETY/IT_EQUIPMENT/GENERAL */
     @Excel(name = "主要用途", sort = 4, width = 16)
     private String primaryUsage;
 

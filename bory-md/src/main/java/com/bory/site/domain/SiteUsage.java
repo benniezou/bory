@@ -33,7 +33,7 @@ public class SiteUsage extends BaseEntity
     /** 地点ID（site.id） */
     private Long siteId;
 
-    /** 用途编码：WAREHOUSE/ZONE/BIN/PRODUCTION/EQUIPMENT/OFFICE/SAFETY/GENERAL */
+    /** 用途编码：WAREHOUSE/ZONE/BIN/PRODUCTION/EQUIPMENT/OFFICE/SAFETY/IT_EQUIPMENT/GENERAL */
     private String usageCode;
 
     /** 是否主要用途：1 是，0 否 */

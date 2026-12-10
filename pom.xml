@@ -247,6 +247,13 @@
                 <artifactId>bory-fms</artifactId>
                 <version>${bory.version}</version>
             </dependency>
+
+            <!-- 打印中心模块（模板/打印任务/打印机；渲染引擎与打印代理后续迭代）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-print</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
             <!-- 核心模块-->
             <dependency>
                 <groupId>com.bory</groupId>
@@ -288,6 +295,7 @@
         <module>bory-pm</module>
         <module>bory-pmc</module>
         <module>bory-fms</module>
+        <module>bory-print</module>
         <module>bory-common</module>
     </modules>
     <packaging>pom</packaging>

@@ -48,7 +48,7 @@ public class Site extends BaseEntity
     /** 同级排序号 */
     private Integer sortOrder;
 
-    /** 主要用途：WAREHOUSE仓库/ZONE库区/BIN库位/PRODUCTION产线/EQUIPMENT设备点/OFFICE办公/SAFETY消防/GENERAL通用 */
+    /** 主要用途：WAREHOUSE仓库/ZONE库区/BIN库位/PRODUCTION产线/EQUIPMENT设备点/OFFICE办公/SAFETY消防/IT_EQUIPMENT信息设备/GENERAL通用 */
     private String primaryUsage;
 
     /** 物理地址或位置描述 */

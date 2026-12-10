@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -31,6 +32,7 @@ import com.bory.asset.mapper.AssetServerInfoMapper;
 import com.bory.asset.mapper.AssetTransferLogMapper;
 import com.bory.asset.service.IAssetItExtensionService;
 import com.bory.asset.service.IAssetServerInfoService;
+import com.bory.asset.service.impl.support.AssetDeviceCodeSupport;
 import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
@@ -89,6 +91,23 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
 
     private static final String USAGE_MODE_TEMP_BORROW = "TEMP_BORROW";
 
+    /** MAC 地址：AA:BB:CC:DD:EE:FF 或 AA-BB-CC-DD-EE-FF（分隔符须一致） */
+    private static final Pattern MAC_PATTERN = Pattern.compile("^[0-9A-Fa-f]{2}([-:][0-9A-Fa-f]{2}){5}$");
+
+    private static final Pattern IPV4_PATTERN = Pattern.compile(
+            "^((25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$");
+
+    private static final Pattern IPV6_PATTERN = Pattern.compile(
+            "^(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}"
+            + "|([0-9A-Fa-f]{1,4}:){1,7}:"
+            + "|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}"
+            + "|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}"
+            + "|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}"
+            + "|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}"
+            + "|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}"
+            + "|[0-9A-Fa-f]{1,4}:((:[0-9A-Fa-f]{1,4}){1,6})"
+            + "|:((:[0-9A-Fa-f]{1,4}){1,7}|:))$");
+
     private final AssetItInfoDeviceMapper infoDeviceMapper;
     private final AssetItComputerMapper computerMapper;
     private final AssetServerInfoMapper serverMapper;
@@ -104,6 +123,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     private final ISysDeptService deptService;
     private final IBusinessCodeService businessCodeService;
     private final IAssetServerInfoService serverInfoService;
+    private final AssetDeviceCodeSupport deviceCodeSupport;
 
     public AssetItExtensionServiceImpl(
             AssetItInfoDeviceMapper infoDeviceMapper,
@@ -120,7 +140,8 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
             ISysUserService userService,
             ISysDeptService deptService,
             IBusinessCodeService businessCodeService,
-            IAssetServerInfoService serverInfoService)
+            IAssetServerInfoService serverInfoService,
+            AssetDeviceCodeSupport deviceCodeSupport)
     {
         this.infoDeviceMapper = infoDeviceMapper;
         this.computerMapper = computerMapper;
@@ -137,6 +158,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         this.deptService = deptService;
         this.businessCodeService = businessCodeService;
         this.serverInfoService = serverInfoService;
+        this.deviceCodeSupport = deviceCodeSupport;
     }
 
     @Override
@@ -167,6 +189,8 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         }
         AssetItInfoDevice existing = infoDeviceMapper.selectOne(new LambdaQueryWrapper<AssetItInfoDevice>()
                 .eq(AssetItInfoDevice::getAssetId, entity.getAssetId()));
+        entity.setDeviceCode(deviceCodeSupport.ensure(
+                existing != null ? existing.getDeviceCode() : entity.getDeviceCode()));
         if (existing != null)
         {
             entity.setId(existing.getId());
@@ -206,8 +230,16 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         {
             entity.setCpuThreads(entity.getCpuCores() * 2);
         }
+        entity.setWiredMac(StringUtils.trim(entity.getWiredMac()));
+        entity.setWirelessMac(StringUtils.trim(entity.getWirelessMac()));
+        entity.setIpAddress(StringUtils.trim(entity.getIpAddress()));
+        validateMac(entity.getWiredMac(), "有线MAC地址");
+        validateMac(entity.getWirelessMac(), "无线MAC地址");
+        validateIp(entity.getIpAddress(), "IP地址");
         AssetItComputer existing = computerMapper.selectOne(new LambdaQueryWrapper<AssetItComputer>()
                 .eq(AssetItComputer::getAssetId, entity.getAssetId()));
+        entity.setDeviceCode(deviceCodeSupport.ensure(
+                existing != null ? existing.getDeviceCode() : entity.getDeviceCode()));
         if (existing != null)
         {
             Map<String, Object> before = snapshotSupport.computer(existing);
@@ -288,6 +320,8 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         AssetInfo asset = assetInfoMapper.selectById(entity.getAssetId());
         AssetServerInfo existing = serverMapper.selectOne(new LambdaQueryWrapper<AssetServerInfo>()
                 .eq(AssetServerInfo::getAssetId, entity.getAssetId()));
+        entity.setDeviceCode(deviceCodeSupport.ensure(
+                existing != null ? existing.getDeviceCode() : entity.getDeviceCode()));
         if (existing != null)
         {
             Map<String, Object> before = snapshotSupport.server(existing);
@@ -337,8 +371,14 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         {
             throw new ServiceException("短期借用模式下预计归还日期不能为空");
         }
+        entity.setWifiMac(StringUtils.trim(entity.getWifiMac()));
+        entity.setWiredMac(StringUtils.trim(entity.getWiredMac()));
+        validateMac(entity.getWifiMac(), "Wi-Fi MAC地址");
+        validateMac(entity.getWiredMac(), "有线MAC地址");
         AssetItPortable existing = portableMapper.selectOne(new LambdaQueryWrapper<AssetItPortable>()
                 .eq(AssetItPortable::getAssetId, entity.getAssetId()));
+        entity.setDeviceCode(deviceCodeSupport.ensure(
+                existing != null ? existing.getDeviceCode() : entity.getDeviceCode()));
         if (existing != null)
         {
             entity.setId(existing.getId());
@@ -589,6 +629,33 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         {
             throw new ServiceException("存储RAID配置不能为空");
         }
+    }
+
+    /** 空值放行（面板允许留空），非空必须为 AA:BB:CC:DD:EE:FF 或 AA-BB-CC-DD-EE-FF */
+    private void validateMac(String value, String fieldLabel)
+    {
+        if (StringUtils.isEmpty(value))
+        {
+            return;
+        }
+        if (!MAC_PATTERN.matcher(value).matches())
+        {
+            throw new ServiceException(fieldLabel + "格式不正确，示例：00:1A:2B:3C:4D:5E");
+        }
+    }
+
+    /** 空值放行，非空接受 IPv4 或 IPv6 */
+    private void validateIp(String value, String fieldLabel)
+    {
+        if (StringUtils.isEmpty(value))
+        {
+            return;
+        }
+        if (IPV4_PATTERN.matcher(value).matches() || IPV6_PATTERN.matcher(value).matches())
+        {
+            return;
+        }
+        throw new ServiceException(fieldLabel + "格式不正确，应为 IPv4（如 192.168.1.10）或 IPv6 地址");
     }
 
     /** 回填使用人（ID 必填）；姓名快照取 cnName，空则登录名 */

@@ -132,6 +132,12 @@
             <artifactId>bory-fms</artifactId>
         </dependency>
 
+        <!-- 打印中心模块（模板/打印任务/打印机）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-print</artifactId>
+        </dependency>
+
         <!-- 测试依赖（统一业务编码引擎集成测试等使用；不参与打包）-->
         <dependency>
             <groupId>org.springframework.boot</groupId>

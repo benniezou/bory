@@ -3,6 +3,7 @@
 
 # Maven 构建产物
 target/
+test/
 
 # IDE / 操作系统
 *.iml

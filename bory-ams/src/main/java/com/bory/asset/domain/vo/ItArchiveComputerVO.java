@@ -18,6 +18,7 @@ public class ItArchiveComputerVO
     private Long assetId;
 
     /* ---------- 扩展字段 ---------- */
+    private String deviceCode;
     private String hostname;
     private String computerType;
     private String cpuModel;
@@ -50,6 +51,9 @@ public class ItArchiveComputerVO
 
     public String getHostname() { return hostname; }
     public void setHostname(String hostname) { this.hostname = hostname; }
+
+    public String getDeviceCode() { return deviceCode; }
+    public void setDeviceCode(String deviceCode) { this.deviceCode = deviceCode; }
 
     public String getComputerType() { return computerType; }
     public void setComputerType(String computerType) { this.computerType = computerType; }

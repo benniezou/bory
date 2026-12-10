@@ -297,6 +297,9 @@ public final class QmsStatus
         public static final String CAPA = "QMS_CAPA";
         public static final String DISPOSITION_ACTION = "QMS_DISPOSITION_ACTION";
         public static final String VERIFY = "QMS_VERIFY";
+        public static final String ITEM = "QMS_ITEM";
+        public static final String PLAN = "QMS_PLAN";
+        public static final String PATROL = "QMS_PATROL";
 
         private CodeRule()
         {

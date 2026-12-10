@@ -105,12 +105,13 @@ public class SiteServiceImpl implements ISiteService
      * 字典 erp_site_usage 只负责前端展示文案。
      */
     private static final Set<String> USAGE_CODES = Set.of(
-            "WAREHOUSE", "ZONE", "BIN", "PRODUCTION", "EQUIPMENT", "OFFICE", "SAFETY", "GENERAL");
+            "WAREHOUSE", "ZONE", "BIN", "PRODUCTION", "EQUIPMENT", "OFFICE", "SAFETY", "IT_EQUIPMENT", "GENERAL");
 
     /** 导入时兼容的中文用途名称（与字典 erp_site_usage 的 label 保持一致） */
     private static final Map<String, String> USAGE_LABELS = Map.of(
             "仓库", "WAREHOUSE", "库区", "ZONE", "库位", "BIN", "生产产线", "PRODUCTION",
-            "设备点位", "EQUIPMENT", "办公区域", "OFFICE", "消防点位", "SAFETY", "通用地点", "GENERAL");
+            "设备点位", "EQUIPMENT", "办公区域", "OFFICE", "消防点位", "SAFETY",
+            "信息设备地点", "IT_EQUIPMENT", "通用地点", "GENERAL");
 
     @Autowired
     private SiteMapper siteMapper;
@@ -929,7 +930,7 @@ public class SiteServiceImpl implements ISiteService
             return mapped;
         }
         throw new ServiceException("地点用途不合法：" + value
-                + "（可选 WAREHOUSE/ZONE/BIN/PRODUCTION/EQUIPMENT/OFFICE/SAFETY/GENERAL）");
+                + "（可选 WAREHOUSE/ZONE/BIN/PRODUCTION/EQUIPMENT/OFFICE/SAFETY/IT_EQUIPMENT/GENERAL）");
     }
 
     /** 导入时状态兼容 ENABLED/DISABLED 与启用/停用；留空返回 null 表示不指定 */

@@ -14,6 +14,7 @@ import com.bory.asset.mapper.AssetServerInfoMapper;
 import com.bory.asset.mapper.AssetServerNetworkMapper;
 import com.bory.asset.mapper.AssetServerServiceMapper;
 import com.bory.asset.service.IAssetServerInfoService;
+import com.bory.asset.service.impl.support.AssetDeviceCodeSupport;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -38,6 +39,7 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
     private final AssetServerServiceMapper serviceMapper;
     private final AssetEquipmentLinkMapper equipmentLinkMapper;
     private final AssetConfigSnapshotSupport snapshotSupport;
+    private final AssetDeviceCodeSupport deviceCodeSupport;
 
     public AssetServerInfoServiceImpl(AssetServerInfoMapper serverMapper,
                                       AssetServerConfigHistoryMapper configHistoryMapper,
@@ -45,7 +47,8 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
                                       AssetServerNetworkMapper networkMapper,
                                       AssetServerServiceMapper serviceMapper,
                                       AssetEquipmentLinkMapper equipmentLinkMapper,
-                                      AssetConfigSnapshotSupport snapshotSupport) {
+                                      AssetConfigSnapshotSupport snapshotSupport,
+                                      AssetDeviceCodeSupport deviceCodeSupport) {
         this.serverMapper = serverMapper;
         this.configHistoryMapper = configHistoryMapper;
         this.diskMapper = diskMapper;
@@ -53,6 +56,7 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
         this.serviceMapper = serviceMapper;
         this.equipmentLinkMapper = equipmentLinkMapper;
         this.snapshotSupport = snapshotSupport;
+        this.deviceCodeSupport = deviceCodeSupport;
     }
 
     @Override
@@ -117,6 +121,7 @@ public class AssetServerInfoServiceImpl implements IAssetServerInfoService {
         if (target.getFactoryId() == null) target.setFactoryId(link != null && link.getFactoryId() != null ? link.getFactoryId() : 0L);
         if (!StringUtils.hasText(target.getPlantCode())) target.setPlantCode(link != null && link.getPlantCode() != null ? link.getPlantCode() : "");
         if (target.getVersion() == null) target.setVersion(0);
+        target.setDeviceCode(deviceCodeSupport.ensure(target.getDeviceCode()));
 
         serverMapper.insert(target);
 

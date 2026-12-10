@@ -29,6 +29,7 @@ import com.bory.qms.mapper.QmInspectionPlanMapper;
 import com.bory.qms.mapper.QmInspectionPlanScopeMapper;
 import com.bory.qms.mapper.QmInspectionTaskMapper;
 import com.bory.qms.service.IInspectionPlanService;
+import com.bory.system.service.IBusinessCodeService;
 
 /**
  * 检验方案服务实现
@@ -53,6 +54,9 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService
 
     @Autowired
     private QmInspectionTaskMapper taskMapper;
+
+    @Autowired
+    private IBusinessCodeService businessCodeService;
 
     @Override
     public IPage<QmInspectionPlan> selectPage(Page<QmInspectionPlan> page, QmInspectionPlan query)
@@ -84,6 +88,10 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService
     public Long create(QmInspectionPlan plan, List<QmInspectionPlanScope> scopes,
             List<QmInspectionPlanItem> items, Long userId)
     {
+        if (plan != null && !StringUtils.hasText(plan.getPlanCode()))
+        {
+            plan.setPlanCode(businessCodeService.generate(QmsStatus.CodeRule.PLAN));
+        }
         validatePlan(plan);
         if (hasItems(items) == false)
         {

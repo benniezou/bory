@@ -38,11 +38,11 @@ public class AssetSiteSupport
 
     private static final String USAGE_GENERAL = "GENERAL";
 
-    /** 资产大类 → 允许的地点用途白名单（design §4.12） */
+    /** 资产大类 → 允许的地点用途白名单（design §4.12）；IT 设备可放机房/机柜点位（IT_EQUIPMENT） */
     private static final Map<String, Set<String>> CATEGORY_USAGE_WHITELIST = Map.of(
             "EQUIPMENT", Set.of("PRODUCTION", "EQUIPMENT", USAGE_GENERAL),
-            "COMPUTER", Set.of("OFFICE", USAGE_GENERAL),
-            "SERVER", Set.of("OFFICE", USAGE_GENERAL),
+            "COMPUTER", Set.of("OFFICE", "IT_EQUIPMENT", USAGE_GENERAL),
+            "SERVER", Set.of("OFFICE", "IT_EQUIPMENT", USAGE_GENERAL),
             "CAMERA", Set.of("SAFETY", "OFFICE", USAGE_GENERAL));
 
     @Autowired
@@ -166,6 +166,7 @@ public class AssetSiteSupport
             case "OFFICE" -> "办公区域";
             // 与 erp_site_usage 字典标签保持一致（20261130_site_dict_seed.sql）
             case "SAFETY" -> "消防点位";
+            case "IT_EQUIPMENT" -> "信息设备地点";
             case USAGE_GENERAL -> "通用地点";
             default -> usageCode;
         };

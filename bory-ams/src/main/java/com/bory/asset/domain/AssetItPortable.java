@@ -23,6 +23,9 @@ public class AssetItPortable extends BaseEntity {
 
     private Long assetId;
 
+    /** 设备编号（编码规则 IT_DEVICE 自动生成） */
+    private String deviceCode;
+
     /** 统一设备身份ID（md_equipment.id；无身份登记时为空） */
     private Long equipmentId;
 
@@ -41,6 +44,9 @@ public class AssetItPortable extends BaseEntity {
     private BigDecimal screenInch;
 
     private String wifiMac;
+
+    /** 有线 MAC（便携设备如有有线网口） */
+    private String wiredMac;
 
     private String simCardNo;
 
@@ -70,6 +76,14 @@ public class AssetItPortable extends BaseEntity {
 
     public void setAssetId(Long assetId) {
         this.assetId = assetId;
+    }
+
+    public String getDeviceCode() {
+        return deviceCode;
+    }
+
+    public void setDeviceCode(String deviceCode) {
+        this.deviceCode = deviceCode;
     }
 
     public Long getEquipmentId() {
@@ -142,6 +156,14 @@ public class AssetItPortable extends BaseEntity {
 
     public void setWifiMac(String wifiMac) {
         this.wifiMac = wifiMac;
+    }
+
+    public String getWiredMac() {
+        return wiredMac;
+    }
+
+    public void setWiredMac(String wiredMac) {
+        this.wiredMac = wiredMac;
     }
 
     public String getSimCardNo() {

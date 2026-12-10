@@ -50,6 +50,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectComputerArchivePage" resultType="com.bory.asset.domain.vo.ItArchiveComputerVO">
         SELECT q.id,
                q.asset_id                AS assetId,
+               q.device_code             AS deviceCode,
                q.hostname,
                q.computer_type           AS computerType,
                q.cpu_model               AS cpuModel,
@@ -78,6 +79,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             AND (a.asset_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR a.asset_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.hostname LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.device_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.ip_address LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
         </if>
         ORDER BY q.update_time DESC, q.id DESC
@@ -87,6 +89,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectServerArchivePage" resultType="com.bory.asset.domain.vo.ItArchiveServerVO">
         SELECT q.id,
                q.asset_id          AS assetId,
+               q.device_code       AS deviceCode,
                q.server_code       AS serverCode,
                q.server_name       AS serverName,
                q.server_type       AS serverType,
@@ -121,6 +124,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                  OR q.server_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.server_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.hostname LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.device_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.business_ip LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.cabinet_no LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
         </if>
@@ -131,6 +135,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectPortableArchivePage" resultType="com.bory.asset.domain.vo.ItArchivePortableVO">
         SELECT q.id,
                q.asset_id             AS assetId,
+               q.device_code          AS deviceCode,
                q.device_type          AS deviceType,
                q.imei1,
                q.imei2,
@@ -162,6 +167,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             AND (a.asset_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR a.asset_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.imei1 LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR q.device_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
                  OR q.wifi_mac LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
         </if>
         ORDER BY q.update_time DESC, q.id DESC

@@ -71,6 +71,7 @@ import com.bory.asset.mapper.AssetTransferLogMapper;
 import com.bory.asset.service.IAssetCategoryDepreciationService;
 import com.bory.asset.service.IAssetCategoryService;
 import com.bory.asset.service.IAssetInfoService;
+import com.bory.asset.service.impl.support.AssetDeviceCodeSupport;
 import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
@@ -151,6 +152,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
 
     @Autowired
     private AssetSiteSupport siteSupport;
+
+    @Autowired
+    private AssetDeviceCodeSupport deviceCodeSupport;
 
     @Autowired
     private AssetEquipmentInfoMapper equipmentMapper;
@@ -1423,6 +1427,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             if (StringUtils.isEmpty(server.getServerName())) server.setServerName(asset.getAssetName());
             if (StringUtils.isEmpty(server.getServerType())) server.setServerType("PHYSICAL");
             if (StringUtils.isEmpty(server.getServiceStatus())) server.setServiceStatus("RUNNING");
+            server.setDeviceCode(deviceCodeSupport.ensure(server.getDeviceCode()));
             serverMapper.insert(server);
         }
         AssetCameraInfo camera = dto.getCamera();

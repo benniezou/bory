@@ -24,6 +24,17 @@ bory:
     # false=只读观察（查询/批次/对比/溯源开放，计划运算与建议写操作关闭）
     # true=开放计划运算、建议忽略、下推工单、转采购申请
     write-enabled: false
+  # 打印中心（PDF 渲染 + 本地打印代理）
+  print:
+    # PDF 归档根目录：按 yyyyMMdd/<任务号>.pdf 存放
+    storage-path: ${BORY_PRINT_STORAGE_PATH:${user.home}/bory-print/archive}
+    # 中文字体（classpath: 前缀或绝对路径），渲染前注册为 openhtmltopdf 字体
+    font-path: ${BORY_PRINT_FONT_PATH:classpath:print/NotoSansSC-Regular.ttf}
+    font-family: ${BORY_PRINT_FONT_FAMILY:Noto Sans SC}
+    # 公司 LOGO（PNG/JPEG，可选）；为空时模板 LOGO 占位不输出图像
+    logo-path: ${BORY_PRINT_LOGO_PATH:}
+    # 本地打印代理令牌（请求头 X-Print-Token）；留空表示代理通道关闭
+    agent-token: ${BORY_PRINT_AGENT_TOKEN:}
 
 # 汇率模块配置（ERP 汇率管理 V1.0：数据源自动同步 + 人民币换算中台）
 exchange-rate:

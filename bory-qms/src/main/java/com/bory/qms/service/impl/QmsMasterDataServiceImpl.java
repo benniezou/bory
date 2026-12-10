@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
+import com.bory.qms.constant.QmsStatus;
 import com.bory.qms.domain.QmDefectCode;
 import com.bory.qms.domain.QmInspectionDefect;
 import com.bory.qms.domain.QmInspectionItem;
@@ -21,6 +22,7 @@ import com.bory.qms.mapper.QmInspectionItemMapper;
 import com.bory.qms.mapper.QmInspectionPlanItemMapper;
 import com.bory.qms.mapper.QmInspectionTaskItemMapper;
 import com.bory.qms.service.IQmsMasterDataService;
+import com.bory.system.service.IBusinessCodeService;
 
 /**
  * 质量基础数据服务实现
@@ -45,6 +47,9 @@ public class QmsMasterDataServiceImpl implements IQmsMasterDataService
 
     @Autowired
     private QmInspectionDefectMapper inspectionDefectMapper;
+
+    @Autowired
+    private IBusinessCodeService businessCodeService;
 
     @Override
     public IPage<QmInspectionItem> selectItemPage(Page<QmInspectionItem> page, QmInspectionItem query)
@@ -83,6 +88,10 @@ public class QmsMasterDataServiceImpl implements IQmsMasterDataService
     @Override
     public void createItem(QmInspectionItem item, Long userId)
     {
+        if (item != null && !StringUtils.hasText(item.getItemCode()))
+        {
+            item.setItemCode(businessCodeService.generate(QmsStatus.CodeRule.ITEM));
+        }
         validateItem(item);
         Long exists = itemMapper.selectCount(new LambdaQueryWrapper<QmInspectionItem>()
                 .eq(QmInspectionItem::getItemCode, item.getItemCode()));

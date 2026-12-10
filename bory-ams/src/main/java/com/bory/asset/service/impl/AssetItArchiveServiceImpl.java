@@ -24,6 +24,7 @@ import com.bory.asset.mapper.AssetItComputerMapper;
 import com.bory.asset.mapper.AssetItPortableMapper;
 import com.bory.asset.mapper.AssetServerInfoMapper;
 import com.bory.asset.service.IAssetItArchiveService;
+import com.bory.asset.service.impl.support.AssetDeviceCodeSupport;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,6 +80,9 @@ public class AssetItArchiveServiceImpl implements IAssetItArchiveService
 
     @Autowired
     private AssetItArchiveMapper archiveMapper;
+
+    @Autowired
+    private AssetDeviceCodeSupport deviceCodeSupport;
 
     @Override
     public List<ItImportCandidateVO> listImportCandidates(String itType, String keyword)
@@ -238,6 +242,7 @@ public class AssetItArchiveServiceImpl implements IAssetItArchiveService
     {
         AssetItPortable draft = new AssetItPortable();
         draft.setAssetId(asset.getId());
+        draft.setDeviceCode(deviceCodeSupport.next());
         draft.setEquipmentId(equipmentIdOf(asset.getId()));
         return draft;
     }
@@ -247,6 +252,7 @@ public class AssetItArchiveServiceImpl implements IAssetItArchiveService
     {
         AssetItComputer draft = new AssetItComputer();
         draft.setAssetId(asset.getId());
+        draft.setDeviceCode(deviceCodeSupport.next());
         draft.setEquipmentId(equipmentIdOf(asset.getId()));
         draft.setHostname(truncate(asset.getAssetName(), COMPUTER_HOSTNAME_MAX));
         draft.setCpuModel("");
@@ -263,6 +269,7 @@ public class AssetItArchiveServiceImpl implements IAssetItArchiveService
         ItEquipmentLinkVO link = equipmentLinkMapper.selectByAssetId(asset.getId());
         AssetServerInfo draft = new AssetServerInfo();
         draft.setAssetId(asset.getId());
+        draft.setDeviceCode(deviceCodeSupport.next());
         draft.setEquipmentId(link == null ? null : link.getEquipmentId());
         draft.setCompanyId(link != null && link.getCompanyId() != null ? link.getCompanyId() : 0L);
         draft.setFactoryId(link != null && link.getFactoryId() != null ? link.getFactoryId() : 0L);

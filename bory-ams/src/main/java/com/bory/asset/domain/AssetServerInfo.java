@@ -28,6 +28,10 @@ public class AssetServerInfo extends BaseEntity {
     @TableField("asset_id")
     private Long assetId;
 
+    /** 设备编号（编码规则 IT_DEVICE 自动生成） */
+    @TableField("device_code")
+    private String deviceCode;
+
     /** 统一设备身份ID（md_equipment.id；无身份登记时为空） */
     @TableField("equipment_id")
     private Long equipmentId;
@@ -399,6 +403,14 @@ public class AssetServerInfo extends BaseEntity {
 
     public void setVersion(Integer version) {
         this.version = version;
+    }
+
+    public String getDeviceCode() {
+        return deviceCode;
+    }
+
+    public void setDeviceCode(String deviceCode) {
+        this.deviceCode = deviceCode;
     }
 
     public Long getEquipmentId() {
