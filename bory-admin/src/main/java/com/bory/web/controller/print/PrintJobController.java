@@ -1,0 +1,148 @@
+package com.bory.web.controller.print;
+
+import java.nio.charset.StandardCharsets;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RepeatSubmit;
+import com.bory.common.core.controller.BaseController;
+import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.core.page.TableDataInfo;
+import com.bory.common.enums.BusinessType;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.SecurityUtils;
+import com.bory.print.domain.PrintJob;
+import com.bory.print.domain.dto.PrintReportRequest;
+import com.bory.print.service.IPrintJobService;
+import com.bory.print.service.IPrintRenderService;
+
+/**
+ * 打印任务 控制器
+ *
+ * @author bory
+ */
+@RestController
+@RequestMapping("/print/job")
+public class PrintJobController extends BaseController
+{
+    @Autowired
+    private IPrintJobService printJobService;
+
+    @Autowired
+    private IPrintRenderService printRenderService;
+
+    /**
+     * 查询打印任务列表（分页）
+     */
+    @PreAuthorize("@ss.hasPermi('print:job:list')")
+    @GetMapping("/list")
+    public TableDataInfo list(PrintJob query)
+    {
+        return getDataTable(printJobService.selectJobPage(startPage(), query));
+    }
+
+    /**
+     * 打印任务详情
+     */
+    @PreAuthorize("@ss.hasPermi('print:job:query')")
+    @GetMapping("/{id}")
+    public AjaxResult getInfo(@PathVariable Long id)
+    {
+        return success(printJobService.selectJobById(id));
+    }
+
+    /**
+     * 创建打印任务（模板必须是已批准版本）
+     */
+    @PreAuthorize("@ss.hasPermi('print:job:add')")
+    @Log(title = "打印任务", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "打印任务正在创建，请勿重复提交")
+    @PostMapping
+    public AjaxResult add(@RequestBody PrintJob job)
+    {
+        return success(printJobService.createJob(job));
+    }
+
+    /**
+     * 取消任务（仅待打印）
+     */
+    @PreAuthorize("@ss.hasPermi('print:job:cancel')")
+    @Log(title = "打印任务取消", businessType = BusinessType.UPDATE)
+    @PutMapping("/cancel/{id}")
+    public AjaxResult cancel(@PathVariable Long id, @RequestParam(required = false) String reason)
+    {
+        return toAjax(printJobService.cancelJob(id, reason));
+    }
+
+    /**
+     * 上报打印结果（成功/失败）
+     */
+    @PreAuthorize("@ss.hasPermi('print:job:report')")
+    @Log(title = "打印结果上报", businessType = BusinessType.UPDATE)
+    @PutMapping("/report/{id}")
+    public AjaxResult report(@PathVariable Long id, @RequestBody PrintReportRequest request)
+    {
+        return toAjax(printJobService.reportResult(id, request));
+    }
+
+    /**
+     * 重打（生成新任务并回指原任务）
+     */
+    @PreAuthorize("@ss.hasPermi('print:job:reprint')")
+    @Log(title = "打印任务重打", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "正在创建重打任务，请勿重复提交")
+    @PostMapping("/reprint/{id}")
+    public AjaxResult reprint(@PathVariable Long id)
+    {
+        return success(printJobService.reprint(id));
+    }
+
+    /**
+     * 生成/刷新任务 PDF 归档（按模板快照渲染并回填 pdfPath/pdfSha256）
+     */
+    @PreAuthorize("@ss.hasPermi('print:job:render')")
+    @Log(title = "打印任务渲染", businessType = BusinessType.UPDATE)
+    @PostMapping("/render/{id}")
+    public AjaxResult render(@PathVariable Long id)
+    {
+        return success(printRenderService.renderJob(id, SecurityUtils.getUsername()));
+    }
+
+    /**
+     * 下载任务 PDF（归档缺失时按需渲染）
+     */
+    @PreAuthorize("@ss.hasPermi('print:job:download')")
+    @GetMapping("/pdf/{id}")
+    public ResponseEntity<byte[]> pdf(@PathVariable Long id)
+    {
+        PrintJob job = printJobService.selectJobById(id);
+        if (job == null)
+        {
+            throw new ServiceException("打印任务不存在或已删除");
+        }
+        byte[] pdf = printRenderService.loadPdf(id, SecurityUtils.getUsername());
+        return pdfResponse(job.getJobNo(), pdf);
+    }
+
+    static ResponseEntity<byte[]> pdfResponse(String jobNo, byte[] pdf)
+    {
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(jobNo + ".pdf", StandardCharsets.UTF_8).build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf);
+    }
+}
