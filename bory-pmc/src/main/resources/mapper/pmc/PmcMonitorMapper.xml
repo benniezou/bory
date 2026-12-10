@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcMonitorMapper">
+
+    <!-- pmc_monitor_alert 实体继承 BaseEntity：属性 gmtCreate/gmtModified 与列
+         create_time/update_time 必须显式别名（先例见 PmcMrpReadMapper.xml）。
+         pmc_monitor_snapshot 不继承 BaseEntity，自有 createTime 走驼峰推导即可。 -->
+
+    <delete id="deleteSnapshotByDate">
+        delete from pmc_monitor_snapshot where snapshot_date = #{snapshotDate}
+    </delete>
+
+    <insert id="batchInsertSnapshot">
+        insert into pmc_monitor_snapshot
+            (id, snapshot_date, site_id, site_name, task_total, task_ordered, task_released,
+             task_completed, task_delayed, order_shortage, plan_qty, completed_qty,
+             create_by, create_time, update_by, update_time)
+        values
+        <foreach collection="list" item="s" separator=",">
+            (#{s.id}, #{s.snapshotDate}, #{s.siteId}, #{s.siteName}, #{s.taskTotal}, #{s.taskOrdered},
+             #{s.taskReleased}, #{s.taskCompleted}, #{s.taskDelayed}, #{s.orderShortage},
+             #{s.planQty}, #{s.completedQty}, #{s.createBy}, #{s.createTime}, #{s.updateBy}, #{s.updateTime})
+        </foreach>
+    </insert>
+
+    <sql id="snapshotColumns">
+        id, snapshot_date, site_id, site_name, task_total, task_ordered, task_released,
+        task_completed, task_delayed, order_shortage, plan_qty, completed_qty,
+        create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectSnapshotByDate" resultType="com.bory.pmc.domain.PmcMonitorSnapshot">
+        select <include refid="snapshotColumns"/>
+          from pmc_monitor_snapshot
+         where snapshot_date = #{snapshotDate}
+         order by site_id
+    </select>
+
+    <select id="selectLatestSnapshotDate" resultType="java.time.LocalDate">
+        select max(snapshot_date) from pmc_monitor_snapshot
+    </select>
+
+    <select id="selectSnapshotRange" resultType="com.bory.pmc.domain.PmcMonitorSnapshot">
+        select <include refid="snapshotColumns"/>
+          from pmc_monitor_snapshot
+         where snapshot_date &gt;= #{fromDate}
+           and site_id = #{siteId}
+         order by snapshot_date
+    </select>
+
+    <sql id="alertColumns">
+        id, alert_no, alert_type, severity, biz_type, biz_id, biz_no,
+        material_id, material_code, material_name, alert_title, alert_content,
+        alert_status, ack_by, ack_time, close_by, close_time, handle_remark,
+        create_by, create_time as gmtCreate, update_by, update_time as gmtModified
+    </sql>
+
+    <select id="selectUnclosedAlerts" resultType="com.bory.pmc.domain.PmcMonitorAlert">
+        select <include refid="alertColumns"/>
+          from pmc_monitor_alert
+         where del_flag = '0' and alert_status in ('OPEN', 'ACKED')
+    </select>
+
+    <insert id="insertAlert" parameterType="com.bory.pmc.domain.PmcMonitorAlert">
+        insert into pmc_monitor_alert
+            (id, alert_no, alert_type, severity, biz_type, biz_id, biz_no,
+             material_id, material_code, material_name, alert_title, alert_content,
+             alert_status, del_flag, create_by, create_time, update_by, update_time)
+        values
+            (#{id}, #{alertNo}, #{alertType}, #{severity}, #{bizType}, #{bizId}, #{bizNo},
+             #{materialId}, #{materialCode}, #{materialName}, #{alertTitle}, #{alertContent},
+             'OPEN', '0', #{createBy}, now(), #{updateBy}, now())
+    </insert>
+
+    <update id="refreshAlertDigest">
+        update pmc_monitor_alert
+           set alert_title = #{alertTitle},
+               alert_content = #{alertContent},
+               severity = #{severity},
+               update_by = #{operator},
+               update_time = now()
+         where id = #{id} and del_flag = '0' and alert_status = 'OPEN'
+    </update>
+
+    <update id="ackAlert">
+        update pmc_monitor_alert
+           set alert_status = 'ACKED',
+               ack_by = #{operator},
+               ack_time = now(),
+               update_by = #{operator},
+               update_time = now()
+         where id = #{id} and del_flag = '0' and alert_status = 'OPEN'
+    </update>
+
+    <update id="closeAlert">
+        update pmc_monitor_alert
+           set alert_status = 'CLOSED',
+               close_by = #{operator},
+               close_time = now(),
+               handle_remark = #{remark},
+               update_by = #{operator},
+               update_time = now()
+         where id = #{id} and del_flag = '0' and alert_status in ('OPEN', 'ACKED')
+    </update>
+
+    <select id="selectAlertById" resultType="com.bory.pmc.domain.PmcMonitorAlert">
+        select <include refid="alertColumns"/>
+          from pmc_monitor_alert
+         where id = #{id} and del_flag = '0'
+    </select>
+
+    <select id="selectAlertPage" resultType="com.bory.pmc.domain.vo.PmcMonitorAlertVO">
+        select id, alert_no, alert_type, severity, biz_type, biz_id, biz_no,
+               material_id, material_code, material_name, alert_title, alert_content,
+               alert_status, ack_by, ack_time, close_by, close_time, handle_remark,
+               create_by, create_time as gmtCreate, update_by, update_time as gmtModified
+          from pmc_monitor_alert
+         where del_flag = '0'
+        <if test="q.alertType != null and q.alertType != ''">
+           and alert_type = #{q.alertType}
+        </if>
+        <if test="q.severity != null and q.severity != ''">
+           and severity = #{q.severity}
+        </if>
+        <if test="q.alertStatus != null and q.alertStatus != ''">
+           and alert_status = #{q.alertStatus}
+        </if>
+        <if test="q.bizNo != null and q.bizNo != ''">
+           and biz_no like concat('%', #{q.bizNo}, '%')
+        </if>
+        <if test="keyword != null and keyword != ''">
+           and (alert_title like concat('%', #{keyword}, '%')
+                or alert_no like concat('%', #{keyword}, '%')
+                or material_code like concat('%', #{keyword}, '%')
+                or material_name like concat('%', #{keyword}, '%'))
+        </if>
+         order by field(alert_status, 'OPEN', 'ACKED', 'CLOSED'),
+                  field(severity, 'HIGH', 'MEDIUM', 'LOW'),
+                  create_time desc, id desc
+    </select>
+
+    <select id="selectOpenAlertStats" resultType="com.bory.pmc.domain.vo.PmcMonitorOverviewVO$AlertStat">
+        select alert_type as alertType, severity, count(*) as alertCount
+          from pmc_monitor_alert
+         where del_flag = '0' and alert_status = 'OPEN'
+         group by alert_type, severity
+         order by alert_type, field(severity, 'HIGH', 'MEDIUM', 'LOW')
+    </select>
+
+    <select id="selectAlertDailyCounts" resultType="com.bory.pmc.domain.vo.PmcMonitorTrendVO">
+        select date(create_time) as snapshotDate, count(*) as alertNewCount
+          from pmc_monitor_alert
+         where del_flag = '0' and create_time &gt;= #{fromDate}
+         group by date(create_time)
+         order by date(create_time)
+    </select>
+
+</mapper>

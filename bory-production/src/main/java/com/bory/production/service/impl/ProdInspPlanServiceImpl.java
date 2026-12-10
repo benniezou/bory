@@ -25,10 +25,11 @@ import com.bory.production.mapper.ProductionOrderMapper;
 import com.bory.production.service.IProdInspPlanService;
 import com.bory.production.service.IProdInspScheduleService;
 import com.bory.production.service.insp.ProdInspScheduleRules;
-import com.bory.qc.domain.QcBaseline;
-import com.bory.qc.domain.QcItem;
-import com.bory.qc.mapper.QcItemMapper;
-import com.bory.qc.service.IQcBaselineService;
+import com.bory.qms.constant.QmsStatus;
+import com.bory.qms.domain.QmInspectionPlan;
+import com.bory.qms.domain.QmInspectionPlanItem;
+import com.bory.qms.mapper.QmInspectionPlanItemMapper;
+import com.bory.qms.mapper.QmInspectionPlanMapper;
 import com.bory.system.service.IBusinessCodeService;
 import com.bory.system.service.ISysUserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,9 +76,6 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
 
     private static final int DEFAULT_ALLOW_DELAY_MINUTES = 30;
 
-    /** 检验标准状态：0 正常 */
-    private static final String BASELINE_STATUS_NORMAL = "0";
-
     /** 历史变更动作 */
     private static final String CHANGE_CREATE = "CREATE";
 
@@ -112,10 +110,10 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
     private MaterialMapper materialMapper;
 
     @Autowired
-    private IQcBaselineService baselineService;
+    private QmInspectionPlanMapper inspectionPlanMapper;
 
     @Autowired
-    private QcItemMapper qcItemMapper;
+    private QmInspectionPlanItemMapper inspectionPlanItemMapper;
 
     @Autowired
     private IProdInspScheduleService scheduleService;
@@ -285,11 +283,11 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
         if (PLAN_ENABLED.equals(targetStatus))
         {
             validatePlan(plan);
-            Long itemCount = qcItemMapper.selectCount(new LambdaQueryWrapper<QcItem>()
-                    .eq(QcItem::getBaselineId, plan.getBaselineId()));
+            Long itemCount = inspectionPlanItemMapper.selectCount(new LambdaQueryWrapper<QmInspectionPlanItem>()
+                    .eq(QmInspectionPlanItem::getPlanId, plan.getBaselineId()));
             if (itemCount == null || itemCount == 0)
             {
-                throw new ServiceException("检验标准未配置检验项目，无法启用计划");
+                throw new ServiceException("检验方案未配置检验项目，无法启用计划");
             }
         }
         planMapper.update(null, new LambdaUpdateWrapper<ProdInspPlan>()
@@ -429,7 +427,7 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
         }
         if (plan.getBaselineId() == null)
         {
-            throw new ServiceException("检验标准不能为空");
+            throw new ServiceException("检验方案不能为空");
         }
         resolveTarget(plan);
         resolveBaseline(plan);
@@ -482,20 +480,26 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
     }
 
     /**
-     * 检验标准必须存在、启用且有检验项目，名称以标准主档为准。
+     * 检验方案必须存在、已发布且有检验项目，名称以方案主档为准。
      */
     private void resolveBaseline(ProdInspPlan plan)
     {
-        QcBaseline baseline = baselineService.selectBaselineDetail(plan.getBaselineId());
-        if (!BASELINE_STATUS_NORMAL.equals(baseline.getStatus()))
+        QmInspectionPlan baseline = inspectionPlanMapper.selectById(plan.getBaselineId());
+        if (baseline == null)
         {
-            throw new ServiceException("检验标准[" + baseline.getBaselineName() + "]已停用，不能用于巡检");
+            throw new ServiceException("检验方案不存在或已删除");
         }
-        if (baseline.getItems() == null || baseline.getItems().isEmpty())
+        if (!QmsStatus.PlanStatus.PUBLISHED.equals(baseline.getStatus()))
         {
-            throw new ServiceException("检验标准[" + baseline.getBaselineName() + "]未配置检验项目");
+            throw new ServiceException("检验方案[" + baseline.getPlanName() + "]未发布或已停用，不能用于巡检");
         }
-        plan.setBaselineName(baseline.getBaselineName());
+        Long itemCount = inspectionPlanItemMapper.selectCount(new LambdaQueryWrapper<QmInspectionPlanItem>()
+                .eq(QmInspectionPlanItem::getPlanId, baseline.getId()));
+        if (itemCount == null || itemCount == 0)
+        {
+            throw new ServiceException("检验方案[" + baseline.getPlanName() + "]未配置检验项目");
+        }
+        plan.setBaselineName(baseline.getPlanName());
     }
 
     /**

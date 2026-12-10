@@ -2,6 +2,7 @@ package com.bory.system.number.service.impl;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -38,6 +39,12 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
 
     /** 业务日时区：与 spring.jackson.time-zone=GMT+8 口径一致，避免跨午夜日期片段与周期键不一致 */
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
+
+    /**
+     * 上下文可选的业务日期键：单据按其业务日期取号（如凭证按 voucher_date），
+     * 未传时沿用系统当天，保持既有调用方行为不变
+     */
+    private static final String BUSINESS_DATE_KEY = "businessDate";
 
     @Autowired
     private NumberRuleResolver ruleResolver;
@@ -78,7 +85,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
         ResolvedNumberRule resolved = ruleResolver.resolve(businessType, context);
         SysNumberRule rule = resolved.getRule();
         Map<String, Object> safeContext = context == null ? new HashMap<>() : context;
-        LocalDate businessDate = LocalDate.now(BUSINESS_ZONE);
+        LocalDate businessDate = resolveBusinessDate(safeContext);
 
         // 1. 原子分配流水（行锁持有到事务提交，同键并发在此串行）
         AllocatedSequence allocated = sequenceAllocator.allocate(rule, safeContext, businessDate);
@@ -145,7 +152,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
     {
         SysNumberRule rule = resolved.getRule();
         Map<String, Object> safeContext = context == null ? new HashMap<>() : context;
-        LocalDate businessDate = LocalDate.now(BUSINESS_ZONE);
+        LocalDate businessDate = resolveBusinessDate(safeContext);
         AllocatedSequence next = sequenceAllocator.previewNext(rule, safeContext, businessDate);
         NumberRenderContext renderContext = buildRenderContext(rule, safeContext, businessDate, next);
         // 缺失字段显示 [field] 占位符，预览不因条件未填全而中断
@@ -162,6 +169,39 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
         renderContext.setPeriodKey(allocated.getPeriodKey());
         renderContext.setFormattedSequence(allocated.getFormattedValue());
         return renderContext;
+    }
+
+    /**
+     * 解析业务日期：上下文未提供时取系统当天；提供时支持 LocalDate / yyyy-MM-dd 文本 / java.util.Date。
+     * 显式传入非法值必须报错，静默回落系统当天会让补录历史单据拿到错误月份的编码。
+     */
+    private LocalDate resolveBusinessDate(Map<String, Object> context)
+    {
+        Object value = context.get(BUSINESS_DATE_KEY);
+        if (value == null)
+        {
+            return LocalDate.now(BUSINESS_ZONE);
+        }
+        if (value instanceof LocalDate localDate)
+        {
+            return localDate;
+        }
+        if (value instanceof java.util.Date date)
+        {
+            return date.toInstant().atZone(BUSINESS_ZONE).toLocalDate();
+        }
+        if (value instanceof CharSequence text)
+        {
+            try
+            {
+                return LocalDate.parse(text.toString().trim());
+            }
+            catch (DateTimeParseException e)
+            {
+                throw new ServiceException(String.format("业务日期【%s】格式非法，应为 yyyy-MM-dd", text));
+            }
+        }
+        throw new ServiceException(String.format("业务日期类型不支持：%s", value.getClass().getName()));
     }
 
     private String toJson(Map<String, Object> context)

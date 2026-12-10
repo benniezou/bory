@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.fms.mapper.FmGlBalanceMapper">
+
+    <select id="selectForUpdate" resultType="com.bory.fms.domain.FmGlBalance">
+        SELECT *
+        FROM fm_gl_balance
+        WHERE period_id = #{periodId}
+          AND subject_id = #{subjectId}
+          AND currency_code = #{currencyCode}
+          AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="selectPriorEnding" resultType="com.bory.fms.domain.FmGlBalance">
+        SELECT b.*
+        FROM fm_gl_balance b
+        JOIN fm_gl_period p ON p.id = b.period_id
+        WHERE b.subject_id = #{subjectId}
+          AND b.currency_code = #{currencyCode}
+          AND b.is_deleted = 0
+          AND p.is_deleted = 0
+          AND p.fiscal_year = (SELECT fiscal_year FROM fm_gl_period WHERE id = #{periodId})
+          AND p.period_no &lt; (SELECT period_no FROM fm_gl_period WHERE id = #{periodId})
+        ORDER BY p.period_no DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectViewByPeriod" resultType="com.bory.fms.domain.FmGlBalance">
+        SELECT b.*,
+               s.subject_code, s.subject_name, s.subject_category, s.balance_direction, s.is_leaf,
+               CONCAT(p.fiscal_year, '-', LPAD(p.period_no, 2, '0')) AS period_name
+        FROM fm_gl_balance b
+        JOIN fm_gl_subject s ON s.id = b.subject_id
+        JOIN fm_gl_period p ON p.id = b.period_id
+        WHERE b.period_id = #{periodId}
+          AND b.is_deleted = 0
+        <if test="subjectIds != null and subjectIds.size() > 0">
+            AND b.subject_id IN
+            <foreach collection="subjectIds" item="sid" open="(" separator="," close=")">
+                #{sid}
+            </foreach>
+        </if>
+        <if test="currencyCode != null and currencyCode != ''">
+            AND b.currency_code = #{currencyCode}
+        </if>
+        ORDER BY s.subject_code, b.currency_code
+    </select>
+
+    <delete id="deleteByPeriod">
+        DELETE FROM fm_gl_balance WHERE period_id = #{periodId}
+    </delete>
+</mapper>

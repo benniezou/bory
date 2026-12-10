@@ -1,0 +1,74 @@
+package com.bory.fms.constant;
+
+import java.util.Set;
+
+public final class FmsConstants
+{
+    private FmsConstants()
+    {
+    }
+
+    /** 凭证编号规则编码 */
+    public static final String NUMBER_VOUCHER = "FM_VOUCHER";
+
+    /** 自动凭证来源系统标识 */
+    public static final String SOURCE_SYSTEM = "FMS";
+
+    public static final String CURRENCY_CNY = "CNY";
+
+    public static final int AMOUNT_SCALE = 6;
+
+    public static final String VOUCHER_DRAFT = "DRAFT";
+    public static final String VOUCHER_REVIEWED = "REVIEWED";
+    public static final String VOUCHER_POSTED = "POSTED";
+    public static final String VOUCHER_REVERSED = "REVERSED";
+
+    public static final String PERIOD_OPEN = "OPEN";
+    public static final String PERIOD_CLOSING = "CLOSING";
+    public static final String PERIOD_CLOSED = "CLOSED";
+
+    public static final String CLOSE_PENDING = "PENDING";
+    public static final String CLOSE_BLOCKED = "BLOCKED";
+    public static final String CLOSE_READY = "READY";
+    public static final String CLOSE_CLOSED = "CLOSED";
+
+    public static final String ACTION_CLOSE = "CLOSE";
+    public static final String ACTION_REOPEN = "REOPEN";
+
+    public static final String DIRECTION_DEBIT = "DEBIT";
+    public static final String DIRECTION_CREDIT = "CREDIT";
+
+    public static final String TAX_INPUT = "INPUT";
+    public static final String TAX_OUTPUT = "OUTPUT";
+
+    public static final Set<String> TAX_CATEGORIES = Set.of(TAX_INPUT, TAX_OUTPUT);
+
+    public static final String VOUCHER_TYPE_RECEIPT = "RECEIPT";
+    public static final String VOUCHER_TYPE_PAYMENT = "PAYMENT";
+    public static final String VOUCHER_TYPE_TRANSFER = "TRANSFER";
+    public static final String VOUCHER_TYPE_GENERAL = "GENERAL";
+
+    public static final Set<String> VOUCHER_TYPES = Set.of(
+            VOUCHER_TYPE_RECEIPT, VOUCHER_TYPE_PAYMENT, VOUCHER_TYPE_TRANSFER, VOUCHER_TYPE_GENERAL);
+
+    public static final Set<String> CASH_FLOW_CATEGORIES = Set.of("OPERATING", "INVESTING", "FINANCING");
+
+    public static final Set<String> CASH_FLOW_DIRECTIONS = Set.of("INFLOW", "OUTFLOW");
+
+    public static final String CATEGORY_ASSET = "ASSET";
+    public static final String CATEGORY_LIABILITY = "LIABILITY";
+    public static final String CATEGORY_EQUITY = "EQUITY";
+    public static final String CATEGORY_PROFIT = "PROFIT";
+    public static final String CATEGORY_COST = "COST";
+
+    public static final Set<String> VOUCHER_STATUSES = Set.of(
+            VOUCHER_DRAFT, VOUCHER_REVIEWED, VOUCHER_POSTED, VOUCHER_REVERSED);
+
+    public static final Set<String> SUBJECT_CATEGORIES = Set.of(
+            CATEGORY_ASSET, CATEGORY_LIABILITY, CATEGORY_EQUITY, CATEGORY_PROFIT, CATEGORY_COST);
+
+    public static final Set<String> DIRECTIONS = Set.of(DIRECTION_DEBIT, DIRECTION_CREDIT);
+
+    /** 第一期已上线的结账检查项；AR/AP/COST/CASH 模块未上线，不参与门禁。 */
+    public static final Set<String> AVAILABLE_CLOSE_MODULES = Set.of("VOUCHER");
+}

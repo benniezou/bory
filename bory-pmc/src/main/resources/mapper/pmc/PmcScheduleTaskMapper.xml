@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcScheduleTaskMapper">
+
+    <!-- 排程任务的可重排集合：待建单/已取消且未建单，自动重排前物理清理（理由见接口 javadoc） -->
+    <delete id="purgeRerunnableTasks">
+        delete from pmc_schedule_task
+         where del_flag = '0'
+           and plan_id = #{planId}
+           and task_status in ('PENDING', 'CANCELLED')
+           and production_order_id is null
+    </delete>
+
+    <select id="selectRerunnableMpsLineIds" resultType="java.lang.Long">
+        select distinct mps_line_id
+          from pmc_schedule_task
+         where del_flag = '0'
+           and plan_id = #{planId}
+           and task_status in ('PENDING', 'CANCELLED')
+           and production_order_id is null
+           and mps_line_id is not null
+    </select>
+
+    <!-- 重排清理后仍在计划里的有效占用（ORDERED 等状态会先被服务层拒绝，这里防御性去重） -->
+    <select id="selectOccupiedMpsLineIds" resultType="java.lang.Long">
+        select distinct mps_line_id
+          from pmc_schedule_task
+         where del_flag = '0'
+           and plan_id = #{planId}
+           and task_status &lt;&gt; 'CANCELLED'
+           and mps_line_id is not null
+    </select>
+
+    <!-- 逻辑删除前清理同 (plan_id, line_no) 的 del_flag='2' 历史行，uk_pmc_schedule_task 复用行号不冲突 -->
+    <delete id="purgeDeletedTaskKeys">
+        delete t2
+          from pmc_schedule_task t2
+          join pmc_schedule_task t1
+            on t1.del_flag = '0'
+           and t1.plan_id = t2.plan_id
+           and t1.line_no = t2.line_no
+         where t2.del_flag = '2'
+           and t1.id in
+        <foreach collection="taskIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <delete id="purgeDeletedTasksByPlanIds">
+        delete from pmc_schedule_task
+         where del_flag = '2'
+           and plan_id in
+        <foreach collection="planIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <!-- 唯一的 pmc_mps_line 写入点：排程成功 SCHEDULED / 重排复位 APPROVED，都带当前状态校验 -->
+    <update id="updateMpsLineStatus">
+        update pmc_mps_line
+           set line_status = #{toStatus},
+               update_by   = #{operator},
+               update_time = now()
+         where del_flag = '0'
+           and line_status = #{fromStatus}
+           and id in
+        <foreach collection="mpsLineIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <select id="selectTaskCountByPlanIds" resultType="com.bory.pmc.domain.vo.PmcScheduleTaskVO$PlanTaskCount">
+        select plan_id as planId,
+               sum(case when task_status &lt;&gt; 'CANCELLED' then 1 else 0 end) as taskCount,
+               sum(case when task_status in ('ORDERED', 'RELEASED', 'IN_PROGRESS', 'COMPLETED') then 1 else 0 end) as orderedCount
+          from pmc_schedule_task
+         where del_flag = '0'
+           and plan_id in
+        <foreach collection="planIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         group by plan_id
+    </select>
+
+    <!--
+      负荷矩阵（一条聚合 SQL，禁止逐日查库）：
+      递归日期维表铺满 [beginDate, endDate]（服务层限幅 ≤366 天，低于 cte_max_recursion_depth 默认 1000），
+      任务量按 plan_start..plan_end 覆盖天数均摊（schedule_qty / 天数）后对 车间×日期 求和。
+      均摊口径：引擎本身就是逐日消耗产能，完工日 = 消耗完为止，按天均摊是对占用最贴近的近似；
+      跨计划统计（同车间所有未取消任务），产能冲突本质是全局竞争。
+    -->
+    <select id="selectWorkshopDailyLoad" resultType="com.bory.pmc.domain.vo.PmcScheduleTaskVO$DailyLoadRow">
+        with recursive date_dim(dt) as (
+            select cast(#{beginDate} as date)
+            union all
+            select date_add(dt, interval 1 day) from date_dim where dt &lt; cast(#{endDate} as date)
+        )
+        select t.workshop_site_id as siteId,
+               date_dim.dt as loadDate,
+               sum(t.schedule_qty / (datediff(t.plan_end_date, t.plan_start_date) + 1)) as taskQty,
+               count(*) as taskCount
+          from date_dim
+          join pmc_schedule_task t
+            on date_dim.dt between t.plan_start_date and t.plan_end_date
+           and t.del_flag = '0'
+           and t.task_status &lt;&gt; 'CANCELLED'
+         where t.workshop_site_id in
+        <foreach collection="siteIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         group by t.workshop_site_id, date_dim.dt
+         order by t.workshop_site_id, date_dim.dt
+    </select>
+
+</mapper>

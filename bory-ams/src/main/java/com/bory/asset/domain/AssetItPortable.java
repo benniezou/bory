@@ -23,6 +23,9 @@ public class AssetItPortable extends BaseEntity {
 
     private Long assetId;
 
+    /** 统一设备身份ID（md_equipment.id；无身份登记时为空） */
+    private Long equipmentId;
+
     private String deviceType;
 
     private String imei1;
@@ -67,6 +70,14 @@ public class AssetItPortable extends BaseEntity {
 
     public void setAssetId(Long assetId) {
         this.assetId = assetId;
+    }
+
+    public Long getEquipmentId() {
+        return equipmentId;
+    }
+
+    public void setEquipmentId(Long equipmentId) {
+        this.equipmentId = equipmentId;
     }
 
     public String getDeviceType() {

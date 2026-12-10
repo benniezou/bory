@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcMpsLineMapper">
+
+    <!-- 继承 BaseEntity 的实体必须显式别名审计列：属性名是 gmtCreate/gmtModified，
+         列名是 create_time/update_time，靠驼峰推导映射不上（先例见 PmcMrpReadMapper.xml） -->
+    <sql id="demandLineColumns">
+        l.id, l.demand_id as demandId, l.line_no as lineNo, l.source_line_id as sourceLineId,
+        l.material_id as materialId, l.material_code as materialCode, l.material_name as materialName,
+        l.spec_model as specModel, l.base_unit_id as baseUnitId, l.base_uom as baseUom,
+        l.demand_qty as demandQty, l.required_date as requiredDate, l.line_status as lineStatus,
+        l.remark, l.del_flag as delFlag,
+        l.create_by as createBy, l.create_time as gmtCreate,
+        l.update_by as updateBy, l.update_time as gmtModified
+    </sql>
+
+    <!-- 净需求运算输入：头状态排除 CLOSED/CANCELLED（已终结的单不再进计划），
+         行状态排除 CLOSED（人工关闭的需求不再排产），坏行（无物料/无数量/无交期）放行到服务层计数报告 -->
+    <select id="selectCalcDemandLines" resultType="com.bory.pmc.domain.PmcDemandLine">
+        select <include refid="demandLineColumns"/>
+          from pmc_demand_line l
+          join pmc_demand d on d.id = l.demand_id and d.del_flag = '0'
+         where l.del_flag = '0'
+           and d.status not in ('CLOSED','CANCELLED')
+           and l.line_status &lt;&gt; 'CLOSED'
+           and (l.required_date is null
+                or (l.required_date &gt;= #{horizonStart} and l.required_date &lt;= #{horizonEnd}))
+         order by l.material_id, l.required_date, l.id
+    </select>
+
+    <!-- 需求头：pegging 要按优先级排序，优先级是头属性，整批取回 -->
+    <select id="selectDemandHeadersByIds" resultType="com.bory.pmc.domain.PmcDemand">
+        select id, demand_no as demandNo, source_type as sourceType,
+               source_doc_id as sourceDocId, source_doc_no as sourceDocNo,
+               priority, required_date as requiredDate, status, remark, del_flag as delFlag,
+               create_by as createBy, create_time as gmtCreate,
+               update_by as updateBy, update_time as gmtModified
+          from pmc_demand
+         where del_flag = '0'
+           and id in
+           <foreach collection='demandIds' item='did' open='(' separator=',' close=')'>#{did}</foreach>
+    </select>
+
+    <select id="selectDemandLinesByIds" resultType="com.bory.pmc.domain.PmcDemandLine">
+        select <include refid="demandLineColumns"/>
+          from pmc_demand_line l
+         where l.del_flag = '0'
+           and l.id in
+           <foreach collection='lineIds' item='lid' open='(' separator=',' close=')'>#{lid}</foreach>
+    </select>
+
+    <!-- 计划级汇总：一次 group by 回填整页，避免列表 N+1。
+         periodCount 取 distinct period_start：同一计划内不同物料共用同一套期间边界，
+         但只有生成过行的期间才计入，语义是「本计划实际覆盖了几个期间」 -->
+    <select id="selectPlanStats" resultType="com.bory.pmc.domain.vo.PmcMpsPlanVO">
+        select plan_id as id, count(*) as lineCount,
+               count(distinct period_start) as periodCount,
+               coalesce(sum(gross_demand_qty), 0) as grossDemandQtyTotal,
+               coalesce(sum(supply_qty), 0) as supplyQtyTotal,
+               coalesce(sum(net_qty), 0) as netQtyTotal,
+               coalesce(sum(plan_qty), 0) as planQtyTotal
+          from pmc_mps_line
+         where del_flag = '0'
+           and plan_id in
+           <foreach collection='planIds' item='pid' open='(' separator=',' close=')'>#{pid}</foreach>
+         group by plan_id
+    </select>
+
+    <!-- 物理删除：uk_pmc_mps_line 含 del_flag，逻辑删除会让第二次重算插入撞唯一键，见接口注释 -->
+    <delete id="deleteByPlanIds">
+        delete from pmc_mps_line
+         where plan_id in
+         <foreach collection='planIds' item='pid' open='(' separator=',' close=')'>#{pid}</foreach>
+        <if test="lineStatus != null and lineStatus != ''">
+           and line_status = #{lineStatus}
+        </if>
+    </delete>
+
+</mapper>

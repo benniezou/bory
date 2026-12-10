@@ -41,8 +41,6 @@ import com.bory.outsource.mapper.OsReceiptMapper;
 import com.bory.outsource.service.IOutsourceOrderService;
 import com.bory.outsource.service.IOutsourceReceiptService;
 import com.bory.outsource.service.SubcontractPassProcessor;
-import com.bory.qc.domain.QcBaseline;
-import com.bory.qc.service.IQcBaselineService;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
@@ -69,19 +67,13 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
 
     private static final String DOC_CONFIRMED = "CONFIRMED";
 
-    private static final String QC_REQUIRED_YES = "1";
-
     private static final String QC_REQUIRED_NO = "0";
-
-    private static final String QC_RESULT_PENDING = "PENDING";
 
     private static final String QC_RESULT_NOT_REQUIRED = "NOT_REQUIRED";
 
     private static final String DUTY_COMPANY = "COMPANY";
 
     private static final String BACKFLUSH_PENDING = "PENDING";
-
-    private static final String STOCK_IQC_PENDING = "IQC_PENDING";
 
     private static final String STOCK_AVAILABLE = "AVAILABLE";
 
@@ -119,9 +111,6 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
 
     @Autowired
     private IInventoryPostingService postingService;
-
-    @Autowired
-    private IQcBaselineService qcBaselineService;
 
     @Autowired
     private IBusinessCodeService businessCodeService;
@@ -281,7 +270,6 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
         Map<Long, OsOrderDetail> orderDetailById = loadOrderDetails(order.getId());
 
         Map<Long, BigDecimal> incomingByDetail = new HashMap<>();
-        List<Long> materialIds = new ArrayList<>();
         for (OsReceiptDetail detail : details)
         {
             OsOrderDetail orderDetail = orderDetailById.get(detail.getOrderDetailId());
@@ -295,10 +283,6 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
                 throw new ServiceException("OS_RECEIPT_QTY_INVALID: 第 " + detail.getLineNo() + " 行收货数量必须大于 0");
             }
             incomingByDetail.merge(orderDetail.getId(), nz(detail.getQty()), BigDecimal::add);
-            if (!materialIds.contains(detail.getMaterialId()))
-            {
-                materialIds.add(detail.getMaterialId());
-            }
         }
         for (Map.Entry<Long, BigDecimal> entry : incomingByDetail.entrySet())
         {
@@ -311,9 +295,8 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
             }
         }
 
-        Map<Long, QcBaseline> baselines = qcBaselineService.resolveIqcBaselines(materialIds, order.getSupplierId());
         Map<Long, Site> siteCache = new HashMap<>();
-        InboundCommand inbound = buildInboundCommand(receipt, order, details, baselines, siteCache, operator);
+        InboundCommand inbound = buildInboundCommand(receipt, order, details, siteCache, operator);
         int written = postingService.postInbound(inbound);
         if (written == 0)
         {
@@ -329,30 +312,25 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
         Map<Long, OsQcJudgeDTO> releaseDtos = new HashMap<>();
         for (OsReceiptDetail detail : details)
         {
-            boolean required = baselines.containsKey(detail.getMaterialId());
-            QcBaseline baseline = baselines.get(detail.getMaterialId());
             String lotNo = normalizeLotNo(detail.getLotNo());
-            String stockStatus = required ? STOCK_IQC_PENDING : STOCK_AVAILABLE;
+            String stockStatus = STOCK_AVAILABLE;
             InventoryBalance balance = findBalance(detail, order.getInWarehouseId(), lotNo, stockStatus);
             if (balance == null)
             {
                 throw new ServiceException("OS_RECEIPT_BALANCE_NOT_FOUND: 第 " + detail.getLineNo()
                         + " 行物料[" + detail.getMaterialCode() + "]已过账但未找到" + stockStatus + "余额行");
             }
-            OsQcRecord record = buildQcRecord(receipt, detail, order.getId(), required, baseline, operator);
+            OsQcRecord record = buildQcRecord(receipt, detail, order.getId(), operator);
             qcRecordMapper.insert(record);
 
             OsReceiptDetail detailUpdate = new OsReceiptDetail();
             detailUpdate.setId(detail.getId());
-            detailUpdate.setQcRequired(required ? QC_REQUIRED_YES : QC_REQUIRED_NO);
+            detailUpdate.setQcRequired(QC_REQUIRED_NO);
             detailUpdate.setQcRecordId(record.getId());
             detailUpdate.setUpdateBy(operator);
             receiptDetailMapper.updateById(detailUpdate);
-            if (!required)
-            {
-                pendingReleases.add(record);
-                releaseDtos.put(record.getId(), buildAutoReleaseDto(detail));
-            }
+            pendingReleases.add(record);
+            releaseDtos.put(record.getId(), buildAutoReleaseDto(detail));
         }
 
         for (Map.Entry<Long, BigDecimal> entry : incomingByDetail.entrySet())
@@ -388,7 +366,7 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
     }
 
     private InboundCommand buildInboundCommand(OsReceipt receipt, OsOrder order, List<OsReceiptDetail> details,
-            Map<Long, QcBaseline> baselines, Map<Long, Site> siteCache, String operator)
+            Map<Long, Site> siteCache, String operator)
     {
         InboundCommand command = new InboundCommand();
         command.setDocType(DOC_TYPE_OUTSOURCE_RECEIPT);
@@ -429,7 +407,6 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
             line.setZoneSiteId(zoneSiteId);
             line.setLocationSiteId(detail.getLocationSiteId());
             line.setLotNo(normalizeLotNo(detail.getLotNo()));
-            line.setIqcRequired(baselines.containsKey(detail.getMaterialId()));
             line.setUnitCost(ZERO);
             lines.add(line);
         }
@@ -437,8 +414,7 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
         return command;
     }
 
-    private OsQcRecord buildQcRecord(OsReceipt receipt, OsReceiptDetail detail, Long orderId, boolean required,
-            QcBaseline baseline, String operator)
+    private OsQcRecord buildQcRecord(OsReceipt receipt, OsReceiptDetail detail, Long orderId, String operator)
     {
         OsQcRecord record = new OsQcRecord();
         record.setQcNo(receipt.getReceiptNo() + "-QC" + detail.getLineNo());
@@ -446,7 +422,6 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
         record.setReceiptDetailId(detail.getId());
         record.setOrderId(orderId);
         record.setOrderDetailId(detail.getOrderDetailId());
-        record.setBaselineId(baseline == null ? null : baseline.getId());
         record.setMaterialId(detail.getMaterialId());
         record.setMaterialCode(detail.getMaterialCode());
         record.setMaterialName(detail.getMaterialName());
@@ -454,7 +429,7 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
         record.setQualifiedQty(ZERO);
         record.setRejectedQty(ZERO);
         record.setScrapQty(ZERO);
-        record.setQcResult(required ? QC_RESULT_PENDING : QC_RESULT_NOT_REQUIRED);
+        record.setQcResult(QC_RESULT_NOT_REQUIRED);
         record.setCreateBy(operator);
         record.setUpdateBy(operator);
         return record;

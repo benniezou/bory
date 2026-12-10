@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcScheduleCalendarMapper">
+
+    <!--
+      批量 upsert：唯一键实测为 uk_pmc_calendar(site_id, calendar_date, shift_code, del_flag)，
+      冲突即同车间同日同班次改行（capacity_qty=0 合法=该班不排产）。
+      行别名语法 AS nv(...) 为 MySQL 8.0.19+ 写法（VALUES() 在 8.4 后弃用），库为 MySQL 9.7。
+      id 由服务层 IdWorker 预生成；命中冲突时不改 id / create_*，只刷新业务列与 update_*。
+    -->
+    <insert id="batchUpsert">
+        insert into pmc_schedule_calendar
+            (id, site_id, site_code, site_name, calendar_date, shift_code, day_type,
+             capacity_qty, remark, del_flag, create_by, create_time, update_by, update_time)
+        values
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.id}, #{r.siteId}, #{r.siteCode}, #{r.siteName}, #{r.calendarDate}, #{r.shiftCode},
+             #{r.dayType}, #{r.capacityQty}, #{r.remark}, '0', #{r.createBy}, now(), #{r.updateBy}, now())
+        </foreach>
+        as nv (id, site_id, site_code, site_name, calendar_date, shift_code, day_type,
+              capacity_qty, remark, del_flag, create_by, create_time, update_by, update_time)
+        on duplicate key update
+            site_code    = nv.site_code,
+            site_name    = nv.site_name,
+            day_type     = nv.day_type,
+            capacity_qty = nv.capacity_qty,
+            remark       = nv.remark,
+            update_by    = nv.update_by,
+            update_time  = nv.update_time
+    </insert>
+
+    <!-- 车间×日期产能聚合：WORK 行求和（同天多班次相加），restFlag 标记当日存在非 WORK 行（显式不排产） -->
+    <select id="selectWorkCapacityBySiteDates" resultType="com.bory.pmc.domain.vo.PmcCalendarVO$DayCapacity">
+        select site_id as siteId,
+               calendar_date as calendarDate,
+               coalesce(sum(case when day_type = 'WORK' then capacity_qty else 0 end), 0) as workQty,
+               max(case when day_type &lt;&gt; 'WORK' then 1 else 0 end) as restFlag
+          from pmc_schedule_calendar
+         where del_flag = '0'
+           and calendar_date between #{beginDate} and #{endDate}
+        <if test="siteIds != null and siteIds.size() > 0">
+           and site_id in
+            <foreach collection="siteIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+         group by site_id, calendar_date
+         order by site_id, calendar_date
+    </select>
+
+    <!-- 逻辑删除前清理同键历史 del_flag='2' 行，删除→重建→再删除循环不撞 uk_pmc_calendar -->
+    <delete id="purgeDeletedCalendarKeys">
+        delete from pmc_schedule_calendar
+         where del_flag = '2'
+           and (site_id, calendar_date, shift_code) in
+        <foreach collection="rows" item="r" open="(" separator="," close=")">
+            (#{r.siteId}, #{r.calendarDate}, #{r.shiftCode})
+        </foreach>
+    </delete>
+
+</mapper>

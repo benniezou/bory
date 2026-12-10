@@ -9,7 +9,21 @@
     </option>
     <option name="ignoredFiles">
       <set>
+        <option value="$PROJECT_DIR$/bory-admin/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-ams/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-common/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-customer/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-dataproc/pom.xml" />
         <option value="$PROJECT_DIR$/bory-eam/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-framework/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-inventory/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-md/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-outsource/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-production/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-purchase/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-qc/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-quartz/pom.xml" />
+        <option value="$PROJECT_DIR$/bory-system/pom.xml" />
       </set>
     </option>
   </component>

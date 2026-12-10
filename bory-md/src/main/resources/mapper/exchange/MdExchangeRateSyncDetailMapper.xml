@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.exchange.mapper.MdExchangeRateSyncDetailMapper">
+
+    <!-- 批次下的全部币种明细，按币种排序 -->
+    <select id="selectBySyncId" resultType="MdExchangeRateSyncDetail">
+        SELECT id, sync_id, currency_code, source_rate, normalized_rate, effective_date,
+               result_status, exchange_rate_id, error_message, create_time
+        FROM md_exchange_rate_sync_detail
+        WHERE sync_id = #{syncId}
+        ORDER BY currency_code ASC, id ASC
+    </select>
+
+</mapper>

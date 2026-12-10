@@ -161,7 +161,8 @@ public class AssetChangeServiceImpl implements IAssetChangeService
         record.setAfterSiteName(asset.getSiteName());
         record.setChangeNo(businessCodeService.generate(RULE_CODE_CHANGE));
         changeRecordMapper.insert(record);
-        // 调拨/领用/退库/状态变更事件：设备模块据此刷新保管与运行位置快照
+        // 变更单事件：类型原值随事件下发，但目前没有消费方刷新设备的车间/产线/责任人快照
+        // （那几个字段在设备侧是运营可编辑的），保留发布是为了让联动策略定下来时不必再改资产域
         eventPublisher.publishEvent(new AssetChangeEvent(asset.getId(), dto.getChangeType()));
         return record.getId();
     }

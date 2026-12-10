@@ -21,7 +21,7 @@
         <dependencies>
             <!-- 父 POM 的 Boot 4 BOM 把 JUnit 统一管理到 6.0.3，但当前离线仓库没有
                  对应版本的 junit-platform-launcher；单测栈锁定到完整可用的
-                 JUnit 5.12.2 / Platform 1.12.2（与 bory-production/bory-inventory/bory-qc 同口径） -->
+                 JUnit 5.12.2 / Platform 1.12.2（与 bory-production/bory-inventory 同口径） -->
             <dependency>
                 <groupId>org.junit.jupiter</groupId>
                 <artifactId>junit-jupiter</artifactId>
@@ -79,11 +79,6 @@
         <dependency>
             <groupId>com.bory</groupId>
             <artifactId>bory-inventory</artifactId>
-        </dependency>
-        <!-- IQC 判定与免检放行复用 bory-qc 的检验批状态转换 -->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-qc</artifactId>
         </dependency>
         <!-- 模具主档与资产台账 -->
         <dependency>

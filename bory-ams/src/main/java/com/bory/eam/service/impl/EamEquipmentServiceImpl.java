@@ -24,12 +24,14 @@ import com.bory.eam.domain.vo.AssetImportResultVO;
 import com.bory.eam.domain.vo.EamEquipmentDetailVO;
 import com.bory.eam.mapper.EamEquipmentMapper;
 import com.bory.eam.service.IEamEquipmentService;
+import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,6 +39,9 @@ import java.util.stream.Collectors;
 
 /**
  * 设备档案服务实现：从固定资产 B 门类引入设备并生成快照。
+ *
+ * <p>持久化落点在统一设备身份主表 {@code md_equipment}（实体 {@link EamEquipment} 的
+ * {@code @TableField} 做列词表换算），{@code eam_equipment} 自 2026-12-09 起不再被本服务读写。</p>
  *
  * @author bory
  */
@@ -48,6 +53,15 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
 
     /** B 设备门类编码前缀 */
     private static final String CATEGORY_PREFIX_B = "B";
+
+    /** 设备运营编号规则（sys_number_rule.business_type）：EQP-yyyyMM-00001 */
+    private static final String RULE_CODE_EQUIPMENT = "EQUIPMENT";
+
+    /** 建档来源：由固定资产引入（md_equipment.management_source 取值之一） */
+    private static final String SOURCE_ASSET_IMPORT = "ASSET_IMPORT";
+
+    /** 设备大类兜底：分类编码前缀不在已知档位时 */
+    private static final String TYPE_OTHER = "OTHER";
 
     @Autowired
     private EamEquipmentMapper equipmentMapper;
@@ -69,6 +83,9 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
 
     @Autowired
     private EamCalibrationRecordMapper calibrationRecordMapper;
+
+    @Autowired
+    private BusinessNumberService businessNumberService;
 
     @Override
     public List<AssetImportCandidateVO> selectImportCandidates(AssetImportQuery query)
@@ -132,15 +149,20 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
                             .eq(AssetEquipmentInfo::getAssetId, assetId).last("LIMIT 1"));
             try
             {
-                equipmentMapper.insert(buildSnapshot(asset, category, extension));
+                EamEquipment equipment = buildSnapshot(asset, category, extension);
+                // 设备编号独立于固定资产编号，只在建档时取号；取号与插入同事务，整批回滚则不占号
+                equipment.setEquipCode(businessNumberService.generate(RULE_CODE_EQUIPMENT, Collections.emptyMap()));
+                equipmentMapper.insert(equipment);
                 success++;
             }
             catch (DuplicateKeyException e)
             {
                 // 唯一键冲突降级为跳过，不拖垮整批（部分成功语义）：
-                // 资产维度已存在多为并发重复引入；设备编码维度冲突为跨公司同编号
+                // 资产维度（uk_equipment_asset_active = active_asset_id）已存在多为并发重复引入；
+                // 设备编号维度（uk_equipment_code_active = company_id, equipment_code, active_flag）
+                // 索引带 company_id，撞它只可能是「同一公司内编号重复」（即取号出了问题），不是跨公司
                 String msg = e.getMessage() == null ? "" : e.getMessage();
-                String reason = msg.contains("uk_equip_code_active") ? "设备编码已被其他公司占用" : "已引入设备";
+                String reason = msg.contains("uk_equipment_code_active") ? "设备编号在本公司内重复（取号异常，请排查编号规则）" : "已引入设备";
                 skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), reason));
             }
         }
@@ -159,11 +181,14 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         eq.setFactoryId(extension != null && extension.getFactoryId() != null ? extension.getFactoryId() : 0L);
         eq.setPlantCode(extension != null && extension.getPlantCode() != null ? extension.getPlantCode() : "");
         eq.setAssetId(asset.getId());
-        eq.setEquipCode(asset.getAssetCode());
         eq.setAssetName(asset.getAssetName());
+        // 设备类型与建档来源是 md_equipment 的 NOT NULL 列，建档必须显式给值（缺值在严格模式下 1048）
+        eq.setEquipmentType(deriveEquipmentType(category.getCategoryCode()));
+        eq.setManagementSource(SOURCE_ASSET_IMPORT);
         eq.setCategoryId(category.getId());
         eq.setCategoryCode(category.getCategoryCode());
         eq.setCategoryName(category.getCategoryName());
+        eq.setAssetCode(asset.getAssetCode());
         eq.setModelSpec(extension != null && extension.getEquipmentModel() != null
                 ? extension.getEquipmentModel() : asset.getSpecModel());
         eq.setManufacturer(extension != null && extension.getManufacturer() != null
@@ -180,9 +205,62 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         return eq;
     }
 
+    /**
+     * 资产分类编码前缀 → 设备大类，与 sql/equipment_v11/02_migrate_eam_equipment.sql 的 CASE
+     * 逐档一致（改这里必须同时改那边，否则存量与新增两套分法）。
+     * B010101(服务器) 必须排在 B01 之前；B03/B05 是 2026-12-09 按现网数据补的档。
+     */
+    private String deriveEquipmentType(String categoryCode)
+    {
+        if (categoryCode == null)
+        {
+            return TYPE_OTHER;
+        }
+        if (categoryCode.startsWith("B010101"))
+        {
+            return "SERVER";
+        }
+        if (categoryCode.startsWith("B01"))
+        {
+            return "COMPUTER";
+        }
+        if (categoryCode.startsWith("B02"))
+        {
+            return "OFFICE";
+        }
+        if (categoryCode.startsWith("B06"))
+        {
+            return "NETWORK";
+        }
+        if (categoryCode.startsWith("B07"))
+        {
+            return "SURVEILLANCE";
+        }
+        if (categoryCode.startsWith("B08") || categoryCode.startsWith("B09"))
+        {
+            return "INSPECTION";
+        }
+        if (categoryCode.startsWith("B03"))
+        {
+            return "TRANSPORT";
+        }
+        if (categoryCode.startsWith("B05"))
+        {
+            return "AUXILIARY";
+        }
+        if (categoryCode.startsWith("B04") || categoryCode.startsWith("B10") || categoryCode.startsWith("B11"))
+        {
+            return "PRODUCTION";
+        }
+        return TYPE_OTHER;
+    }
+
     @Override
     public String mapStatus(String assetStatus)
     {
+        // 词表 = 字典 erp_eam_equipment_status（RUNNING/STANDBY/REPAIRING/MAINTENANCE/SCRAPPED），
+        // 落在 md_equipment.equipment_status。设计文档的 IDLE/REPAIR/STOPPED 口径未裁定，
+        // 切换这批不改前端可见值（见 sql/equipment_v11/00_README.md 已知遗留 #13）。
         if ("IDLE".equals(assetStatus))
         {
             return "STANDBY";
@@ -197,28 +275,25 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
     @Override
     public IPage<EamEquipment> selectEamEquipmentPage(Page<EamEquipment> page, EamEquipment query)
     {
-        // 关键字转义通配符，避免 % _ 被当作模糊匹配符
-        String equipCode = escapeLike(query.getEquipCode());
-        String assetName = escapeLike(query.getAssetName());
-        // 分类树筛选：非末级节点按 category_path 展开整棵子树
+        // 关键字转义通配符，避免 % _ 被当作模糊匹配符；条件用副本承载，不改入参
+        EamEquipment cond = new EamEquipment();
+        cond.setEquipCode(escapeLike(query.getEquipCode()));
+        cond.setAssetName(escapeLike(query.getAssetName()));
+        cond.setAssetCode(escapeLike(query.getAssetCode()));
+        cond.setStatus(query.getStatus());
+        cond.setWorkshop(query.getWorkshop());
+        // 分类树筛选：非末级节点按 category_path 展开整棵子树。
+        // 分类维度落在 asset_info.category_id（设备表只存分类编码快照），所以筛选在 JOIN 侧。
         List<Long> categoryScope = query.getCategoryId() == null ? null
                 : resolveCategoryScopeIds(query.getCategoryId());
-        LambdaQueryWrapper<EamEquipment> w = new LambdaQueryWrapper<EamEquipment>()
-                .like(equipCode != null, EamEquipment::getEquipCode, equipCode)
-                .like(assetName != null, EamEquipment::getAssetName, assetName)
-                .in(categoryScope != null, EamEquipment::getCategoryId, categoryScope)
-                .eq(query.getStatus() != null && !query.getStatus().isEmpty(),
-                        EamEquipment::getStatus, query.getStatus())
-                .eq(query.getWorkshop() != null && !query.getWorkshop().isEmpty(),
-                        EamEquipment::getWorkshop, query.getWorkshop())
-                .orderByAsc(EamEquipment::getEquipCode);
-        return equipmentMapper.selectPage(page, w);
+        return equipmentMapper.selectEquipmentLedgerPage(page, cond, categoryScope);
     }
 
     @Override
     public EamEquipmentDetailVO selectEamEquipmentDetail(Long id)
     {
-        EamEquipment eq = equipmentMapper.selectById(id);
+        // 走 XML 而不是 selectById：categoryId/categoryName/unit/assetValue 由 asset_info 现取
+        EamEquipment eq = equipmentMapper.selectEquipmentLedgerById(id);
         if (eq == null)
         {
             return null;
@@ -338,18 +413,17 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
                 new LambdaQueryWrapper<AssetEquipmentInfo>()
                         .eq(AssetEquipmentInfo::getAssetId, asset.getId()).last("LIMIT 1"));
         EamEquipment snapshot = buildSnapshot(asset, category, extension);
-        // 只刷新资产来源字段，运营字段（车间/产线/责任人/状态/备注）保留
-        eq.setEquipCode(snapshot.getEquipCode());
+        // 只刷新资产来源字段，运营字段（设备编号/车间/产线/责任人/状态/备注）保留。
+        // 分类名称、计量单位、资产原值、分类ID 不再回写：md_equipment 没有这些列，
+        // 台账读取时现取 asset_info，所以资产侧改单位/改原值不需要"同步"就生效。
         eq.setAssetName(snapshot.getAssetName());
-        eq.setCategoryId(snapshot.getCategoryId());
         eq.setCategoryCode(snapshot.getCategoryCode());
-        eq.setCategoryName(snapshot.getCategoryName());
+        eq.setEquipmentType(snapshot.getEquipmentType());
+        eq.setAssetCode(snapshot.getAssetCode());
         eq.setModelSpec(snapshot.getModelSpec());
         eq.setManufacturer(snapshot.getManufacturer());
         eq.setSerialNo(snapshot.getSerialNo());
-        eq.setUnit(snapshot.getUnit());
         eq.setEnableDate(snapshot.getEnableDate());
-        eq.setAssetValue(snapshot.getAssetValue());
         equipmentMapper.updateById(eq);
         // 来源资产已报废：不自动置设备报废（需人工二次确认），返回提示由前端展示
         if (STATUS_SCRAPPED.equals(asset.getAssetStatus()))

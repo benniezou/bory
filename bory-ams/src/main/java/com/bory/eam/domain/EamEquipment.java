@@ -15,11 +15,21 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * 设备档案（一资产一设备，字段为固定资产快照）。
+ * 设备档案（一资产一设备）。
+ *
+ * <p>2026-12-09 读取侧切换：落到统一设备身份主表 <code>md_equipment</code>，
+ * Java 属性名与前端 JSON 字段<b>保持旧口径不变</b>（equipCode / assetName / status / …），
+ * 只有 <code>@TableField</code> 换成 md_ 列名，避免前后端与导出模板同时改两套词。
+ * 列词表对照见 sql/equipment_v11/00_README.md 第七轮。</p>
+ *
+ * <p><code>categoryId / categoryName / unit / assetValue</code> 是 {@code exist = false}
+ * 的派生字段：md_equipment 不存这四列，由 {@code asset_id} 现取 {@code asset_info}
+ * （台账分页与详情走 EamEquipmentMapper.xml 的 JOIN，非 MP 生成语句）。
+ * 因此它们<b>不能</b>出现在 LambdaQueryWrapper / LambdaUpdateWrapper 的列位置里。</p>
  *
  * @author bory
  */
-@TableName("eam_equipment")
+@TableName("md_equipment")
 public class EamEquipment extends BaseEntity
 {
     private static final long serialVersionUID = 1L;
@@ -42,28 +52,44 @@ public class EamEquipment extends BaseEntity
     @JsonSerialize(using = ToStringSerializer.class)
     private Long assetId;
 
-    /** 设备编码 = 资产编号快照 */
+    /** 设备运营编号（EQUIPMENT 编号规则生成，不等于资产编号） */
     @Excel(name = "设备编号")
-    @TableField("equip_code")
+    @TableField("equipment_code")
     private String equipCode;
 
+    /** 来源固定资产编号快照（只读冗余，供台账按资产编号检索） */
+    @Excel(name = "资产编号")
+    @TableField("asset_code")
+    private String assetCode;
+
     @Excel(name = "设备名称")
-    @TableField("asset_name")
+    @TableField("equipment_name")
     private String assetName;
 
-    @TableField("category_id")
+    /** 资产分类ID：md_equipment 不存，由 asset_info 现取 */
+    @TableField(exist = false)
     @JsonSerialize(using = ToStringSerializer.class)
     private Long categoryId;
 
-    @TableField("category_code")
+    /** 分类编码快照 → md_equipment.equipment_category */
+    @TableField("equipment_category")
     private String categoryCode;
 
+    /** 分类名称：md_equipment 不存，由 asset_info 现取 */
     @Excel(name = "资产分类")
-    @TableField("category_name")
+    @TableField(exist = false)
     private String categoryName;
 
+    /** 设备类型（PRODUCTION/COMPUTER/… 由分类编码前缀推导，见服务层 deriveEquipmentType） */
+    @TableField("equipment_type")
+    private String equipmentType;
+
+    /** 建档来源：MANUAL/ASSET_IMPORT/ERP_SYNC */
+    @TableField("management_source")
+    private String managementSource;
+
     @Excel(name = "规格型号")
-    @TableField("model_spec")
+    @TableField("equipment_model")
     private String modelSpec;
 
     @Excel(name = "厂商")
@@ -71,17 +97,20 @@ public class EamEquipment extends BaseEntity
     private String manufacturer;
 
     @Excel(name = "序列号")
-    @TableField("serial_no")
+    @TableField("serial_number")
     private String serialNo;
 
-    @TableField("unit")
+    /** 计量单位：md_equipment 不存，由 asset_info 现取 */
+    @TableField(exist = false)
     private String unit;
 
+    /** 启用日期快照 → md_equipment.commission_date（投产日期） */
     @Excel(name = "启用日期", dateFormat = "yyyy-MM-dd")
-    @TableField("enable_date")
+    @TableField("commission_date")
     private LocalDate enableDate;
 
-    @TableField("asset_value")
+    /** 资产原值：md_equipment 不存，由 asset_info.original_value 现取 */
+    @TableField(exist = false)
     private BigDecimal assetValue;
 
     @Excel(name = "所属车间")
@@ -97,7 +126,7 @@ public class EamEquipment extends BaseEntity
     private String responsiblePerson;
 
     @Excel(name = "设备状态")
-    @TableField("status")
+    @TableField("equipment_status")
     private String status;
 
     /** 更新人姓名快照（BaseEntity 无此字段，V2 表统一追加） */
@@ -129,6 +158,15 @@ public class EamEquipment extends BaseEntity
 
     public String getEquipCode() { return equipCode; }
     public void setEquipCode(String equipCode) { this.equipCode = equipCode; }
+
+    public String getAssetCode() { return assetCode; }
+    public void setAssetCode(String assetCode) { this.assetCode = assetCode; }
+
+    public String getEquipmentType() { return equipmentType; }
+    public void setEquipmentType(String equipmentType) { this.equipmentType = equipmentType; }
+
+    public String getManagementSource() { return managementSource; }
+    public void setManagementSource(String managementSource) { this.managementSource = managementSource; }
 
     public String getAssetName() { return assetName; }
     public void setAssetName(String assetName) { this.assetName = assetName; }

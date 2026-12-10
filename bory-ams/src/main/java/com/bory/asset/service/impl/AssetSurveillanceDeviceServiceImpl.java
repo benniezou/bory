@@ -1,6 +1,8 @@
 package com.bory.asset.service.impl;
 
 import com.bory.asset.domain.AssetSurveillanceDevice;
+import com.bory.asset.domain.vo.ItEquipmentLinkVO;
+import com.bory.asset.mapper.AssetEquipmentLinkMapper;
 import com.bory.asset.mapper.AssetSurveillanceDeviceMapper;
 import com.bory.asset.service.IAssetSurveillanceDeviceService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -19,8 +21,12 @@ public class AssetSurveillanceDeviceServiceImpl implements IAssetSurveillanceDev
 
     private final AssetSurveillanceDeviceMapper deviceMapper;
 
-    public AssetSurveillanceDeviceServiceImpl(AssetSurveillanceDeviceMapper deviceMapper) {
+    private final AssetEquipmentLinkMapper equipmentLinkMapper;
+
+    public AssetSurveillanceDeviceServiceImpl(AssetSurveillanceDeviceMapper deviceMapper,
+                                              AssetEquipmentLinkMapper equipmentLinkMapper) {
         this.deviceMapper = deviceMapper;
+        this.equipmentLinkMapper = equipmentLinkMapper;
     }
 
     @Override
@@ -62,6 +68,7 @@ public class AssetSurveillanceDeviceServiceImpl implements IAssetSurveillanceDev
     public Long createDevice(AssetSurveillanceDevice device) {
         if (device == null) throw new ServiceException("监控主机参数不能为空");
         validateCreate(device);
+        device.setEquipmentId(equipmentIdOf(device.getAssetId()));
         checkUniqueConstraints(device, null);
 
         if (device.getCompanyId() == null) device.setCompanyId(0L);
@@ -93,6 +100,7 @@ public class AssetSurveillanceDeviceServiceImpl implements IAssetSurveillanceDev
         if (incoming.getFactoryId() != null) existing.setFactoryId(incoming.getFactoryId());
         if (incoming.getPlantCode() != null) existing.setPlantCode(incoming.getPlantCode());
         existing.setAssetId(incoming.getAssetId());
+        existing.setEquipmentId(equipmentIdOf(existing.getAssetId()));
         existing.setBrand(incoming.getBrand());
         existing.setModel(incoming.getModel());
         existing.setIpAddress(incoming.getIpAddress());
@@ -139,5 +147,20 @@ public class AssetSurveillanceDeviceServiceImpl implements IAssetSurveillanceDev
                 throw new ServiceException("该资产已绑定其他有效监控主机: assetId=" + target.getAssetId());
             }
         }
+
+        if (target.getEquipmentId() != null) {
+            LambdaQueryWrapper<AssetSurveillanceDevice> byEquipment = new LambdaQueryWrapper<>();
+            byEquipment.eq(AssetSurveillanceDevice::getEquipmentId, target.getEquipmentId());
+            if (excludeId != null) byEquipment.ne(AssetSurveillanceDevice::getId, excludeId);
+            if (deviceMapper.selectCount(byEquipment) > 0) {
+                throw new ServiceException("该设备身份已绑定其他有效监控主机: equipmentId=" + target.getEquipmentId());
+            }
+        }
+    }
+
+    private Long equipmentIdOf(Long assetId) {
+        if (assetId == null) return null;
+        ItEquipmentLinkVO link = equipmentLinkMapper.selectByAssetId(assetId);
+        return link == null ? null : link.getEquipmentId();
     }
 }

@@ -36,7 +36,8 @@ public interface IEamEquipmentService
     AssetImportResultVO importEquipments(List<Long> assetIds);
 
     /**
-     * 构建设备档案快照（引入与单测共用）。
+     * 构建设备档案快照（引入与单测共用；不含设备编号，编号由建档取号写入；
+     * 设备类型按分类编码前缀推导，建档来源固定 ASSET_IMPORT）。
      *
      * @param asset     资产主表
      * @param category  资产分类（B 门类）
@@ -46,7 +47,7 @@ public interface IEamEquipmentService
     EamEquipment buildSnapshot(AssetInfo asset, AssetCategory category, AssetEquipmentInfo extension);
 
     /**
-     * 固定资产状态 → 设备状态映射。
+     * 固定资产状态 → 设备状态映射（词表为字典 erp_eam_equipment_status）。
      *
      * @param assetStatus 资产状态
      * @return 设备状态
@@ -54,11 +55,11 @@ public interface IEamEquipmentService
     String mapStatus(String assetStatus);
 
     /**
-     * 设备档案分页列表。
+     * 设备档案分页列表（行主表 md_equipment）。
      *
      * @param page  分页对象
-     * @param query 查询条件（编码/名称模糊，分类/状态/车间精确）
-     * @return 分页结果
+     * @param query 查询条件（设备编号/设备名称/资产编号模糊，分类/状态/车间精确）
+     * @return 分页结果；categoryId / categoryName / unit / assetValue 由来源资产现取
      */
     IPage<EamEquipment> selectEamEquipmentPage(Page<EamEquipment> page, EamEquipment query);
 

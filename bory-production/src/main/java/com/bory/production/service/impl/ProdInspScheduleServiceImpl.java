@@ -18,10 +18,10 @@ import com.bory.production.mapper.ProdInspTaskItemMapper;
 import com.bory.production.mapper.ProdInspTaskMapper;
 import com.bory.production.service.IProdInspScheduleService;
 import com.bory.production.service.insp.ProdInspScheduleRules;
-import com.bory.qc.domain.QcBaseline;
-import com.bory.qc.domain.QcItem;
-import com.bory.qc.mapper.QcBaselineMapper;
-import com.bory.qc.mapper.QcItemMapper;
+import com.bory.qms.domain.QmInspectionPlan;
+import com.bory.qms.domain.QmInspectionPlanItem;
+import com.bory.qms.mapper.QmInspectionPlanItemMapper;
+import com.bory.qms.mapper.QmInspectionPlanMapper;
 import com.bory.system.service.IBusinessCodeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,10 +93,10 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
     private ProdInspTaskItemMapper taskItemMapper;
 
     @Autowired
-    private QcBaselineMapper baselineMapper;
+    private QmInspectionPlanMapper inspectionPlanMapper;
 
     @Autowired
-    private QcItemMapper qcItemMapper;
+    private QmInspectionPlanItemMapper inspectionPlanItemMapper;
 
     @Autowired
     private IBusinessCodeService businessCodeService;
@@ -124,15 +124,15 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
             log.warn("巡检计划[{}]时间规则不完整，跳过任务生成", plan.getPlanCode());
             return 0;
         }
-        QcBaseline baseline = baselineMapper.selectById(plan.getBaselineId());
-        List<QcItem> itemStandards = baseline == null ? new ArrayList<>()
-                : qcItemMapper.selectList(new LambdaQueryWrapper<QcItem>()
-                        .eq(QcItem::getBaselineId, baseline.getId())
-                        .orderByAsc(QcItem::getSortOrder)
-                        .orderByAsc(QcItem::getId));
+        QmInspectionPlan baseline = inspectionPlanMapper.selectById(plan.getBaselineId());
+        List<QmInspectionPlanItem> itemStandards = baseline == null ? new ArrayList<>()
+                : inspectionPlanItemMapper.selectList(new LambdaQueryWrapper<QmInspectionPlanItem>()
+                        .eq(QmInspectionPlanItem::getPlanId, baseline.getId())
+                        .orderByAsc(QmInspectionPlanItem::getSortNo)
+                        .orderByAsc(QmInspectionPlanItem::getId));
         if (baseline == null || itemStandards.isEmpty())
         {
-            log.warn("巡检计划[{}]关联检验标准不存在或无检验项目，跳过任务生成", plan.getPlanCode());
+            log.warn("巡检计划[{}]关联检验方案不存在或无检验项目，跳过任务生成", plan.getPlanCode());
             return 0;
         }
         int created = 0;
@@ -218,7 +218,7 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
     /**
      * 创建一个任务及其明细快照；任务主档先插入，明细按基线项目逐行展开。
      */
-    private void createTask(ProdInspPlan plan, QcBaseline baseline, List<QcItem> itemStandards,
+    private void createTask(ProdInspPlan plan, QmInspectionPlan baseline, List<QmInspectionPlanItem> itemStandards,
             LocalDateTime scheduledAt, String uniqueKey)
     {
         int allowDelay = plan.getAllowDelayMinutes() == null || plan.getAllowDelayMinutes() < 0 ? 0
@@ -252,25 +252,24 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
         taskMapper.insert(task);
 
         int sort = 0;
-        for (QcItem standard : itemStandards)
+        for (QmInspectionPlanItem standard : itemStandards)
         {
             sort++;
             ProdInspTaskItem item = new ProdInspTaskItem();
             item.setTaskId(task.getId());
             item.setBaselineItemId(standard.getId());
-            item.setItemCode(standard.getItemCode());
-            item.setItemName(standard.getItemName());
-            item.setValueType(StringUtils.hasText(standard.getValueType()) ? standard.getValueType()
+            item.setItemCode(standard.getItemCodeSnapshot());
+            item.setItemName(standard.getItemNameSnapshot());
+            item.setValueType(StringUtils.hasText(standard.getDataType()) ? standard.getDataType()
                     : VALUE_TYPE_NUMERIC);
-            item.setStandardVal(standard.getStandardVal());
+            item.setStandardVal(standard.getTargetValue());
             item.setUpperLimit(standard.getUpperLimit());
             item.setLowerLimit(standard.getLowerLimit());
-            item.setUnit(standard.getUnit());
+            item.setUnit(standard.getUnitCode());
             item.setInspectionMethod(standard.getInspectionMethod());
-            item.setIsMandatory(StringUtils.hasText(standard.getIsMandatory()) ? standard.getIsMandatory()
-                    : MANDATORY_YES);
+            item.setIsMandatory(Integer.valueOf(0).equals(standard.getRequiredFlag()) ? "0" : MANDATORY_YES);
             item.setItemResult(ITEM_UNCHECKED);
-            item.setSortOrder(standard.getSortOrder() == null ? sort : standard.getSortOrder());
+            item.setSortOrder(standard.getSortNo() == null ? sort : standard.getSortNo());
             item.setCreateBy(OPERATOR_SYSTEM);
             item.setUpdateBy(OPERATOR_SYSTEM);
             taskItemMapper.insert(item);

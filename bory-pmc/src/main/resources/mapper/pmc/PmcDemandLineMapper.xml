@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcDemandLineMapper">
+
+    <!-- 关闭/删除守卫：pmc_mps_demand_rel 无 del_flag（MPS 重算整批物理替换），
+         存在引用即说明该行已进入计划，须走计划变更而不是改需求池 -->
+    <select id="selectRelBoundLineIds" resultType="java.lang.Long">
+        select distinct demand_line_id
+          from pmc_mps_demand_rel
+         where demand_line_id in
+           <foreach collection="lineIds" item="lineId" open="(" separator="," close=")">#{lineId}</foreach>
+    </select>
+
+</mapper>

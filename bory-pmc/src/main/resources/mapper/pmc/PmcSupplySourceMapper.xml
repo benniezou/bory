@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcSupplySourceMapper">
+
+    <!-- 在途采购：口径与 bory-production MrpSourceMapper.selectPoInTransit 一致 -->
+    <select id="selectPoInTransit" resultType="com.bory.pmc.domain.vo.PmcSupplySumVO">
+        select i.material_id as materialId, coalesce(sum(i.order_qty - i.received_qty), 0) as qty,
+               min(coalesce(i.delivery_date, o.delivery_date)) as availableDate, count(*) as sourceCount
+          from purchase_order o
+          join purchase_order_item i on i.po_id = o.id
+         where o.del_flag = '0' and o.audit_status = '2' and o.po_status in ('0','1')
+           and i.order_qty > i.received_qty
+           and (coalesce(i.delivery_date, o.delivery_date) is null
+                or coalesce(i.delivery_date, o.delivery_date) >= date_sub(curdate(), interval #{windowDays} day))
+           and i.material_id in
+           <foreach collection='materialIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach>
+         group by i.material_id
+    </select>
+
+    <!-- 委外在途：MRP 供应池没有这一类，PMC 的齐套与 MPS 都要算 -->
+    <select id="selectOsInTransit" resultType="com.bory.pmc.domain.vo.PmcSupplySumVO">
+        select d.material_id as materialId,
+               coalesce(sum(greatest(d.plan_qty - coalesce(d.received_qty, 0), 0)), 0) as qty,
+               min(coalesce(d.expected_date, o.expected_date)) as availableDate, count(*) as sourceCount
+          from os_order o
+          join os_order_detail d on d.order_id = o.id
+         where o.del_flag = '0' and d.del_flag = '0'
+           and o.order_status in ('APPROVED','IN_PROGRESS')
+           and d.line_status = 'PENDING'
+           and d.plan_qty > coalesce(d.received_qty, 0)
+           and (coalesce(d.expected_date, o.expected_date) is null
+                or coalesce(d.expected_date, o.expected_date) >= date_sub(curdate(), interval #{windowDays} day))
+           and d.material_id in
+           <foreach collection='materialIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach>
+         group by d.material_id
+    </select>
+
+    <!-- 全部未结案工单剩余产出（含 DRAFT、含销售/手工建单） -->
+    <select id="selectWorkOrderOutput" resultType="com.bory.pmc.domain.vo.PmcSupplySumVO">
+        select o.product_id as materialId,
+               coalesce(sum(greatest(o.plan_qty - coalesce(o.completed_qty, 0), 0)), 0) as qty,
+               min(o.plan_end_date) as availableDate, count(*) as sourceCount
+          from production_order o
+         where o.del_flag = '0'
+           and o.mo_status in ('DRAFT','RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+           and o.product_id in
+           <foreach collection='materialIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach>
+         group by o.product_id
+    </select>
+
+    <!-- 已占 MPS 量：排除本轮计划自身（重算幂等），并排除已下推成工单的行
+         （那些产出由 selectWorkOrderOutput 的 DRAFT 工单接管，两处都算会重复扣减） -->
+    <select id="selectMpsCommittedQty" resultType="com.bory.pmc.domain.vo.PmcSupplySumVO">
+        select m.material_id as materialId, coalesce(sum(m.plan_qty), 0) as qty,
+               min(m.required_date) as availableDate, count(*) as sourceCount
+          from pmc_mps_line m
+          join pmc_mps_plan p on p.id = m.plan_id and p.del_flag = '0'
+         where m.del_flag = '0'
+           and p.status in ('APPROVED','RELEASED')
+           and m.line_status &lt;&gt; 'CLOSED'
+           and not exists (
+               select 1 from pmc_schedule_task t
+                where t.del_flag = '0' and t.mps_line_id = m.id
+                  and t.production_order_id is not null
+                  and t.task_status &lt;&gt; 'CANCELLED')
+        <if test="excludePlanId != null">
+           and p.id &lt;&gt; #{excludePlanId}
+        </if>
+           and m.material_id in
+           <foreach collection='materialIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach>
+         group by m.material_id
+    </select>
+
+</mapper>

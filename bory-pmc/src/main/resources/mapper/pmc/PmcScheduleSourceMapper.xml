@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcScheduleSourceMapper">
+
+    <!-- 本 Mapper 全部只读：车间下拉 / 站点校验 / MPS 行读 / 需求优先级聚合 / 历史工单车间分布 / 物料快照 -->
+
+    <!-- 生产车间下拉：primary_usage='PRODUCTION'（字典 erp_site_usage）。
+         现网 aerps 库无任何 PRODUCTION site（实测 BIN 1009 / ZONE 22 / GENERAL 21 / WAREHOUSE 2），
+         返回空列表属主数据缺口，服务层必须容忍空。 -->
+    <select id="selectProductionSites" resultType="com.bory.pmc.domain.vo.PmcCalendarVO$WorkshopOption">
+        select id as siteId, site_code as siteCode, site_name as siteName, primary_usage as primaryUsage
+          from site
+         where del_flag = '0'
+           and status = 'ENABLED'
+           and primary_usage = 'PRODUCTION'
+         order by site_code
+    </select>
+
+    <!-- 按ID取站点（不限制 primary_usage）：排程入参车间的合法性校验与编码/名称快照 -->
+    <select id="selectSitesByIds" resultType="com.bory.pmc.domain.vo.PmcCalendarVO$WorkshopOption">
+        select id as siteId, site_code as siteCode, site_name as siteName, primary_usage as primaryUsage
+          from site
+         where del_flag = '0'
+           and id in
+        <foreach collection="siteIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- 继承 BaseEntity 的实体，审计列必须显式别名（先例见 PmcMrpReadMapper.xml） -->
+    <select id="selectApprovedMpsLines" resultType="com.bory.pmc.domain.PmcMpsLine">
+        select id, plan_id, line_no, material_id, material_code, material_name, spec_model,
+               base_unit_id, base_uom, period_start, period_end, gross_demand_qty, supply_qty,
+               net_qty, plan_qty, required_date, line_status, remark,
+               create_by, create_time as gmtCreate,
+               update_by, update_time as gmtModified
+          from pmc_mps_line
+         where del_flag = '0'
+           and plan_id = #{mpsPlanId}
+           and line_status = 'APPROVED'
+           and plan_qty &gt; 0
+        <if test="excludeIds != null and excludeIds.size() > 0">
+           and id not in
+            <foreach collection="excludeIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+         order by required_date, line_no, id
+    </select>
+
+    <select id="selectMpsPlansByIds" resultType="com.bory.pmc.domain.PmcMpsPlan">
+        select id, plan_no, plan_name, period_type, horizon_start, horizon_end, status,
+               approved_by, approved_time, remark,
+               create_by, create_time as gmtCreate,
+               update_by, update_time as gmtModified
+          from pmc_mps_plan
+         where del_flag = '0'
+           and id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- 排程优先级口径：MPS 行 pegging 到的需求单里取 MIN(priority)（1 最高）；
+         无需求关联的行不在结果中，服务层回落默认 5 -->
+    <select id="selectDemandPriorityByMpsLineIds" resultType="com.bory.pmc.domain.vo.PmcScheduleTaskVO$MpsLinePriority">
+        select r.mps_line_id as mpsLineId, min(d.priority) as priority
+          from pmc_mps_demand_rel r
+          join pmc_demand_line dl on dl.id = r.demand_line_id and dl.del_flag = '0'
+          join pmc_demand d on d.id = dl.demand_id and d.del_flag = '0'
+         where r.mps_line_id in
+        <foreach collection="mpsLineIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         group by r.mps_line_id
+    </select>
+
+    <!-- 物料→车间分配口径：该物料历史生产工单（不含作废）最常用的 workshop_site_id -->
+    <select id="selectMaterialWorkshopHits" resultType="com.bory.pmc.domain.vo.PmcScheduleTaskVO$MaterialWorkshopHit">
+        select product_id as materialId, workshop_site_id as workshopSiteId, count(*) as hitCount
+          from production_order
+         where del_flag = '0'
+           and mo_status &lt;&gt; 'CANCELLED'
+           and workshop_site_id is not null
+           and product_id in
+        <foreach collection="materialIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         group by product_id, workshop_site_id
+    </select>
+
+    <!-- 独立排程的物料快照：基本单位名走字典 erp_material_unit（与 production 的 MaterialInfoFiller 同源） -->
+    <select id="selectMaterialSnapshots" resultType="com.bory.pmc.domain.vo.PmcScheduleTaskVO$MaterialSnapshot">
+        select m.id as materialId, m.material_code as materialCode, m.material_name as materialName,
+               m.spec_model as specModel, m.base_unit_id as baseUnitId, u.dict_label as baseUom
+          from material m
+          left join sys_dict_data u on u.dict_code = m.base_unit_id and u.dict_type = 'erp_material_unit'
+         where m.del_flag = '0'
+           and m.id in
+        <foreach collection="materialIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+</mapper>

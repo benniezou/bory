@@ -1,0 +1,305 @@
+package com.bory.fms.domain.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+public class VoucherSaveRequest
+{
+    private Long id;
+
+    private String voucherType;
+
+    private LocalDate voucherDate;
+
+    private String summary;
+
+    private Integer version;
+
+    private List<VoucherLineRequest> lines;
+
+    private VoucherSourceRequest source;
+
+    public Long getId()
+    {
+        return id;
+    }
+
+    public void setId(Long id)
+    {
+        this.id = id;
+    }
+
+    public String getVoucherType()
+    {
+        return voucherType;
+    }
+
+    public void setVoucherType(String voucherType)
+    {
+        this.voucherType = voucherType;
+    }
+
+    public LocalDate getVoucherDate()
+    {
+        return voucherDate;
+    }
+
+    public void setVoucherDate(LocalDate voucherDate)
+    {
+        this.voucherDate = voucherDate;
+    }
+
+    public String getSummary()
+    {
+        return summary;
+    }
+
+    public void setSummary(String summary)
+    {
+        this.summary = summary;
+    }
+
+    public Integer getVersion()
+    {
+        return version;
+    }
+
+    public void setVersion(Integer version)
+    {
+        this.version = version;
+    }
+
+    public List<VoucherLineRequest> getLines()
+    {
+        return lines;
+    }
+
+    public void setLines(List<VoucherLineRequest> lines)
+    {
+        this.lines = lines;
+    }
+
+    public VoucherSourceRequest getSource()
+    {
+        return source;
+    }
+
+    public void setSource(VoucherSourceRequest source)
+    {
+        this.source = source;
+    }
+
+    public static class VoucherLineRequest
+    {
+        private Integer lineNo;
+
+        private Long subjectId;
+
+        private String summary;
+
+        private String currencyCode;
+
+        private BigDecimal exchangeRate;
+
+        private BigDecimal debitAmount;
+
+        private BigDecimal creditAmount;
+
+        private Long cashFlowItemId;
+
+        private List<VoucherAuxRequest> auxList;
+
+        public Integer getLineNo()
+        {
+            return lineNo;
+        }
+
+        public void setLineNo(Integer lineNo)
+        {
+            this.lineNo = lineNo;
+        }
+
+        public Long getSubjectId()
+        {
+            return subjectId;
+        }
+
+        public void setSubjectId(Long subjectId)
+        {
+            this.subjectId = subjectId;
+        }
+
+        public String getSummary()
+        {
+            return summary;
+        }
+
+        public void setSummary(String summary)
+        {
+            this.summary = summary;
+        }
+
+        public String getCurrencyCode()
+        {
+            return currencyCode;
+        }
+
+        public void setCurrencyCode(String currencyCode)
+        {
+            this.currencyCode = currencyCode;
+        }
+
+        public BigDecimal getExchangeRate()
+        {
+            return exchangeRate;
+        }
+
+        public void setExchangeRate(BigDecimal exchangeRate)
+        {
+            this.exchangeRate = exchangeRate;
+        }
+
+        public BigDecimal getDebitAmount()
+        {
+            return debitAmount;
+        }
+
+        public void setDebitAmount(BigDecimal debitAmount)
+        {
+            this.debitAmount = debitAmount;
+        }
+
+        public BigDecimal getCreditAmount()
+        {
+            return creditAmount;
+        }
+
+        public void setCreditAmount(BigDecimal creditAmount)
+        {
+            this.creditAmount = creditAmount;
+        }
+
+        public Long getCashFlowItemId()
+        {
+            return cashFlowItemId;
+        }
+
+        public void setCashFlowItemId(Long cashFlowItemId)
+        {
+            this.cashFlowItemId = cashFlowItemId;
+        }
+
+        public List<VoucherAuxRequest> getAuxList()
+        {
+            return auxList;
+        }
+
+        public void setAuxList(List<VoucherAuxRequest> auxList)
+        {
+            this.auxList = auxList;
+        }
+    }
+
+    public static class VoucherAuxRequest
+    {
+        private Long auxiliaryTypeId;
+
+        private Long auxiliaryItemId;
+
+        public Long getAuxiliaryTypeId()
+        {
+            return auxiliaryTypeId;
+        }
+
+        public void setAuxiliaryTypeId(Long auxiliaryTypeId)
+        {
+            this.auxiliaryTypeId = auxiliaryTypeId;
+        }
+
+        public Long getAuxiliaryItemId()
+        {
+            return auxiliaryItemId;
+        }
+
+        public void setAuxiliaryItemId(Long auxiliaryItemId)
+        {
+            this.auxiliaryItemId = auxiliaryItemId;
+        }
+    }
+
+    public static class VoucherSourceRequest
+    {
+        private String sourceSystem;
+
+        private String sourceType;
+
+        private Long sourceId;
+
+        private Long sourceLineId;
+
+        private String sourceNo;
+
+        private String sourceKey;
+
+        public String getSourceSystem()
+        {
+            return sourceSystem;
+        }
+
+        public void setSourceSystem(String sourceSystem)
+        {
+            this.sourceSystem = sourceSystem;
+        }
+
+        public String getSourceType()
+        {
+            return sourceType;
+        }
+
+        public void setSourceType(String sourceType)
+        {
+            this.sourceType = sourceType;
+        }
+
+        public Long getSourceId()
+        {
+            return sourceId;
+        }
+
+        public void setSourceId(Long sourceId)
+        {
+            this.sourceId = sourceId;
+        }
+
+        public Long getSourceLineId()
+        {
+            return sourceLineId;
+        }
+
+        public void setSourceLineId(Long sourceLineId)
+        {
+            this.sourceLineId = sourceLineId;
+        }
+
+        public String getSourceNo()
+        {
+            return sourceNo;
+        }
+
+        public void setSourceNo(String sourceNo)
+        {
+            this.sourceNo = sourceNo;
+        }
+
+        public String getSourceKey()
+        {
+            return sourceKey;
+        }
+
+        public void setSourceKey(String sourceKey)
+        {
+            this.sourceKey = sourceKey;
+        }
+    }
+}

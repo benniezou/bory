@@ -28,6 +28,10 @@ public class AssetServerInfo extends BaseEntity {
     @TableField("asset_id")
     private Long assetId;
 
+    /** 统一设备身份ID（md_equipment.id；无身份登记时为空） */
+    @TableField("equipment_id")
+    private Long equipmentId;
+
     @TableField("server_code")
     private String serverCode;
 
@@ -36,6 +40,10 @@ public class AssetServerInfo extends BaseEntity {
 
     @TableField("server_type")
     private String serverType;
+
+    /** 宿主机服务器ID（server_type=VM 时指向物理宿主 asset_server_info.id） */
+    @TableField("host_server_id")
+    private Long hostServerId;
 
     @TableField("manufacturer")
     private String manufacturer;
@@ -92,6 +100,98 @@ public class AssetServerInfo extends BaseEntity {
 
     @TableField(value = "update_by_name", fill = FieldFill.INSERT_UPDATE)
     private String updateByName;
+
+    // ---- 以下为吸收自 asset_it_server 的专业配置列（09_it_equipment_link.sql） ----
+
+    @TableField("form_factor")
+    private String formFactor;
+
+    @TableField("rack_units")
+    private Integer rackUnits;
+
+    @TableField("chassis_no")
+    private String chassisNo;
+
+    @TableField("cabinet_asset_id")
+    private Long cabinetAssetId;
+
+    @TableField("cabinet_no")
+    private String cabinetNo;
+
+    @TableField("start_u")
+    private Integer startU;
+
+    @TableField("end_u")
+    private Integer endU;
+
+    @TableField("business_system")
+    private String businessSystem;
+
+    @TableField("env_type")
+    private String envType;
+
+    @TableField("criticality_level")
+    private String criticalityLevel;
+
+    @TableField("sa_owner_id")
+    private Long saOwnerId;
+
+    @TableField("sa_owner_name")
+    private String saOwnerName;
+
+    @TableField("app_owner_id")
+    private Long appOwnerId;
+
+    @TableField("app_owner_name")
+    private String appOwnerName;
+
+    @TableField("backup_owner_name")
+    private String backupOwnerName;
+
+    @TableField("cpu_sockets")
+    private Integer cpuSockets;
+
+    @TableField("cpu_total_cores")
+    private Integer cpuTotalCores;
+
+    @TableField("memory_gb")
+    private Integer memoryGb;
+
+    @TableField("memory_detail")
+    private String memoryDetail;
+
+    @TableField("storage_raid_config")
+    private String storageRaidConfig;
+
+    @TableField("network_config")
+    private String networkConfig;
+
+    @TableField("power_config")
+    private String powerConfig;
+
+    @TableField("business_ip")
+    private String businessIp;
+
+    @TableField("oob_mgmt_ip")
+    private String oobMgmtIp;
+
+    @TableField("oob_mgmt_url")
+    private String oobMgmtUrl;
+
+    @TableField("os_hypervisor")
+    private String osHypervisor;
+
+    @TableField("monitor_agent_status")
+    private String monitorAgentStatus;
+
+    @TableField("warranty_level")
+    private String warrantyLevel;
+
+    @TableField("key_spare_parts")
+    private String keySpareParts;
+
+    @TableField("run_status")
+    private String runStatus;
 
     public String getUpdateByName() {
         return updateByName;
@@ -299,5 +399,261 @@ public class AssetServerInfo extends BaseEntity {
 
     public void setVersion(Integer version) {
         this.version = version;
+    }
+
+    public Long getEquipmentId() {
+        return equipmentId;
+    }
+
+    public void setEquipmentId(Long equipmentId) {
+        this.equipmentId = equipmentId;
+    }
+
+    public Long getHostServerId() {
+        return hostServerId;
+    }
+
+    public void setHostServerId(Long hostServerId) {
+        this.hostServerId = hostServerId;
+    }
+
+    public String getFormFactor() {
+        return formFactor;
+    }
+
+    public void setFormFactor(String formFactor) {
+        this.formFactor = formFactor;
+    }
+
+    public Integer getRackUnits() {
+        return rackUnits;
+    }
+
+    public void setRackUnits(Integer rackUnits) {
+        this.rackUnits = rackUnits;
+    }
+
+    public String getChassisNo() {
+        return chassisNo;
+    }
+
+    public void setChassisNo(String chassisNo) {
+        this.chassisNo = chassisNo;
+    }
+
+    public Long getCabinetAssetId() {
+        return cabinetAssetId;
+    }
+
+    public void setCabinetAssetId(Long cabinetAssetId) {
+        this.cabinetAssetId = cabinetAssetId;
+    }
+
+    public String getCabinetNo() {
+        return cabinetNo;
+    }
+
+    public void setCabinetNo(String cabinetNo) {
+        this.cabinetNo = cabinetNo;
+    }
+
+    public Integer getStartU() {
+        return startU;
+    }
+
+    public void setStartU(Integer startU) {
+        this.startU = startU;
+    }
+
+    public Integer getEndU() {
+        return endU;
+    }
+
+    public void setEndU(Integer endU) {
+        this.endU = endU;
+    }
+
+    public String getBusinessSystem() {
+        return businessSystem;
+    }
+
+    public void setBusinessSystem(String businessSystem) {
+        this.businessSystem = businessSystem;
+    }
+
+    public String getEnvType() {
+        return envType;
+    }
+
+    public void setEnvType(String envType) {
+        this.envType = envType;
+    }
+
+    public String getCriticalityLevel() {
+        return criticalityLevel;
+    }
+
+    public void setCriticalityLevel(String criticalityLevel) {
+        this.criticalityLevel = criticalityLevel;
+    }
+
+    public Long getSaOwnerId() {
+        return saOwnerId;
+    }
+
+    public void setSaOwnerId(Long saOwnerId) {
+        this.saOwnerId = saOwnerId;
+    }
+
+    public String getSaOwnerName() {
+        return saOwnerName;
+    }
+
+    public void setSaOwnerName(String saOwnerName) {
+        this.saOwnerName = saOwnerName;
+    }
+
+    public Long getAppOwnerId() {
+        return appOwnerId;
+    }
+
+    public void setAppOwnerId(Long appOwnerId) {
+        this.appOwnerId = appOwnerId;
+    }
+
+    public String getAppOwnerName() {
+        return appOwnerName;
+    }
+
+    public void setAppOwnerName(String appOwnerName) {
+        this.appOwnerName = appOwnerName;
+    }
+
+    public String getBackupOwnerName() {
+        return backupOwnerName;
+    }
+
+    public void setBackupOwnerName(String backupOwnerName) {
+        this.backupOwnerName = backupOwnerName;
+    }
+
+    public Integer getCpuSockets() {
+        return cpuSockets;
+    }
+
+    public void setCpuSockets(Integer cpuSockets) {
+        this.cpuSockets = cpuSockets;
+    }
+
+    public Integer getCpuTotalCores() {
+        return cpuTotalCores;
+    }
+
+    public void setCpuTotalCores(Integer cpuTotalCores) {
+        this.cpuTotalCores = cpuTotalCores;
+    }
+
+    public Integer getMemoryGb() {
+        return memoryGb;
+    }
+
+    public void setMemoryGb(Integer memoryGb) {
+        this.memoryGb = memoryGb;
+    }
+
+    public String getMemoryDetail() {
+        return memoryDetail;
+    }
+
+    public void setMemoryDetail(String memoryDetail) {
+        this.memoryDetail = memoryDetail;
+    }
+
+    public String getStorageRaidConfig() {
+        return storageRaidConfig;
+    }
+
+    public void setStorageRaidConfig(String storageRaidConfig) {
+        this.storageRaidConfig = storageRaidConfig;
+    }
+
+    public String getNetworkConfig() {
+        return networkConfig;
+    }
+
+    public void setNetworkConfig(String networkConfig) {
+        this.networkConfig = networkConfig;
+    }
+
+    public String getPowerConfig() {
+        return powerConfig;
+    }
+
+    public void setPowerConfig(String powerConfig) {
+        this.powerConfig = powerConfig;
+    }
+
+    public String getBusinessIp() {
+        return businessIp;
+    }
+
+    public void setBusinessIp(String businessIp) {
+        this.businessIp = businessIp;
+    }
+
+    public String getOobMgmtIp() {
+        return oobMgmtIp;
+    }
+
+    public void setOobMgmtIp(String oobMgmtIp) {
+        this.oobMgmtIp = oobMgmtIp;
+    }
+
+    public String getOobMgmtUrl() {
+        return oobMgmtUrl;
+    }
+
+    public void setOobMgmtUrl(String oobMgmtUrl) {
+        this.oobMgmtUrl = oobMgmtUrl;
+    }
+
+    public String getOsHypervisor() {
+        return osHypervisor;
+    }
+
+    public void setOsHypervisor(String osHypervisor) {
+        this.osHypervisor = osHypervisor;
+    }
+
+    public String getMonitorAgentStatus() {
+        return monitorAgentStatus;
+    }
+
+    public void setMonitorAgentStatus(String monitorAgentStatus) {
+        this.monitorAgentStatus = monitorAgentStatus;
+    }
+
+    public String getWarrantyLevel() {
+        return warrantyLevel;
+    }
+
+    public void setWarrantyLevel(String warrantyLevel) {
+        this.warrantyLevel = warrantyLevel;
+    }
+
+    public String getKeySpareParts() {
+        return keySpareParts;
+    }
+
+    public void setKeySpareParts(String keySpareParts) {
+        this.keySpareParts = keySpareParts;
+    }
+
+    public String getRunStatus() {
+        return runStatus;
+    }
+
+    public void setRunStatus(String runStatus) {
+        this.runStatus = runStatus;
     }
 }

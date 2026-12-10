@@ -17,6 +17,11 @@ public class ItArchiveServerVO
     @JsonSerialize(using = ToStringSerializer.class)
     private Long assetId;
 
+    /* ---------- 档案主体身份 ---------- */
+    private String serverCode;
+    private String serverName;
+    private String serverType;
+
     /* ---------- 扩展字段 ---------- */
     private String hostname;
     private String cabinetNo;
@@ -48,6 +53,15 @@ public class ItArchiveServerVO
 
     public Long getAssetId() { return assetId; }
     public void setAssetId(Long assetId) { this.assetId = assetId; }
+
+    public String getServerCode() { return serverCode; }
+    public void setServerCode(String serverCode) { this.serverCode = serverCode; }
+
+    public String getServerName() { return serverName; }
+    public void setServerName(String serverName) { this.serverName = serverName; }
+
+    public String getServerType() { return serverType; }
+    public void setServerType(String serverType) { this.serverType = serverType; }
 
     public String getHostname() { return hostname; }
     public void setHostname(String hostname) { this.hostname = hostname; }

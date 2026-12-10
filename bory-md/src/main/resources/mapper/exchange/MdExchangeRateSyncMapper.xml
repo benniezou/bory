@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.exchange.mapper.MdExchangeRateSyncMapper">
+
+    <!-- 最近一个批次（不限状态） -->
+    <select id="selectLatestBatch" resultType="MdExchangeRateSync">
+        SELECT id, batch_no, provider_code, base_currency_code, rate_type, sync_date,
+               start_time, end_time, total_count, success_count, failure_count,
+               sync_status, error_message, create_time
+        FROM md_exchange_rate_sync
+        ORDER BY start_time DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 运行中的批次（分布式锁之外的库级互斥兜底） -->
+    <select id="selectRunningBatch" resultType="MdExchangeRateSync">
+        SELECT id, batch_no, provider_code, base_currency_code, rate_type, sync_date,
+               start_time, end_time, total_count, success_count, failure_count,
+               sync_status, error_message, create_time
+        FROM md_exchange_rate_sync
+        WHERE sync_status = 'RUNNING'
+        ORDER BY start_time DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 指定数据源最近一次成功/部分成功的批次 -->
+    <select id="selectLastFinishedBatch" resultType="MdExchangeRateSync">
+        SELECT id, batch_no, provider_code, base_currency_code, rate_type, sync_date,
+               start_time, end_time, total_count, success_count, failure_count,
+               sync_status, error_message, create_time
+        FROM md_exchange_rate_sync
+        WHERE provider_code = #{providerCode}
+          AND sync_status IN ('SUCCESS', 'PARTIAL')
+        ORDER BY start_time DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 同步批次分页（按同步日期区间/状态/数据源过滤，倒序） -->
+    <select id="selectSyncPage" resultType="MdExchangeRateSync">
+        SELECT id, batch_no, provider_code, base_currency_code, rate_type, sync_date,
+               start_time, end_time, total_count, success_count, failure_count,
+               sync_status, error_message, create_time
+        FROM md_exchange_rate_sync
+        <where>
+            <if test="q.syncStatus != null and q.syncStatus != ''">
+                AND sync_status = #{q.syncStatus}
+            </if>
+            <if test="q.providerCode != null and q.providerCode != ''">
+                AND provider_code = #{q.providerCode}
+            </if>
+            <if test="q.rateType != null and q.rateType != ''">
+                AND rate_type = #{q.rateType}
+            </if>
+            <if test="q.startDate != null">
+                AND sync_date &gt;= #{q.startDate}
+            </if>
+            <if test="q.endDate != null">
+                AND sync_date &lt;= #{q.endDate}
+            </if>
+        </where>
+        ORDER BY start_time DESC, id DESC
+    </select>
+
+</mapper>

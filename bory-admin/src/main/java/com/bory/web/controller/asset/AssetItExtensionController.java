@@ -5,7 +5,7 @@ import java.util.List;
 import com.bory.asset.domain.AssetItComputer;
 import com.bory.asset.domain.AssetItInfoDevice;
 import com.bory.asset.domain.AssetItPortable;
-import com.bory.asset.domain.AssetItServer;
+import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.AssetTransferLog;
 import com.bory.asset.service.IAssetItExtensionService;
 import com.bory.common.annotation.Log;
@@ -78,10 +78,18 @@ public class AssetItExtensionController extends BaseController
         return success(extensionService.getServerByAssetId(assetId));
     }
 
+    /** 服务器详情（主档 + 磁盘/网络/服务 + 配置历史） */
+    @PreAuthorize("@ss.hasAnyPermi('asset:info:query,asset:it:list')")
+    @GetMapping("/server/{assetId}/detail")
+    public AjaxResult getServerDetail(@PathVariable Long assetId)
+    {
+        return success(extensionService.getServerDetailByAssetId(assetId));
+    }
+
     @PreAuthorize("@ss.hasAnyPermi('asset:info:edit,asset:it:edit')")
     @Log(title = "IT资产扩展-服务器", businessType = BusinessType.UPDATE)
     @PostMapping("/server/save")
-    public AjaxResult saveServer(@RequestBody AssetItServer body)
+    public AjaxResult saveServer(@RequestBody AssetServerInfo body)
     {
         return toAjax(extensionService.saveOrUpdateServer(body));
     }

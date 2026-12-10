@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcMpsDemandRelMapper">
+
+    <!-- pmc_demand_line.line_status 的升级口（口径见接口 javadoc）：
+         带 line_status='OPEN' 守卫，既保证重算幂等（不会把 PLANNED 降级回 PARTIAL），
+         也不会越权覆盖需求切片负责的 CLOSED；create_* 不动，只记 update_* -->
+    <update id="updateDemandLineStatus">
+        update pmc_demand_line
+           set line_status = #{targetStatus},
+               update_by = #{operator},
+               update_time = now()
+         where del_flag = '0'
+           and line_status = 'OPEN'
+           and id in
+           <foreach collection='lineIds' item='lid' open='(' separator=',' close=')'>#{lid}</foreach>
+    </update>
+
+    <!-- 已覆盖量 = 该需求行在**所有** MPS 计划里的挂钩量合计，与 DDL 口径一致
+         （pmc_demand_line 不落 planned_qty，已排产量就定义为 SUM(pmc_mps_demand_rel.allocated_qty)）。
+         借用 PmcMpsDemandRel 承接聚合结果，不落库 -->
+    <select id="sumAllocatedQtyByDemandLineIds" resultType="com.bory.pmc.domain.PmcMpsDemandRel">
+        select demand_line_id as demandLineId, coalesce(sum(allocated_qty), 0) as allocatedQty
+          from pmc_mps_demand_rel
+         where demand_line_id in
+         <foreach collection='demandLineIds' item='lid' open='(' separator=',' close=')'>#{lid}</foreach>
+         group by demand_line_id
+    </select>
+
+    <!-- 取消 MPS 行后的需求行状态回落：按删除挂钩后的重新汇总量直接落目标状态，
+         line_status <> 'CLOSED' 守卫人工关闭行永不被改写（口径见接口 javadoc） -->
+    <update id="resetDemandLineStatus">
+        update pmc_demand_line
+           set line_status = #{targetStatus},
+               update_by = #{operator},
+               update_time = now()
+         where del_flag = '0'
+           and line_status &lt;&gt; 'CLOSED'
+           and id in
+           <foreach collection='lineIds' item='lid' open='(' separator=',' close=')'>#{lid}</foreach>
+    </update>
+
+</mapper>

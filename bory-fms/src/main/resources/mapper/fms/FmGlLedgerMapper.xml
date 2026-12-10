@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.fms.mapper.FmGlLedgerMapper">
+
+    <select id="selectLedgerPage" resultType="com.bory.fms.domain.FmGlLedger">
+        SELECT l.id, l.voucher_line_id, l.voucher_id, l.period_id, l.subject_id, l.voucher_date,
+               l.currency_code, l.debit_amount, l.credit_amount, l.local_debit_amount, l.local_credit_amount,
+               l.create_by, l.create_time, l.update_by, l.update_by_name, l.update_time, l.remark,
+               l.is_deleted, l.version,
+               s.subject_code, s.subject_name, v.voucher_no, v.summary,
+               CONCAT(p.fiscal_year, '-', LPAD(p.period_no, 2, '0')) AS period_name
+        FROM fm_gl_ledger l
+        JOIN fm_gl_subject s ON s.id = l.subject_id
+        JOIN fm_gl_voucher v ON v.id = l.voucher_id
+        JOIN fm_gl_period p ON p.id = l.period_id
+        WHERE l.is_deleted = 0
+        <if test="periodId != null">
+            AND l.period_id = #{periodId}
+        </if>
+        <if test="subjectIds != null and subjectIds.size() > 0">
+            AND l.subject_id IN
+            <foreach collection="subjectIds" item="sid" open="(" separator="," close=")">
+                #{sid}
+            </foreach>
+        </if>
+        <if test="currencyCode != null and currencyCode != ''">
+            AND l.currency_code = #{currencyCode}
+        </if>
+        <if test="voucherNo != null and voucherNo != ''">
+            AND v.voucher_no LIKE CONCAT('%', #{voucherNo}, '%')
+        </if>
+        <if test="beginDate != null">
+            AND l.voucher_date &gt;= #{beginDate}
+        </if>
+        <if test="endDate != null">
+            AND l.voucher_date &lt;= #{endDate}
+        </if>
+        ORDER BY l.voucher_date, v.voucher_no, l.id
+    </select>
+
+    <select id="aggregateBySubjectCurrency" resultType="java.util.Map">
+        SELECT subject_id AS subjectId,
+               currency_code AS currencyCode,
+               SUM(debit_amount) AS debitAmount,
+               SUM(credit_amount) AS creditAmount,
+               SUM(local_debit_amount) AS localDebitAmount,
+               SUM(local_credit_amount) AS localCreditAmount
+        FROM fm_gl_ledger
+        WHERE period_id = #{periodId} AND is_deleted = 0
+        GROUP BY subject_id, currency_code
+    </select>
+
+    <select id="sumLocalDebit" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(local_debit_amount), 0)
+        FROM fm_gl_ledger
+        WHERE period_id = #{periodId} AND is_deleted = 0
+    </select>
+
+    <select id="sumLocalCredit" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(local_credit_amount), 0)
+        FROM fm_gl_ledger
+        WHERE period_id = #{periodId} AND is_deleted = 0
+    </select>
+</mapper>

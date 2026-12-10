@@ -22,7 +22,8 @@ public interface BusinessNumberService
      * 正式生成业务编码（匹配规则、消耗流水、写生成日志）
      *
      * @param businessType 业务类型，如 PURCHASE_ORDER
-     * @param context      业务上下文（字段须在编码字段目录内）
+     * @param context      业务上下文（字段须在编码字段目录内；可传 businessDate=LocalDate/yyyy-MM-dd
+     *                     指定业务日期，不传取系统当天）
      * @return 生成的业务编码
      */
     String generate(String businessType, Map<String, Object> context);

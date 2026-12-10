@@ -36,11 +36,6 @@ import com.bory.purchase.mapper.PurchaseReceiptMapper;
 import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.purchase.service.IPurchaseReceiptService;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
-import com.bory.qc.domain.QcBaseline;
-import com.bory.qc.domain.dto.QcReceiptLotCommand;
-import com.bory.qc.domain.dto.QcReceiptLotLine;
-import com.bory.qc.service.IQcBaselineService;
-import com.bory.qc.service.IQcInspectionService;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
 import com.bory.supplier.domain.Supplier;
@@ -122,12 +117,6 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
 
     @Autowired
     private SiteMapper siteMapper;
-
-    @Autowired
-    private IQcBaselineService qcBaselineService;
-
-    @Autowired
-    private IQcInspectionService qcInspectionService;
 
     @Autowired
     private IAssetCapitalizationService assetCapitalizationService;
@@ -342,10 +331,6 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
                 .map(line -> line.item().getMaterialId()).toList());
         Map<Long, String> unitNames = materialInfoFiller.loadUnitNames(qualifiedLines.stream()
                 .map(line -> line.item().getUnitId()).toList());
-        // 是否需检由命中基线决定：命中即入 IQC_PENDING，未命中直接 AVAILABLE
-        Map<Long, QcBaseline> baselines = qcBaselineService.resolveIqcBaselines(
-                qualifiedLines.stream().map(line -> line.item().getMaterialId()).toList(),
-                receipt.getSupplierId());
 
         Map<Long, InboundCommand> commands = new LinkedHashMap<>();
         Map<Long, Site> siteCache = new HashMap<>();
@@ -387,68 +372,11 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
             inboundLine.setZoneSiteId(zoneId);
             inboundLine.setLocationSiteId(item.getLocationId());
             inboundLine.setLotNo(item.getBatchNo());
-            inboundLine.setIqcRequired(baselines.containsKey(item.getMaterialId()));
             command.getLines().add(inboundLine);
         }
         for (InboundCommand command : commands.values())
         {
             inventoryPostingService.postInbound(command);
-        }
-        createQcLots(receipt, qualifiedLines, baselines, materials, unitNames, siteCache);
-    }
-
-    /**
-     * 过账后按命中基线建检验批：免检行不建批；建批失败整单回滚，
-     * 保证收货单与待检库存同源，不出现“已入库但不检验”。
-     */
-    private void createQcLots(PurchaseReceipt receipt, List<ReceiptLine> qualifiedLines,
-            Map<Long, QcBaseline> baselines, Map<Long, Material> materials,
-            Map<Long, String> unitNames, Map<Long, Site> siteCache)
-    {
-        if (baselines.isEmpty())
-        {
-            return;
-        }
-        infoFiller.fillReceipt(receipt);
-        QcReceiptLotCommand command = new QcReceiptLotCommand();
-        command.setReceiptId(receipt.getId());
-        command.setReceiptNo(receipt.getReceiptNo());
-        command.setSupplierId(receipt.getSupplierId());
-        command.setSupplierName(receipt.getSupplierName());
-        command.setOperator(SecurityUtils.getUsername());
-        for (ReceiptLine line : qualifiedLines)
-        {
-            PurchaseReceiptItem item = line.item();
-            QcBaseline baseline = baselines.get(item.getMaterialId());
-            if (baseline == null)
-            {
-                continue;
-            }
-            Site location = loadSite(siteCache, item.getLocationId());
-            QcReceiptLotLine qcLine = new QcReceiptLotLine();
-            qcLine.setReceiptItemId(item.getId());
-            qcLine.setLineNo(item.getLineNo());
-            qcLine.setBaselineId(baseline.getId());
-            qcLine.setMaterialId(item.getMaterialId());
-            Material material = materials.get(item.getMaterialId());
-            if (material != null)
-            {
-                qcLine.setMaterialCode(material.getMaterialCode());
-                qcLine.setMaterialName(material.getMaterialName());
-            }
-            qcLine.setUnit(unitNames.get(item.getUnitId()));
-            qcLine.setWarehouseId(item.getWarehouseId());
-            Site warehouse = loadSite(siteCache, item.getWarehouseId());
-            qcLine.setWhCode(warehouse == null ? null : warehouse.getSiteCode());
-            qcLine.setZoneSiteId(location == null ? null : location.getParentId());
-            qcLine.setLocationId(item.getLocationId());
-            qcLine.setLotNo(item.getBatchNo());
-            qcLine.setQty(line.qualified());
-            command.getLines().add(qcLine);
-        }
-        if (!command.getLines().isEmpty())
-        {
-            qcInspectionService.createLotsFromReceipt(command);
         }
     }
 
@@ -516,9 +444,6 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
 
         // 已转固的收货单不允许作废：待转固池行与资产卡已脱离收货单，作废会让溯源链断裂
         assetCapitalizationService.onReceiptCancelled(id);
-
-        // 先取消未完成的检验批：存在已完成批时拒绝作废，避免已放行/冻结库存被冲销
-        qcInspectionService.cancelLotsForReceipt(id, SecurityUtils.getUsername());
 
         // 先冲销库存：按原入库流水逐行写红字 OUT（幂等键 REVERSE:原流水号）；
         // 结存已被出库/预占占用时冲销失败，整单作废回滚，保证库存与订单数量账实一致

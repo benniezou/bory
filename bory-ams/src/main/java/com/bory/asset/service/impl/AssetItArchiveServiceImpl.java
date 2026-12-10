@@ -10,17 +10,19 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.domain.AssetItComputer;
 import com.bory.asset.domain.AssetItPortable;
-import com.bory.asset.domain.AssetItServer;
+import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.vo.ItArchiveComputerVO;
 import com.bory.asset.domain.vo.ItArchiveImportResultVO;
 import com.bory.asset.domain.vo.ItArchivePortableVO;
 import com.bory.asset.domain.vo.ItArchiveServerVO;
+import com.bory.asset.domain.vo.ItEquipmentLinkVO;
 import com.bory.asset.domain.vo.ItImportCandidateVO;
+import com.bory.asset.mapper.AssetEquipmentLinkMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
 import com.bory.asset.mapper.AssetItArchiveMapper;
 import com.bory.asset.mapper.AssetItComputerMapper;
 import com.bory.asset.mapper.AssetItPortableMapper;
-import com.bory.asset.mapper.AssetItServerMapper;
+import com.bory.asset.mapper.AssetServerInfoMapper;
 import com.bory.asset.service.IAssetItArchiveService;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
@@ -67,10 +69,13 @@ public class AssetItArchiveServiceImpl implements IAssetItArchiveService
     private AssetItComputerMapper computerMapper;
 
     @Autowired
-    private AssetItServerMapper serverMapper;
+    private AssetServerInfoMapper serverMapper;
 
     @Autowired
     private AssetItPortableMapper portableMapper;
+
+    @Autowired
+    private AssetEquipmentLinkMapper equipmentLinkMapper;
 
     @Autowired
     private AssetItArchiveMapper archiveMapper;
@@ -139,8 +144,8 @@ public class AssetItArchiveServiceImpl implements IAssetItArchiveService
                 }
                 else
                 {
-                    Long exists = serverMapper.selectCount(new LambdaQueryWrapper<AssetItServer>()
-                            .eq(AssetItServer::getAssetId, assetId));
+                    Long exists = serverMapper.selectCount(new LambdaQueryWrapper<AssetServerInfo>()
+                            .eq(AssetServerInfo::getAssetId, assetId));
                     if (exists != null && exists > 0)
                     {
                         skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "已引入服务器档案"));
@@ -228,11 +233,12 @@ public class AssetItArchiveServiceImpl implements IAssetItArchiveService
         return IT_TYPE_PORTABLE.equals(itType) ? "已引入便携设备档案" : "已引入服务器档案";
     }
 
-    /** 便携引入草稿：必填字段均有 DB 默认值（LAPTOP/LONG_TERM/UNENROLLED/UNKNOWN/0），仅关联资产即可 */
+    /** 便携引入草稿：必填字段均有 DB 默认值（LAPTOP/LONG_TERM/UNENROLLED/UNKNOWN/0），仅关联资产与设备身份 */
     private AssetItPortable buildPortableDraft(AssetInfo asset)
     {
         AssetItPortable draft = new AssetItPortable();
         draft.setAssetId(asset.getId());
+        draft.setEquipmentId(equipmentIdOf(asset.getId()));
         return draft;
     }
 
@@ -241,16 +247,32 @@ public class AssetItArchiveServiceImpl implements IAssetItArchiveService
     {
         AssetItComputer draft = new AssetItComputer();
         draft.setAssetId(asset.getId());
+        draft.setEquipmentId(equipmentIdOf(asset.getId()));
         draft.setHostname(truncate(asset.getAssetName(), COMPUTER_HOSTNAME_MAX));
         draft.setCpuModel("");
         return draft;
     }
 
-    /** 服务器引入草稿：hostname 以资产名称占位，必填无默认字段置空串待编辑补全 */
-    private AssetItServer buildServerDraft(AssetInfo asset)
+    /**
+     * 服务器引入草稿（asset_server_info 为档案主体）：
+     * 编号/名称/组织取统一设备身份（无身份回落资产/默认值），hostname 以资产名称占位，
+     * 必填无默认字段置空串待编辑补全。
+     */
+    private AssetServerInfo buildServerDraft(AssetInfo asset)
     {
-        AssetItServer draft = new AssetItServer();
+        ItEquipmentLinkVO link = equipmentLinkMapper.selectByAssetId(asset.getId());
+        AssetServerInfo draft = new AssetServerInfo();
         draft.setAssetId(asset.getId());
+        draft.setEquipmentId(link == null ? null : link.getEquipmentId());
+        draft.setCompanyId(link != null && link.getCompanyId() != null ? link.getCompanyId() : 0L);
+        draft.setFactoryId(link != null && link.getFactoryId() != null ? link.getFactoryId() : 0L);
+        draft.setPlantCode(link != null && link.getPlantCode() != null ? link.getPlantCode() : "");
+        draft.setServerCode(truncate(
+                firstNonEmpty(link == null ? null : link.getEquipmentCode(), asset.getAssetCode()), 64));
+        draft.setServerName(truncate(
+                firstNonEmpty(link == null ? null : link.getEquipmentName(), asset.getAssetName()), 128));
+        draft.setServerType("PHYSICAL");
+        draft.setServiceStatus("RUNNING");
         draft.setHostname(truncate(asset.getAssetName(), SERVER_HOSTNAME_MAX));
         draft.setCabinetNo("");
         draft.setStartU(1);
@@ -261,6 +283,17 @@ public class AssetItArchiveServiceImpl implements IAssetItArchiveService
         draft.setCpuModel("");
         draft.setStorageRaidConfig("");
         return draft;
+    }
+
+    private Long equipmentIdOf(Long assetId)
+    {
+        ItEquipmentLinkVO link = equipmentLinkMapper.selectByAssetId(assetId);
+        return link == null ? null : link.getEquipmentId();
+    }
+
+    private String firstNonEmpty(String first, String second)
+    {
+        return StringUtils.isNotEmpty(first) ? first : (second == null ? "" : second);
     }
 
     private ItArchiveImportResultVO.SkipItem skip(Long assetId, String assetCode, String assetName, String reason)

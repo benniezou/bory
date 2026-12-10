@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 维修备件服务实现
  * <p>
  * 口径（design §4.9）：备件行只记录计划领用；实际数量与成本落在出库单明细，
- * 两者用 {@code inv_issue_item.source_line_id = asset_repair_part.id} 关联。
+ * 两者用 {@code inv_issue_item.source_line_id = md_equipment_repair_part.id} 关联。
  * 登记只做追加：已过账的备件行一旦被删改，出库单与领用记录就脱钩。
  * </p>
  *

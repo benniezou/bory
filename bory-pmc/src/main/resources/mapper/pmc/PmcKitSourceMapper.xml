@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcKitSourceMapper">
+
+    <!-- 待检查工单：排序即优先级（priority 空值按默认 5 参与排序），
+         模拟循环严格按本顺序扣减供应池，实现「高优先级工单先齐套」 -->
+    <select id="selectKitTargetOrders" resultType="com.bory.production.domain.ProductionOrder">
+        select o.id, o.mo_no, o.mo_type, o.source_type, o.source_order_no,
+               o.product_id, o.product_code, o.product_name, o.spec_model,
+               o.base_unit_id, o.base_uom,
+               o.workshop_site_id, o.workshop_site_code, o.workshop_site_name,
+               o.plan_qty, o.completed_qty, o.scrap_qty,
+               o.plan_start_date, o.plan_end_date,
+               o.mo_status, o.material_reserve_status, o.priority
+          from production_order o
+         where o.del_flag = '0'
+           and o.mo_status in ('DRAFT','RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+        <if test="draftOnly">
+           and o.mo_status = 'DRAFT'
+        </if>
+        <if test="scopeType == 'SITE'">
+           and o.workshop_site_id = #{scopeRefId}
+        </if>
+        <if test="scopeType == 'SCHEDULE'">
+           and exists (
+               select 1 from pmc_schedule_task t
+                where t.del_flag = '0'
+                  and t.plan_id = #{scopeRefId}
+                  and t.task_status &lt;&gt; 'CANCELLED'
+                  and t.production_order_id = o.id)
+        </if>
+         order by coalesce(o.priority, 5) asc, o.plan_end_date asc, o.id asc
+    </select>
+
+    <!-- 待领量与 MRP 口径一致：required − issued + returned（退料视为需重新补领）。
+         unissued_qty 是实体的非表字段（@TableField(exist=false)），由查询侧计算 -->
+    <select id="selectKitMaterialLines" resultType="com.bory.production.domain.ProductionOrderMaterial">
+        select m.id, m.mo_id, m.line_no,
+               m.material_id, m.material_code, m.material_name, m.spec_model,
+               m.base_unit_id, m.base_uom,
+               m.required_qty, m.reserved_qty, m.issued_qty, m.returned_qty,
+               m.supply_type,
+               (coalesce(m.required_qty, 0) - coalesce(m.issued_qty, 0) + coalesce(m.returned_qty, 0)) as unissued_qty
+          from production_order_material m
+         where m.del_flag = '0'
+           and m.mo_id in
+           <foreach collection='moIds' item='moId' open='(' separator=',' close=')'>#{moId}</foreach>
+         order by m.mo_id asc, m.line_no asc, m.id asc
+    </select>
+
+    <!-- 范围引用编码快照：SITE→site.site_code，SCHEDULE→pmc_schedule_plan.plan_no -->
+    <select id="selectScopeRefNo" resultType="java.lang.String">
+        <choose>
+            <when test="scopeType == 'SITE'">
+                select s.site_code from site s where s.del_flag = '0' and s.id = #{scopeRefId}
+            </when>
+            <otherwise>
+                select p.plan_no from pmc_schedule_plan p where p.del_flag = '0' and p.id = #{scopeRefId}
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper>

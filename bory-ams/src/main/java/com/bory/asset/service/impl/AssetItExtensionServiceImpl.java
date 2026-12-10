@@ -4,24 +4,33 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.bory.asset.domain.AssetComputerConfigHistory;
 import com.bory.asset.domain.AssetInfo;
 import com.bory.asset.domain.AssetItComputer;
 import com.bory.asset.domain.AssetItInfoDevice;
 import com.bory.asset.domain.AssetItPortable;
-import com.bory.asset.domain.AssetItServer;
+import com.bory.asset.domain.AssetServerConfigHistory;
+import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.AssetTransferLog;
+import com.bory.asset.domain.vo.ItEquipmentLinkVO;
+import com.bory.asset.domain.vo.ItServerDetailVO;
+import com.bory.asset.mapper.AssetComputerConfigHistoryMapper;
+import com.bory.asset.mapper.AssetEquipmentLinkMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
 import com.bory.asset.mapper.AssetItComputerMapper;
 import com.bory.asset.mapper.AssetItInfoDeviceMapper;
 import com.bory.asset.mapper.AssetItPortableMapper;
-import com.bory.asset.mapper.AssetItServerMapper;
+import com.bory.asset.mapper.AssetServerConfigHistoryMapper;
+import com.bory.asset.mapper.AssetServerInfoMapper;
 import com.bory.asset.mapper.AssetTransferLogMapper;
 import com.bory.asset.service.IAssetItExtensionService;
+import com.bory.asset.service.IAssetServerInfoService;
 import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
@@ -82,26 +91,36 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
 
     private final AssetItInfoDeviceMapper infoDeviceMapper;
     private final AssetItComputerMapper computerMapper;
-    private final AssetItServerMapper serverMapper;
+    private final AssetServerInfoMapper serverMapper;
     private final AssetItPortableMapper portableMapper;
     private final AssetTransferLogMapper transferLogMapper;
     private final AssetInfoMapper assetInfoMapper;
+    private final AssetEquipmentLinkMapper equipmentLinkMapper;
+    private final AssetComputerConfigHistoryMapper computerConfigHistoryMapper;
+    private final AssetServerConfigHistoryMapper serverConfigHistoryMapper;
+    private final AssetConfigSnapshotSupport snapshotSupport;
     private final AssetSiteSupport siteSupport;
     private final ISysUserService userService;
     private final ISysDeptService deptService;
     private final IBusinessCodeService businessCodeService;
+    private final IAssetServerInfoService serverInfoService;
 
     public AssetItExtensionServiceImpl(
             AssetItInfoDeviceMapper infoDeviceMapper,
             AssetItComputerMapper computerMapper,
-            AssetItServerMapper serverMapper,
+            AssetServerInfoMapper serverMapper,
             AssetItPortableMapper portableMapper,
             AssetTransferLogMapper transferLogMapper,
             AssetInfoMapper assetInfoMapper,
+            AssetEquipmentLinkMapper equipmentLinkMapper,
+            AssetComputerConfigHistoryMapper computerConfigHistoryMapper,
+            AssetServerConfigHistoryMapper serverConfigHistoryMapper,
+            AssetConfigSnapshotSupport snapshotSupport,
             AssetSiteSupport siteSupport,
             ISysUserService userService,
             ISysDeptService deptService,
-            IBusinessCodeService businessCodeService)
+            IBusinessCodeService businessCodeService,
+            IAssetServerInfoService serverInfoService)
     {
         this.infoDeviceMapper = infoDeviceMapper;
         this.computerMapper = computerMapper;
@@ -109,10 +128,15 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         this.portableMapper = portableMapper;
         this.transferLogMapper = transferLogMapper;
         this.assetInfoMapper = assetInfoMapper;
+        this.equipmentLinkMapper = equipmentLinkMapper;
+        this.computerConfigHistoryMapper = computerConfigHistoryMapper;
+        this.serverConfigHistoryMapper = serverConfigHistoryMapper;
+        this.snapshotSupport = snapshotSupport;
         this.siteSupport = siteSupport;
         this.userService = userService;
         this.deptService = deptService;
         this.businessCodeService = businessCodeService;
+        this.serverInfoService = serverInfoService;
     }
 
     @Override
@@ -132,6 +156,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         entity.setId(null);
         entity.setDelFlag(null);
         entity.setUpdateByName(null);
+        entity.setEquipmentId(equipmentIdOf(entity.getAssetId()));
         if (StringUtils.isEmpty(entity.getDeviceCategory()))
         {
             throw new ServiceException("设备大类不能为空");
@@ -167,6 +192,8 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         entity.setId(null);
         entity.setDelFlag(null);
         entity.setUpdateByName(null);
+        ItEquipmentLinkVO link = equipmentLinkMapper.selectByAssetId(entity.getAssetId());
+        entity.setEquipmentId(link == null ? null : link.getEquipmentId());
         if (StringUtils.isEmpty(entity.getHostname()))
         {
             throw new ServiceException("主机名不能为空");
@@ -183,28 +210,61 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
                 .eq(AssetItComputer::getAssetId, entity.getAssetId()));
         if (existing != null)
         {
-            entity.setId(existing.getId());
-            return computerMapper.updateById(entity) > 0;
+            Map<String, Object> before = snapshotSupport.computer(existing);
+            AssetItComputer merged = mergeComputer(existing, entity);
+            merged.setId(existing.getId());
+            merged.setEquipmentId(entity.getEquipmentId() != null
+                    ? entity.getEquipmentId() : existing.getEquipmentId());
+            boolean updated = computerMapper.updateById(merged) > 0;
+            Map<String, Object> after = snapshotSupport.computer(merged);
+            if (updated && !Objects.equals(before, after))
+            {
+                writeComputerHistory(merged, link, before, after, "电脑档案配置变更");
+            }
+            return updated;
         }
-        return computerMapper.insert(entity) > 0;
+        boolean inserted = computerMapper.insert(entity) > 0;
+        if (inserted)
+        {
+            writeComputerHistory(entity, link, null, snapshotSupport.computer(entity), "初始建档配置");
+        }
+        return inserted;
     }
 
     @Override
-    public AssetItServer getServerByAssetId(Long assetId)
+    public AssetServerInfo getServerByAssetId(Long assetId)
     {
         requireAssetId(assetId);
-        return serverMapper.selectOne(new LambdaQueryWrapper<AssetItServer>()
-                .eq(AssetItServer::getAssetId, assetId));
+        return serverMapper.selectOne(new LambdaQueryWrapper<AssetServerInfo>()
+                .eq(AssetServerInfo::getAssetId, assetId));
+    }
+
+    @Override
+    public ItServerDetailVO getServerDetailByAssetId(Long assetId)
+    {
+        AssetServerInfo server = getServerByAssetId(assetId);
+        if (server == null)
+        {
+            throw new ServiceException("该资产尚未建立服务器档案: assetId=" + assetId);
+        }
+        ItServerDetailVO detail = new ItServerDetailVO();
+        detail.setAsset(assetInfoMapper.selectById(assetId));
+        detail.setServer(server);
+        detail.setDisks(serverInfoService.listDisks(server.getId()));
+        detail.setNetworks(serverInfoService.listNetworks(server.getId()));
+        detail.setServices(serverInfoService.listServices(server.getId()));
+        detail.setConfigHistory(serverInfoService.listConfigHistory(server.getId()));
+        return detail;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean saveOrUpdateServer(AssetItServer entity)
+    public boolean saveOrUpdateServer(AssetServerInfo entity)
     {
         requireAsset(entity == null ? null : entity.getAssetId());
         sanitizeForSave(entity);
         entity.setId(null);
-        entity.setDelFlag(null);
+        entity.setIsDeleted(null);
         entity.setUpdateByName(null);
         // 机柜号归一化：避免尾随空格在 NO PAD 排序规则下绕过 U 位冲突检测
         if (entity.getCabinetNo() != null)
@@ -215,23 +275,40 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         int computedEndU = entity.getStartU() + entity.getRackUnits() - 1;
         entity.setEndU(computedEndU);
         // 同机柜 U 位区间冲突：existing.start_u <= newEnd AND existing.end_u >= newStart
-        long conflictCount = serverMapper.selectCount(new LambdaQueryWrapper<AssetItServer>()
-                .eq(AssetItServer::getCabinetNo, entity.getCabinetNo().trim())
-                .le(AssetItServer::getStartU, computedEndU)
-                .ge(AssetItServer::getEndU, entity.getStartU())
-                .ne(AssetItServer::getAssetId, entity.getAssetId()));
+        long conflictCount = serverMapper.selectCount(new LambdaQueryWrapper<AssetServerInfo>()
+                .eq(AssetServerInfo::getCabinetNo, entity.getCabinetNo())
+                .le(AssetServerInfo::getStartU, computedEndU)
+                .ge(AssetServerInfo::getEndU, entity.getStartU())
+                .ne(AssetServerInfo::getAssetId, entity.getAssetId()));
         if (conflictCount > 0)
         {
             throw new ServiceException("机柜 " + entity.getCabinetNo() + " 的 U 位区间存在占用冲突");
         }
-        AssetItServer existing = serverMapper.selectOne(new LambdaQueryWrapper<AssetItServer>()
-                .eq(AssetItServer::getAssetId, entity.getAssetId()));
+        ItEquipmentLinkVO link = equipmentLinkMapper.selectByAssetId(entity.getAssetId());
+        AssetInfo asset = assetInfoMapper.selectById(entity.getAssetId());
+        AssetServerInfo existing = serverMapper.selectOne(new LambdaQueryWrapper<AssetServerInfo>()
+                .eq(AssetServerInfo::getAssetId, entity.getAssetId()));
         if (existing != null)
         {
-            entity.setId(existing.getId());
-            return serverMapper.updateById(entity) > 0;
+            Map<String, Object> before = snapshotSupport.server(existing);
+            AssetServerInfo merged = mergeServer(existing, entity);
+            merged.setId(existing.getId());
+            merged.setEquipmentId(link != null ? link.getEquipmentId() : existing.getEquipmentId());
+            boolean updated = serverMapper.updateById(merged) > 0;
+            Map<String, Object> after = snapshotSupport.server(merged);
+            if (updated && !Objects.equals(before, after))
+            {
+                writeServerHistory(merged, before, after, "服务器档案配置变更");
+            }
+            return updated;
         }
-        return serverMapper.insert(entity) > 0;
+        fillServerIdentity(entity, asset, link);
+        boolean inserted = serverMapper.insert(entity) > 0;
+        if (inserted)
+        {
+            writeServerHistory(entity, null, snapshotSupport.server(entity), "初始建档配置");
+        }
+        return inserted;
     }
 
     @Override
@@ -251,6 +328,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         entity.setId(null);
         entity.setDelFlag(null);
         entity.setUpdateByName(null);
+        entity.setEquipmentId(equipmentIdOf(entity.getAssetId()));
         if (StringUtils.isEmpty(entity.getDeviceType()))
         {
             throw new ServiceException("便携类型不能为空");
@@ -473,7 +551,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         }
     }
 
-    private void validateServer(AssetItServer entity)
+    private void validateServer(AssetServerInfo entity)
     {
         if (StringUtils.isEmpty(entity.getHostname()))
         {
@@ -553,6 +631,326 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
             siteSupport.requireSiteForCategory(siteId, asset.getAssetCategory());
         }
         siteSupport.applySite(asset, siteId);
+    }
+
+    /** 设备身份ID（md_equipment.id）；资产未登记身份时返回 null（equipment_id 可空） */
+    private Long equipmentIdOf(Long assetId)
+    {
+        ItEquipmentLinkVO link = equipmentLinkMapper.selectByAssetId(assetId);
+        return link == null ? null : link.getEquipmentId();
+    }
+
+    /**
+     * 新建服务器档案时补齐 asset_server_info 的 NOT NULL 身份列：
+     * 编号/名称取设备身份（无身份时回落资产），组织归属取身份行，类型/状态给业务默认值。
+     */
+    private void fillServerIdentity(AssetServerInfo target, AssetInfo asset, ItEquipmentLinkVO link)
+    {
+        target.setEquipmentId(link == null ? null : link.getEquipmentId());
+        target.setCompanyId(link != null && link.getCompanyId() != null ? link.getCompanyId() : 0L);
+        target.setFactoryId(link != null && link.getFactoryId() != null ? link.getFactoryId() : 0L);
+        target.setPlantCode(link != null && link.getPlantCode() != null ? link.getPlantCode() : "");
+        target.setServerCode(truncate(
+                firstNonEmpty(link == null ? null : link.getEquipmentCode(), asset.getAssetCode()), 64));
+        target.setServerName(truncate(
+                firstNonEmpty(link == null ? null : link.getEquipmentName(), asset.getAssetName()), 128));
+        if (StringUtils.isEmpty(target.getServerType()))
+        {
+            target.setServerType("PHYSICAL");
+        }
+        if (StringUtils.isEmpty(target.getServiceStatus()))
+        {
+            target.setServiceStatus("RUNNING");
+        }
+    }
+
+    /** 面板保存为部分提交：非空字段覆盖既有行，空字段保留库内值（与 updateById 的 NOT_NULL 策略一致） */
+    private AssetItComputer mergeComputer(AssetItComputer existing, AssetItComputer incoming)
+    {
+        existing.setHostname(incoming.getHostname());
+        existing.setDomainStatus(incoming.getDomainStatus() != null ? incoming.getDomainStatus() : existing.getDomainStatus());
+        existing.setComputerType(incoming.getComputerType() != null ? incoming.getComputerType() : existing.getComputerType());
+        existing.setChassisForm(incoming.getChassisForm() != null ? incoming.getChassisForm() : existing.getChassisForm());
+        existing.setCpuModel(incoming.getCpuModel());
+        existing.setCpuCores(incoming.getCpuCores() != null ? incoming.getCpuCores() : existing.getCpuCores());
+        existing.setCpuThreads(incoming.getCpuThreads() != null ? incoming.getCpuThreads() : existing.getCpuThreads());
+        existing.setMemoryGb(incoming.getMemoryGb() != null ? incoming.getMemoryGb() : existing.getMemoryGb());
+        existing.setMemoryDetail(incoming.getMemoryDetail() != null ? incoming.getMemoryDetail() : existing.getMemoryDetail());
+        existing.setSysDiskType(incoming.getSysDiskType() != null ? incoming.getSysDiskType() : existing.getSysDiskType());
+        existing.setSysDiskGb(incoming.getSysDiskGb() != null ? incoming.getSysDiskGb() : existing.getSysDiskGb());
+        existing.setDataDiskGb(incoming.getDataDiskGb() != null ? incoming.getDataDiskGb() : existing.getDataDiskGb());
+        existing.setGpuModel(incoming.getGpuModel() != null ? incoming.getGpuModel() : existing.getGpuModel());
+        existing.setMotherboard(incoming.getMotherboard() != null ? incoming.getMotherboard() : existing.getMotherboard());
+        existing.setMonitorAssetIds(incoming.getMonitorAssetIds() != null ? incoming.getMonitorAssetIds() : existing.getMonitorAssetIds());
+        existing.setWiredMac(incoming.getWiredMac() != null ? incoming.getWiredMac() : existing.getWiredMac());
+        existing.setWirelessMac(incoming.getWirelessMac() != null ? incoming.getWirelessMac() : existing.getWirelessMac());
+        existing.setIpAddress(incoming.getIpAddress() != null ? incoming.getIpAddress() : existing.getIpAddress());
+        existing.setIpAssignMode(incoming.getIpAssignMode() != null ? incoming.getIpAssignMode() : existing.getIpAssignMode());
+        existing.setOsVersion(incoming.getOsVersion() != null ? incoming.getOsVersion() : existing.getOsVersion());
+        existing.setOsLicenseType(incoming.getOsLicenseType() != null ? incoming.getOsLicenseType() : existing.getOsLicenseType());
+        existing.setEdrStatus(incoming.getEdrStatus() != null ? incoming.getEdrStatus() : existing.getEdrStatus());
+        existing.setUsbPolicy(incoming.getUsbPolicy() != null ? incoming.getUsbPolicy() : existing.getUsbPolicy());
+        existing.setDiskEncryptionStatus(incoming.getDiskEncryptionStatus() != null ? incoming.getDiskEncryptionStatus() : existing.getDiskEncryptionStatus());
+        if (incoming.getRemark() != null)
+        {
+            existing.setRemark(incoming.getRemark());
+        }
+        if (incoming.getUpdateBy() != null)
+        {
+            existing.setUpdateBy(incoming.getUpdateBy());
+        }
+        return existing;
+    }
+
+    /** 服务器面板保存的部分提交合并（equipmentId 一律由服务端解析，不采信前端） */
+    private AssetServerInfo mergeServer(AssetServerInfo existing, AssetServerInfo incoming)
+    {
+        if (StringUtils.isNotEmpty(incoming.getServerCode()))
+        {
+            existing.setServerCode(incoming.getServerCode().trim());
+        }
+        if (StringUtils.isNotEmpty(incoming.getServerName()))
+        {
+            existing.setServerName(incoming.getServerName().trim());
+        }
+        if (StringUtils.isNotEmpty(incoming.getServerType()))
+        {
+            existing.setServerType(incoming.getServerType().trim());
+        }
+        if (incoming.getHostServerId() != null)
+        {
+            existing.setHostServerId(incoming.getHostServerId());
+        }
+        if (incoming.getManufacturer() != null)
+        {
+            existing.setManufacturer(incoming.getManufacturer());
+        }
+        if (incoming.getServerModel() != null)
+        {
+            existing.setServerModel(incoming.getServerModel());
+        }
+        if (incoming.getCpuModel() != null)
+        {
+            existing.setCpuModel(incoming.getCpuModel());
+        }
+        if (incoming.getCpuCores() != null)
+        {
+            existing.setCpuCores(incoming.getCpuCores());
+        }
+        if (incoming.getMemorySize() != null)
+        {
+            existing.setMemorySize(incoming.getMemorySize());
+        }
+        if (incoming.getDiskConfig() != null)
+        {
+            existing.setDiskConfig(incoming.getDiskConfig());
+        }
+        if (incoming.getOperatingSystem() != null)
+        {
+            existing.setOperatingSystem(incoming.getOperatingSystem());
+        }
+        if (incoming.getIpAddress() != null)
+        {
+            existing.setIpAddress(incoming.getIpAddress());
+        }
+        if (incoming.getManagementIp() != null)
+        {
+            existing.setManagementIp(incoming.getManagementIp());
+        }
+        if (incoming.getHostname() != null)
+        {
+            existing.setHostname(incoming.getHostname());
+        }
+        if (incoming.getRackLocation() != null)
+        {
+            existing.setRackLocation(incoming.getRackLocation());
+        }
+        if (incoming.getServerPurpose() != null)
+        {
+            existing.setServerPurpose(incoming.getServerPurpose());
+        }
+        if (StringUtils.isNotEmpty(incoming.getServiceStatus()))
+        {
+            existing.setServiceStatus(incoming.getServiceStatus().trim());
+        }
+        if (incoming.getOnlineDate() != null)
+        {
+            existing.setOnlineDate(incoming.getOnlineDate());
+        }
+        if (incoming.getWarrantyEndDate() != null)
+        {
+            existing.setWarrantyEndDate(incoming.getWarrantyEndDate());
+        }
+        if (incoming.getFormFactor() != null)
+        {
+            existing.setFormFactor(incoming.getFormFactor());
+        }
+        if (incoming.getRackUnits() != null)
+        {
+            existing.setRackUnits(incoming.getRackUnits());
+        }
+        if (incoming.getChassisNo() != null)
+        {
+            existing.setChassisNo(incoming.getChassisNo());
+        }
+        if (incoming.getCabinetAssetId() != null)
+        {
+            existing.setCabinetAssetId(incoming.getCabinetAssetId());
+        }
+        existing.setCabinetNo(incoming.getCabinetNo());
+        existing.setStartU(incoming.getStartU());
+        if (incoming.getBusinessSystem() != null)
+        {
+            existing.setBusinessSystem(incoming.getBusinessSystem());
+        }
+        if (incoming.getEnvType() != null)
+        {
+            existing.setEnvType(incoming.getEnvType());
+        }
+        if (incoming.getCriticalityLevel() != null)
+        {
+            existing.setCriticalityLevel(incoming.getCriticalityLevel());
+        }
+        if (incoming.getSaOwnerId() != null)
+        {
+            existing.setSaOwnerId(incoming.getSaOwnerId());
+        }
+        if (incoming.getSaOwnerName() != null)
+        {
+            existing.setSaOwnerName(incoming.getSaOwnerName());
+        }
+        if (incoming.getAppOwnerId() != null)
+        {
+            existing.setAppOwnerId(incoming.getAppOwnerId());
+        }
+        if (incoming.getAppOwnerName() != null)
+        {
+            existing.setAppOwnerName(incoming.getAppOwnerName());
+        }
+        if (incoming.getBackupOwnerName() != null)
+        {
+            existing.setBackupOwnerName(incoming.getBackupOwnerName());
+        }
+        if (incoming.getCpuSockets() != null)
+        {
+            existing.setCpuSockets(incoming.getCpuSockets());
+        }
+        if (incoming.getCpuTotalCores() != null)
+        {
+            existing.setCpuTotalCores(incoming.getCpuTotalCores());
+        }
+        if (incoming.getMemoryGb() != null)
+        {
+            existing.setMemoryGb(incoming.getMemoryGb());
+        }
+        if (incoming.getMemoryDetail() != null)
+        {
+            existing.setMemoryDetail(incoming.getMemoryDetail());
+        }
+        if (incoming.getStorageRaidConfig() != null)
+        {
+            existing.setStorageRaidConfig(incoming.getStorageRaidConfig());
+        }
+        if (incoming.getNetworkConfig() != null)
+        {
+            existing.setNetworkConfig(incoming.getNetworkConfig());
+        }
+        if (incoming.getPowerConfig() != null)
+        {
+            existing.setPowerConfig(incoming.getPowerConfig());
+        }
+        if (incoming.getBusinessIp() != null)
+        {
+            existing.setBusinessIp(incoming.getBusinessIp());
+        }
+        if (incoming.getOobMgmtIp() != null)
+        {
+            existing.setOobMgmtIp(incoming.getOobMgmtIp());
+        }
+        if (incoming.getOobMgmtUrl() != null)
+        {
+            existing.setOobMgmtUrl(incoming.getOobMgmtUrl());
+        }
+        if (incoming.getOsHypervisor() != null)
+        {
+            existing.setOsHypervisor(incoming.getOsHypervisor());
+        }
+        if (incoming.getMonitorAgentStatus() != null)
+        {
+            existing.setMonitorAgentStatus(incoming.getMonitorAgentStatus());
+        }
+        if (incoming.getWarrantyLevel() != null)
+        {
+            existing.setWarrantyLevel(incoming.getWarrantyLevel());
+        }
+        if (incoming.getKeySpareParts() != null)
+        {
+            existing.setKeySpareParts(incoming.getKeySpareParts());
+        }
+        if (incoming.getRunStatus() != null)
+        {
+            existing.setRunStatus(incoming.getRunStatus());
+        }
+        if (incoming.getRemark() != null)
+        {
+            existing.setRemark(incoming.getRemark());
+        }
+        if (incoming.getUpdateBy() != null)
+        {
+            existing.setUpdateBy(incoming.getUpdateBy());
+        }
+        return existing;
+    }
+
+    private void writeComputerHistory(AssetItComputer info, ItEquipmentLinkVO link,
+            Map<String, Object> before, Map<String, Object> after, String reason)
+    {
+        AssetComputerConfigHistory history = new AssetComputerConfigHistory();
+        if (link != null)
+        {
+            history.setCompanyId(link.getCompanyId() != null ? link.getCompanyId() : 0L);
+            history.setFactoryId(link.getFactoryId() != null ? link.getFactoryId() : 0L);
+            history.setPlantCode(link.getPlantCode() != null ? link.getPlantCode() : "");
+        }
+        history.setComputerId(info.getId());
+        history.setChangeTime(LocalDateTime.now());
+        history.setBeforeConfig(before == null ? null : snapshotSupport.toJson(before));
+        history.setAfterConfig(snapshotSupport.toJson(after));
+        history.setChangeReason(reason);
+        history.setOperatorId(AssetAuditSupport.currentUserId());
+        history.setVersion(0);
+        computerConfigHistoryMapper.insert(history);
+    }
+
+    private void writeServerHistory(AssetServerInfo info,
+            Map<String, Object> before, Map<String, Object> after, String reason)
+    {
+        AssetServerConfigHistory history = new AssetServerConfigHistory();
+        history.setCompanyId(info.getCompanyId() != null ? info.getCompanyId() : 0L);
+        history.setFactoryId(info.getFactoryId() != null ? info.getFactoryId() : 0L);
+        history.setPlantCode(info.getPlantCode() != null ? info.getPlantCode() : "");
+        history.setServerId(info.getId());
+        history.setChangeTime(LocalDateTime.now());
+        history.setBeforeConfig(before == null ? null : snapshotSupport.toJson(before));
+        history.setAfterConfig(snapshotSupport.toJson(after));
+        history.setChangeReason(reason);
+        history.setOperatorId(AssetAuditSupport.currentUserId());
+        history.setVersion(0);
+        serverConfigHistoryMapper.insert(history);
+    }
+
+    private String firstNonEmpty(String first, String second)
+    {
+        return StringUtils.isNotEmpty(first) ? first : (second == null ? "" : second);
+    }
+
+    private String truncate(String value, int max)
+    {
+        if (value == null)
+        {
+            return "";
+        }
+        return value.length() <= max ? value : value.substring(0, max);
     }
 
     /**

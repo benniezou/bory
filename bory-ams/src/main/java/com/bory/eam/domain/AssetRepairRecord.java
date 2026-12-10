@@ -14,12 +14,12 @@ import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
 /**
- * 维修工单，对应数据库表 asset_repair_record
+ * 维修工单，对应数据库表 md_equipment_repair
  *
  * @author bory
  * @date 2026-12-02
  */
-@TableName("asset_repair_record")
+@TableName("md_equipment_repair")
 public class AssetRepairRecord extends BaseEntity
 {
     private static final long serialVersionUID = 1L;

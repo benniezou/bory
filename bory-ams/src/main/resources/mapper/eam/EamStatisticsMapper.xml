@@ -2,19 +2,20 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.bory.eam.mapper.EamStatisticsMapper">
 
+    <!-- 设备统计口径 2026-12-09 起统一到 md_equipment（eam_equipment 已停写） -->
     <select id="countEquipmentByStatus" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM eam_equipment WHERE is_deleted = 0
-        <if test="status != null and status != ''">AND status = #{status}</if>
+        SELECT COUNT(*) FROM md_equipment WHERE is_deleted = 0
+        <if test="status != null and status != ''">AND equipment_status = #{status}</if>
     </select>
 
     <select id="countEquipmentTotal" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM eam_equipment WHERE is_deleted = 0
+        SELECT COUNT(*) FROM md_equipment WHERE is_deleted = 0
     </select>
 
     <!-- 近 N 月故障次数（维修单按报修时间 create_time 归月） -->
     <select id="selectMonthlyFaultTrend" resultType="com.bory.eam.domain.vo.EamTrendPointVO">
         SELECT DATE_FORMAT(create_time, '%Y-%m') AS month, COUNT(*) AS faultCount
-        FROM asset_repair_record
+        FROM md_equipment_repair
         WHERE create_time &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
         GROUP BY DATE_FORMAT(create_time, '%Y-%m')
         ORDER BY month
@@ -23,7 +24,7 @@
     <!-- 停机原因分布（fault_type，未填归“其他”；endTime 为排他上界） -->
     <select id="selectFaultTypeDistribution" resultType="java.util.Map">
         SELECT IFNULL(fault_type, 'OTHER') AS name, COUNT(*) AS value
-        FROM asset_repair_record
+        FROM md_equipment_repair
         <where>
             <if test="beginTime != null">create_time &gt;= #{beginTime}</if>
             <if test="endTime != null">AND create_time &lt; #{endTime}</if>
@@ -32,15 +33,17 @@
     </select>
 
     <!-- 车间维度：设备数/故障次数/停机分钟/维修中数（区间边界均可为空，endTime 为排他上界；
-         repairingCount 必须按设备去重，JOIN 后一台设备会展开为多条维修单行 -->
+         repairingCount 必须按设备去重，JOIN 后一台设备会展开为多条维修单行
+         workshop 是 md_equipment 上的过渡文本列（现网无车间主数据表，见 00_README #14），
+         所以未录入车间时全部归入“未分配”，与切换前形状一致 -->
     <select id="selectWorkshopStatistics" resultType="java.util.Map">
         SELECT IFNULL(e.workshop, '未分配') AS workshop,
                COUNT(DISTINCT e.id) AS equipCount,
                COUNT(r.id) AS faultCount,
                IFNULL(SUM(r.downtime_minutes), 0) AS downtimeMinutes,
-               COUNT(DISTINCT CASE WHEN e.status = 'REPAIRING' THEN e.id END) AS repairingCount
-        FROM eam_equipment e
-        LEFT JOIN asset_repair_record r ON r.asset_id = e.asset_id
+               COUNT(DISTINCT CASE WHEN e.equipment_status = 'REPAIRING' THEN e.id END) AS repairingCount
+        FROM md_equipment e
+        LEFT JOIN md_equipment_repair r ON r.asset_id = e.asset_id
             <if test="beginTime != null">AND r.create_time &gt;= #{beginTime}</if>
             <if test="endTime != null">AND r.create_time &lt; #{endTime}</if>
         WHERE e.is_deleted = 0
@@ -53,7 +56,7 @@
         SELECT DATE_FORMAT(plan_date, '%Y-%m') AS month,
                COUNT(*) AS total,
                SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed
-        FROM eam_maintenance_task
+        FROM md_equipment_maintenance_task
         WHERE is_deleted = 0 AND plan_date &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
         <if test="endMonth != null">
             AND plan_date &lt; STR_TO_DATE(CONCAT(#{endMonth}, '-01'), '%Y-%m-%d') + INTERVAL 1 MONTH
@@ -63,21 +66,21 @@
     </select>
 
     <select id="sumDowntimeMinutes" resultType="java.lang.Long">
-        SELECT IFNULL(SUM(downtime_minutes), 0) FROM asset_repair_record
+        SELECT IFNULL(SUM(downtime_minutes), 0) FROM md_equipment_repair
         WHERE repair_status = 'COMPLETED'
         <if test="beginTime != null">AND completed_time &gt;= #{beginTime}</if>
         <if test="endTime != null">AND completed_time &lt; #{endTime}</if>
     </select>
 
     <select id="countCompletedRepairs" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM asset_repair_record
+        SELECT COUNT(*) FROM md_equipment_repair
         WHERE repair_status = 'COMPLETED'
         <if test="beginTime != null">AND completed_time &gt;= #{beginTime}</if>
         <if test="endTime != null">AND completed_time &lt; #{endTime}</if>
     </select>
 
     <select id="countRepairs" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM asset_repair_record
+        SELECT COUNT(*) FROM md_equipment_repair
         <where>
             <if test="beginTime != null">create_time &gt;= #{beginTime}</if>
             <if test="endTime != null">AND create_time &lt; #{endTime}</if>
