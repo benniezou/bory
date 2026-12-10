@@ -18,8 +18,7 @@
         <java.version>25</java.version>
         <spring-boot.version>4.1.2</spring-boot.version>
         <mybatis-spring-boot.version>4.1.0</mybatis-spring-boot.version>
-        <!-- MyBatis-Plus 只能用 Boot 4 专用 starter；starter 与分页件共用此版本，
-             错版只在运行期炸（找不到 InnerInterceptor 实现类），编译期看不出来 -->
+        <!-- MyBatis-Plus -->
         <mybatis-plus.version>3.5.18</mybatis-plus.version>
         <druid.version>1.2.28</druid.version>
         <yauaa.version>8.3.0</yauaa.version>
@@ -248,7 +247,6 @@
                 <artifactId>bory-fms</artifactId>
                 <version>${bory.version}</version>
             </dependency>
-
             <!-- 核心模块-->
             <dependency>
                 <groupId>com.bory</groupId>
