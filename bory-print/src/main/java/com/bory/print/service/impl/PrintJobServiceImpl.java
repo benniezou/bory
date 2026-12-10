@@ -1,0 +1,306 @@
+package com.bory.print.service.impl;
+
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.SecurityUtils;
+import com.bory.common.utils.StringUtils;
+import com.bory.print.domain.PrintJob;
+import com.bory.print.domain.PrintPrinter;
+import com.bory.print.domain.PrintTemplate;
+import com.bory.print.domain.dto.PrintReportRequest;
+import com.bory.print.mapper.PrintJobMapper;
+import com.bory.print.service.IPrintJobService;
+import com.bory.print.service.IPrintPrinterService;
+import com.bory.print.service.IPrintTemplateService;
+import com.bory.system.service.IBusinessCodeService;
+
+/**
+ * 打印任务 服务实现
+ *
+ * @author bory
+ */
+@Service
+public class PrintJobServiceImpl implements IPrintJobService
+{
+    /** 打印任务号规则（sys_code_rule.rule_code） */
+    private static final String RULE_PRINT_JOB = "PRINT_JOB";
+
+    @Autowired
+    private PrintJobMapper printJobMapper;
+
+    @Autowired
+    private IPrintTemplateService printTemplateService;
+
+    @Autowired
+    private IPrintPrinterService printPrinterService;
+
+    @Autowired
+    private IBusinessCodeService businessCodeService;
+
+    @Override
+    public IPage<PrintJob> selectJobPage(Page<PrintJob> page, PrintJob query)
+    {
+        LambdaQueryWrapper<PrintJob> wrapper = new LambdaQueryWrapper<>();
+        wrapper.like(StringUtils.isNotEmpty(query.getJobNo()), PrintJob::getJobNo, query.getJobNo());
+        wrapper.like(StringUtils.isNotEmpty(query.getBizNo()), PrintJob::getBizNo, query.getBizNo());
+        wrapper.eq(StringUtils.isNotEmpty(query.getTemplateCode()), PrintJob::getTemplateCode, query.getTemplateCode());
+        wrapper.eq(StringUtils.isNotEmpty(query.getPrinterCode()), PrintJob::getPrinterCode, query.getPrinterCode());
+        wrapper.eq(StringUtils.isNotEmpty(query.getBizType()), PrintJob::getBizType, query.getBizType());
+        wrapper.eq(StringUtils.isNotEmpty(query.getStatus()), PrintJob::getStatus, query.getStatus());
+        wrapper.orderByDesc(PrintJob::getGmtCreate);
+        return printJobMapper.selectPage(page, wrapper);
+    }
+
+    @Override
+    public PrintJob selectJobById(Long id)
+    {
+        return printJobMapper.selectById(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PrintJob createJob(PrintJob job)
+    {
+        PrintTemplate template = resolveApprovedTemplate(job);
+        if (StringUtils.isNotEmpty(job.getPrinterCode()))
+        {
+            PrintPrinter printer = printPrinterService.selectPrinterByCode(job.getPrinterCode());
+            if (printer == null)
+            {
+                throw new ServiceException("打印机不存在：" + job.getPrinterCode());
+            }
+            if (!PrintPrinter.STATUS_ENABLED.equals(printer.getStatus()))
+            {
+                throw new ServiceException("打印机已停用：" + job.getPrinterCode());
+            }
+        }
+        job.setId(null);
+        job.setJobNo(businessCodeService.generate(RULE_PRINT_JOB));
+        job.setTemplateId(template.getId());
+        job.setTemplateCode(template.getTemplateCode());
+        job.setTemplateVersion(template.getVersion());
+        job.setBizType(StringUtils.isNotEmpty(job.getBizType()) ? job.getBizType() : template.getBizType());
+        job.setCopies(job.getCopies() == null || job.getCopies() < 1 ? 1 : job.getCopies());
+        job.setStatus(PrintJob.STAT_QUEUED);
+        job.setReprintFlag(PrintJob.REPRINT_NO);
+        job.setOriginJobId(null);
+        job.setAgentCode(null);
+        job.setErrorMsg(null);
+        job.setPrintBy(SecurityUtils.getUserId());
+        job.setPrintTime(null);
+        job.setDelFlag(0);
+        job.setCreateBy(SecurityUtils.getUsername());
+        job.setUpdateBy(SecurityUtils.getUsername());
+        printJobMapper.insert(job);
+        return job;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int cancelJob(Long id, String reason)
+    {
+        PrintJob job = requireJob(id);
+        if (!PrintJob.STAT_QUEUED.equals(job.getStatus()))
+        {
+            throw new ServiceException("仅待打印任务可取消");
+        }
+        job.setStatus(PrintJob.STAT_CANCELLED);
+        if (StringUtils.isNotEmpty(reason))
+        {
+            job.setRemark(reason);
+        }
+        touch(job, SecurityUtils.getUsername());
+        return printJobMapper.updateById(job);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int reportResult(Long id, PrintReportRequest request)
+    {
+        return reportResult(id, request, SecurityUtils.getUsername());
+    }
+
+    @Override
+    public int reportResult(Long id, PrintReportRequest request, String operator)
+    {
+        PrintJob job = requireJob(id);
+        if (!PrintJob.STAT_QUEUED.equals(job.getStatus()) && !PrintJob.STAT_SENT.equals(job.getStatus()))
+        {
+            throw new ServiceException("任务已结束，不能重复上报");
+        }
+        String status = request == null ? null : request.getStatus();
+        if (!PrintJob.STAT_SUCCESS.equals(status) && !PrintJob.STAT_FAILED.equals(status))
+        {
+            throw new ServiceException("上报状态只能是 2(成功) 或 3(失败)");
+        }
+        job.setStatus(status);
+        job.setErrorMsg(request.getErrorMsg());
+        // 归档信息只在明确上报时覆盖：代理下载环节已回填的 pdfPath/pdfSha256 不被空值洗掉
+        if (StringUtils.isNotEmpty(request.getPdfPath()))
+        {
+            job.setPdfPath(request.getPdfPath());
+        }
+        if (StringUtils.isNotEmpty(request.getPdfSha256()))
+        {
+            job.setPdfSha256(request.getPdfSha256());
+        }
+        job.setPrintTime(new Date());
+        touch(job, operator);
+        return printJobMapper.updateById(job);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PrintJob claimJob(Long id, String agentCode)
+    {
+        if (StringUtils.isEmpty(agentCode))
+        {
+            throw new ServiceException("代理编码不能为空");
+        }
+        PrintJob job = requireJob(id);
+        if (StringUtils.isNotEmpty(job.getPrinterCode()))
+        {
+            PrintPrinter printer = printPrinterService.selectPrinterByCode(job.getPrinterCode());
+            if (printer == null)
+            {
+                throw new ServiceException("打印机不存在：" + job.getPrinterCode());
+            }
+            if (!PrintPrinter.STATUS_ENABLED.equals(printer.getStatus()))
+            {
+                throw new ServiceException("打印机已停用：" + job.getPrinterCode());
+            }
+            if (StringUtils.isNotEmpty(printer.getAgentCode()) && !agentCode.equals(printer.getAgentCode()))
+            {
+                throw new ServiceException("打印机「" + job.getPrinterCode() + "」不属于代理 " + agentCode);
+            }
+        }
+        LambdaUpdateWrapper<PrintJob> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(PrintJob::getId, id)
+                .eq(PrintJob::getStatus, PrintJob.STAT_QUEUED)
+                .set(PrintJob::getStatus, PrintJob.STAT_SENT)
+                .set(PrintJob::getAgentCode, agentCode)
+                .set(PrintJob::getUpdateBy, operatorOf(agentCode))
+                .set(PrintJob::getGmtModified, new Date());
+        if (printJobMapper.update(null, wrapper) == 0)
+        {
+            throw new ServiceException("任务已被认领或不可认领（仅待打印可认领）");
+        }
+        if (StringUtils.isNotEmpty(job.getPrinterCode()))
+        {
+            printPrinterService.heartbeat(job.getPrinterCode(), operatorOf(agentCode));
+        }
+        return requireJob(id);
+    }
+
+    @Override
+    public List<PrintJob> selectAgentPendingJobs(String agentCode, int limit)
+    {
+        if (StringUtils.isEmpty(agentCode))
+        {
+            throw new ServiceException("代理编码不能为空");
+        }
+        List<PrintPrinter> printers = printPrinterService.selectByAgent(agentCode);
+        if (printers.isEmpty())
+        {
+            return Collections.emptyList();
+        }
+        List<String> printerCodes = printers.stream().map(PrintPrinter::getPrinterCode).toList();
+        int capped = Math.max(1, Math.min(limit, 50));
+        LambdaQueryWrapper<PrintJob> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(PrintJob::getStatus, PrintJob.STAT_QUEUED)
+                .in(PrintJob::getPrinterCode, printerCodes)
+                .orderByAsc(PrintJob::getGmtCreate)
+                .last("LIMIT " + capped);
+        return printJobMapper.selectList(wrapper);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PrintJob reprint(Long id)
+    {
+        PrintJob origin = requireJob(id);
+        if (PrintJob.STAT_QUEUED.equals(origin.getStatus()) || PrintJob.STAT_SENT.equals(origin.getStatus()))
+        {
+            throw new ServiceException("任务尚未结束，不能重打");
+        }
+        PrintJob job = new PrintJob();
+        job.setJobNo(businessCodeService.generate(RULE_PRINT_JOB));
+        job.setTemplateId(origin.getTemplateId());
+        job.setTemplateCode(origin.getTemplateCode());
+        job.setTemplateVersion(origin.getTemplateVersion());
+        job.setBizType(origin.getBizType());
+        job.setBizId(origin.getBizId());
+        job.setBizNo(origin.getBizNo());
+        job.setParamsJson(origin.getParamsJson());
+        job.setCopies(origin.getCopies());
+        job.setPrinterCode(origin.getPrinterCode());
+        job.setStatus(PrintJob.STAT_QUEUED);
+        job.setReprintFlag(PrintJob.REPRINT_YES);
+        job.setOriginJobId(origin.getId());
+        job.setPrintBy(SecurityUtils.getUserId());
+        job.setDelFlag(0);
+        job.setCreateBy(SecurityUtils.getUsername());
+        job.setUpdateBy(SecurityUtils.getUsername());
+        printJobMapper.insert(job);
+        return job;
+    }
+
+    /**
+     * 模板解析：优先按 ID，其次按编码取当前已批准版本；未批准不允许发起打印
+     */
+    private PrintTemplate resolveApprovedTemplate(PrintJob job)
+    {
+        PrintTemplate template = null;
+        if (job.getTemplateId() != null)
+        {
+            template = printTemplateService.selectTemplateById(job.getTemplateId());
+        }
+        else if (StringUtils.isNotEmpty(job.getTemplateCode()))
+        {
+            template = printTemplateService.selectActiveTemplate(job.getTemplateCode());
+        }
+        if (template == null)
+        {
+            throw new ServiceException("打印模板不存在");
+        }
+        if (!PrintTemplate.STAT_APPROVED.equals(template.getStat()))
+        {
+            throw new ServiceException("模板「" + template.getTemplateCode() + "」未批准，不能发起打印");
+        }
+        return template;
+    }
+
+    private PrintJob requireJob(Long id)
+    {
+        if (id == null)
+        {
+            throw new ServiceException("打印任务ID不能为空");
+        }
+        PrintJob job = printJobMapper.selectById(id);
+        if (job == null)
+        {
+            throw new ServiceException("打印任务不存在或已删除");
+        }
+        return job;
+    }
+
+    private void touch(PrintJob job, String operator)
+    {
+        job.setUpdateBy(operator);
+        job.setGmtModified(new Date());
+    }
+
+    private String operatorOf(String agentCode)
+    {
+        return "agent:" + agentCode;
+    }
+}

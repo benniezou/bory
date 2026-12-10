@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>bory</artifactId>
+        <groupId>com.bory</groupId>
+        <version>3.9.2</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>bory-print</artifactId>
+
+    <description>
+        打印中心：打印模板（受控文件版本链：草稿→已批准→已作废）、打印任务（发号/状态流转/重打）、
+        打印机注册、PDF 渲染引擎（openhtmltopdf + 二维码）与本地打印代理接入协议；
+        控制器位于 bory-admin 的 com.bory.web.controller.print 包，与其余业务模块同构。
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-common</artifactId>
+        </dependency>
+        <!-- 编码中心 IBusinessCodeService：打印任务号 PRINT_JOB 发号 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-system</artifactId>
+        </dependency>
+        <!-- XHTML(CSS 2.1 子集) → PDF；传递引入 pdfbox 2.0.24 -->
+        <dependency>
+            <groupId>com.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>1.0.10</version>
+        </dependency>
+        <!-- 二维码（仅 core：二维码 PNG 用 BitMatrix 手工绘制，避免依赖 javase 的 AWT 入口） -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
+    </dependencies>
+</project>
