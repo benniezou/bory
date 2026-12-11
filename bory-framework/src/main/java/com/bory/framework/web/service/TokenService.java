@@ -26,6 +26,7 @@ import com.bory.common.utils.uuid.IdUtils;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
@@ -55,6 +56,8 @@ public class TokenService
     protected static final long MILLIS_MINUTE = 60 * MILLIS_SECOND;
 
     private static final Long MILLIS_MINUTE_TWENTY = 20 * 60 * 1000L;
+
+    private static final int SECRET_MIN_LENGTH = 32;
 
     @Autowired
     private RedisCache redisCache;
@@ -108,6 +111,64 @@ public class TokenService
             String userKey = getTokenKey(token);
             redisCache.deleteObject(userKey);
         }
+    }
+
+    /**
+     * 吊销指定用户的全部会话
+     *
+     * @param userId 用户ID
+     * @return 吊销的会话数
+     */
+    public int delLoginUserByUserId(Long userId)
+    {
+        return delLoginUserByUserId(userId, null);
+    }
+
+    /**
+     * 吊销指定用户的会话，可保留当前令牌对应的会话
+     *
+     * @param userId 用户ID
+     * @param excludeToken 需要保留的令牌，为空则吊销全部
+     * @return 吊销的会话数
+     */
+    public int delLoginUserByUserId(Long userId, String excludeToken)
+    {
+        int revoked = 0;
+        for (String userKey : redisCache.scanKeys(CacheConstants.LOGIN_TOKEN_KEY + "*"))
+        {
+            LoginUser loginUser = redisCache.getCacheObject(userKey);
+            if (loginUser == null || !userId.equals(loginUser.getUserId()))
+            {
+                continue;
+            }
+            if (StringUtils.isNotEmpty(excludeToken) && userKey.equals(getTokenKey(excludeToken)))
+            {
+                continue;
+            }
+            if (redisCache.deleteObject(userKey))
+            {
+                revoked++;
+            }
+        }
+        return revoked;
+    }
+
+    /**
+     * 校验令牌密钥强度，不满足时启动失败，避免弱密钥签发的令牌可被离线爆破
+     */
+    @PostConstruct
+    public void validateSecret()
+    {
+        if (StringUtils.isBlank(secret) || secret.length() < SECRET_MIN_LENGTH || isWeakSecret(secret))
+        {
+            throw new IllegalStateException(
+                    "token.secret 强度不足：长度须不少于 " + SECRET_MIN_LENGTH + " 位，且不得为纯数字或单一重复字符");
+        }
+    }
+
+    private boolean isWeakSecret(String value)
+    {
+        return value.chars().distinct().count() == 1 || value.chars().allMatch(Character::isDigit);
     }
 
     /**

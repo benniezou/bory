@@ -61,6 +61,8 @@ public class UserDetailsServiceImpl implements UserDetailsService
 
     public UserDetails createLoginUser(SysUser user)
     {
+        // 会话缓存落到 Redis，不得携带密码散列
+        user.setPassword(null);
         return new LoginUser(user.getUserId(), user.getDeptId(), user, permissionService.getMenuPermission(user));
     }
 }

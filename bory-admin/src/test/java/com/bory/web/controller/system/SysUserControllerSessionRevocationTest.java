@@ -1,0 +1,114 @@
+package com.bory.web.controller.system;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import java.util.Collections;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.model.LoginUser;
+import com.bory.common.enums.UserStatus;
+import com.bory.framework.web.service.TokenService;
+import com.bory.system.service.ISysUserService;
+
+/**
+ * S714-001：停用/删除/重置密码必须先吊销目标用户会话，再改库。
+ */
+class SysUserControllerSessionRevocationTest
+{
+    private ISysUserService userService;
+
+    private TokenService tokenService;
+
+    private SysUserController controller;
+
+    @BeforeEach
+    void setUp()
+    {
+        userService = mock(ISysUserService.class);
+        tokenService = mock(TokenService.class);
+        controller = new SysUserController();
+        ReflectionTestUtils.setField(controller, "userService", userService);
+        ReflectionTestUtils.setField(controller, "tokenService", tokenService);
+        loginAs(99L);
+    }
+
+    @AfterEach
+    void tearDown()
+    {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void disablingUserRevokesSessionsBeforeStatusChange()
+    {
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setStatus(UserStatus.DISABLE.getCode());
+
+        controller.changeStatus(user);
+
+        InOrder order = inOrder(tokenService, userService);
+        order.verify(tokenService).delLoginUserByUserId(2L);
+        order.verify(userService).updateUserStatus(user);
+    }
+
+    @Test
+    void enablingUserKeepsSessions()
+    {
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setStatus(UserStatus.OK.getCode());
+
+        controller.changeStatus(user);
+
+        verify(tokenService, never()).delLoginUserByUserId(any());
+        verify(userService).updateUserStatus(user);
+    }
+
+    @Test
+    void removingUsersRevokesEverySessionBeforeDeletion()
+    {
+        controller.remove(new Long[] { 2L, 3L });
+
+        InOrder order = inOrder(tokenService, userService);
+        order.verify(tokenService).delLoginUserByUserId(2L);
+        order.verify(tokenService).delLoginUserByUserId(3L);
+        order.verify(userService).deleteUserByIds(any());
+    }
+
+    @Test
+    void resettingPasswordRevokesSessionsBeforeUpdate()
+    {
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setPassword("raw-password");
+
+        controller.resetPwd(user);
+
+        InOrder order = inOrder(tokenService, userService);
+        order.verify(tokenService).delLoginUserByUserId(2L);
+        order.verify(userService).resetPwd(user);
+    }
+
+    private void loginAs(long userId)
+    {
+        SysUser user = new SysUser();
+        user.setUserId(userId);
+        user.setUserName("operator" + userId);
+        LoginUser loginUser = new LoginUser(userId, 100L, user, Collections.emptySet());
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(loginUser, null));
+    }
+}

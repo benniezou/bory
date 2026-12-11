@@ -26,9 +26,11 @@ import com.bory.common.core.domain.entity.SysRole;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.enums.UserStatus;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.poi.ExcelUtil;
+import com.bory.framework.web.service.TokenService;
 import com.bory.system.service.ISysDeptService;
 import com.bory.system.service.ISysPostService;
 import com.bory.system.service.ISysRoleService;
@@ -54,6 +56,9 @@ public class SysUserController extends BaseController
 
     @Autowired
     private ISysPostService postService;
+
+    @Autowired
+    private TokenService tokenService;
 
     /**
      * 获取用户列表
@@ -193,6 +198,10 @@ public class SysUserController extends BaseController
         {
             return error("当前用户不能删除");
         }
+        for (Long userId : userIds)
+        {
+            tokenService.delLoginUserByUserId(userId);
+        }
         return toAjax(userService.deleteUserByIds(userIds));
     }
 
@@ -208,6 +217,7 @@ public class SysUserController extends BaseController
         userService.checkUserDataScope(user.getUserId());
         user.setPassword(SecurityUtils.encryptPassword(user.getPassword()));
         user.setUpdateBy(getUsername());
+        tokenService.delLoginUserByUserId(user.getUserId());
         return toAjax(userService.resetPwd(user));
     }
 
@@ -222,6 +232,10 @@ public class SysUserController extends BaseController
         userService.checkUserAllowed(user);
         userService.checkUserDataScope(user.getUserId());
         user.setUpdateBy(getUsername());
+        if (UserStatus.DISABLE.getCode().equals(user.getStatus()))
+        {
+            tokenService.delLoginUserByUserId(user.getUserId());
+        }
         return toAjax(userService.updateUserStatus(user));
     }
 
