@@ -35,6 +35,9 @@ bory:
     logo-path: ${BORY_PRINT_LOGO_PATH:}
     # 本地打印代理令牌（请求头 X-Print-Token）；留空表示代理通道关闭
     agent-token: ${BORY_PRINT_AGENT_TOKEN:}
+  # 定时任务调度节点开关：多实例部署时仅一个节点置 true，其余节点置 false（调度器待机、不加载任务）
+  scheduler:
+    enabled: ${BORY_SCHEDULER_ENABLED:true}
 
 # 汇率模块配置（ERP 汇率管理 V1.0：数据源自动同步 + 人民币换算中台）
 exchange-rate:

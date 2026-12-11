@@ -1,5 +1,6 @@
 package com.bory.quartz.util;
 
+import java.time.Duration;
 import java.util.Date;
 import org.quartz.Job;
 import org.quartz.JobExecutionContext;
@@ -7,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.bory.common.constant.Constants;
 import com.bory.common.constant.ScheduleConstants;
+import com.bory.common.utils.DistributedLockUtils;
 import com.bory.common.utils.ExceptionUtil;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.bean.BeanUtils;
@@ -45,6 +47,18 @@ public abstract class AbstractQuartzJob implements Job
             if (taskProperties != null)
             {
                 BeanUtils.copyBeanProp(sysJob, taskProperties);
+            }
+        }
+        if (sysJob != null && sysJob.getJobId() != null)
+        {
+            Date fireTime = context.getScheduledFireTime() != null ? context.getScheduledFireTime() : context.getFireTime();
+            // 同一触发时刻的令牌保留 1 小时且不主动释放：多实例同时触发时只有一个节点能执行本次
+            String fireKey = "bory:quartz:fired:" + sysJob.getJobId() + ":" + fireTime.getTime();
+            if (DistributedLockUtils.tryLock(fireKey, Duration.ofHours(1)) == null)
+            {
+                log.info("任务[{}]本次触发已由其他实例执行，跳过: jobId={}, fireTime={}",
+                        sysJob.getJobName(), sysJob.getJobId(), fireTime);
+                return;
             }
         }
         try

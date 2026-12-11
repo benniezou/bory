@@ -9,6 +9,7 @@ import org.quartz.SchedulerException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -38,6 +39,9 @@ public class SysJobServiceImpl extends ServiceImpl<SysJobMapper, SysJob> impleme
     @Autowired
     private SysJobMapper jobMapper;
 
+    @Value("${bory.scheduler.enabled:true}")
+    private boolean schedulerEnabled;
+
     /**
      * 项目启动时，初始化定时器 主要是防止手动修改数据库导致未同步到定时任务处理（注：不能手动修改数据库ID和任务组名，否则会导致脏数据）
      *
@@ -46,6 +50,11 @@ public class SysJobServiceImpl extends ServiceImpl<SysJobMapper, SysJob> impleme
     @PostConstruct
     public void init() throws SchedulerException
     {
+        if (!schedulerEnabled)
+        {
+            log.warn("bory.scheduler.enabled=false：本节点不加载定时任务，调度由唯一调度节点负责");
+            return;
+        }
         scheduler.clear();
         List<SysJob> jobList = jobMapper.selectJobAll();
         int failed = 0;

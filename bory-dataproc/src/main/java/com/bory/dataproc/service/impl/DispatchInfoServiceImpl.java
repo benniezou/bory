@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.DistributedLockUtils;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -32,6 +33,7 @@ import com.bory.dataproc.service.IDispatchSqlViewService;
 import com.bory.dataproc.support.TargetLookupResolver;
 import tools.jackson.core.type.TypeReference;
 import java.text.ParsePosition;
+import java.time.Duration;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -1577,6 +1579,23 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
 
         TransformResult result = new TransformResult();
+        String runLockKey = "bory:di:run:" + id;
+        String runLockToken = DistributedLockUtils.tryLock(runLockKey, Duration.ofHours(6));
+        if (runLockToken == null)
+        {
+            result.setSuccess(false);
+            result.setMessage("该调度正在其他实例执行，本次跳过");
+            if (state != null)
+            {
+                state.setStatus("1");
+                state.setPhase("FAILED");
+                state.setEndTime(new Date());
+                state.setMessage(result.getMessage());
+                state.setExpireAt(System.currentTimeMillis() + PROGRESS_RETAIN_MS);
+            }
+            log.info("调度[{}]正在其他实例执行，本次跳过, mappingId={}", mapping.getName(), id);
+            return result;
+        }
         long runId = (state != null && state.getRunId() != null) ? state.getRunId() : IdWorker.getId();
         if (state == null)
         {
@@ -1860,6 +1879,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             progress.setMessage(result.getMessage());
             progress.setExpireAt(System.currentTimeMillis() + PROGRESS_RETAIN_MS);
             evictExpiredRuns();
+            DistributedLockUtils.unlock(runLockKey, runLockToken);
         }
 
         return result;
