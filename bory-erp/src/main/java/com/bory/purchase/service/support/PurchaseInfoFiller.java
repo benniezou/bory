@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
  * <p>
  * 采购六张表只落物料ID、单位ID、供应商ID，页面需要料号/品名/规格/单位名/供应商名称。
  * 物料与单位统一委托 bory-md 的 {@link MaterialInfoFiller}（一次批量查询），
- * 供应商按 ID 取主档（分页每页去重后通常个位数，逐条取不会形成实质 N+1）。
+ * 供应商同样按去重后的 ID 集合一次批量取主档（IN 查询），列表页不再逐行回查。
  * 本类只负责「补展示字段」，不发起任何写操作。
  * </p>
  *
@@ -165,13 +165,9 @@ public class PurchaseInfoFiller
             return Collections.emptyMap();
         }
         Map<Long, Supplier> suppliers = new HashMap<>(ids.size());
-        for (Long id : ids)
+        for (Supplier supplier : supplierService.selectSupplierByIds(ids))
         {
-            Supplier supplier = supplierService.selectSupplierById(id);
-            if (supplier != null)
-            {
-                suppliers.put(id, supplier);
-            }
+            suppliers.put(supplier.getId(), supplier);
         }
         return suppliers;
     }

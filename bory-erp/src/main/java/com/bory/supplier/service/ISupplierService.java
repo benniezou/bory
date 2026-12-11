@@ -1,5 +1,6 @@
 package com.bory.supplier.service;
 
+import java.util.Collection;
 import java.util.List;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -25,6 +26,14 @@ public interface ISupplierService
      * @return 供应商信息，不存在或已删除时返回 null
      */
     Supplier selectSupplierById(Long id);
+
+    /**
+     * 按ID批量查询供应商（不含联系人、银行账户）
+     *
+     * @param ids 供应商主键集合
+     * @return 存在的供应商集合；空集合返回空列表
+     */
+    List<Supplier> selectSupplierByIds(Collection<Long> ids);
 
     /**
      * 根据ID查询供应商详情（含联系人、银行账户，账号只出末四位）

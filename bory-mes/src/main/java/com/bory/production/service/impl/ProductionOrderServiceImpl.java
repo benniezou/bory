@@ -161,6 +161,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     /** 数量统一保留 4 位小数（与表列 decimal(18,4) 对齐），单耗保留 6 位 */
     private static final int QTY_SCALE = 4;
 
+    /** 数量列 decimal(18,4) 的整数位上限：达到 10^14 即溢出，入口直接拒绝 */
+    private static final BigDecimal MAX_QTY = new BigDecimal("100000000000000");
+
     private static final int USAGE_SCALE = 6;
 
     /** 联动重算溯源时最多携带的受影响物料编码个数 */
@@ -851,6 +854,11 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         if (scrap.signum() < 0)
         {
             throw new ServiceException("报废数量不能为负数");
+        }
+        if (scrap.compareTo(MAX_QTY) >= 0)
+        {
+            // 超过 decimal(18,4) 整数位上限的值写库会直接溢出，入口给出可读提示
+            throw new ServiceException("报废数量 " + plain(scrap) + " 超出系统可存储的数量上限（最多 14 位整数）");
         }
         if (completed.add(qualified).compareTo(planQty) > 0)
         {

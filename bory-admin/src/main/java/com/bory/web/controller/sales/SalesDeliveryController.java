@@ -1,6 +1,7 @@
 package com.bory.web.controller.sales;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
@@ -59,6 +60,7 @@ public class SalesDeliveryController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('sales:delivery:add')")
     @Log(title = "销售发货", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "销售发货单正在创建，请勿重复提交")
     @PostMapping
     public AjaxResult add(@RequestBody SalesDelivery delivery)
     {

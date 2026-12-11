@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -84,6 +85,7 @@ public class SysConfigController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('system:config:add')")
     @Log(title = "参数管理", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "系统配置正在保存，请勿重复提交")
     @PostMapping
     public AjaxResult add(@Validated @RequestBody SysConfig config)
     {

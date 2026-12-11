@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
@@ -94,6 +95,7 @@ public class ProductionOrderController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('production:order:add')")
     @Log(title = "生产工单", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "生产工单正在创建，请勿重复提交")
     @PostMapping
     public AjaxResult add(@RequestBody ProductionOrder mo)
     {

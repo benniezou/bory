@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -121,6 +122,7 @@ public class SysUserController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('system:user:add')")
     @Log(title = "用户管理", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "用户正在保存，请勿重复提交")
     @PostMapping
     public AjaxResult add(@Validated @RequestBody SysUser user)
     {

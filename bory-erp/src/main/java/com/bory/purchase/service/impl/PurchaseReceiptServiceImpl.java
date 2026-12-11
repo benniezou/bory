@@ -88,6 +88,9 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
 
     private static final String RECEIPT_CANCELLED = "3";
 
+    /** 地点状态：启用 */
+    private static final String SITE_ENABLED = "ENABLED";
+
     @Autowired
     private PurchaseReceiptMapper purchaseReceiptMapper;
 
@@ -264,6 +267,9 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
             }
             lines.add(new ReceiptLine(item, orderItem, arrival, qualified));
         }
+        // 落单前先校验合格行的入库目的地（存在/启用/层级/单位），错误直接挡在创建阶段，
+        // 不再等插入后由库存过账引擎回滚整单（校验口径与引擎一致）
+        validateDestinations(lines);
 
         receipt.setId(null);
         receipt.setReceiptNo(businessCodeService.generate(RULE_GR));
@@ -395,6 +401,77 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
         command.setBizDate(receipt.getReceiptDate());
         command.setOperator(SecurityUtils.getUsername());
         return command;
+    }
+
+    /**
+     * 合格行入库目的地前置校验：仓库、库区、库位必须存在且启用，库位挂在库区下、
+     * 库区挂在仓库下（node_path 前缀），单位已维护；错误带行号（第 N 行，N 从 1 起）。
+     */
+    private void validateDestinations(List<ReceiptLine> lines)
+    {
+        List<Long> unitIds = new ArrayList<>();
+        for (ReceiptLine line : lines)
+        {
+            if (nvl(line.qualified()).signum() > 0)
+            {
+                unitIds.add(line.orderItem().getUnitId());
+            }
+        }
+        Map<Long, String> unitNames = materialInfoFiller.loadUnitNames(unitIds);
+        Map<Long, Site> cache = new HashMap<>();
+        for (int i = 0; i < lines.size(); i++)
+        {
+            ReceiptLine line = lines.get(i);
+            if (nvl(line.qualified()).signum() <= 0)
+            {
+                continue;
+            }
+            String rowLabel = String.format("第 %d 行", i + 1);
+            PurchaseReceiptItem item = line.item();
+            Site warehouse = requireSite(cache, item.getWarehouseId(), rowLabel + "的入库仓库");
+            Site location = requireSite(cache, item.getLocationId(), rowLabel + "的入库库位");
+            Long zoneId = location.getParentId();
+            if (zoneId == null || zoneId == 0L)
+            {
+                throw new ServiceException(rowLabel + "的入库库位[" + location.getSiteName() + "]未挂在库区下，无法入库");
+            }
+            Site zone = requireSite(cache, zoneId, rowLabel + "的库区");
+            requireUnder(location, zone, rowLabel + "的入库库位");
+            requireUnder(zone, warehouse, rowLabel + "的库区");
+            if (!StringUtils.isNotEmpty(unitNames.get(line.orderItem().getUnitId())))
+            {
+                throw new ServiceException(rowLabel + "的单位未维护，无法写入库存台账");
+            }
+        }
+    }
+
+    private Site requireSite(Map<Long, Site> cache, Long siteId, String label)
+    {
+        if (siteId == null)
+        {
+            throw new ServiceException(label + "不能为空");
+        }
+        Site site = loadSite(cache, siteId);
+        if (site == null)
+        {
+            throw new ServiceException(label + "不存在或已删除");
+        }
+        if (!SITE_ENABLED.equals(site.getStatus()))
+        {
+            throw new ServiceException(label + "[" + site.getSiteName() + "]已停用");
+        }
+        return site;
+    }
+
+    private void requireUnder(Site child, Site parent, String label)
+    {
+        String parentPath = parent.getNodePath();
+        String childPath = child.getNodePath();
+        if (parentPath == null || childPath == null || !childPath.startsWith(parentPath))
+        {
+            throw new ServiceException(label + "[" + child.getSiteName() + "]不在上级地点["
+                    + parent.getSiteName() + "]下，请检查地点树层级");
+        }
     }
 
     private Site loadSite(Map<Long, Site> cache, Long siteId)

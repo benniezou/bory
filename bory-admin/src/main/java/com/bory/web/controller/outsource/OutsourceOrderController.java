@@ -1,6 +1,7 @@
 package com.bory.web.controller.outsource;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
@@ -58,6 +59,7 @@ public class OutsourceOrderController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('outsource:order:add')")
     @Log(title = "委外订单", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "委外订单正在创建，请勿重复提交")
     @PostMapping
     public AjaxResult add(@RequestBody OsOrderSaveDTO dto)
     {
@@ -93,6 +95,7 @@ public class OutsourceOrderController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('outsource:order:fromDemand')")
     @Log(title = "委外订单", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "委外订单正在按需求建单，请勿重复提交")
     @PostMapping("/from-demand")
     public AjaxResult fromDemand(@RequestBody OsOrderFromDemandDTO dto)
     {

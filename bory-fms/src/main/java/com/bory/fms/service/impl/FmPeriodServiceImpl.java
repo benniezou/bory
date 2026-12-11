@@ -3,6 +3,7 @@ package com.bory.fms.service.impl;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,16 @@ public class FmPeriodServiceImpl implements IFmPeriodService
             throw new ServiceException("会计期间不存在");
         }
         return period;
+    }
+
+    @Override
+    public List<FmGlPeriod> selectByIds(Collection<Long> ids)
+    {
+        if (ids == null || ids.isEmpty())
+        {
+            return List.of();
+        }
+        return periodMapper.selectBatchIds(ids);
     }
 
     @Override

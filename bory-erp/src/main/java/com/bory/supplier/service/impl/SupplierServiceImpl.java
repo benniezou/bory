@@ -1,5 +1,6 @@
 package com.bory.supplier.service.impl;
 
+import java.util.Collection;
 import java.util.List;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -73,6 +74,16 @@ public class SupplierServiceImpl implements ISupplierService
     public Supplier selectSupplierById(Long id)
     {
         return supplierMapper.selectById(id);
+    }
+
+    @Override
+    public List<Supplier> selectSupplierByIds(Collection<Long> ids)
+    {
+        if (ids == null || ids.isEmpty())
+        {
+            return List.of();
+        }
+        return supplierMapper.selectBatchIds(ids);
     }
 
     @Override

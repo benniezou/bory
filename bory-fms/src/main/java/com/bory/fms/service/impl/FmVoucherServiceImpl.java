@@ -764,17 +764,25 @@ public class FmVoucherServiceImpl implements IFmVoucherService
             return;
         }
         List<Long> voucherIds = new ArrayList<>();
+        List<Long> periodIds = new ArrayList<>();
         for (FmGlVoucher voucher : vouchers)
         {
             voucherIds.add(voucher.getId());
-            try
+            if (voucher.getPeriodId() != null && !periodIds.contains(voucher.getPeriodId()))
             {
-                voucher.setPeriodName(FmsPeriodUtils.label(periodService.selectById(voucher.getPeriodId())));
+                periodIds.add(voucher.getPeriodId());
             }
-            catch (ServiceException ignored)
-            {
-                voucher.setPeriodName(null);
-            }
+        }
+        // 期间名称一次批量取回；期间被删的凭证名称置空，不因单条缺失中断列表
+        Map<Long, FmGlPeriod> periods = new HashMap<>();
+        for (FmGlPeriod period : periodService.selectByIds(periodIds))
+        {
+            periods.put(period.getId(), period);
+        }
+        for (FmGlVoucher voucher : vouchers)
+        {
+            FmGlPeriod period = voucher.getPeriodId() == null ? null : periods.get(voucher.getPeriodId());
+            voucher.setPeriodName(period == null ? null : FmsPeriodUtils.label(period));
         }
         QueryWrapper<FmGlVoucherLine> wrapper = new QueryWrapper<>();
         wrapper.select("voucher_id", "COUNT(*) AS line_count")

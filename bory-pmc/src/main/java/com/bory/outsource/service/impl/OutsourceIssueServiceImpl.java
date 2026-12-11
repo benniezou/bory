@@ -275,13 +275,29 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
             remaining.put(material.getId(), left.subtract(qty));
         }
 
+        // 同结存键（物料 + 库区 + 库位 + 批次）的明细先合并再校验：
+        // 逐行校验时每行都不超可用、合计却可能超发，按结存键加锁一次校验才能提前拦住
+        Map<BalanceKey, List<OsMaterialIssueDetail>> balanceGroups = new LinkedHashMap<>();
+        for (OsMaterialIssueDetail detail : details)
+        {
+            BalanceKey key = new BalanceKey(detail.getMaterialId(), detail.getZoneSiteId(),
+                    detail.getLocationSiteId(), normalizeLotNo(detail.getLotNo()));
+            balanceGroups.computeIfAbsent(key, ignored -> new ArrayList<>()).add(detail);
+        }
+        Map<BalanceKey, InventoryBalance> balances = new HashMap<>();
+        for (Map.Entry<BalanceKey, List<OsMaterialIssueDetail>> entry : balanceGroups.entrySet())
+        {
+            balances.put(entry.getKey(), requireGroupBalance(issue.getOutWarehouseId(), entry.getKey(), entry.getValue()));
+        }
+
         OutboundCommand outbound = buildOutboundCommand(issue, order, operator);
         // 用料 unit_cost 按累计已发量加权回填，避免分批发料成本随最后一批漂移
         Map<Long, BigDecimal> issuedQtyByMaterial = new HashMap<>();
         Map<Long, BigDecimal> issuedCostByMaterial = new HashMap<>();
         for (OsMaterialIssueDetail detail : details)
         {
-            InventoryBalance balance = requireBalance(issue.getOutWarehouseId(), detail);
+            InventoryBalance balance = balances.get(new BalanceKey(detail.getMaterialId(), detail.getZoneSiteId(),
+                    detail.getLocationSiteId(), normalizeLotNo(detail.getLotNo())));
             BigDecimal unitCost = nz(balance.getUnitCost());
             detail.setUnitCost(unitCost);
             if (StringUtils.hasText(balance.getWarehouseName()))
@@ -417,23 +433,55 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
         return command;
     }
 
-    private InventoryBalance requireBalance(Long warehouseSiteId, OsMaterialIssueDetail detail)
+    private InventoryBalance requireGroupBalance(Long warehouseSiteId, BalanceKey key,
+            List<OsMaterialIssueDetail> group)
     {
-        InventoryBalance balance = balanceMapper.selectForUpdate(detail.getMaterialId(), warehouseSiteId,
-                detail.getZoneSiteId(), detail.getLocationSiteId(), normalizeLotNo(detail.getLotNo()),
-                STOCK_AVAILABLE);
+        InventoryBalance balance = balanceMapper.selectForUpdate(key.materialId(), warehouseSiteId,
+                key.zoneSiteId(), key.locationSiteId(), key.lotNo(), STOCK_AVAILABLE);
         if (balance == null)
         {
-            throw new ServiceException("OS_ISSUE_STOCK_NOT_FOUND: 第 " + detail.getLineNo() + " 行物料["
-                    + detail.getMaterialCode() + "]在所选仓库/库位/批次下无可用库存");
+            throw new ServiceException("OS_ISSUE_STOCK_NOT_FOUND: 第 " + joinLineNos(group) + " 行物料["
+                    + group.get(0).getMaterialCode() + "]在所选仓库/库位/批次下无可用库存");
         }
-        if (nz(balance.getAvailableQty()).compareTo(nz(detail.getQty())) < 0)
+        if (group.size() == 1)
         {
-            throw new ServiceException("OS_ISSUE_STOCK_SHORT: 第 " + detail.getLineNo() + " 行物料["
-                    + detail.getMaterialCode() + "]可用库存 " + nz(balance.getAvailableQty()).toPlainString()
-                    + " 小于本次发料 " + nz(detail.getQty()).toPlainString());
+            // 单行保持原提示口径，不因聚合改造改变既有文案
+            OsMaterialIssueDetail detail = group.get(0);
+            if (nz(balance.getAvailableQty()).compareTo(nz(detail.getQty())) < 0)
+            {
+                throw new ServiceException("OS_ISSUE_STOCK_SHORT: 第 " + detail.getLineNo() + " 行物料["
+                        + detail.getMaterialCode() + "]可用库存 " + nz(balance.getAvailableQty()).toPlainString()
+                        + " 小于本次发料 " + nz(detail.getQty()).toPlainString());
+            }
+            return balance;
+        }
+        BigDecimal totalQty = ZERO;
+        for (OsMaterialIssueDetail detail : group)
+        {
+            totalQty = totalQty.add(nz(detail.getQty()));
+        }
+        if (nz(balance.getAvailableQty()).compareTo(totalQty) < 0)
+        {
+            throw new ServiceException("OS_ISSUE_STOCK_SHORT: 第 " + joinLineNos(group) + " 行物料["
+                    + group.get(0).getMaterialCode() + "]可用库存 " + nz(balance.getAvailableQty()).toPlainString()
+                    + " 小于本次发料合计 " + totalQty.toPlainString());
         }
         return balance;
+    }
+
+    private String joinLineNos(List<OsMaterialIssueDetail> group)
+    {
+        StringJoiner joiner = new StringJoiner("、");
+        for (OsMaterialIssueDetail detail : group)
+        {
+            joiner.add(String.valueOf(detail.getLineNo()));
+        }
+        return joiner.toString();
+    }
+
+    /** 结存定位键：同一物料 + 库区 + 库位 + 批次指向同一条 inv_balance */
+    private record BalanceKey(Long materialId, Long zoneSiteId, Long locationSiteId, String lotNo)
+    {
     }
 
     private List<OsMaterialIssueDetail> buildDetails(List<OsIssueLineDTO> lines, OsMaterialIssue issue,

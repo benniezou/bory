@@ -62,6 +62,7 @@ public class PurchaseOrderController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('purchase:order:add')")
     @Log(title = "采购订单", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "采购订单正在创建，请勿重复提交")
     @PostMapping
     public AjaxResult add(@Valid @RequestBody PurchaseOrder order)
     {
