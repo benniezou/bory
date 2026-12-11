@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.SecurityUtils;
+import com.bory.common.exception.ServiceException;
 import org.springframework.transaction.annotation.Transactional;
 import com.bory.dataproc.domain.AuthInfo;
 import com.bory.dataproc.domain.AuthParam;
@@ -182,6 +183,14 @@ public class AuthDefinitionServiceImpl implements IAuthDefinitionService
     @Override
         public int insertDefinition(AuthDefinition definition)
     {
+        // 同名在用定义不允许静默覆盖（active 行存在时直接报错，避免误删在用配置）
+        Long activeCount = definitionMapper.selectCount(new LambdaQueryWrapper<AuthDefinition>()
+                .eq(AuthDefinition::getAppId, definition.getAppId())
+                .eq(AuthDefinition::getApiName, definition.getApiName()));
+        if (activeCount != null && activeCount > 0)
+        {
+            throw new ServiceException("接口定义已存在：" + definition.getAppId() + "/" + definition.getApiName());
+        }
         // 物理删除已逻辑删除的同名记录，避免唯一键约束冲突
         definitionMapper.physicalDeleteByAppIdAndApiName(definition.getAppId(), definition.getApiName());
         definition.setCreateBy(SecurityUtils.getUserId());
@@ -231,11 +240,18 @@ public class AuthDefinitionServiceImpl implements IAuthDefinitionService
     @Override
     public int deleteDefinitionByIds(Long[] ids)
     {
+        List<Long> idList = List.of(ids);
+        // 删除前清理同 (app_id, api_name) 的历史逻辑删除行，避免 uk_definition_app_id_api_name 二次软删 1062
+        List<AuthDefinition> definitions = definitionMapper.selectBatchIds(idList);
+        for (AuthDefinition definition : definitions)
+        {
+            definitionMapper.physicalDeleteByAppIdAndApiName(definition.getAppId(), definition.getApiName());
+        }
         // 先级联删除关联的参数
         apiParamMapper.delete(new LambdaQueryWrapper<AuthParam>()
-                .in(AuthParam::getApiId, List.of(ids)));
+                .in(AuthParam::getApiId, idList));
         // 再删除接口定义本身
-        return definitionMapper.deleteByIds(List.of(ids));
+        return definitionMapper.deleteByIds(idList);
     }
 
     /**

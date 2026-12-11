@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,6 +48,7 @@ import com.bory.fms.support.AmountUtils;
 import com.bory.fms.support.FmsAuditSupport;
 import com.bory.fms.support.FmsPeriodUtils;
 import com.bory.system.number.service.BusinessNumberService;
+import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,6 +68,7 @@ public class FmVoucherServiceImpl implements IFmVoucherService
     private final ICurrencyService currencyService;
     private final BusinessNumberService businessNumberService;
     private final VoucherPostingSupport postingSupport;
+    private final ISysDeleteLogService deleteLogService;
 
     public FmVoucherServiceImpl(FmGlVoucherMapper voucherMapper, FmGlVoucherLineMapper lineMapper,
             FmGlVoucherLineAuxMapper auxMapper, FmGlVoucherSourceMapper sourceMapper,
@@ -73,7 +76,7 @@ public class FmVoucherServiceImpl implements IFmVoucherService
             FmCashFlowItemMapper cashFlowItemMapper, FmAuxiliaryItemMapper auxiliaryItemMapper,
             FmAuxiliaryTypeMapper auxiliaryTypeMapper, IFmPeriodService periodService,
             ICurrencyService currencyService, BusinessNumberService businessNumberService,
-            VoucherPostingSupport postingSupport)
+            VoucherPostingSupport postingSupport, ISysDeleteLogService deleteLogService)
     {
         this.voucherMapper = voucherMapper;
         this.lineMapper = lineMapper;
@@ -88,6 +91,7 @@ public class FmVoucherServiceImpl implements IFmVoucherService
         this.currencyService = currencyService;
         this.businessNumberService = businessNumberService;
         this.postingSupport = postingSupport;
+        this.deleteLogService = deleteLogService;
     }
 
     @Override
@@ -156,6 +160,17 @@ public class FmVoucherServiceImpl implements IFmVoucherService
         {
             throw new ServiceException("只有草稿凭证可以删除；已审核凭证请先弃审，已过账凭证请使用红字冲销");
         }
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("id", voucher.getId());
+        snapshot.put("voucherNo", voucher.getVoucherNo());
+        snapshot.put("voucherDate", voucher.getVoucherDate());
+        snapshot.put("periodId", voucher.getPeriodId());
+        snapshot.put("summary", voucher.getSummary());
+        snapshot.put("totalDebit", voucher.getTotalDebit());
+        snapshot.put("totalCredit", voucher.getTotalCredit());
+        snapshot.put("status", voucher.getStatus());
+        deleteLogService.record("FMS", "VOUCHER", voucher.getId(), voucher.getVoucherNo(),
+                snapshot, null, null);
         List<FmGlVoucherLine> lines = lineMapper.selectList(new LambdaQueryWrapper<FmGlVoucherLine>()
                 .eq(FmGlVoucherLine::getVoucherId, id));
         if (!lines.isEmpty())

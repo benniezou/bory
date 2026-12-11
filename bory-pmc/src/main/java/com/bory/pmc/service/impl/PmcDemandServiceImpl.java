@@ -35,6 +35,7 @@ import com.bory.pmc.mapper.PmcDemandMapper;
 import com.bory.pmc.mapper.PmcDemandSourceMapper;
 import com.bory.pmc.service.IPmcDemandService;
 import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -102,6 +103,9 @@ public class PmcDemandServiceImpl implements IPmcDemandService
 
     @Autowired
     private IBusinessCodeService businessCodeService;
+
+    @Autowired
+    private ISysDeleteLogService deleteLogService;
 
     @Override
     public IPage<PmcDemandVO> selectDemandPage(Page<PmcDemand> page, String demandNo, String sourceType,
@@ -222,6 +226,7 @@ public class PmcDemandServiceImpl implements IPmcDemandService
         }
         demandMapper.update(null, patch.set(PmcDemand::getRequiredDate, earliestRequiredDate(lines)));
         // 全删重插而非逐行 upsert：行号由服务端按 10 步进重排，逐行 diff 无法稳定映射旧行
+        demandLineMapper.purgeDeletedLineKeys(List.of(current.getId()));
         demandLineMapper.delete(new LambdaQueryWrapper<PmcDemandLine>()
                 .eq(PmcDemandLine::getDemandId, current.getId()));
         insertLines(current.getId(), lines, operator);
@@ -294,7 +299,19 @@ public class PmcDemandServiceImpl implements IPmcDemandService
             {
                 throw new ServiceException("需求单【" + demand.getDemandNo() + "】的明细行已被计划引用，不能删除");
             }
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("id", demand.getId());
+            snapshot.put("demandNo", demand.getDemandNo());
+            snapshot.put("sourceType", demand.getSourceType());
+            snapshot.put("sourceDocNo", demand.getSourceDocNo());
+            snapshot.put("priority", demand.getPriority());
+            snapshot.put("status", demand.getStatus());
+            deleteLogService.record("PMC", "DEMAND", demand.getId(), demand.getDemandNo(),
+                    snapshot, null, operator);
             // @TableLogic：头行同为逻辑删，保留追溯（demandNo 上有唯一约束语义，物理删会撞号）
+            // 删除前先清理同键历史删除行，避免「删除→重建→再删除」撞 uk_pmc_demand(_line)
+            demandLineMapper.purgeDeletedLineKeys(List.of(id));
+            demandMapper.purgeDeletedDemandKeys(List.of(id));
             demandLineMapper.delete(new LambdaQueryWrapper<PmcDemandLine>()
                     .eq(PmcDemandLine::getDemandId, id));
             demandMapper.deleteById(id);

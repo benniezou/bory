@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.builder.ToStringBuilder;
@@ -92,12 +93,12 @@ public class PurchaseOrderItem extends BaseEntity
     /** 资产大类：字典 erp_asset_category */
     private String assetCategory;
 
-    /** 物料编码，查询时回填 */
-    @TableField(exist = false)
+    /** 物料编码快照：保存时服务端写入；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String materialCode;
 
-    /** 物料名称，查询时回填 */
-    @TableField(exist = false)
+    /** 物料名称快照：保存时服务端写入；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String materialName;
 
     /** 规格型号，查询时回填 */

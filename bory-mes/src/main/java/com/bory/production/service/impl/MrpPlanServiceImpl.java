@@ -24,6 +24,7 @@ import com.bory.production.service.IMrpService;
 import com.bory.production.service.MrpRunRecorder;
 import com.bory.production.service.MrpWriteGuard;
 import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -75,6 +76,9 @@ public class MrpPlanServiceImpl implements IMrpPlanService
 
     @Autowired
     private IBusinessCodeService businessCodeService;
+
+    @Autowired
+    private ISysDeleteLogService deleteLogService;
 
     @Override
     public IPage<MrpPlanVO> selectPlanPage(Page<MrpPlan> page, MrpPlan query)
@@ -212,6 +216,7 @@ public class MrpPlanServiceImpl implements IMrpPlanService
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deletePlans(Long[] ids, String operator)
     {
         if (ids == null || ids.length == 0)
@@ -232,6 +237,16 @@ public class MrpPlanServiceImpl implements IMrpPlanService
                 throw new ServiceException("计划【" + plan.getPlanNo() + "】已有 " + runCount
                         + " 条批次记录，不能删除，请改为停用");
             }
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("id", plan.getId());
+            snapshot.put("planNo", plan.getPlanNo());
+            snapshot.put("planName", plan.getPlanName());
+            snapshot.put("planType", plan.getPlanType());
+            snapshot.put("status", plan.getStatus());
+            deleteLogService.record("MES", "MRP_PLAN", plan.getId(), plan.getPlanNo(),
+                    snapshot, null, operator);
+            // 删除前清理同计划号的历史删除行，避免 uk_plan_no 二次软删 1062
+            planMapper.purgeDeletedPlanKeys(List.of(id));
             planMapper.deleteById(id);
         }
     }

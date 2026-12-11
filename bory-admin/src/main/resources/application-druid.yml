@@ -12,7 +12,7 @@ spring:
             # 避免仓库内出现可直接连库的口令。变量清单见 .env.example。
             # 主库数据源
             master:
-                url: "${DB_URL:jdbc:mysql://localhost:3306/aerps?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8}"
+                url: "${DB_URL:jdbc:mysql://localhost:3306/aerps?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true}"
                 username: ${DB_USERNAME:root}
                 password: ${DB_PASSWORD}
             # 从库数据源（sharding.enabled=true 时作为第二分片库 ds1，url/账号/口令按本段配置；
@@ -20,7 +20,7 @@ spring:
             slave:
                 # 从数据源开关/默认关闭
                 enabled: false
-                url: "${DB_SLAVE_URL:jdbc:mysql://localhost:3307/aerps?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8}"
+                url: "${DB_SLAVE_URL:jdbc:mysql://localhost:3307/aerps?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true}"
                 username: ${DB_SLAVE_USERNAME:root}
                 password: ${DB_SLAVE_PASSWORD:}
             # 初始连接数

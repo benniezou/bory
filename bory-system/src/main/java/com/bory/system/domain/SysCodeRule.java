@@ -11,6 +11,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 业务编码规则表 sys_code_rule（文档 §6.2）
@@ -57,6 +58,7 @@ public class SysCodeRule implements Serializable
     /** 创建时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField("create_time")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date gmtCreate;
 
     /** 更新时间 */

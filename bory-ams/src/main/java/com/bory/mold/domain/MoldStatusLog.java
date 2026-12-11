@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 模具状态历史，对应表 mold_status_log（只追加，不建更新/删除入口）
@@ -52,10 +53,12 @@ public class MoldStatusLog
     private Long operatorId;
 
     /** 创建人 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String createBy;
 
     /** 变更时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date createTime;
 
     public Long getId() { return id; }

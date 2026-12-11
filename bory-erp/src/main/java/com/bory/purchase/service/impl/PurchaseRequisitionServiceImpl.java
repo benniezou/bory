@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,6 +28,7 @@ import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.purchase.service.IPurchaseRequisitionService;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
 import com.bory.system.number.service.BusinessNumberService;
+import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,6 +88,9 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
 
     @Autowired
     private PurchaseInfoFiller infoFiller;
+
+    @Autowired
+    private ISysDeleteLogService deleteLogService;
 
     @Override
     public List<PurchaseRequisition> selectRequisitionList(PurchaseRequisition query)
@@ -250,6 +255,15 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
                 throw new ServiceException(String.format("采购申请【%s】不是草稿/已驳回状态，不允许删除", requisition.getPrNo()));
             }
             assertNotConverted(requisition, "删除");
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("id", requisition.getId());
+            snapshot.put("prNo", requisition.getPrNo());
+            snapshot.put("reqDeptId", requisition.getReqDeptId());
+            snapshot.put("applicantUserId", requisition.getApplicantUserId());
+            snapshot.put("auditStatus", requisition.getAuditStatus());
+            snapshot.put("prStatus", requisition.getPrStatus());
+            deleteLogService.record("ERP", "PURCHASE_REQUISITION", requisition.getId(), requisition.getPrNo(),
+                    snapshot, null, null);
             purchaseRequisitionItemMapper.delete(new LambdaQueryWrapper<PurchaseRequisitionItem>()
                     .eq(PurchaseRequisitionItem::getPrId, id));
             purchaseRequisitionMapper.deleteById(id);

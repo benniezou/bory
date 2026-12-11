@@ -9,6 +9,7 @@ import com.bory.inventory.domain.InventoryLot;
 import com.bory.inventory.domain.InventoryReservation;
 import com.bory.inventory.domain.InventoryTransaction;
 import com.bory.inventory.domain.dto.*;
+import com.bory.inventory.integration.InventoryFreezeGuard;
 import com.bory.inventory.mapper.InventoryBalanceMapper;
 import com.bory.inventory.mapper.InventoryLotMapper;
 import com.bory.inventory.mapper.InventoryReservationMapper;
@@ -133,13 +134,16 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
 
     private final ApplicationEventPublisher eventPublisher;
 
+    private final InventoryFreezeGuard freezeGuard;
+
     public InventoryPostingServiceImpl(InventoryLotMapper lotMapper,
                                        InventoryBalanceMapper balanceMapper,
                                        InventoryTransactionMapper transactionMapper,
                                        InventoryReservationMapper reservationMapper,
                                        SiteMapper siteMapper,
                                        IBusinessCodeService businessCodeService,
-                                       ApplicationEventPublisher eventPublisher)
+                                       ApplicationEventPublisher eventPublisher,
+                                       InventoryFreezeGuard freezeGuard)
     {
         this.lotMapper = lotMapper;
         this.balanceMapper = balanceMapper;
@@ -148,6 +152,7 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         this.siteMapper = siteMapper;
         this.businessCodeService = businessCodeService;
         this.eventPublisher = eventPublisher;
+        this.freezeGuard = freezeGuard;
     }
 
     @Override
@@ -256,6 +261,11 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             {
                 throw new ServiceException(sizeError("出库", lineNo, line.getMaterialCode(), lotNo));
             }
+            if (STATUS_AVAILABLE.equals(stockStatus))
+            {
+                freezeGuard.assertNotHeld(line.getMaterialId(), line.getMaterialCode(), lotNo,
+                        warehouse.getId(), location.getId());
+            }
             BigDecimal onHand = nvl(balance.getOnHandQty());
             BigDecimal reserved = nvl(balance.getReservedQty());
             BigDecimal settleQty = BigDecimal.ZERO;
@@ -346,6 +356,11 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             if (fromBalance == null)
             {
                 throw new ServiceException(sizeError("调出", lineNo, line.getMaterialCode(), lotNo));
+            }
+            if (STATUS_AVAILABLE.equals(stockStatus))
+            {
+                freezeGuard.assertNotHeld(line.getMaterialId(), line.getMaterialCode(), lotNo,
+                        fromWarehouse.getId(), fromLocation.getId());
             }
             if (effectiveAvailable(fromBalance).compareTo(qty) < 0)
             {
@@ -724,6 +739,8 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         {
             throw new ServiceException("仅可用(AVAILABLE)状态的库存可以预占");
         }
+        freezeGuard.assertNotHeld(balance.getMaterialId(), balance.getMaterialCode(), balance.getLotNo(),
+                balance.getWarehouseSiteId(), balance.getLocationSiteId());
         BigDecimal qty = scale6(command.getReservedQty());
         if (nvl(balance.getAvailableQty()).compareTo(qty) < 0)
         {

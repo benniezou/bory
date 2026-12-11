@@ -98,6 +98,7 @@ public class SupplierBankAccount implements Serializable
     private String remark;
 
     /** 创建人用户ID */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long createBy;
 
     /** 创建人姓名快照 */
@@ -106,9 +107,11 @@ public class SupplierBankAccount implements Serializable
     /** 创建时间：库端默认值维护，insert/update 均不接受请求体回写 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(value = "create_time", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date gmtCreate;
 
     /** 修改人用户ID */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long updateBy;
 
     /** 修改人姓名快照 */

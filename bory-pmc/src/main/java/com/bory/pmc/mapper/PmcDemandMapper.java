@@ -1,8 +1,11 @@
 package com.bory.pmc.mapper;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.pmc.domain.PmcDemand;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * PMC 需求池主表 Mapper
@@ -18,4 +21,8 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface PmcDemandMapper extends BaseMapper<PmcDemand>
 {
+    /**
+     * 删除前清理同单号的历史逻辑删除行，避免 uk_pmc_demand_no 二次软删 1062。
+     */
+    int purgeDeletedDemandKeys(@Param("ids") List<Long> ids);
 }

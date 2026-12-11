@@ -114,14 +114,15 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
         {
             return 0;
         }
+        String ruleError = ProdInspScheduleRules.validate(plan);
+        if (ruleError != null)
+        {
+            log.warn("巡检计划[{}]时间规则无效，跳过任务生成：{}", plan.getPlanCode(), ruleError);
+            return 0;
+        }
         List<LocalDateTime> times = ProdInspScheduleRules.expand(plan, from, to);
         if (times.isEmpty())
         {
-            return 0;
-        }
-        if (ProdInspScheduleRules.validate(plan) != null)
-        {
-            log.warn("巡检计划[{}]时间规则不完整，跳过任务生成", plan.getPlanCode());
             return 0;
         }
         QmInspectionPlan baseline = inspectionPlanMapper.selectById(plan.getBaselineId());
@@ -185,8 +186,10 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
             {
                 continue;
             }
-            if (ProdInspScheduleRules.validate(plan) != null)
+            String ruleError = ProdInspScheduleRules.validate(plan);
+            if (ruleError != null)
             {
+                log.warn("巡检计划[{}]时间规则无效，跳过排程：{}", plan.getPlanCode(), ruleError);
                 continue;
             }
             // 向前多覆盖 1 分钟，避免整分钟边界漏排；唯一键保证幂等

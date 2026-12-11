@@ -290,6 +290,7 @@ public class PmcScheduleServiceImpl implements IPmcScheduleService
         }
         // 先物理清理同计划历史逻辑删除任务（uk_pmc_schedule_task 含 del_flag，复用行号会撞键），再连带逻辑删除
         taskMapper.purgeDeletedTasksByPlanIds(List.of(ids));
+        planMapper.purgeDeletedPlanKeys(List.of(ids));
         planMapper.deleteByIds(List.of(ids));
         taskMapper.delete(new LambdaQueryWrapper<PmcScheduleTask>().in(PmcScheduleTask::getPlanId, List.of(ids)));
     }

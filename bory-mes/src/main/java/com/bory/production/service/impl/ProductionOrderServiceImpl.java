@@ -60,6 +60,7 @@ import com.bory.production.service.ProductionOrderStateLogWriter;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
 import com.bory.system.number.service.BusinessNumberService;
+import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -208,6 +209,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     @Autowired
     private ProductionOrderStateLogWriter stateLogWriter;
+
+    @Autowired
+    private ISysDeleteLogService deleteLogService;
 
     @Autowired
     private MrpLinkedRecalcService linkedRecalcService;
@@ -443,7 +447,18 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             {
                 throw new ServiceException("工单【" + mo.getMoNo() + "】已下达，不允许删除");
             }
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("id", mo.getId());
+            snapshot.put("moNo", mo.getMoNo());
+            snapshot.put("productId", mo.getProductId());
+            snapshot.put("productCode", mo.getProductCode());
+            snapshot.put("productName", mo.getProductName());
+            snapshot.put("planQty", mo.getPlanQty());
+            snapshot.put("moStatus", mo.getMoStatus());
+            deleteLogService.record("MES", "PRODUCTION_ORDER", mo.getId(), mo.getMoNo(), snapshot, null, null);
             moMaterialMapper.deleteByMoIdPhysical(id);
+            // 删除前清理同工单号的历史删除行，避免 uk_mo_no 二次软删 1062
+            moMapper.purgeDeletedOrderKeys(List.of(id));
             count += moMapper.deleteById(id);
         }
         return count;

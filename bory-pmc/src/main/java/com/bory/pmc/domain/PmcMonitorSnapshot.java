@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * PMC 生产计划执行快照，对应表 pmc_monitor_snapshot
@@ -67,13 +68,16 @@ public class PmcMonitorSnapshot
     private BigDecimal completedQty;
 
     /** 创建者 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String createBy;
 
     /** 创建时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private LocalDateTime createTime;
 
     /** 更新者 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String updateBy;
 
     /** 更新时间 */

@@ -45,8 +45,8 @@ public class JacksonConfig
     /**
      * 兼容 "yyyy-MM-dd HH:mm:ss"、ISO-8601（带 T）及纯日期三种时间入参。
      *
-     * Jackson 3 的 JsonMapper 不读取 com.fasterxml.jackson.annotation.JsonFormat，
-     * DTO 上的格式注解在运行时被忽略，因此在全局注册柔性反序列化器。
+     * 实测 Jackson 3 正常读取 com.fasterxml.jackson.annotation.JsonFormat；
+     * 柔性反序列化器用于未注解字段与 ISO 变体的兼容兜底。
      */
     static class FlexibleLocalDateTimeDeserializer extends StdDeserializer<LocalDateTime>
     {

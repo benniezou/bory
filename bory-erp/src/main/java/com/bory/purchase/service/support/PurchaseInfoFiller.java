@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.bory.common.utils.StringUtils;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.purchase.domain.PurchaseOrder;
@@ -84,8 +85,7 @@ public class PurchaseInfoFiller
             Material material = materials.get(item.getMaterialId());
             if (material != null)
             {
-                item.setMaterialCode(material.getMaterialCode());
-                item.setMaterialName(material.getMaterialName());
+                fillMaterialSnapshot(item, material);
                 item.setSpecModel(material.getSpecModel());
             }
             item.setUnitName(units.get(item.getUnitId()));
@@ -109,8 +109,7 @@ public class PurchaseInfoFiller
             Material material = materials.get(item.getMaterialId());
             if (material != null)
             {
-                item.setMaterialCode(material.getMaterialCode());
-                item.setMaterialName(material.getMaterialName());
+                fillMaterialSnapshot(item, material);
                 item.setSpecModel(material.getSpecModel());
             }
             item.setUnitName(units.get(item.getUnitId()));
@@ -148,8 +147,113 @@ public class PurchaseInfoFiller
             Supplier supplier = receipt.getSupplierId() == null ? null : suppliers.get(receipt.getSupplierId());
             if (supplier != null)
             {
-                receipt.setSupplierCode(supplier.getSupplierCode());
-                receipt.setSupplierName(supplier.getSupplierName());
+                if (StringUtils.isEmpty(receipt.getSupplierCode()))
+                {
+                    receipt.setSupplierCode(supplier.getSupplierCode());
+                }
+                if (StringUtils.isEmpty(receipt.getSupplierName()))
+                {
+                    receipt.setSupplierName(supplier.getSupplierName());
+                }
+            }
+        }
+    }
+
+    /**
+     * 写单时固化订单供应商快照：始终以主档覆盖入参，客户端伪造无效
+     */
+    public void snapshotOrder(PurchaseOrder order)
+    {
+        if (order == null || order.getSupplierId() == null)
+        {
+            return;
+        }
+        Supplier supplier = loadSuppliers(Collections.singletonList(order.getSupplierId())).get(order.getSupplierId());
+        if (supplier != null)
+        {
+            order.setSupplierCode(supplier.getSupplierCode());
+            order.setSupplierName(supplier.getSupplierName());
+        }
+    }
+
+    /**
+     * 写单时固化订单行物料快照：始终以主档覆盖入参，客户端伪造无效
+     */
+    public void snapshotOrderItems(List<PurchaseOrderItem> items)
+    {
+        if (items == null || items.isEmpty())
+        {
+            return;
+        }
+        Map<Long, Material> materials = materialInfoFiller.loadMaterials(collect(items, PurchaseOrderItem::getMaterialId));
+        for (PurchaseOrderItem item : items)
+        {
+            Material material = materials.get(item.getMaterialId());
+            if (material != null)
+            {
+                item.setMaterialCode(material.getMaterialCode());
+                item.setMaterialName(material.getMaterialName());
+            }
+        }
+    }
+
+    /**
+     * 收货单供应商快照：优先继承订单快照，缺失时用当前主档兜底
+     */
+    public void snapshotReceipt(PurchaseReceipt receipt, PurchaseOrder order)
+    {
+        if (receipt == null)
+        {
+            return;
+        }
+        if (order != null)
+        {
+            receipt.setSupplierCode(order.getSupplierCode());
+            receipt.setSupplierName(order.getSupplierName());
+        }
+        if (receipt.getSupplierId() == null
+                || (StringUtils.isNotEmpty(receipt.getSupplierCode()) && StringUtils.isNotEmpty(receipt.getSupplierName())))
+        {
+            return;
+        }
+        Supplier supplier = loadSuppliers(Collections.singletonList(receipt.getSupplierId())).get(receipt.getSupplierId());
+        if (supplier == null)
+        {
+            return;
+        }
+        if (StringUtils.isEmpty(receipt.getSupplierCode()))
+        {
+            receipt.setSupplierCode(supplier.getSupplierCode());
+        }
+        if (StringUtils.isEmpty(receipt.getSupplierName()))
+        {
+            receipt.setSupplierName(supplier.getSupplierName());
+        }
+    }
+
+    /**
+     * 收货明细物料快照：优先继承订单行快照，缺失时用当前物料主档兜底
+     */
+    public void snapshotReceiptItems(List<PurchaseReceiptItem> items, Map<Long, PurchaseOrderItem> orderItems)
+    {
+        if (items == null || items.isEmpty())
+        {
+            return;
+        }
+        Map<Long, Material> materials = materialInfoFiller.loadMaterials(collect(items, PurchaseReceiptItem::getMaterialId));
+        for (PurchaseReceiptItem item : items)
+        {
+            PurchaseOrderItem orderItem = orderItems == null || item.getPoItemId() == null
+                    ? null : orderItems.get(item.getPoItemId());
+            if (orderItem != null)
+            {
+                item.setMaterialCode(orderItem.getMaterialCode());
+                item.setMaterialName(orderItem.getMaterialName());
+            }
+            Material material = materials.get(item.getMaterialId());
+            if (material != null)
+            {
+                fillMaterialSnapshot(item, material);
             }
         }
     }
@@ -197,8 +301,40 @@ public class PurchaseInfoFiller
         Supplier supplier = supplierId == null ? null : suppliers.get(supplierId);
         if (supplier != null)
         {
-            order.setSupplierCode(supplier.getSupplierCode());
-            order.setSupplierName(supplier.getSupplierName());
+            if (StringUtils.isEmpty(order.getSupplierCode()))
+            {
+                order.setSupplierCode(supplier.getSupplierCode());
+            }
+            if (StringUtils.isEmpty(order.getSupplierName()))
+            {
+                order.setSupplierName(supplier.getSupplierName());
+            }
+        }
+    }
+
+    /** 只补空快照，不覆盖单据上已固化的历史编码/名称 */
+    private void fillMaterialSnapshot(PurchaseOrderItem item, Material material)
+    {
+        if (StringUtils.isEmpty(item.getMaterialCode()))
+        {
+            item.setMaterialCode(material.getMaterialCode());
+        }
+        if (StringUtils.isEmpty(item.getMaterialName()))
+        {
+            item.setMaterialName(material.getMaterialName());
+        }
+    }
+
+    /** 只补空快照，不覆盖单据上已固化的历史编码/名称 */
+    private void fillMaterialSnapshot(PurchaseReceiptItem item, Material material)
+    {
+        if (StringUtils.isEmpty(item.getMaterialCode()))
+        {
+            item.setMaterialCode(material.getMaterialCode());
+        }
+        if (StringUtils.isEmpty(item.getMaterialName()))
+        {
+            item.setMaterialName(material.getMaterialName());
         }
     }
 

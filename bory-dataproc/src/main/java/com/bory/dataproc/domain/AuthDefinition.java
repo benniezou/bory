@@ -12,6 +12,7 @@ import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import com.bory.common.annotation.Excel;
 import com.bory.common.core.domain.entity.UserInfo;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 接口定义实体类，对应数据库表 auth_definition
@@ -61,14 +62,17 @@ public class AuthDefinition implements Serializable
     private Long deleted;
 
     /** 创建者用户ID */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long createBy;
 
     /** 创建时间：填充器写入后不可被修改接口回写（审计时间不可倒填） */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(value = "create_time", updateStrategy = FieldStrategy.NEVER)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date gmtCreate;
 
     /** 更新者用户ID */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long updateBy;
 
     /** 更新时间 */

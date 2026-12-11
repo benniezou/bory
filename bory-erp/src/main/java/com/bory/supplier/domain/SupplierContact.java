@@ -21,6 +21,7 @@ import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 供应商联系人实体，对应数据库表 supplier_contact
@@ -96,6 +97,7 @@ public class SupplierContact implements Serializable
     private String remark;
 
     /** 创建人用户ID */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long createBy;
 
     /** 创建人姓名快照 */
@@ -104,9 +106,11 @@ public class SupplierContact implements Serializable
     /** 创建时间：库端默认值维护，insert/update 均不接受请求体回写 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(value = "create_time", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date gmtCreate;
 
     /** 修改人用户ID */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long updateBy;
 
     /** 修改人姓名快照 */

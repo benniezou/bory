@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 import com.bory.production.domain.ProdInspPlan;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -53,6 +55,8 @@ public final class ProdInspScheduleRules
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    private static final Logger LOG = LoggerFactory.getLogger(ProdInspScheduleRules.class);
+
     private ProdInspScheduleRules()
     {
     }
@@ -81,13 +85,33 @@ public final class ProdInspScheduleRules
                 }
                 return null;
             case RULE_FIXED_TIME:
-                if (parseFixedTimes(plan.getFixedTimes()).isEmpty())
+            {
+                List<String> fixedTimes;
+                try
+                {
+                    fixedTimes = parseFixedTimes(plan.getFixedTimes());
+                }
+                catch (IllegalArgumentException e)
+                {
+                    return "每日固定时间点格式非法（应为 HH:mm 字符串数组）";
+                }
+                if (fixedTimes.isEmpty())
                 {
                     return "每日固定时间点不能为空（HH:mm 数组）";
                 }
                 return null;
+            }
             case RULE_SHIFT:
-                List<String> codes = parseShiftCodes(plan.getShiftCodes());
+            {
+                List<String> codes;
+                try
+                {
+                    codes = parseShiftCodes(plan.getShiftCodes());
+                }
+                catch (IllegalArgumentException e)
+                {
+                    return "班次编码格式非法（应为字符串数组）";
+                }
                 if (codes.isEmpty())
                 {
                     return "班次编码不能为空";
@@ -100,6 +124,7 @@ public final class ProdInspScheduleRules
                     }
                 }
                 return null;
+            }
             default:
                 return "不支持的时间规则类型: " + ruleType;
         }
@@ -144,26 +169,34 @@ public final class ProdInspScheduleRules
         }
 
         String ruleType = plan.getRuleType() == null ? "" : plan.getRuleType();
-        if (RULE_INTERVAL.equals(ruleType))
+        try
         {
-            expandInterval(plan, windowStart, windowEnd, result);
-        }
-        else if (RULE_FIXED_TIME.equals(ruleType))
-        {
-            expandDaily(parseFixedTimes(plan.getFixedTimes()), windowStart, windowEnd, result);
-        }
-        else if (RULE_SHIFT.equals(ruleType))
-        {
-            List<String> times = new ArrayList<>();
-            for (String code : parseShiftCodes(plan.getShiftCodes()))
+            if (RULE_INTERVAL.equals(ruleType))
             {
-                String hhmm = SHIFT_TIME.get(code);
-                if (hhmm != null)
-                {
-                    times.add(hhmm);
-                }
+                expandInterval(plan, windowStart, windowEnd, result);
             }
-            expandDaily(times, windowStart, windowEnd, result);
+            else if (RULE_FIXED_TIME.equals(ruleType))
+            {
+                expandDaily(parseFixedTimes(plan.getFixedTimes()), windowStart, windowEnd, result);
+            }
+            else if (RULE_SHIFT.equals(ruleType))
+            {
+                List<String> times = new ArrayList<>();
+                for (String code : parseShiftCodes(plan.getShiftCodes()))
+                {
+                    String hhmm = SHIFT_TIME.get(code);
+                    if (hhmm != null)
+                    {
+                        times.add(hhmm);
+                    }
+                }
+                expandDaily(times, windowStart, windowEnd, result);
+            }
+        }
+        catch (IllegalArgumentException e)
+        {
+            LOG.error("巡检计划[{}]时间规则 JSON 解析失败，跳过展开: {}", plan.getPlanCode(), e.getMessage());
+            return new ArrayList<>();
         }
         return result;
     }
@@ -283,7 +316,7 @@ public final class ProdInspScheduleRules
         }
         catch (RuntimeException e)
         {
-            return Collections.emptyList();
+            throw new IllegalArgumentException("时间规则 JSON 数组解析失败", e);
         }
     }
 

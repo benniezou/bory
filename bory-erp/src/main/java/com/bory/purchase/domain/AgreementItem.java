@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -69,6 +70,11 @@ public class AgreementItem extends BaseEntity
     @TableField(exist = false)
     private String unitName;
 
+    /** 删除标记：0 正常，2 已删除（库列 del_flag，与全局逻辑删除口径一致） */
+    @TableField("del_flag")
+    @TableLogic(value = "0", delval = "2")
+    private String delFlag;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -101,6 +107,9 @@ public class AgreementItem extends BaseEntity
 
     public String getUnitName() { return unitName; }
     public void setUnitName(String unitName) { this.unitName = unitName; }
+
+    public String getDelFlag() { return delFlag; }
+    public void setDelFlag(String delFlag) { this.delFlag = delFlag; }
 
     @Override
     public String toString()

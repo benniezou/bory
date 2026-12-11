@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -103,12 +104,12 @@ public class PurchaseOrder extends BaseEntity
     @NotEmpty(message = "采购订单至少需要一条明细")
     private List<PurchaseOrderItem> items;
 
-    /** 供应商编码，查询时回填 */
-    @TableField(exist = false)
+    /** 供应商编码快照：保存时服务端写入；入参只读，历史单据不随主档改名 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String supplierCode;
 
-    /** 供应商名称，查询时回填 */
-    @TableField(exist = false)
+    /** 供应商名称快照：保存时服务端写入；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String supplierName;
 
     public Long getId() { return id; }

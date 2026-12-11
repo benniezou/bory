@@ -1,7 +1,9 @@
 package com.bory.supplier.service.impl;
 
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -24,6 +26,7 @@ import com.bory.supplier.mapper.SupplierContactMapper;
 import com.bory.supplier.mapper.SupplierMapper;
 import com.bory.supplier.service.ISupplierService;
 import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.service.ISysDeleteLogService;
 
 /**
  * 供应商基本信息Service业务层处理
@@ -69,6 +72,9 @@ public class SupplierServiceImpl implements ISupplierService
 
     @Autowired
     private IBusinessCodeService businessCodeService;
+
+    @Autowired
+    private ISysDeleteLogService deleteLogService;
 
     @Override
     public Supplier selectSupplierById(Long id)
@@ -230,6 +236,16 @@ public class SupplierServiceImpl implements ISupplierService
             return 0;
         }
         List<Long> idList = List.of(ids);
+        for (Supplier supplier : supplierMapper.selectBatchIds(idList))
+        {
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("id", supplier.getId());
+            snapshot.put("supplierCode", supplier.getSupplierCode());
+            snapshot.put("supplierName", supplier.getSupplierName());
+            snapshot.put("status", supplier.getStatus());
+            deleteLogService.record("ERP", "SUPPLIER", supplier.getId(), supplier.getSupplierCode(),
+                    snapshot, null, null);
+        }
         // 先级联软删子表，再删主表：外键指向的是物理行，逻辑删除不触发 fk 约束
         contactMapper.delete(new LambdaQueryWrapper<SupplierContact>()
                 .in(SupplierContact::getSupplierId, idList));

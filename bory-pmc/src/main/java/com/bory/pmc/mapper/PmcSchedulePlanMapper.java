@@ -1,5 +1,7 @@
 package com.bory.pmc.mapper;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.pmc.domain.PmcSchedulePlan;
 import org.apache.ibatis.annotations.Mapper;
@@ -25,4 +27,9 @@ public interface PmcSchedulePlanMapper extends BaseMapper<PmcSchedulePlan>
      */
     @Select("select * from pmc_schedule_plan where id = #{id} and del_flag = '0' for update")
     PmcSchedulePlan selectByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * 删除前清理同计划号的历史逻辑删除行，避免 uk_pmc_schedule_plan_no 二次软删 1062。
+     */
+    int purgeDeletedPlanKeys(@Param("ids") List<Long> ids);
 }

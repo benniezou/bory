@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,6 +30,7 @@ import com.bory.purchase.mapper.PurchaseReceiptMapper;
 import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
 import com.bory.system.number.service.BusinessNumberService;
+import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -103,6 +105,9 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     @Autowired
     private PurchaseInfoFiller infoFiller;
 
+    @Autowired
+    private ISysDeleteLogService deleteLogService;
+
     @Override
     public List<PurchaseOrder> selectOrderList(PurchaseOrder query)
     {
@@ -154,6 +159,9 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
             throw new ServiceException("采购订单数据不能为空");
         }
         List<PurchaseOrderItem> items = normalize(order);
+        // 快照以服务端主档为准覆盖入参，历史单据不依赖供应商/物料主档继续存在
+        infoFiller.snapshotOrder(order);
+        infoFiller.snapshotOrderItems(items);
 
         order.setAuditStatus(AUDIT_DRAFT);
         order.setPoStatus(PO_WAITING);
@@ -217,6 +225,8 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         // 编辑保存必须带版本号：漏传时拦截器会跳过乐观锁，退化成无保护的整行覆盖（DEF-005）
         OptimisticLockUtils.requireVersion(order.getVersion(), "采购订单");
         List<PurchaseOrderItem> items = normalize(order);
+        infoFiller.snapshotOrder(order);
+        infoFiller.snapshotOrderItems(items);
 
         // 单号与两个状态位不接受前端改写：单号已打印进采购合同，状态由审批/收货推进
         order.setPoNo(existing.getPoNo());
@@ -260,6 +270,17 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
             {
                 throw new ServiceException(String.format("采购订单【%s】已存在收货单，不允许删除", order.getPoNo()));
             }
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("id", order.getId());
+            snapshot.put("poNo", order.getPoNo());
+            snapshot.put("supplierId", order.getSupplierId());
+            snapshot.put("supplierCode", order.getSupplierCode());
+            snapshot.put("supplierName", order.getSupplierName());
+            snapshot.put("auditStatus", order.getAuditStatus());
+            snapshot.put("poStatus", order.getPoStatus());
+            snapshot.put("totalAmount", order.getTotalAmount());
+            deleteLogService.record("ERP", "PURCHASE_ORDER", order.getId(), order.getPoNo(),
+                    snapshot, null, null);
             purchaseOrderItemMapper.delete(new LambdaQueryWrapper<PurchaseOrderItem>()
                     .eq(PurchaseOrderItem::getPoId, id));
             purchaseOrderMapper.deleteById(id);

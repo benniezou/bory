@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 生产工单与 MRP 生产建议关联，对应表 production_order_mrp_rel
@@ -59,10 +60,12 @@ public class ProductionOrderMrpRel
     private String idempotencyKey;
 
     /** 创建者 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String createBy;
 
     /** 创建时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private LocalDateTime createTime;
 
     public Long getId() { return id; }

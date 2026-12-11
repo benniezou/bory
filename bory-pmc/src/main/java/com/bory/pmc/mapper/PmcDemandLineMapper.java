@@ -26,4 +26,10 @@ public interface PmcDemandLineMapper extends BaseMapper<PmcDemandLine>
      * 调用方保证 lineIds 非空且单批不超过 500。
      */
     List<Long> selectRelBoundLineIds(@Param("lineIds") List<Long> lineIds);
+
+    /**
+     * 行替换/删除前清理同（demand_id, line_no）的历史逻辑删除行，
+     * 避免 uk_pmc_demand_line 二次软删 1062。
+     */
+    int purgeDeletedLineKeys(@Param("demandIds") List<Long> demandIds);
 }

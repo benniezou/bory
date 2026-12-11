@@ -26,6 +26,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.event.BusinessDocumentPostedEvent;
 import com.bory.common.exception.ServiceException;
 import com.bory.inventory.domain.InventoryBalance;
+import com.bory.inventory.integration.InventoryFreezeGuard;
 import com.bory.inventory.domain.InventoryTransaction;
 import com.bory.inventory.domain.dto.OutboundCommand;
 import com.bory.inventory.domain.dto.OutboundLine;
@@ -82,6 +83,8 @@ class InventoryPostingOutboundIdempotencyTest
     private IBusinessCodeService businessCodeService;
     @Mock
     private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private InventoryFreezeGuard freezeGuard;
 
     @InjectMocks
     private InventoryPostingServiceImpl postingService;

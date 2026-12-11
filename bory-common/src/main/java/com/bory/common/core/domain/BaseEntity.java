@@ -9,6 +9,7 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Entity基类
@@ -28,15 +29,20 @@ public class BaseEntity implements Serializable
     @TableField(exist = false)
     private String searchValue;
 
-    /** 创建者 */
+    /** 创建者：服务端填充；出参可读、入参只读，阻断客户端伪造 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(value = "create_by", fill = FieldFill.INSERT)
     private String createBy;
 
-    /** 创建时间 */
+    /** 创建时间：服务端填充；出参可读、入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(value = "create_time", fill = FieldFill.INSERT)
     private Date gmtCreate;
 
-    /** 更新者 */
+    /** 更新者：服务端填充；出参可读、入参只读，阻断客户端伪造 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(value = "update_by", fill = FieldFill.INSERT_UPDATE)
     private String updateBy;
 
     /** 更新时间 */

@@ -276,6 +276,7 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
         receipt.setReceiptStatus(RECEIPT_STORED);
         // 供应商以订单为准，避免收货单上的供应商与订单不一致
         receipt.setSupplierId(order.getSupplierId());
+        infoFiller.snapshotReceipt(receipt, order);
         if (receipt.getReceiptDate() == null)
         {
             receipt.setReceiptDate(LocalDate.now());
@@ -296,8 +297,13 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
             item.setQualifiedQty(line.qualified());
             item.setUnqualifiedQty(nvl(item.getUnqualifiedQty()));
             item.setRejectedQty(nvl(item.getRejectedQty()));
-            purchaseReceiptItemMapper.insert(item);
             lineNo += 10;
+        }
+        // 快照批量固化后再落库，避免逐行回查物料主档
+        infoFiller.snapshotReceiptItems(items, orderItems);
+        for (ReceiptLine line : lines)
+        {
+            purchaseReceiptItemMapper.insert(line.item());
         }
 
         for (ReceiptLine line : lines)

@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Date;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 项目任务执行履历
@@ -47,9 +48,11 @@ public class PmProjectTaskLog {
     @TableField("trace_id")
     private String traceId;
     @TableField(value = "create_by", fill = FieldFill.INSERT)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String createBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(value = "create_time", fill = FieldFill.INSERT)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date gmtCreate;
     @TableLogic(value = "0", delval = "2")
     @TableField("is_deleted")

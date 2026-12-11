@@ -1,5 +1,6 @@
 package com.bory.framework.config;
 
+import java.time.LocalDateTime;
 import java.util.Date;
 import org.apache.ibatis.reflection.MetaObject;
 import org.springframework.stereotype.Component;
@@ -41,8 +42,14 @@ public class BoryMetaObjectHandler implements MetaObjectHandler
     public void insertFill(MetaObject metaObject)
     {
         Date now = new Date();
+        LocalDateTime nowLdt = LocalDateTime.now();
         this.strictInsertFill(metaObject, "gmtCreate", Date.class, now);
         this.strictInsertFill(metaObject, "gmtModified", Date.class, now);
+        // strictFill 按字段类型精确匹配，createTime/updateTime 的 Date 与 LocalDateTime 两种声明需分别填充
+        this.strictInsertFill(metaObject, "createTime", Date.class, now);
+        this.strictInsertFill(metaObject, "createTime", LocalDateTime.class, nowLdt);
+        this.strictInsertFill(metaObject, "updateTime", Date.class, now);
+        this.strictInsertFill(metaObject, "updateTime", LocalDateTime.class, nowLdt);
         String operator = currentOperator();
         this.strictInsertFill(metaObject, "createBy", String.class, operator);
         this.strictInsertFill(metaObject, "updateBy", String.class, operator);
@@ -53,6 +60,8 @@ public class BoryMetaObjectHandler implements MetaObjectHandler
     public void updateFill(MetaObject metaObject)
     {
         this.strictUpdateFill(metaObject, "gmtModified", Date.class, new Date());
+        this.strictUpdateFill(metaObject, "updateTime", Date.class, new Date());
+        this.strictUpdateFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
         this.strictUpdateFill(metaObject, "updateBy", String.class, currentOperator());
         this.strictUpdateFill(metaObject, "updateByName", String.class, currentOperatorName());
     }

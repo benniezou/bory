@@ -28,6 +28,11 @@ public interface ProductionOrderMapper extends BaseMapper<ProductionOrder>
     ProductionOrder selectByIdForUpdate(@Param("id") Long id);
 
     /**
+     * 删除前清理同工单号的历史逻辑删除行，避免 uk_mo_no 二次软删 1062。
+     */
+    int purgeDeletedOrderKeys(@Param("ids") List<Long> ids);
+
+    /**
      * 按 MRP 生产建议ID查已建工单（下推幂等的第二道校验，第一道为 rel 表唯一键）。
      */
     ProductionOrder selectByMrpSuggestionId(@Param("suggestionId") Long suggestionId);

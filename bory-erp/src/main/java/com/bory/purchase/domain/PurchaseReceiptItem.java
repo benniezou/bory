@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.builder.ToStringBuilder;
@@ -73,12 +74,12 @@ public class PurchaseReceiptItem extends BaseEntity
     /** 批次号 */
     private String batchNo;
 
-    /** 物料编码，查询时回填 */
-    @TableField(exist = false)
+    /** 物料编码快照：收货时服务端写入；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String materialCode;
 
-    /** 物料名称，查询时回填 */
-    @TableField(exist = false)
+    /** 物料名称快照：收货时服务端写入；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String materialName;
 
     /** 规格型号，查询时回填 */

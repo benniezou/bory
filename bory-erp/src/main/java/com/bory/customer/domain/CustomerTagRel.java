@@ -6,9 +6,12 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 客户-标签关系实体，对应数据库表 customer_tag_rel
@@ -39,10 +42,14 @@ public class CustomerTagRel implements Serializable
     private Long tagId;
 
     /** 创建人 */
+    @TableField(value = "create_by", fill = FieldFill.INSERT)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String createBy;
 
     /** 创建时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @TableField(value = "create_time", fill = FieldFill.INSERT)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date createTime;
 
     public Long getId() { return id; }

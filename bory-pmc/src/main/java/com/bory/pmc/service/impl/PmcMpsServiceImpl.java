@@ -227,6 +227,8 @@ public class PmcMpsServiceImpl implements IPmcMpsService
             // rel 无 del_flag，整批物理删；行也物理删（uk 含 del_flag，见 PmcMpsLineMapper#deleteByPlanIds）
             deleteRels(listLineIds(id));
             lineMapper.deleteByPlanIds(List.of(id), null);
+            // 行与 rel 已物理清理；头表删除前再清同计划号的历史删除行，避免 uk_pmc_mps_plan_no 1062
+            planMapper.purgeDeletedPlanKeys(List.of(id));
             planMapper.deleteById(id);
         }
     }

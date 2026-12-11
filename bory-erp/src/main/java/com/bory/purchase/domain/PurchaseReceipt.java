@@ -79,12 +79,12 @@ public class PurchaseReceipt extends BaseEntity
     @TableField(exist = false)
     private String poNo;
 
-    /** 供应商编码，查询时回填 */
-    @TableField(exist = false)
+    /** 供应商编码快照：收货时服务端写入；入参只读，历史单据不随主档改名 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String supplierCode;
 
-    /** 供应商名称，查询时回填 */
-    @TableField(exist = false)
+    /** 供应商名称快照：收货时服务端写入；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String supplierName;
 
     public Long getId() { return id; }

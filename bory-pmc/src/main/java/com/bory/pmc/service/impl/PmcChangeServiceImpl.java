@@ -41,6 +41,7 @@ import com.bory.pmc.mapper.PmcScheduleSourceMapper;
 import com.bory.pmc.mapper.PmcScheduleTaskMapper;
 import com.bory.pmc.service.IPmcChangeService;
 import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -152,6 +153,9 @@ public class PmcChangeServiceImpl implements IPmcChangeService
 
     @Autowired
     private PmcScheduleSourceMapper scheduleSourceMapper;
+
+    @Autowired
+    private ISysDeleteLogService deleteLogService;
 
     @Autowired
     private IBusinessCodeService businessCodeService;
@@ -423,10 +427,23 @@ public class PmcChangeServiceImpl implements IPmcChangeService
             for (PmcChangeOrder order : orders)
             {
                 requireDraft(order);
+                Map<String, Object> snapshot = new LinkedHashMap<>();
+                snapshot.put("id", order.getId());
+                snapshot.put("changeNo", order.getChangeNo());
+                snapshot.put("changeType", order.getChangeType());
+                snapshot.put("sourceDocType", order.getSourceDocType());
+                snapshot.put("sourceDocNo", order.getSourceDocNo());
+                snapshot.put("changeReason", order.getChangeReason());
+                snapshot.put("auditStatus", order.getAuditStatus());
+                snapshot.put("effectStatus", order.getEffectStatus());
+                deleteLogService.record("PMC", "CHANGE_ORDER", order.getId(), order.getChangeNo(),
+                        snapshot, null, operator);
             }
             // 头表有 del_flag 逻辑删；行表是审计记录无 del_flag，随草稿物理清理
             changeLineMapper.delete(new LambdaQueryWrapper<PmcChangeLine>()
                     .in(PmcChangeLine::getChangeId, chunk));
+            // 删除前清理同变更号的历史删除行，避免 uk_pmc_change_no 二次软删 1062
+            changeOrderMapper.purgeDeletedChangeKeys(chunk);
             changeOrderMapper.deleteByIds(chunk);
         }
     }

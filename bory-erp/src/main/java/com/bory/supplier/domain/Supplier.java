@@ -24,6 +24,7 @@ import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 供应商基本信息实体，对应数据库表 supplier
@@ -169,6 +170,7 @@ public class Supplier implements Serializable
     private String remark;
 
     /** 创建人用户ID */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long createBy;
 
     /**
@@ -178,9 +180,11 @@ public class Supplier implements Serializable
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(value = "create_time", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
     @Excel(name = "创建时间", dateFormat = "yyyy-MM-dd HH:mm:ss")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date gmtCreate;
 
     /** 修改人用户ID */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long updateBy;
 
     /** 修改时间：库端 ON UPDATE CURRENT_TIMESTAMP(3) 维护 */

@@ -1,5 +1,7 @@
 package com.bory.production.mapper;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.production.domain.MrpPlan;
 import org.apache.ibatis.annotations.Mapper;
@@ -22,4 +24,9 @@ public interface MrpPlanMapper extends BaseMapper<MrpPlan>
      * 按ID锁定计划行。
      */
     MrpPlan selectByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * 删除前清理同计划号的历史逻辑删除行，避免 uk_plan_no 二次软删 1062。
+     */
+    int purgeDeletedPlanKeys(@Param("ids") List<Long> ids);
 }

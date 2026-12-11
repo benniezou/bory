@@ -1,6 +1,7 @@
 package com.bory.material.service.impl;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -34,6 +35,7 @@ import com.bory.material.service.IMaterialService;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.system.mapper.SysDictDataMapper;
 import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.service.ISysDeleteLogService;
 
 /**
  * 物料主档Service业务层处理
@@ -103,6 +105,9 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
 
     @Autowired
     private SysDictDataMapper dictDataMapper;
+
+    @Autowired
+    private ISysDeleteLogService deleteLogService;
 
     @Override
     public Material selectMaterialById(Long id)
@@ -300,6 +305,17 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         if (substituteRefCount != null && substituteRefCount > 0)
         {
             throw new ServiceException("物料已被BOM作为替代料引用，禁止删除，请先调整替代料设置");
+        }
+        for (Material material : materialMapper.selectBatchIds(idList))
+        {
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("id", material.getId());
+            snapshot.put("materialCode", material.getMaterialCode());
+            snapshot.put("materialName", material.getMaterialName());
+            snapshot.put("specModel", material.getSpecModel());
+            snapshot.put("status", material.getStatus());
+            deleteLogService.record("MD", "MATERIAL", material.getId(), material.getMaterialCode(),
+                    snapshot, null, null);
         }
         // 图纸是附属资料，随物料一起逻辑删除，不阻塞物料删除
         drawingMapper.delete(new LambdaQueryWrapper<MaterialDrawing>()

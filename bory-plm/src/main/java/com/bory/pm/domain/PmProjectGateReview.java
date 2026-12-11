@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.annotation.Version;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDateTime;
 import java.util.Date;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * 项目阶段评审履历
@@ -47,9 +48,11 @@ public class PmProjectGateReview {
     @TableField("next_phase_allowed")
     private Integer nextPhaseAllowed;
     @TableField(value = "create_by", fill = FieldFill.INSERT)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String createBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(value = "create_time", fill = FieldFill.INSERT)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Date gmtCreate;
     @TableField("remark")
     private String remark;

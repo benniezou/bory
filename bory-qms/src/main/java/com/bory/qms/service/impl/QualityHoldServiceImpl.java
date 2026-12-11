@@ -320,6 +320,7 @@ public class QualityHoldServiceImpl implements IQualityHoldService
     private void enqueueHoldEvent(QmQualityHold hold, Long eventId, String eventType, BigDecimal qty, String reason)
     {
         JSONObject payload = new JSONObject();
+        payload.put("schemaVersion", 1);
         payload.put("holdId", String.valueOf(hold.getId()));
         payload.put("holdNo", hold.getHoldNo());
         payload.put("ncrId", hold.getNcrId() == null ? null : String.valueOf(hold.getNcrId()));

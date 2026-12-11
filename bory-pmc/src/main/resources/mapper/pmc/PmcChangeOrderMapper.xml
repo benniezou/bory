@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.pmc.mapper.PmcChangeOrderMapper">
+
+    <!-- 删除前清理同变更号的历史逻辑删除行，避免 uk_pmc_change_no(change_no, del_flag) 二次软删 1062 -->
+    <delete id="purgeDeletedChangeKeys">
+        delete d2
+          from pmc_change_order d2
+          join pmc_change_order d1
+            on d1.del_flag = '0'
+           and d1.change_no = d2.change_no
+         where d2.del_flag = '2'
+           and d1.id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+</mapper>

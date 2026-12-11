@@ -3,6 +3,7 @@ package com.bory.material.service.impl;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -33,6 +34,7 @@ import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.IMaterialBomService;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.service.ISysDeleteLogService;
 
 /**
  * BOM 主表Service业务层处理
@@ -92,6 +94,9 @@ public class MaterialBomServiceImpl extends ServiceImpl<MaterialBomMapper, Mater
 
     @Autowired
     private MaterialInfoFiller materialInfoFiller;
+
+    @Autowired
+    private ISysDeleteLogService deleteLogService;
 
     @Override
     public MaterialBom selectBomById(Long id)
@@ -278,6 +283,16 @@ public class MaterialBomServiceImpl extends ServiceImpl<MaterialBomMapper, Mater
             {
                 throw new ServiceException(String.format("BOM[%s]非草稿状态，禁止删除", bom.getBomNo()));
             }
+        }
+        for (MaterialBom bom : boms)
+        {
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("id", bom.getId());
+            snapshot.put("bomNo", bom.getBomNo());
+            snapshot.put("parentMaterialId", bom.getParentMaterialId());
+            snapshot.put("bomVersion", bom.getBomVersion());
+            snapshot.put("bomStatus", bom.getBomStatus());
+            deleteLogService.record("MD", "BOM", bom.getId(), bom.getBomNo(), snapshot, null, null);
         }
         // 子表没有 del_flag：替代料、子件按 BOM 物理清理；主表走逻辑删除
         List<MaterialBomItem> items = bomItemMapper.selectList(new LambdaQueryWrapper<MaterialBomItem>()
