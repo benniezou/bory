@@ -12,13 +12,7 @@
     <artifactId>bory-ams</artifactId>
 
     <description>
-        资产管理模块（V1）。包名 com.bory.asset，表前缀 asset_，REST 前缀 /asset。
-        十七张表：资产主档/存放区域/采购关联/设备/设备可生产产品关联/电脑/服务器/监控扩展/变更/
-        点检模板与明细/点检记录与明细/维修/折旧批次与明细/报废。
-        模具管理（原 bory-tooling，包名 com.bory.mold，表前缀 mold_，REST 前缀 /tooling）：
-        模具主档/类型配置/适用产品/组件/文件/生产使用/寿命台账/保养与维修/状态与位置历史；
-        生产工单读取通过 IMoldProductionQueryPort 端口由 bory-production 提供，避免模块环。
-        依赖方向：asset → md（物料主档）→ system（编码中心发号）→ common，不反向依赖业务模块。
+        资产管理模块。
     </description>
 
     <dependencyManagement>
@@ -101,11 +95,7 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-md</artifactId>
         </dependency>
-        <!-- 库存台账：维修备件领用生成领料草稿（Task 12） -->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-inventory</artifactId>
-        </dependency>
+
         <!-- 单测（JUnit 5，仅 test 范围）：父 POM 的 Boot BOM 有 spring-boot-starter-test 条目，
              但离线仓库缺该工件，这里直接引 Jupiter，版本见上方 dependencyManagement -->
         <dependency>

@@ -66,11 +66,7 @@
             <artifactId>bory-dataproc</artifactId>
         </dependency>
 
-        <!-- 客户模块-->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-customer</artifactId>
-        </dependency>
+        <!-- 客户模块已并入 bory-erp -->
 
         <!-- 主数据模块 md（物料主档 + BOM 物料清单 + 图纸，原 bory-material）-->
         <dependency>
@@ -84,17 +80,12 @@
             <artifactId>bory-ams</artifactId>
         </dependency>
 
-        <!-- 采购模块（申请/订单/收货）-->
+        <!-- 业务模块（客户/销售/采购/库存/供应商）-->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-purchase</artifactId>
+            <artifactId>bory-erp</artifactId>
         </dependency>
 
-        <!-- 库存模块（批次/余额/流水/入库单）-->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-inventory</artifactId>
-        </dependency>
 
         <!-- 质量管理模块（QMS V1.0：检验方案/任务/执行/NCR/冻结/CAPA/追溯）-->
         <dependency>
@@ -105,19 +96,13 @@
         <!-- 生产模块（工单下达锁料/MRP 运算/工序报工/完工入库）-->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-production</artifactId>
-        </dependency>
-
-        <!-- 委外加工模块（委外订单/发料/收货质检/对账/模具预警）-->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-outsource</artifactId>
+            <artifactId>bory-mes</artifactId>
         </dependency>
 
         <!-- 项目管理模块（档案/任务/预算/成本/研发交付/严格结项/文件中心）-->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-pm</artifactId>
+            <artifactId>bory-plm</artifactId>
         </dependency>
 
         <!-- 生产计划管理中心 PMC（需求池/MPS/排程/齐套/监控/变更，MRP 结果只读复用）-->

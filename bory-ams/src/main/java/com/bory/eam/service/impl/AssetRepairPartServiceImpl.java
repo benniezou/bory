@@ -19,9 +19,9 @@ import com.bory.eam.mapper.AssetRepairPartMapper;
 import com.bory.eam.mapper.AssetRepairRecordMapper;
 import com.bory.eam.service.IAssetRepairPartService;
 import com.bory.common.exception.ServiceException;
-import com.bory.inventory.domain.InventoryIssue;
-import com.bory.inventory.domain.InventoryIssueItem;
-import com.bory.inventory.service.IInventoryIssueService;
+import com.bory.eam.domain.dto.RepairPartIssueCommand;
+import com.bory.eam.domain.vo.RepairPartIssueDraftView;
+import com.bory.eam.service.IRepairPartIssuePort;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.site.domain.Site;
@@ -64,7 +64,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
     private AssetSiteSupport siteSupport;
 
     @Autowired
-    private IInventoryIssueService inventoryIssueService;
+    private IRepairPartIssuePort repairPartIssuePort;
 
     @Override
     public List<AssetRepairPartVO> selectByRepair(Long repairId)
@@ -111,7 +111,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
         Site warehouse = siteSupport.requireUsage(warehouseSiteId, AssetSiteSupport.USAGE_WAREHOUSE);
 
         // 3) 既有草稿必须同仓：跨仓追加会在库存 updateIssue 阶段整单回滚，提前给明确提示
-        InventoryIssue draft = inventoryIssueService.selectDraftBySourceDoc(ISSUE_TYPE, SOURCE_DOC_TYPE, repairId);
+        RepairPartIssueDraftView draft = repairPartIssuePort.selectDraft(ISSUE_TYPE, SOURCE_DOC_TYPE, repairId);
         if (draft != null && !warehouseSiteId.equals(draft.getWarehouseSiteId()))
         {
             throw new ServiceException("该工单已有其它仓库的领料草稿：" + draft.getIssueNo()
@@ -133,7 +133,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
         // 5) 先落备件行拿到雪花 ID，再把 ID 写进出库明细的 sourceLineId
         int lineNo = partMapper.maxLineNo(repairId);
         List<AssetRepairPart> newParts = new ArrayList<>();
-        List<InventoryIssueItem> issueItems = new ArrayList<>();
+        List<RepairPartIssueCommand.Item> issueItems = new ArrayList<>();
         for (AssetRepairPartSaveDTO.Item item : dto.getItems())
         {
             Material material = materials.get(item.getMaterialId());
@@ -168,7 +168,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
             partMapper.insert(part);
             newParts.add(part);
 
-            InventoryIssueItem issueItem = new InventoryIssueItem();
+            RepairPartIssueCommand.Item issueItem = new RepairPartIssueCommand.Item();
             issueItem.setSourceLineId(part.getId());
             issueItem.setMaterialId(material.getId());
             issueItem.setIssueQty(part.getPlanQty());
@@ -182,21 +182,21 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
         Long issueId;
         if (draft == null)
         {
-            InventoryIssue issue = new InventoryIssue();
-            issue.setIssueType(ISSUE_TYPE);
-            issue.setSourceDocType(SOURCE_DOC_TYPE);
-            issue.setSourceDocId(repairId);
-            issue.setSourceDocNo(repair.getRepairNo());
-            issue.setWarehouseSiteId(warehouseSiteId);
-            issue.setHandlerName(repair.getRepairPersonName());
-            issue.setReceivingDept(repair.getRepairPersonName());
-            issue.setItems(issueItems);
-            issueId = inventoryIssueService.createIssue(issue, AssetAuditSupport.currentOperator());
+            RepairPartIssueCommand command = new RepairPartIssueCommand();
+            command.setIssueType(ISSUE_TYPE);
+            command.setSourceDocType(SOURCE_DOC_TYPE);
+            command.setSourceDocId(repairId);
+            command.setSourceDocNo(repair.getRepairNo());
+            command.setWarehouseSiteId(warehouseSiteId);
+            command.setHandlerName(repair.getRepairPersonName());
+            command.setReceivingDept(repair.getRepairPersonName());
+            command.setItems(issueItems);
+            issueId = repairPartIssuePort.createIssue(command, AssetAuditSupport.currentOperator());
         }
         else
         {
             // 草稿追加：库存服务锁内读最新明细再追加，不整单替换，不覆盖仓管的并发修改
-            inventoryIssueService.appendIssueItems(draft.getId(), issueItems, AssetAuditSupport.currentOperator());
+            repairPartIssuePort.appendItems(draft.getId(), issueItems, AssetAuditSupport.currentOperator());
             issueId = draft.getId();
         }
 

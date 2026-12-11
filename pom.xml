@@ -17,6 +17,17 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <java.version>25</java.version>
         <spring-boot.version>4.1.2</spring-boot.version>
+        <!-- Netty 由 Spring Boot BOM 间接管理（4.2.19.Final）。安全扫描告警的
+             netty-buffer 越界读写自 4.2.20.Final 起修复，这里统一抬到 4.2.22.Final，
+             避免同一发行线内各 netty 模块版本不一致。Spring Boot 默认版本追平后可删除。 -->
+        <netty.version>4.2.22.Final</netty.version>
+        <!-- Jackson 3 同样由 Spring Boot BOM 管理（jackson-bom.version=3.1.7）。
+             CVE-2026-110879（类型校验绕过，Critical）与 CVE-2026-104016 在 3.1.8 修复，
+             这里取 3.1.x 线最新补丁；Spring Boot 默认版本追平后可删除。 -->
+        <jackson3.version>3.1.9</jackson3.version>
+        <!-- 同一批 jackson-databind CVE 也覆盖 2.x 线（Spring Boot 默认 2.21.7），
+             二者同时在 classpath 上，2.x 一并抬到 2.21.9 -->
+        <jackson2.version>2.21.9</jackson2.version>
         <mybatis-spring-boot.version>4.1.0</mybatis-spring-boot.version>
         <!-- MyBatis-Plus -->
         <mybatis-plus.version>3.5.18</mybatis-plus.version>
@@ -35,6 +46,34 @@
     <!-- 依赖声明 -->
     <dependencyManagement>
         <dependencies>
+
+            <!-- Netty BOM：必须声明在 spring-boot-dependencies 之前，导入型 BOM 先声明者优先，
+                 否则 Spring Boot 管理的 4.2.19.Final 会覆盖此处的版本 -->
+            <dependency>
+                <groupId>io.netty</groupId>
+                <artifactId>netty-bom</artifactId>
+                <version>${netty.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Jackson 3 BOM：同样必须在 spring-boot-dependencies 之前声明 -->
+            <dependency>
+                <groupId>tools.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson3.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Jackson 2 BOM：项目同时存在 2.x（runtime），与 3.x 一起抬版本 -->
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson2.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
 
             <!-- SpringBoot的依赖配置 -->
             <dependency>
@@ -171,12 +210,7 @@
                 <version>${bory.version}</version>
             </dependency>
 
-            <!-- 客户模块-->
-            <dependency>
-                <groupId>com.bory</groupId>
-                <artifactId>bory-customer</artifactId>
-                <version>${bory.version}</version>
-            </dependency>
+            <!-- 客户模块已并入 bory-erp（包名保持 com.bory.customer / com.bory.sales）-->
 
             <!-- 主数据模块 md（物料主档 + BOM 五表 + 图纸，原 bory-material）-->
             <dependency>
@@ -192,20 +226,12 @@
                 <version>${bory.version}</version>
             </dependency>
 
-            <!-- 采购模块（采购申请/订单/收货，复用物料与供应商主数据）-->
+            <!-- 业务模块 erp（客户/销售/采购/库存/供应商；原 bory-customer、bory-inventory 并入）-->
             <dependency>
                 <groupId>com.bory</groupId>
-                <artifactId>bory-purchase</artifactId>
+                <artifactId>bory-erp</artifactId>
                 <version>${bory.version}</version>
             </dependency>
-
-            <!-- 库存模块（批次/余额/流水/入库单，仓库三档引用 site 地点树）-->
-            <dependency>
-                <groupId>com.bory</groupId>
-                <artifactId>bory-inventory</artifactId>
-                <version>${bory.version}</version>
-            </dependency>
-
             <!-- 质量管理模块（QMS V1.0：检验方案/任务/执行/NCR/冻结/CAPA/追溯）-->
             <dependency>
                 <groupId>com.bory</groupId>
@@ -216,21 +242,15 @@
             <!-- 生产模块（工单/MRP/报工，依赖库存预占与出入账引擎）-->
             <dependency>
                 <groupId>com.bory</groupId>
-                <artifactId>bory-production</artifactId>
+                <artifactId>bory-mes</artifactId>
                 <version>${bory.version}</version>
             </dependency>
 
-            <!-- 委外加工模块（订单/发料/收货质检/对账/模具，依赖采购、生产与品保）-->
-            <dependency>
-                <groupId>com.bory</groupId>
-                <artifactId>bory-outsource</artifactId>
-                <version>${bory.version}</version>
-            </dependency>
-
+            <!-- 委外代码已并入 bory-pmc（包名保持 com.bory.outsource）-->
             <!-- 项目管理模块（档案/任务多人/工时/预算分配/成本/研发交付/严格结项/文件中心）-->
             <dependency>
                 <groupId>com.bory</groupId>
-                <artifactId>bory-pm</artifactId>
+                <artifactId>bory-plm</artifactId>
                 <version>${bory.version}</version>
             </dependency>
 
@@ -284,15 +304,12 @@
         <module>bory-system</module>
         <module>bory-quartz</module>
         <module>bory-dataproc</module>
-        <module>bory-customer</module>
         <module>bory-md</module>
         <module>bory-ams</module>
-        <module>bory-purchase</module>
-        <module>bory-inventory</module>
+        <module>bory-erp</module>
         <module>bory-qms</module>
-        <module>bory-production</module>
-        <module>bory-outsource</module>
-        <module>bory-pm</module>
+        <module>bory-mes</module>
+        <module>bory-plm</module>
         <module>bory-pmc</module>
         <module>bory-fms</module>
         <module>bory-print</module>
