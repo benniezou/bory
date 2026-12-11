@@ -127,7 +127,7 @@ public class ExcelUtil<T>
     private Type type;
 
     /**
-     * 工作薄对象
+     * 工作簿对象
      */
     private Workbook wb;
 
@@ -336,8 +336,8 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
-            log.error("导入Excel异常{}", e.getMessage());
-            throw new UtilException(e.getMessage());
+            log.error("导入Excel异常", e);
+            throw new UtilException(e);
         }
         finally
         {
@@ -382,17 +382,17 @@ public class ExcelUtil<T>
             // 定义一个map用于存放excel列的序号和field.
             Map<String, Integer> cellMap = new HashMap<String, Integer>();
             // 获取表头
-            Row heard = sheet.getRow(titleNum);
-            if (heard == null)
+            Row head = sheet.getRow(titleNum);
+            if (head == null)
             {
                 throw new UtilException("文件标题行为空，请检查Excel文件格式");
             }
-            for (int i = 0; i < heard.getLastCellNum(); i++)
+            for (int i = 0; i < head.getLastCellNum(); i++)
             {
-                Cell cell = heard.getCell(i);
+                Cell cell = head.getCell(i);
                 if (StringUtils.isNotNull(cell))
                 {
-                    String value = this.getCellValue(heard, i).toString();
+                    String value = this.getCellValue(head, i).toString();
                     cellMap.put(value, i);
                 }
             }
@@ -606,7 +606,7 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
-            log.error("多Sheet导出Excel异常{}", e.getMessage());
+            log.error("多Sheet导出Excel异常", e);
         }
         finally
         {
@@ -639,7 +639,7 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
-            log.error("多Sheet导出Excel异常{}", e.getMessage());
+            log.error("多Sheet导出Excel异常", e);
             throw new UtilException("导出Excel失败，请联系网站管理员！");
         }
         finally
@@ -760,7 +760,7 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
-            log.error("导出Excel异常{}", e.getMessage());
+            log.error("导出Excel异常", e);
         }
         finally
         {
@@ -786,7 +786,7 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
-            log.error("导出Excel异常{}", e.getMessage());
+            log.error("导出Excel异常", e);
             throw new UtilException("导出Excel失败，请联系网站管理员！");
         }
         finally
@@ -938,7 +938,7 @@ public class ExcelUtil<T>
     /**
      * 创建表格样式
      * 
-     * @param wb 工作薄对象
+     * @param wb 工作簿对象
      * @return 样式列表
      */
     private Map<String, CellStyle> createStyles(Workbook wb)
@@ -994,7 +994,7 @@ public class ExcelUtil<T>
     /**
      * 根据Excel注解创建表格头样式
      * 
-     * @param wb 工作薄对象
+     * @param wb 工作簿对象
      * @return 自定义样式列表
      */
     private Map<String, CellStyle> annotationHeaderStyles(Workbook wb, Map<String, CellStyle> styles)
@@ -1030,7 +1030,7 @@ public class ExcelUtil<T>
     /**
      * 根据Excel注解创建表格列样式
      * 
-     * @param wb 工作薄对象
+     * @param wb 工作簿对象
      * @return 自定义样式列表
      */
     private Map<String, CellStyle> annotationDataStyles(Workbook wb)
@@ -1281,8 +1281,8 @@ public class ExcelUtil<T>
                 {
                     if (!sysDictMap.containsKey(dictType + value))
                     {
-                        String lable = convertDictByExp(Convert.toStr(value), dictType, separator);
-                        sysDictMap.put(dictType + value, lable);
+                        String label = convertDictByExp(Convert.toStr(value), dictType, separator);
+                        sysDictMap.put(dictType + value, label);
                     }
                     cell.setCellValue(sysDictMap.get(dictType + value));
                 }
@@ -1304,7 +1304,7 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
-            log.error("导出Excel失败{}", e);
+            log.error("导出Excel失败", e);
         }
         return cell;
     }
@@ -1555,7 +1555,7 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
-            log.error("不能格式化数据 " + excel.handler(), e.getMessage());
+            log.error("不能格式化数据 {}", excel.handler(), e);
         }
         return Convert.toStr(value);
     }
@@ -2061,7 +2061,7 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
-            log.error("获取对象异常{}", e.getMessage());
+            log.error("获取对象异常", e);
         }
         return method;
     }
