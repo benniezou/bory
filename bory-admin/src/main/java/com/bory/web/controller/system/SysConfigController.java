@@ -68,7 +68,11 @@ public class SysConfigController extends BaseController
 
     /**
      * 根据参数键名查询参数值
+     *
+     * 调用方是用户管理页的"重置密码"弹窗（读取 sys.user.initPassword），
+     * 因此放行 user:resetPwd，避免只配了用户管理权限的非管理员被锁在弹窗之外。
      */
+    @PreAuthorize("@ss.hasAnyPermi('system:config:query,system:user:resetPwd')")
     @GetMapping(value = "/configKey/{configKey}")
     public AjaxResult getConfigKey(@PathVariable String configKey)
     {
