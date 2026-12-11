@@ -1,5 +1,8 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+
 import java.util.List;
 
 /**
@@ -22,7 +25,8 @@ public class PmBudgetSaveDTO
     private String currency;
     private String remark;
     /** 预算明细，新增/编辑时整体替换 */
-    private List<PmBudgetItemSaveDTO> items;
+    @NotEmpty(message = "预算明细不能为空")
+    private List<@Valid PmBudgetItemSaveDTO> items;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

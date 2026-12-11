@@ -4,10 +4,12 @@ import com.bory.asset.domain.AssetEquipmentInfo;
 import com.bory.asset.domain.AssetEquipmentInspectionBinding;
 import com.bory.asset.domain.AssetEquipmentProductRelation;
 import java.io.Serializable;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 public class AssetEquipmentBundleDTO implements Serializable {
     private static final long serialVersionUID = 1L;
+    @NotNull(message = "生产设备参数不能为空")
     private AssetEquipmentInfo equipment;
     private List<AssetEquipmentInspectionBinding> inspectionBindings;
     private List<AssetEquipmentProductRelation> productRelations;

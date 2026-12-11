@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -78,7 +80,7 @@ public class PmRdController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:rd:bom')")
     @Log(title = "项目BOM关联", businessType = BusinessType.INSERT)
     @PostMapping("/bom/link")
-    public AjaxResult linkBom(@RequestBody PmBomLinkDTO dto)
+    public AjaxResult linkBom(@Valid @RequestBody PmBomLinkDTO dto)
     {
         Long id = rdService.linkBom(dto);
         return AjaxResult.success("关联成功", String.valueOf(id));

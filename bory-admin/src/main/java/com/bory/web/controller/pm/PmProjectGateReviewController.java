@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -66,7 +68,7 @@ public class PmProjectGateReviewController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:project:edit')")
     @Log(title = "阶段评审", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult submit(@RequestBody PmGateReviewSaveDTO dto)
+    public AjaxResult submit(@Valid @RequestBody PmGateReviewSaveDTO dto)
     {
         Long id = gateReviewService.submitReview(dto);
         return AjaxResult.success("提交成功", String.valueOf(id));

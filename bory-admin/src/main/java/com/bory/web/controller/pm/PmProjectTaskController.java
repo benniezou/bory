@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -92,7 +94,7 @@ public class PmProjectTaskController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:task:progress')")
     @Log(title = "任务进度", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/action")
-    public AjaxResult action(@PathVariable Long id, @RequestBody PmTaskActionDTO dto)
+    public AjaxResult action(@PathVariable Long id, @Valid @RequestBody PmTaskActionDTO dto)
     {
         return toAjax(taskService.action(id, dto));
     }
@@ -107,7 +109,7 @@ public class PmProjectTaskController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:task:dependency')")
     @Log(title = "任务依赖", businessType = BusinessType.INSERT)
     @PostMapping("/dependency")
-    public AjaxResult addDependency(@RequestBody PmTaskDependencyDTO dto)
+    public AjaxResult addDependency(@Valid @RequestBody PmTaskDependencyDTO dto)
     {
         Long id = taskService.addDependency(dto);
         return AjaxResult.success("新增成功", String.valueOf(id));

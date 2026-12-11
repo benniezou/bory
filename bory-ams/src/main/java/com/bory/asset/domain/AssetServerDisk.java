@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotBlank;
 import java.math.BigDecimal;
 
 @TableName("asset_server_disk")
@@ -28,6 +29,7 @@ public class AssetServerDisk extends BaseEntity {
     @TableField("server_id")
     private Long serverId;
 
+    @NotBlank(message = "服务器磁盘名称不能为空")
     @TableField("disk_name")
     private String diskName;
 

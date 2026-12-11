@@ -3,6 +3,9 @@ package com.bory.pmc.domain;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
@@ -29,6 +32,7 @@ public class PmcMpsLine extends BaseEntity
     private static final long serialVersionUID = 1L;
 
     /** 主键ID，雪花算法生成 */
+    @NotNull(message = "MPS 明细行ID不能为空")
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
@@ -78,6 +82,7 @@ public class PmcMpsLine extends BaseEntity
     private BigDecimal netQty;
 
     /** 计划生产数量（默认=净需求，允许计划员调整） */
+    @DecimalMin(value = "0", message = "计划生产数量不能为负数")
     private BigDecimal planQty;
 
     /** 期间内最早需求交期 */

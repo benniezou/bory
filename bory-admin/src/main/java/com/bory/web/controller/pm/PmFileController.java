@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -63,7 +65,7 @@ public class PmFileController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:file:folder')")
     @Log(title = "项目文件目录", businessType = BusinessType.INSERT)
     @PostMapping("/folder")
-    public AjaxResult createFolder(@RequestBody PmFileFolderDTO dto)
+    public AjaxResult createFolder(@Valid @RequestBody PmFileFolderDTO dto)
     {
         return success(fileService.createFolder(dto));
     }
@@ -71,7 +73,7 @@ public class PmFileController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:file:folder')")
     @Log(title = "项目文件目录", businessType = BusinessType.UPDATE)
     @PutMapping("/folder/{id}")
-    public AjaxResult renameFolder(@PathVariable Long id, @RequestBody PmFileFolderDTO dto)
+    public AjaxResult renameFolder(@PathVariable Long id, @Valid @RequestBody PmFileFolderDTO dto)
     {
         return toAjax(fileService.renameFolder(id, dto));
     }
@@ -124,7 +126,7 @@ public class PmFileController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:file:upload')")
     @Log(title = "项目文件扫描", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/scan-result")
-    public AjaxResult scanResult(@PathVariable Long id, @RequestBody PmFileScanResultDTO dto)
+    public AjaxResult scanResult(@PathVariable Long id, @Valid @RequestBody PmFileScanResultDTO dto)
     {
         return success(fileService.updateScanResult(id, dto));
     }
@@ -152,7 +154,7 @@ public class PmFileController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:file:permission')")
     @Log(title = "项目文件授权", businessType = BusinessType.INSERT)
     @PostMapping("/permission")
-    public AjaxResult grantPermission(@RequestBody PmFilePermissionDTO dto)
+    public AjaxResult grantPermission(@Valid @RequestBody PmFilePermissionDTO dto)
     {
         return AjaxResult.success("授权成功", String.valueOf(fileService.grantPermission(dto).getId()));
     }
@@ -177,7 +179,7 @@ public class PmFileController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:file:upload')")
     @Log(title = "项目文件关联", businessType = BusinessType.INSERT)
     @PostMapping("/{fileId}/relation")
-    public AjaxResult addRelation(@PathVariable Long fileId, @RequestBody PmFileRelationDTO dto)
+    public AjaxResult addRelation(@PathVariable Long fileId, @Valid @RequestBody PmFileRelationDTO dto)
     {
         return AjaxResult.success("关联成功", String.valueOf(fileService.addRelation(fileId, dto).getId()));
     }

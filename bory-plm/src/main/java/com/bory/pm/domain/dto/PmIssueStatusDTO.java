@@ -1,5 +1,7 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * 项目问题状态流转请求
  *
@@ -9,6 +11,7 @@ package com.bory.pm.domain.dto;
 public class PmIssueStatusDTO
 {
     /** 目标状态，必须在字典 erp_pm_issue_status 内：OPEN/IN_PROGRESS/RESOLVED/CLOSED/CANCELLED */
+    @NotBlank(message = "问题状态不能为空")
     private String status;
     private String remark;
 

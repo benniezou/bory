@@ -1,5 +1,8 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+
 import java.math.BigDecimal;
 
 /**
@@ -11,6 +14,8 @@ import java.math.BigDecimal;
 public class PmTaskActionDTO
 {
     /** START/PROGRESS/BLOCK/RESUME/COMPLETE/REOPEN/CANCEL */
+    @NotBlank(message = "任务动作不能为空")
+    @Pattern(regexp = "START|PROGRESS|BLOCK|RESUME|COMPLETE|REOPEN|CANCEL", message = "不支持的任务动作")
     private String action;
     /** PROGRESS 时必填，0-99 */
     private BigDecimal progressPercent;

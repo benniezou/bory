@@ -1,6 +1,8 @@
 package com.bory.dataproc.domain.dto;
 
 import java.util.Map;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 
 /**
  * SQL执行请求DTO
@@ -9,12 +11,14 @@ import java.util.Map;
  */
 public class SqlExecuteRequest
 {
+    @NotEmpty(message = "数据源编码不能为空")
     /** 数据源名称（master/slave/erp） */
     private String sourceName;
 
     /** 数据库名称 */
     private String databaseName;
 
+    @NotBlank(message = "SQL语句不能为空")
     /** SQL语句（支持 #{param} 占位符） */
     private String sql;
 

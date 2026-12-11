@@ -1,5 +1,7 @@
 package com.bory.web.controller.pmc;
 
+import jakarta.validation.Valid;
+
 import java.util.List;
 
 import com.bory.common.annotation.Log;
@@ -123,7 +125,7 @@ public class PmcScheduleController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:schedule:edit')")
     @Log(title = "PMC排程任务调整", businessType = BusinessType.UPDATE)
     @PutMapping("/task")
-    public AjaxResult editTask(@RequestBody PmcScheduleTask task)
+    public AjaxResult editTask(@Valid @RequestBody PmcScheduleTask task)
     {
         scheduleService.updateTask(task, getUsername());
         return success();

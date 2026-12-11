@@ -1,5 +1,8 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 /**
  * 试制测试状态推进请求
  *
@@ -9,8 +12,10 @@ package com.bory.pm.domain.dto;
 public class PmPrototypeTestStatusDTO
 {
     /** 必填（乐观锁） */
+    @NotNull(message = "请求缺少试制记录的版本号，请刷新页面后重试")
     private Integer version;
     /** erp_pm_prototype_test_status：PENDING/TESTING/PASSED/FAILED */
+    @NotBlank(message = "测试状态不能为空")
     private String testStatus;
     private String remark;
 

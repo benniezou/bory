@@ -1,5 +1,7 @@
 package com.bory.web.controller.pmc;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -75,7 +77,7 @@ public class PmcChangeController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:change:add')")
     @Log(title = "PMC计划变更单", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody PmcChangeSaveRequest request)
+    public AjaxResult add(@Valid @RequestBody PmcChangeSaveRequest request)
     {
         return success(changeService.createOrder(request, getUsername()));
     }
@@ -86,7 +88,7 @@ public class PmcChangeController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:change:edit')")
     @Log(title = "PMC计划变更单", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody PmcChangeSaveRequest request)
+    public AjaxResult edit(@Valid @RequestBody PmcChangeSaveRequest request)
     {
         changeService.updateOrder(request, getUsername());
         return success();
@@ -122,7 +124,7 @@ public class PmcChangeController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:change:audit')")
     @Log(title = "PMC计划变更单", businessType = BusinessType.UPDATE)
     @PutMapping("/{id}/audit")
-    public AjaxResult audit(@PathVariable Long id, @RequestBody PmcChangeSaveRequest.AuditRequest request)
+    public AjaxResult audit(@PathVariable Long id, @Valid @RequestBody PmcChangeSaveRequest.AuditRequest request)
     {
         changeService.audit(id, request, getUsername());
         return success();

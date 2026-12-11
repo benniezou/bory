@@ -1,5 +1,7 @@
 package com.bory.web.controller.asset;
 
+import jakarta.validation.Valid;
+
 import com.bory.asset.domain.dto.AssetServerSaveDTO;
 import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.service.IAssetServerInfoService;
@@ -50,7 +52,7 @@ public class AssetServerInfoController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:server:add')")
     @Log(title = "服务器台账", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody AssetServerSaveDTO dto) {
+    public AjaxResult add(@Valid @RequestBody AssetServerSaveDTO dto) {
         Long id = serverInfoService.createServer(dto);
         return AjaxResult.success("新增成功", String.valueOf(id));
     }
@@ -58,7 +60,7 @@ public class AssetServerInfoController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:server:edit')")
     @Log(title = "服务器台账", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody AssetServerSaveDTO dto) {
+    public AjaxResult edit(@Valid @RequestBody AssetServerSaveDTO dto) {
         return toAjax(serverInfoService.updateServer(dto));
     }
 

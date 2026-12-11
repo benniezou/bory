@@ -3,6 +3,10 @@ package com.bory.pmc.domain;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
@@ -37,16 +41,20 @@ public class PmcMpsPlan extends BaseEntity
     private String planNo;
 
     /** 计划名称 */
+    @NotBlank(message = "计划名称不能为空")
     private String planName;
 
     /** 计划期间类型：字典 erp_pmc_mps_period_type（WEEK/MONTH） */
+    @Pattern(regexp = "\\s*(?i:WEEK|MONTH)?\\s*", message = "计划期间类型只能是 WEEK 或 MONTH")
     private String periodType;
 
     /** 展望期开始日期 */
+    @NotNull(message = "展望期开始与结束日期不能为空")
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate horizonStart;
 
     /** 展望期结束日期 */
+    @NotNull(message = "展望期开始与结束日期不能为空")
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate horizonEnd;
 

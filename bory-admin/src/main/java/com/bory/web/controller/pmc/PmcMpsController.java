@@ -1,5 +1,7 @@
 package com.bory.web.controller.pmc;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -67,7 +69,7 @@ public class PmcMpsController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:mps:add')")
     @Log(title = "MPS主生产计划", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult addPlan(@RequestBody PmcMpsPlan plan)
+    public AjaxResult addPlan(@Valid @RequestBody PmcMpsPlan plan)
     {
         return success(mpsService.createPlan(plan, getUsername()));
     }
@@ -78,7 +80,7 @@ public class PmcMpsController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:mps:edit')")
     @Log(title = "MPS主生产计划", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult editPlan(@RequestBody PmcMpsPlan plan)
+    public AjaxResult editPlan(@Valid @RequestBody PmcMpsPlan plan)
     {
         mpsService.updatePlan(plan, getUsername());
         return success();
@@ -123,7 +125,7 @@ public class PmcMpsController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:mps:edit')")
     @Log(title = "MPS计划明细", businessType = BusinessType.UPDATE)
     @PutMapping("/line")
-    public AjaxResult editLine(@RequestBody PmcMpsLine line)
+    public AjaxResult editLine(@Valid @RequestBody PmcMpsLine line)
     {
         mpsService.updateLine(line, getUsername());
         return success();

@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -60,7 +62,7 @@ public class PmPrototypeController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:prototype:add')")
     @Log(title = "样品试制", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody PmPrototypeSaveDTO dto)
+    public AjaxResult add(@Valid @RequestBody PmPrototypeSaveDTO dto)
     {
         Long id = prototypeService.createPrototype(dto);
         return AjaxResult.success("新增成功", String.valueOf(id));
@@ -69,7 +71,7 @@ public class PmPrototypeController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:prototype:edit')")
     @Log(title = "样品试制", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody PmPrototypeSaveDTO dto)
+    public AjaxResult edit(@Valid @RequestBody PmPrototypeSaveDTO dto)
     {
         return toAjax(prototypeService.updatePrototype(dto));
     }
@@ -85,7 +87,7 @@ public class PmPrototypeController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:prototype:edit')")
     @Log(title = "试制测试状态", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/test-status")
-    public AjaxResult updateTestStatus(@PathVariable Long id, @RequestBody PmPrototypeTestStatusDTO dto)
+    public AjaxResult updateTestStatus(@PathVariable Long id, @Valid @RequestBody PmPrototypeTestStatusDTO dto)
     {
         return toAjax(prototypeService.updateTestStatus(id, dto));
     }

@@ -1,5 +1,8 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
 /**
  * 项目BOM关联/替换请求
  *
@@ -9,10 +12,15 @@ package com.bory.pm.domain.dto;
 public class PmBomLinkDTO
 {
     /** 项目ID，必填 */
+    @NotNull(message = "项目ID不能为空")
     private Long projectId;
     /** 唯一BOM主档ID，必填 */
+    @NotNull(message = "BOM主档ID必须为正整数")
+    @Positive(message = "BOM主档ID必须为正整数")
     private Long bomId;
     /** 使用BOM版本ID，必填 */
+    @NotNull(message = "BOM版本ID必须为正整数")
+    @Positive(message = "BOM版本ID必须为正整数")
     private Long bomVersionId;
     /** 关联项目变更单号，可空 */
     private String changeNo;

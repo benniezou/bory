@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.annotation.Excel;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.Pattern;
 
 import java.util.List;
 
@@ -32,6 +33,7 @@ public class DispatchGroup extends BaseEntity
 
     private Long id;
 
+    @Pattern(regexp = "(?s).*\\S.*", message = "分组名称不能为空")
     /** 分组名称 */
     @Excel(name = "分组名称")
     private String name;

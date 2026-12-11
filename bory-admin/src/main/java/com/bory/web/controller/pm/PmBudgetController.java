@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -56,7 +58,7 @@ public class PmBudgetController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:budget:add')")
     @Log(title = "项目预算", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody PmBudgetSaveDTO dto)
+    public AjaxResult add(@Valid @RequestBody PmBudgetSaveDTO dto)
     {
         Long id = budgetService.createBudget(dto);
         return AjaxResult.success("新增成功", String.valueOf(id));
@@ -65,7 +67,7 @@ public class PmBudgetController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:budget:edit')")
     @Log(title = "项目预算", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody PmBudgetSaveDTO dto)
+    public AjaxResult edit(@Valid @RequestBody PmBudgetSaveDTO dto)
     {
         return toAjax(budgetService.updateBudget(dto));
     }
@@ -102,7 +104,7 @@ public class PmBudgetController extends BaseController
     @Log(title = "项目预算分配", businessType = BusinessType.UPDATE)
     @PutMapping("/{budgetId}/allocation")
     public AjaxResult saveAllocations(@PathVariable Long budgetId,
-                                      @RequestBody PmBudgetAllocationSaveDTO dto)
+                                      @Valid @RequestBody PmBudgetAllocationSaveDTO dto)
     {
         dto.setBudgetId(budgetId);
         return toAjax(budgetService.saveAllocations(dto));
@@ -111,7 +113,7 @@ public class PmBudgetController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:budget:change')")
     @Log(title = "项目预算调整", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/change")
-    public AjaxResult change(@PathVariable Long id, @RequestBody PmBudgetChangeDTO dto)
+    public AjaxResult change(@PathVariable Long id, @Valid @RequestBody PmBudgetChangeDTO dto)
     {
         Long changeId = budgetService.changeBudget(id, dto);
         return AjaxResult.success("调整成功", String.valueOf(changeId));

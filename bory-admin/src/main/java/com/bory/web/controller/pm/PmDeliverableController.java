@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -79,7 +81,7 @@ public class PmDeliverableController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:deliverable:review')")
     @Log(title = "交付物审核", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/review")
-    public AjaxResult review(@PathVariable Long id, @RequestBody PmDeliverableReviewDTO dto)
+    public AjaxResult review(@PathVariable Long id, @Valid @RequestBody PmDeliverableReviewDTO dto)
     {
         return toAjax(deliverableService.review(id, dto));
     }
@@ -87,7 +89,7 @@ public class PmDeliverableController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:deliverable:deliver')")
     @Log(title = "交付物交付", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/deliver")
-    public AjaxResult deliver(@PathVariable Long id, @RequestBody PmDeliverableDeliverDTO dto)
+    public AjaxResult deliver(@PathVariable Long id, @Valid @RequestBody PmDeliverableDeliverDTO dto)
     {
         return toAjax(deliverableService.deliver(id, dto));
     }

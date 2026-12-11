@@ -1,5 +1,9 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import java.time.LocalDateTime;
@@ -13,16 +17,25 @@ import java.time.LocalDateTime;
 public class PmFilePermissionDTO
 {
     /** 项目ID */
+    @NotNull(message = "项目ID不能为空")
     private Long projectId;
     /** 授权对象类型：USER/DEPT/ROLE（字典 erp_pm_file_target_type） */
+    @NotBlank(message = "不支持的授权对象类型")
+    @Pattern(regexp = "USER|DEPT|ROLE", message = "不支持的授权对象类型")
     private String targetType;
     /** 授权对象ID */
+    @NotNull(message = "授权对象ID不能为空")
     private Long targetId;
     /** 资源类型：FILE/FOLDER（字典 erp_pm_file_resource_type） */
+    @NotBlank(message = "不支持的资源类型")
+    @Pattern(regexp = "FILE|FOLDER", message = "不支持的资源类型")
     private String resourceType;
     /** 资源ID */
+    @NotNull(message = "资源ID不能为空")
     private Long resourceId;
     /** 权限码：VIEW/DOWNLOAD/EDIT/MANAGE */
+    @NotBlank(message = "不支持的权限码")
+    @Pattern(regexp = "VIEW|DOWNLOAD|EDIT|MANAGE", message = "不支持的权限码")
     private String permissionCode;
     /** 授权有效期，空表示长期有效 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

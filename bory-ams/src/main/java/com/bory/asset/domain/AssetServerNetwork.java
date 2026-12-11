@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotBlank;
 
 @TableName("asset_server_network")
 public class AssetServerNetwork extends BaseEntity {
@@ -30,6 +31,7 @@ public class AssetServerNetwork extends BaseEntity {
     @TableField("nic_name")
     private String nicName;
 
+    @NotBlank(message = "服务器网卡IP地址不能为空")
     @TableField("ip_address")
     private String ipAddress;
 

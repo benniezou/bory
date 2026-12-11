@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -62,7 +64,7 @@ public class PmRequirementController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:requirement:add')")
     @Log(title = "项目需求修订", businessType = BusinessType.INSERT)
     @PostMapping("/{id}/revise")
-    public AjaxResult revise(@PathVariable Long id, @RequestBody PmRequirementReviseDTO dto)
+    public AjaxResult revise(@PathVariable Long id, @Valid @RequestBody PmRequirementReviseDTO dto)
     {
         Long newId = requirementService.reviseRequirement(id, dto);
         return AjaxResult.success("修订成功", String.valueOf(newId));

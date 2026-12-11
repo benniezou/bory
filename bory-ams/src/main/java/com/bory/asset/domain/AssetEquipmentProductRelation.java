@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
 @TableName("asset_equipment_product_relation")
@@ -25,9 +26,11 @@ public class AssetEquipmentProductRelation extends BaseEntity {
     @TableField("plant_code")
     private String plantCode;
 
+    @NotNull(message = "设备ID与产品ID不能为空")
     @TableField("equipment_id")
     private Long equipmentId;
 
+    @NotNull(message = "设备ID与产品ID不能为空")
     @TableField("product_id")
     private Long productId;
 

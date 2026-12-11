@@ -1,5 +1,7 @@
 package com.bory.web.controller.asset;
 
+import jakarta.validation.Valid;
+
 import java.util.List;
 
 import com.bory.asset.domain.AssetItComputer;
@@ -49,7 +51,7 @@ public class AssetItExtensionController extends BaseController
     @PreAuthorize("@ss.hasAnyPermi('asset:info:edit,asset:it:edit')")
     @Log(title = "IT资产扩展-信息设备", businessType = BusinessType.UPDATE)
     @PostMapping("/info/save")
-    public AjaxResult saveInfoDevice(@RequestBody AssetItInfoDevice body)
+    public AjaxResult saveInfoDevice(@Valid @RequestBody AssetItInfoDevice body)
     {
         return toAjax(extensionService.saveOrUpdateInfoDevice(body));
     }
@@ -65,7 +67,7 @@ public class AssetItExtensionController extends BaseController
     @PreAuthorize("@ss.hasAnyPermi('asset:info:edit,asset:it:edit')")
     @Log(title = "IT资产扩展-电脑", businessType = BusinessType.UPDATE)
     @PostMapping("/computer/save")
-    public AjaxResult saveComputer(@RequestBody AssetItComputer body)
+    public AjaxResult saveComputer(@Valid @RequestBody AssetItComputer body)
     {
         return toAjax(extensionService.saveOrUpdateComputer(body));
     }
@@ -105,7 +107,7 @@ public class AssetItExtensionController extends BaseController
     @PreAuthorize("@ss.hasAnyPermi('asset:info:edit,asset:it:edit')")
     @Log(title = "IT资产扩展-便携设备", businessType = BusinessType.UPDATE)
     @PostMapping("/portable/save")
-    public AjaxResult savePortable(@RequestBody AssetItPortable body)
+    public AjaxResult savePortable(@Valid @RequestBody AssetItPortable body)
     {
         return toAjax(extensionService.saveOrUpdatePortable(body));
     }
@@ -114,7 +116,7 @@ public class AssetItExtensionController extends BaseController
     @PreAuthorize("@ss.hasAnyPermi('asset:info:edit,asset:it:edit')")
     @Log(title = "IT资产流转", businessType = BusinessType.UPDATE)
     @PostMapping("/transfer/execute")
-    public AjaxResult executeTransfer(@RequestBody AssetTransferLog body)
+    public AjaxResult executeTransfer(@Valid @RequestBody AssetTransferLog body)
     {
         return success(extensionService.executeTransfer(body));
     }

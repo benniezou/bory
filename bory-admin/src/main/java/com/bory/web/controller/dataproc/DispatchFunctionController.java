@@ -1,5 +1,7 @@
 package com.bory.web.controller.dataproc;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -54,7 +56,7 @@ public class DispatchFunctionController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:info:add')")
     @Log(title = "字段处理函数", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody DispatchFunction function)
+    public AjaxResult add(@Valid @RequestBody DispatchFunction function)
     {
         return toAjax(diFieldFunctionService.insertDispatchFunction(function));
     }
@@ -63,7 +65,7 @@ public class DispatchFunctionController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:info:edit')")
     @Log(title = "字段处理函数", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody DispatchFunction function)
+    public AjaxResult edit(@Valid @RequestBody DispatchFunction function)
     {
         return toAjax(diFieldFunctionService.updateDispatchFunction(function));
     }

@@ -1,5 +1,7 @@
 package com.bory.web.controller.dataproc;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -53,7 +55,7 @@ public class DispatchGroupController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:info:add')")
     @Log(title = "数据调度分组", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody DispatchGroup group)
+    public AjaxResult add(@Valid @RequestBody DispatchGroup group)
     {
         return toAjax(diDispatchGroupService.insertDispatchGroup(group));
     }
@@ -62,7 +64,7 @@ public class DispatchGroupController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:info:edit')")
     @Log(title = "数据调度分组", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody DispatchGroup group)
+    public AjaxResult edit(@Valid @RequestBody DispatchGroup group)
     {
         return toAjax(diDispatchGroupService.updateDispatchGroup(group));
     }

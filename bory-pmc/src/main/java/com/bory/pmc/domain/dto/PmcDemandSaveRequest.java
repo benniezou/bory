@@ -4,6 +4,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 /**
@@ -30,9 +35,12 @@ public class PmcDemandSaveRequest
     private Long sourceDocId;
 
     /** 需求优先级（1-9，1最高；空默认 5） */
+    @Min(value = 1, message = "需求优先级必须在 1-9 之间（1 最高）")
+    @Max(value = 9, message = "需求优先级必须在 1-9 之间（1 最高）")
     private Integer priority;
 
     /** 单据备注 */
+    @Size(max = 500, message = "备注不能超过 500 个字符")
     private String remark;
 
     /** 明细行 */
@@ -96,12 +104,16 @@ public class PmcDemandSaveRequest
     public static class ImportRequest
     {
         /** 勾选的销售订单行ID */
+        @NotEmpty(message = "请选择要导入的销售订单行")
         private List<Long> lineIds;
 
         /** 统一优先级（1-9，可空默认 5） */
+        @Min(value = 1, message = "需求优先级必须在 1-9 之间（1 最高）")
+        @Max(value = 9, message = "需求优先级必须在 1-9 之间（1 最高）")
         private Integer priority;
 
         /** 单据备注（写入每张生成的需求单） */
+        @Size(max = 500, message = "备注不能超过 500 个字符")
         private String remark;
 
         public List<Long> getLineIds() { return lineIds; }

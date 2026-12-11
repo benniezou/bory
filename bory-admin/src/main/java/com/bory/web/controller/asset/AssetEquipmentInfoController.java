@@ -1,5 +1,7 @@
 package com.bory.web.controller.asset;
 
+import jakarta.validation.Valid;
+
 import com.bory.asset.domain.dto.AssetEquipmentBundleDTO;
 import com.bory.asset.domain.AssetEquipmentInfo;
 import com.bory.asset.domain.AssetEquipmentInspectionBinding;
@@ -52,7 +54,7 @@ public class AssetEquipmentInfoController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:equipment:add')")
     @Log(title = "生产设备台账", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody AssetEquipmentBundleDTO dto) {
+    public AjaxResult add(@Valid @RequestBody AssetEquipmentBundleDTO dto) {
         Long id = equipmentInfoService.createEquipment(dto);
         return AjaxResult.success("新增成功", String.valueOf(id));
     }
@@ -60,7 +62,7 @@ public class AssetEquipmentInfoController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:equipment:edit')")
     @Log(title = "生产设备台账", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody AssetEquipmentBundleDTO dto) {
+    public AjaxResult edit(@Valid @RequestBody AssetEquipmentBundleDTO dto) {
         return toAjax(equipmentInfoService.updateEquipment(dto));
     }
 
@@ -80,7 +82,7 @@ public class AssetEquipmentInfoController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:equipment:edit')")
     @Log(title = "设备点检模板绑定", businessType = BusinessType.UPDATE)
     @PostMapping("/inspection-binding")
-    public AjaxResult saveInspectionBinding(@RequestBody AssetEquipmentInspectionBinding binding) {
+    public AjaxResult saveInspectionBinding(@Valid @RequestBody AssetEquipmentInspectionBinding binding) {
         Long id = equipmentInfoService.saveInspectionBinding(binding);
         return AjaxResult.success("保存成功", String.valueOf(id));
     }
@@ -101,7 +103,7 @@ public class AssetEquipmentInfoController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:equipment:edit')")
     @Log(title = "设备产品工艺映射", businessType = BusinessType.UPDATE)
     @PostMapping("/product-relation")
-    public AjaxResult saveProductRelation(@RequestBody AssetEquipmentProductRelation relation) {
+    public AjaxResult saveProductRelation(@Valid @RequestBody AssetEquipmentProductRelation relation) {
         Long id = equipmentInfoService.saveProductRelation(relation);
         return AjaxResult.success("保存成功", String.valueOf(id));
     }

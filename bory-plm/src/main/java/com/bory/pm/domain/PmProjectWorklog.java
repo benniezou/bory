@@ -1,5 +1,8 @@
 package com.bory.pm.domain;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.PastOrPresent;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
@@ -33,8 +36,10 @@ public class PmProjectWorklog extends BaseEntity {
     @TableField("user_id")
     private Long userId;
     @TableField("work_date")
+    @PastOrPresent(message = "工时日期不能是未来日期")
     private LocalDate workDate;
     /** 工时，必须大于0 */
+    @DecimalMin(value = "0", inclusive = false, message = "工时必须大于 0")
     @TableField("work_hours")
     private BigDecimal workHours;
     @TableField("work_content")

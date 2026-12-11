@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -107,7 +109,7 @@ public class PmProjectController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:project:status')")
     @Log(title = "项目状态", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/status")
-    public AjaxResult changeStatus(@PathVariable Long id, @RequestBody PmProjectStatusDTO dto)
+    public AjaxResult changeStatus(@PathVariable Long id, @Valid @RequestBody PmProjectStatusDTO dto)
     {
         return toAjax(projectService.changeStatus(id, dto));
     }

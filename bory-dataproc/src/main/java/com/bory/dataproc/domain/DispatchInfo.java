@@ -9,6 +9,9 @@ import com.bory.common.annotation.Excel;
 import com.bory.common.core.domain.BaseEntity;
 
 import java.util.Date;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 
 /**
  * 数据映射配置对象 dispatch_info
@@ -105,6 +108,7 @@ public class DispatchInfo extends BaseEntity
     @Excel(name = "取数条件")
     private String filterExpr;
 
+    @Pattern(regexp = "\\s*(?i:FULL|INCR)?\\s*", message = "同步模式只支持 FULL(全量) 或 INCR(增量)")
     /** 同步模式: FULL全量/INCR增量(只搬水位之后的数据) */
     @Excel(name = "同步模式")
     private String syncMode;
@@ -122,12 +126,17 @@ public class DispatchInfo extends BaseEntity
     @Excel(name = "已同步至")
     private String wmCurrent;
 
+    @Min(value = 0, message = "安全回看秒数应在 0~86400 之间")
+    @Max(value = 86400, message = "安全回看秒数应在 0~86400 之间")
     /** 按日期增量的安全回看秒数(>0 时按 >= 回捞边界行, 防同秒并发写入漏行); 按递增编号时后端强制归零 */
     private Integer wmSafeLagSec;
 
+    @Min(value = 100, message = "单批行数应在 100~50000 之间")
+    @Max(value = 50000, message = "单批行数应在 100~50000 之间")
     /** 单批读取/写入行数(流式游标每攒够这么多行提交一次) */
     private Integer batchSize;
 
+    @Min(value = 0, message = "单次执行行数上限不能为负数(0 表示不限)")
     /** 单次执行行数上限(0=不限, 用于限流试跑) */
     private Integer maxRowsPerRun;
 

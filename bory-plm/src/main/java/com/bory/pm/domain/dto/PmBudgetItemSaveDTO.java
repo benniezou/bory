@@ -1,5 +1,9 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -14,14 +18,18 @@ public class PmBudgetItemSaveDTO
     /** 明细默认归属阶段；为空表示项目级 */
     private Long phaseId;
     /** 成本类别（字典 erp_pm_cost_category） */
+    @NotBlank(message = "成本类别不能为空")
     private String costCategory;
     /** 预算项目名称 */
+    @NotBlank(message = "预算项目名称不能为空")
     private String itemName;
     private LocalDate periodStart;
     private LocalDate periodEnd;
     private BigDecimal budgetQty;
     private BigDecimal unitPrice;
     /** 预算金额，必须 >= 0；行号由服务端按顺序重排 */
+    @NotNull(message = "预算金额不能为空且不能为负数")
+    @DecimalMin(value = "0", message = "预算金额不能为空且不能为负数")
     private BigDecimal budgetAmount;
     /** 是否要求阶段/月度分配：0 否 / 1 是 */
     private Integer allocationRequired;

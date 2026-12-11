@@ -5,14 +5,17 @@ import com.bory.asset.domain.AssetServerInfo;
 import com.bory.asset.domain.AssetServerNetwork;
 import com.bory.asset.domain.AssetServerService;
 import java.io.Serializable;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 public class AssetServerSaveDTO implements Serializable {
     private static final long serialVersionUID = 1L;
+    @NotNull(message = "服务器台账参数不能为空")
     private AssetServerInfo server;
-    private List<AssetServerDisk> disks;
-    private List<AssetServerNetwork> networks;
-    private List<AssetServerService> services;
+    private List<@Valid AssetServerDisk> disks;
+    private List<@Valid AssetServerNetwork> networks;
+    private List<@Valid AssetServerService> services;
     private String changeReason;
     private Long operatorId;
 

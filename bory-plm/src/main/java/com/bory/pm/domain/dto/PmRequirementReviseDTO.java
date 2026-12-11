@@ -1,5 +1,8 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 /**
  * 项目需求修订请求：新建同 requirement_no 的下一版本，未传字段沿用旧版本值
  *
@@ -9,8 +12,10 @@ package com.bory.pm.domain.dto;
 public class PmRequirementReviseDTO
 {
     /** 当前版本乐观锁版本号，必填 */
+    @NotNull(message = "请求缺少需求的版本号，请刷新页面后重试")
     private Integer version;
     /** 版本变更原因，必填 */
+    @NotBlank(message = "版本变更原因不能为空")
     private String changeReason;
     private String requirementType;
     private String requirementName;

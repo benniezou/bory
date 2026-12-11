@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -103,7 +105,7 @@ public class PmProjectPhaseController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:project:edit')")
     @Log(title = "阶段评审结果", businessType = BusinessType.UPDATE)
     @PutMapping("/{id}/gate")
-    public AjaxResult updateGate(@PathVariable Long id, @RequestBody PmPhaseGateDTO dto)
+    public AjaxResult updateGate(@PathVariable Long id, @Valid @RequestBody PmPhaseGateDTO dto)
     {
         return toAjax(phaseService.updateGateResult(id, dto));
     }

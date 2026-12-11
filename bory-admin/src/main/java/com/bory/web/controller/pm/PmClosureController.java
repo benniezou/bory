@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -67,7 +69,7 @@ public class PmClosureController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:closure:reopen')")
     @Log(title = "项目重开", businessType = BusinessType.UPDATE)
     @PostMapping("/reopen/{projectId}")
-    public AjaxResult reopen(@PathVariable Long projectId, @RequestBody PmClosureReopenDTO dto)
+    public AjaxResult reopen(@PathVariable Long projectId, @Valid @RequestBody PmClosureReopenDTO dto)
     {
         return toAjax(closureService.reopen(projectId, dto == null ? null : dto.getReason()));
     }

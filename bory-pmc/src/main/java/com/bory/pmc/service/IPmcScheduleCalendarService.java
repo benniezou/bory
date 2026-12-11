@@ -4,6 +4,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
 import com.bory.pmc.domain.PmcScheduleCalendar;
 import com.bory.pmc.domain.vo.PmcCalendarVO;
 
@@ -62,21 +67,26 @@ public interface IPmcScheduleCalendarService
     class CalendarBatchRequest
     {
         /** 车间/产线地点ID集合 */
+        @NotEmpty(message = "车间不能为空")
         private List<Long> siteIds;
 
         /** 起始日期（含，ISO yyyy-MM-dd） */
+        @NotNull(message = "起止日期不能为空")
         private LocalDate startDate;
 
         /** 结束日期（含，ISO yyyy-MM-dd） */
+        @NotNull(message = "起止日期不能为空")
         private LocalDate endDate;
 
         /** 日期类型：WORK/REST/HOLIDAY，缺省 WORK */
+        @Pattern(regexp = "\\s*(?i:WORK|REST|HOLIDAY)?\\s*", message = "日期类型只能是 WORK/REST/HOLIDAY")
         private String dayType;
 
         /** 班次编码，缺省 DAY */
         private String shiftCode;
 
         /** 标准产能（>=0，0=不排产），缺省 0 */
+        @DecimalMin(value = "0", message = "标准产能不能为负数（0 表示该日不排产）")
         private BigDecimal capacityQty;
 
         /** 备注 */

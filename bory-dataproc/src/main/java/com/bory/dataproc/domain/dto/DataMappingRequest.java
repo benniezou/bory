@@ -8,6 +8,9 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 
 /**
  * 数据映射请求DTO
@@ -16,24 +19,28 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
  */
 public class DataMappingRequest
 {
+    @NotEmpty(message = "数据源编码不能为空")
     /** 源数据源名称 */
     private String sourceName;
 
     /** 源数据库名称 */
     private String sourceDatabase;
 
+    @NotBlank(message = "源查询SQL不合法: SQL语句不能为空")
     /** 源SQL语句 */
     private String sourceSql;
 
     /** 源SQL参数 */
     private Map<String, Object> sourceParams;
 
+    @NotEmpty(message = "数据源编码不能为空")
     /** 目标数据源名称 */
     private String targetSourceName;
 
     /** 目标数据库名称 */
     private String targetDatabase;
 
+    @Pattern(regexp = "\\s*[A-Za-z0-9_.]+\\s*", message = "非法的目标表名")
     /** 目标表名 */
     private String targetTable;
 

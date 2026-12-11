@@ -1,5 +1,7 @@
 package com.bory.web.controller.pmc;
 
+import jakarta.validation.Valid;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -77,7 +79,7 @@ public class PmcDemandController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:demand:add')")
     @Log(title = "需求池", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody PmcDemandSaveRequest request)
+    public AjaxResult add(@Valid @RequestBody PmcDemandSaveRequest request)
     {
         return success(pmcDemandService.createDemand(request, getUsername()));
     }
@@ -88,7 +90,7 @@ public class PmcDemandController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:demand:edit')")
     @Log(title = "需求池", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody PmcDemandSaveRequest request)
+    public AjaxResult edit(@Valid @RequestBody PmcDemandSaveRequest request)
     {
         pmcDemandService.updateDemand(request, getUsername());
         return success();
@@ -158,7 +160,7 @@ public class PmcDemandController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:demand:import')")
     @Log(title = "需求池", businessType = BusinessType.INSERT)
     @PostMapping("/import")
-    public AjaxResult importSalesLines(@RequestBody PmcDemandSaveRequest.ImportRequest request)
+    public AjaxResult importSalesLines(@Valid @RequestBody PmcDemandSaveRequest.ImportRequest request)
     {
         if (request == null)
         {

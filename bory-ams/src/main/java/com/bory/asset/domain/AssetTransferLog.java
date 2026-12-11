@@ -7,6 +7,9 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -23,8 +26,11 @@ public class AssetTransferLog extends BaseEntity {
 
     private String transferNo;
 
+    @NotNull(message = "资产ID与流转动作不能为空")
     private Long assetId;
 
+    @NotEmpty(message = "资产ID与流转动作不能为空")
+    @Pattern(regexp = "\\s*(RECEIVE|BORROW|RETURN|TRANSFER|STOCKTAKE_ADJ)\\s*", message = "不支持的流转动作")
     private String actionType;
 
     private String beforeStatus;

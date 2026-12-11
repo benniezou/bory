@@ -1,5 +1,9 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
 import java.math.BigDecimal;
 
 /**
@@ -13,8 +17,11 @@ public class PmBudgetAllocationLineDTO
     /** 阶段切片；与 periodMonth 二选一 */
     private Long phaseId;
     /** 月份切片，格式 yyyy-MM；与 phaseId 二选一 */
+    @Pattern(regexp = "\\s*\\d{4}-\\d{2}\\s*", message = "月份格式必须为 yyyy-MM")
     private String periodMonth;
     /** 分配金额，必须 >= 0 */
+    @NotNull(message = "分配金额不能为空且不能为负数")
+    @DecimalMin(value = "0", message = "分配金额不能为空且不能为负数")
     private BigDecimal allocationAmount;
     private String allocationNote;
 

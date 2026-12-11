@@ -1,5 +1,8 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
 /**
  * 任务依赖新增请求
  *
@@ -9,9 +12,12 @@ package com.bory.pm.domain.dto;
 public class PmTaskDependencyDTO
 {
     private Long projectId;
+    @NotNull(message = "前置任务与后置任务不能为空")
     private Long predecessorTaskId;
+    @NotNull(message = "前置任务与后置任务不能为空")
     private Long successorTaskId;
     /** FS/SS/FF/SF */
+    @Pattern(regexp = "FS|SS|FF|SF", message = "依赖类型仅支持 FS/SS/FF/SF")
     private String dependencyType;
     private Integer lagDays;
 

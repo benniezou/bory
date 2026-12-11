@@ -2,9 +2,11 @@ package com.bory.asset.domain.dto;
 
 import com.bory.asset.domain.AssetComputerInfo;
 import java.io.Serializable;
+import jakarta.validation.constraints.NotNull;
 
 public class AssetComputerSaveDTO implements Serializable {
     private static final long serialVersionUID = 1L;
+    @NotNull(message = "电脑台账参数不能为空")
     private AssetComputerInfo computer;
     private String changeReason;
     private Long operatorId;

@@ -11,6 +11,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.annotation.Excel;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotEmpty;
 
 /**
  * 数据调度-字段处理函数库对象 dispatch_function
@@ -33,6 +34,7 @@ public class DispatchFunction extends BaseEntity
     @Excel(name = "函数名称")
     private String name;
 
+    @NotEmpty(message = "函数编码不能为空")
     /** 函数编码(唯一;BUILTIN时对应内置规则) */
     @Excel(name = "函数编码")
     private String code;

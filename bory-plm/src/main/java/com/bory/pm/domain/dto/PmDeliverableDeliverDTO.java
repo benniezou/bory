@@ -1,5 +1,7 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 /**
  * 项目交付物交付确认请求
  *
@@ -9,6 +11,7 @@ package com.bory.pm.domain.dto;
 public class PmDeliverableDeliverDTO
 {
     /** 必填（乐观锁） */
+    @NotNull(message = "请求缺少交付物的版本号，请刷新页面后重试")
     private Integer version;
     private String remark;
 

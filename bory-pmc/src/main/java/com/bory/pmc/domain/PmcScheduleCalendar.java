@@ -3,6 +3,10 @@ package com.bory.pmc.domain;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
@@ -29,6 +33,7 @@ public class PmcScheduleCalendar extends BaseEntity
     private static final long serialVersionUID = 1L;
 
     /** 主键ID，雪花算法生成 */
+    @NotNull(message = "日历行ID不能为空")
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
@@ -51,9 +56,11 @@ public class PmcScheduleCalendar extends BaseEntity
     private String shiftCode;
 
     /** 日期类型：字典 erp_pmc_calendar_day_type（WORK/REST/HOLIDAY） */
+    @Pattern(regexp = "\\s*(?i:WORK|REST|HOLIDAY)\\s*", message = "日期类型只能是 WORK/REST/HOLIDAY")
     private String dayType;
 
     /** 本班次标准产能（基本单位，0=不排产） */
+    @DecimalMin(value = "0", message = "标准产能不能为负数（0 表示该日不排产）")
     private BigDecimal capacityQty;
 
     /** 删除标志（0存在 2删除） */

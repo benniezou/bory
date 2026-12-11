@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.DecimalMin;
 import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
@@ -63,6 +64,7 @@ public class AssetComputerRepairRecord extends BaseEntity {
     @TableField("repair_end_time")
     private LocalDateTime repairEndTime;
 
+    @DecimalMin(value = "0", message = "维修费用不能小于 0")
     @TableField("repair_cost")
     private BigDecimal repairCost;
 

@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -44,7 +46,7 @@ public class PmPrototypeQaController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:prototype:add')")
     @Log(title = "试制品质关联", businessType = BusinessType.INSERT)
     @PostMapping("/qa")
-    public AjaxResult add(@RequestBody PmQaLinkSaveDTO dto)
+    public AjaxResult add(@Valid @RequestBody PmQaLinkSaveDTO dto)
     {
         Long id = qaLinkService.linkQa(dto);
         return AjaxResult.success("关联成功", String.valueOf(id));

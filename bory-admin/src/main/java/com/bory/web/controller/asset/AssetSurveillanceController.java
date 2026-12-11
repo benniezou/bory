@@ -1,5 +1,7 @@
 package com.bory.web.controller.asset;
 
+import jakarta.validation.Valid;
+
 import com.bory.asset.domain.AssetCameraInfo;
 import com.bory.asset.domain.AssetCameraSnapshot;
 import com.bory.asset.domain.AssetSurveillanceDevice;
@@ -105,7 +107,7 @@ public class AssetSurveillanceController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:camera:edit')")
     @Log(title = "摄像头抓拍记录", businessType = BusinessType.INSERT)
     @PostMapping("/snapshot")
-    public AjaxResult recordSnapshot(@RequestBody AssetCameraSnapshot snapshot) {
+    public AjaxResult recordSnapshot(@Valid @RequestBody AssetCameraSnapshot snapshot) {
         Long id = cameraService.recordSnapshot(snapshot);
         return AjaxResult.success("截图记录成功", String.valueOf(id));
     }

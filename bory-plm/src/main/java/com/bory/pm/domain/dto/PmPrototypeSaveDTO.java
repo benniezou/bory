@@ -1,5 +1,7 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -22,6 +24,7 @@ public class PmPrototypeSaveDTO
     /** 试制使用BOM版本ID，新增可不传（取项目生效BOM关联） */
     private Long bomVersionId;
     /** 计划样品数量，新增必填 */
+    @DecimalMin(value = "0", inclusive = false, message = "计划样品数量必须大于 0")
     private BigDecimal plannedQty;
     private BigDecimal actualQty;
     private LocalDate plannedDate;

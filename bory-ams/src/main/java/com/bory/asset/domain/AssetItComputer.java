@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 
 /**
  * IT电脑设备扩展实体（关联 asset_info.id）
@@ -19,6 +21,7 @@ public class AssetItComputer extends BaseEntity {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    @NotNull(message = "关联主资产 assetId 不能为空")
     private Long assetId;
 
     /** 设备编号（编码规则 IT_DEVICE 自动生成） */
@@ -27,6 +30,7 @@ public class AssetItComputer extends BaseEntity {
     /** 统一设备身份ID（md_equipment.id；无身份登记时为空） */
     private Long equipmentId;
 
+    @NotEmpty(message = "主机名不能为空")
     private String hostname;
 
     private String domainStatus;
@@ -35,6 +39,7 @@ public class AssetItComputer extends BaseEntity {
 
     private String chassisForm;
 
+    @NotEmpty(message = "CPU型号不能为空")
     private String cpuModel;
 
     private Integer cpuCores;

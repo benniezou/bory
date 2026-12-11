@@ -1,5 +1,7 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 /**
  * 文件目录新建/重命名请求
  *
@@ -13,6 +15,7 @@ public class PmFileFolderDTO
     /** 父文件夹ID，空表示项目根目录 */
     private Long parentFolderId;
     /** 文件夹名称 */
+    @NotBlank(message = "文件夹名称不能为空")
     private String folderName;
     /** 目录类型：PROJECT/TASK/DELIVERABLE/TEMP，空默认 PROJECT */
     private String folderType;

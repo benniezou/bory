@@ -1,5 +1,8 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+
 import java.util.List;
 
 /**
@@ -13,9 +16,10 @@ public class PmBudgetAllocationSaveDTO
     /** 预算主档ID，由路径 /{budgetId}/allocation 回填 */
     private Long budgetId;
     /** 预算明细ID */
+    @NotNull(message = "预算明细ID不能为空")
     private Long budgetItemId;
     /** 新的切片集合；空集合表示清空该明细的分配 */
-    private List<PmBudgetAllocationLineDTO> lines;
+    private List<@Valid PmBudgetAllocationLineDTO> lines;
 
     public Long getBudgetId() { return budgetId; }
     public void setBudgetId(Long budgetId) { this.budgetId = budgetId; }

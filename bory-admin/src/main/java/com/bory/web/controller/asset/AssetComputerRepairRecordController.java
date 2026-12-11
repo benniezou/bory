@@ -1,5 +1,7 @@
 package com.bory.web.controller.asset;
 
+import jakarta.validation.Valid;
+
 import com.bory.asset.domain.AssetComputerRepairRecord;
 import com.bory.asset.service.IAssetComputerRepairRecordService;
 import com.bory.common.annotation.Log;
@@ -43,7 +45,7 @@ public class AssetComputerRepairRecordController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:computerRepair:add')")
     @Log(title = "电脑维修单", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody AssetComputerRepairRecord record) {
+    public AjaxResult add(@Valid @RequestBody AssetComputerRepairRecord record) {
         Long id = repairRecordService.createRepairRecord(record);
         return AjaxResult.success("新增成功", String.valueOf(id));
     }
@@ -51,7 +53,7 @@ public class AssetComputerRepairRecordController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:computerRepair:edit')")
     @Log(title = "电脑维修单", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody AssetComputerRepairRecord record) {
+    public AjaxResult edit(@Valid @RequestBody AssetComputerRepairRecord record) {
         return toAjax(repairRecordService.updateRepairRecord(record));
     }
 

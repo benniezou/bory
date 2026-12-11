@@ -8,6 +8,8 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDateTime;
 
@@ -26,9 +28,11 @@ public class AssetCameraSnapshot extends BaseEntity {
     @TableField("plant_code")
     private String plantCode;
 
+    @NotNull(message = "摄像头ID不能为空")
     @TableField("camera_id")
     private Long cameraId;
 
+    @NotBlank(message = "截图文件地址不能为空")
     @TableField("snapshot_url")
     private String snapshotUrl;
 

@@ -2,6 +2,11 @@ package com.bory.pmc.domain.dto;
 
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
 /**
  * 计划变更单新建/修改入参（新建与 DRAFT 修改共用）。
  * <p>
@@ -20,22 +25,28 @@ public class PmcChangeSaveRequest
     private Long id;
 
     /** 被变更对象类型：MPS_LINE/SCHEDULE_TASK */
+    @NotBlank(message = "被变更对象类型与ID不能为空")
+    @Pattern(regexp = "\\s*(MPS_LINE|SCHEDULE_TASK)\\s*", message = "不支持的被变更对象类型")
     private String bizType;
 
     /** 被变更对象ID（整单锁定一个目标对象，行全部作用于它） */
+    @NotNull(message = "被变更对象类型与ID不能为空")
     private Long bizId;
 
     /** 变更类型：MPS/SCHEDULE/QTY/DATE/CANCEL（字典 erp_pmc_change_type） */
+    @NotBlank(message = "变更类型不合法（字典 erp_pmc_change_type：MPS/SCHEDULE/QTY/DATE/CANCEL）")
+    @Pattern(regexp = "\\s*(MPS|SCHEDULE|QTY|DATE|CANCEL)\\s*", message = "变更类型不合法（字典 erp_pmc_change_type：MPS/SCHEDULE/QTY/DATE/CANCEL）")
     private String changeType;
 
     /** 变更原因（必填，≤500 字） */
+    @NotBlank(message = "变更原因不能为空")
     private String changeReason;
 
     /** 单据备注 */
     private String remark;
 
     /** 变更行 */
-    private List<Line> lines;
+    private List<@Valid Line> lines;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -62,6 +73,7 @@ public class PmcChangeSaveRequest
     public static class Line
     {
         /** 变更字段名（实体属性名，须在白名单内，如 planQty / planStartDate） */
+        @NotBlank(message = "明细行字段名不能为空")
         private String fieldName;
 
         /** 变更后值（文本；数字/日期由服务端解析并规范化） */
@@ -84,6 +96,7 @@ public class PmcChangeSaveRequest
     public static class AuditRequest
     {
         /** 是否通过 */
+        @NotNull(message = "审核结论（approved）不能为空")
         private Boolean approved;
 
         /** 审核意见 */

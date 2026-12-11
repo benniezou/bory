@@ -1,5 +1,7 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 import java.time.LocalDate;
 
 /**
@@ -11,6 +13,7 @@ import java.time.LocalDate;
 public class PmMilestoneStatusDTO
 {
     /** 目标状态，必须在字典 erp_pm_milestone_status 内：PENDING/ACHIEVED/MISSED/CANCELLED */
+    @NotBlank(message = "里程碑状态不能为空")
     private String status;
     /** 达成时可选的实际完成日期，不传取当天 */
     private LocalDate actualDate;

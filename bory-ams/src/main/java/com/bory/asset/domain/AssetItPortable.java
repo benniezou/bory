@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -21,6 +23,7 @@ public class AssetItPortable extends BaseEntity {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
+    @NotNull(message = "关联主资产 assetId 不能为空")
     private Long assetId;
 
     /** 设备编号（编码规则 IT_DEVICE 自动生成） */
@@ -29,6 +32,7 @@ public class AssetItPortable extends BaseEntity {
     /** 统一设备身份ID（md_equipment.id；无身份登记时为空） */
     private Long equipmentId;
 
+    @NotEmpty(message = "便携类型不能为空")
     private String deviceType;
 
     private String imei1;

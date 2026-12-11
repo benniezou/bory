@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotNull;
 
 @TableName("md_equipment_inspection_binding")
 public class AssetEquipmentInspectionBinding extends BaseEntity {
@@ -24,9 +25,11 @@ public class AssetEquipmentInspectionBinding extends BaseEntity {
     @TableField("plant_code")
     private String plantCode;
 
+    @NotNull(message = "设备ID与点检模板ID不能为空")
     @TableField("equipment_id")
     private Long equipmentId;
 
+    @NotNull(message = "设备ID与点检模板ID不能为空")
     @TableField("template_id")
     private Long templateId;
 

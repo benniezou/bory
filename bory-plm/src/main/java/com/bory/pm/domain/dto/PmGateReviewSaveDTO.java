@@ -1,5 +1,9 @@
 package com.bory.pm.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import java.time.LocalDateTime;
@@ -13,12 +17,16 @@ import java.time.LocalDateTime;
 public class PmGateReviewSaveDTO
 {
     /** 新增时必填 */
+    @NotNull(message = "项目ID不能为空")
     private Long projectId;
     /** 评审关联阶段，必填（pm_project_gate_review.phase_id NOT NULL） */
+    @NotNull(message = "评审关联阶段不能为空")
     private Long phaseId;
     /** ENTRY/EXIT/ADHOC，不传默认 EXIT */
+    @Pattern(regexp = "ENTRY|EXIT|ADHOC", message = "评审类型仅支持 ENTRY/EXIT/ADHOC")
     private String reviewType;
     /** 字典 erp_pm_gate_result：PASS/CONDITIONAL_PASS/FAIL */
+    @NotBlank(message = "评审结果不能为空")
     private String reviewResult;
     private String reviewSummary;
     /** 不传默认当前登录人 */

@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotBlank;
 
 @TableName("asset_server_service")
 public class AssetServerService extends BaseEntity {
@@ -27,6 +28,7 @@ public class AssetServerService extends BaseEntity {
     @TableField("server_id")
     private Long serverId;
 
+    @NotBlank(message = "服务器服务名称不能为空")
     @TableField("service_name")
     private String serviceName;
 

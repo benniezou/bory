@@ -1,5 +1,7 @@
 package com.bory.web.controller.pmc;
 
+import jakarta.validation.Valid;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -78,7 +80,7 @@ public class PmcScheduleCalendarController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:calendar:add')")
     @Log(title = "PMC工作日历批量维护", businessType = BusinessType.INSERT)
     @PostMapping("/batch")
-    public AjaxResult batch(@RequestBody IPmcScheduleCalendarService.CalendarBatchRequest request)
+    public AjaxResult batch(@Valid @RequestBody IPmcScheduleCalendarService.CalendarBatchRequest request)
     {
         return success(calendarService.batchSave(request, getUsername()));
     }
@@ -89,7 +91,7 @@ public class PmcScheduleCalendarController extends BaseController
     @PreAuthorize("@ss.hasPermi('pmc:calendar:edit')")
     @Log(title = "PMC工作日历", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody PmcScheduleCalendar calendar)
+    public AjaxResult edit(@Valid @RequestBody PmcScheduleCalendar calendar)
     {
         calendarService.updateCalendar(calendar, getUsername());
         return success();

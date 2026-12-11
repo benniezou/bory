@@ -3,6 +3,9 @@ package com.bory.pmc.domain;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
@@ -29,6 +32,7 @@ public class PmcScheduleTask extends BaseEntity
     private static final long serialVersionUID = 1L;
 
     /** 主键ID，雪花算法生成 */
+    @NotNull(message = "排程任务ID不能为空")
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
@@ -65,6 +69,7 @@ public class PmcScheduleTask extends BaseEntity
     private String baseUom;
 
     /** 排程数量 */
+    @DecimalMin(value = "0", inclusive = false, message = "排程数量必须大于 0")
     private BigDecimal scheduleQty;
 
     /** 车间/产线地点ID（site.id，primary_usage=PRODUCTION） */

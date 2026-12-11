@@ -1,5 +1,7 @@
 package com.bory.web.controller.asset;
 
+import jakarta.validation.Valid;
+
 import com.bory.asset.domain.dto.AssetComputerSaveDTO;
 import com.bory.asset.domain.AssetComputerInfo;
 import com.bory.asset.service.IAssetComputerInfoService;
@@ -44,7 +46,7 @@ public class AssetComputerInfoController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:computer:add')")
     @Log(title = "电脑台账", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody AssetComputerSaveDTO dto) {
+    public AjaxResult add(@Valid @RequestBody AssetComputerSaveDTO dto) {
         Long id = computerInfoService.createComputer(dto);
         return AjaxResult.success("新增成功", String.valueOf(id));
     }
@@ -52,7 +54,7 @@ public class AssetComputerInfoController extends BaseController {
     @PreAuthorize("@ss.hasPermi('asset:computer:edit')")
     @Log(title = "电脑台账", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody AssetComputerSaveDTO dto) {
+    public AjaxResult edit(@Valid @RequestBody AssetComputerSaveDTO dto) {
         return toAjax(computerInfoService.updateComputer(dto));
     }
 

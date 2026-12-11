@@ -1,5 +1,8 @@
 package com.bory.pm.domain;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.PastOrPresent;
+
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
@@ -33,6 +36,7 @@ public class PmProjectCostRecord extends BaseEntity {
     private String costNo;
     /** 成本发生日期 */
     @TableField("cost_date")
+    @PastOrPresent(message = "成本发生日期不能是未来日期")
     private LocalDate costDate;
     /** 成本类别 */
     @TableField("cost_category")
@@ -57,6 +61,7 @@ public class PmProjectCostRecord extends BaseEntity {
     private BigDecimal unitPrice;
     /** 原币金额 */
     @TableField("amount")
+    @DecimalMin(value = "0", message = "成本金额不能为空且不能为负数")
     private BigDecimal amount;
     /** 原币币种 */
     @TableField("currency")

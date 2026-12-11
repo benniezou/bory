@@ -1,5 +1,7 @@
 package com.bory.web.controller.dataproc;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -58,7 +60,7 @@ public class WeaverApiTokenController extends BaseController
     @PreAuthorize("@ss.hasPermi('weaver:apiToken:add')")
     @Log(title = TITLE, businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody WeaverApiToken apiToken)
+    public AjaxResult add(@Valid @RequestBody WeaverApiToken apiToken)
     {
         return AjaxResult.success("操作成功", String.valueOf(weaverApiTokenService.insert(apiToken)));
     }
@@ -67,7 +69,7 @@ public class WeaverApiTokenController extends BaseController
     @PreAuthorize("@ss.hasPermi('weaver:apiToken:edit')")
     @Log(title = TITLE, businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody WeaverApiToken apiToken)
+    public AjaxResult edit(@Valid @RequestBody WeaverApiToken apiToken)
     {
         return toAjax(weaverApiTokenService.update(apiToken));
     }

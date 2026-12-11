@@ -3,6 +3,9 @@ package com.bory.weaver.domain;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import java.util.Date;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 /**
  * 泛微接口令牌登记（表 weaver_api_token，源表 wv_api_token）。
@@ -29,15 +32,19 @@ public class WeaverApiToken extends WeaverBaseEntity
     /** 租户唯一标识（corp_code:app_key 拼合，服务端派生，不可手改） */
     private String code;
 
+    @NotBlank(message = "企业名称不能为空")
     /** 企业名称 */
     private String name;
 
+    @NotBlank(message = "企业唯一标识不能为空")
     /** 企业唯一标识（泛微OA侧快照，不关联本系统任何表） */
     private String corpCode;
 
+    @NotBlank(message = "企业OA地址不能为空")
     /** 企业OA地址（带端口的完整 host） */
     private String corpUrl;
 
+    @NotBlank(message = "应用标识不能为空")
     /** 应用标识（泛微OA侧快照） */
     private String appKey;
 
@@ -50,6 +57,7 @@ public class WeaverApiToken extends WeaverBaseEntity
     /** refreshToken（源实现即明文，口径不变） */
     private String refreshToken;
 
+    @NotBlank(message = "授权类型不能为空")
     /** 授权类型（dict:WEAVER_GRANT_TYPE，取值清单字典未给） */
     private String grantType;
 
@@ -65,12 +73,14 @@ public class WeaverApiToken extends WeaverBaseEntity
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date lastRefreshAt;
 
+    @Min(value = 0, message = "累计刷新次数不能为负数")
     /** 累计刷新次数（字典 int unsigned 先例，本轮按硬约束建 INT） */
     private Integer refreshCount;
 
     /** 最近一次失败原因 */
     private String errorMsg;
 
+    @Pattern(regexp = "\\s*(0|1|2)?\\s*", message = "令牌状态取值必须是 012")
     /** 状态：0有效 1禁用 2异常（dict:WEAVER_TOKEN_STATUS，CHAR(1) 按字典原样建） */
     private String status;
 

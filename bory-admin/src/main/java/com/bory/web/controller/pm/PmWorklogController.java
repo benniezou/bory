@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -54,7 +56,7 @@ public class PmWorklogController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:task:worklog')")
     @Log(title = "项目工时", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody PmProjectWorklog worklog)
+    public AjaxResult add(@Valid @RequestBody PmProjectWorklog worklog)
     {
         Long id = worklogService.createWorklog(worklog);
         return AjaxResult.success("新增成功", String.valueOf(id));
@@ -63,7 +65,7 @@ public class PmWorklogController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:task:worklog')")
     @Log(title = "项目工时", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody PmProjectWorklog worklog)
+    public AjaxResult edit(@Valid @RequestBody PmProjectWorklog worklog)
     {
         return toAjax(worklogService.updateWorklog(worklog));
     }

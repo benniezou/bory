@@ -1,5 +1,7 @@
 package com.bory.web.controller.dataproc;
 
+import jakarta.validation.Valid;
+
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
@@ -87,7 +89,7 @@ public class DispatchSqlExecutorController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('dispatch:sqldev:execute')")
     @PostMapping("/execute")
-    public AjaxResult executeSql(@RequestBody SqlExecuteRequest request)
+    public AjaxResult executeSql(@Valid @RequestBody SqlExecuteRequest request)
     {
         // 交互式SQL开发为只读预览入口，服务端强制只读，忽略客户端传入的 readOnly 值
         request.setReadOnly(true);
@@ -113,7 +115,7 @@ public class DispatchSqlExecutorController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:sqldev:execute')")
     @Log(title = "数据开发-数据映射", businessType = BusinessType.OTHER)
     @PostMapping("/dataMapping")
-    public AjaxResult executeDataMapping(@RequestBody DataMappingRequest request)
+    public AjaxResult executeDataMapping(@Valid @RequestBody DataMappingRequest request)
     {
         long begin = System.currentTimeMillis();
         Date startTime = new Date();

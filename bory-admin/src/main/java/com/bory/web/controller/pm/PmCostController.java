@@ -1,5 +1,7 @@
 package com.bory.web.controller.pm;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -54,7 +56,7 @@ public class PmCostController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:cost:add')")
     @Log(title = "项目成本", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody PmProjectCostRecord cost)
+    public AjaxResult add(@Valid @RequestBody PmProjectCostRecord cost)
     {
         Long id = costService.createCost(cost);
         return AjaxResult.success("新增成功", String.valueOf(id));
@@ -63,7 +65,7 @@ public class PmCostController extends BaseController
     @PreAuthorize("@ss.hasPermi('pm:cost:edit')")
     @Log(title = "项目成本", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody PmProjectCostRecord cost)
+    public AjaxResult edit(@Valid @RequestBody PmProjectCostRecord cost)
     {
         return toAjax(costService.updateCost(cost));
     }
