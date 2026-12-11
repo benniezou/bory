@@ -484,44 +484,41 @@ public class ExcelUtil<T>
                     {
                         val = Convert.toBool(val, false);
                     }
-                    if (StringUtils.isNotNull(fieldType))
+                    String propertyName = field.getName();
+                    if (StringUtils.isNotEmpty(attr.targetAttr()))
                     {
-                        String propertyName = field.getName();
-                        if (StringUtils.isNotEmpty(attr.targetAttr()))
-                        {
-                            propertyName = field.getName() + "." + attr.targetAttr();
-                        }
-                        if (StringUtils.isNotEmpty(attr.readConverterExp()))
-                        {
-                            val = reverseByExp(Convert.toStr(val), attr.readConverterExp(), attr.separator());
-                        }
-                        else if (StringUtils.isNotEmpty(attr.dictType()))
-                        {
-                            if (!sysDictMap.containsKey(attr.dictType() + val))
-                            {
-                                String dictValue = reverseDictByExp(Convert.toStr(val), attr.dictType(), attr.separator());
-                                sysDictMap.put(attr.dictType() + val, dictValue);
-                            }
-                            val = sysDictMap.get(attr.dictType() + val);
-                        }
-                        else if (!attr.handler().equals(ExcelHandlerAdapter.class))
-                        {
-                            val = dataFormatHandlerAdapter(val, attr, null);
-                        }
-                        else if (ColumnType.IMAGE == attr.cellType() && StringUtils.isNotEmpty(pictures))
-                        {
-                            StringBuilder propertyString = new StringBuilder();
-                            List<PictureData> images = pictures.get(row.getRowNum() + "_" + entry.getKey());
-                            for (PictureData picture : images)
-                            {
-                                byte[] data = picture.getData();
-                                String fileName = FileUtils.writeImportBytes(data);
-                                propertyString.append(fileName).append(SEPARATOR);
-                            }
-                            val = StringUtils.stripEnd(propertyString.toString(), SEPARATOR);
-                        }
-                        ReflectUtils.invokeSetter(entity, propertyName, val);
+                        propertyName = field.getName() + "." + attr.targetAttr();
                     }
+                    if (StringUtils.isNotEmpty(attr.readConverterExp()))
+                    {
+                        val = reverseByExp(Convert.toStr(val), attr.readConverterExp(), attr.separator());
+                    }
+                    else if (StringUtils.isNotEmpty(attr.dictType()))
+                    {
+                        if (!sysDictMap.containsKey(attr.dictType() + val))
+                        {
+                            String dictValue = reverseDictByExp(Convert.toStr(val), attr.dictType(), attr.separator());
+                            sysDictMap.put(attr.dictType() + val, dictValue);
+                        }
+                        val = sysDictMap.get(attr.dictType() + val);
+                    }
+                    else if (!attr.handler().equals(ExcelHandlerAdapter.class))
+                    {
+                        val = dataFormatHandlerAdapter(val, attr, null);
+                    }
+                    else if (ColumnType.IMAGE == attr.cellType() && StringUtils.isNotEmpty(pictures))
+                    {
+                        StringBuilder propertyString = new StringBuilder();
+                        List<PictureData> images = pictures.get(row.getRowNum() + "_" + entry.getKey());
+                        for (PictureData picture : images)
+                        {
+                            byte[] data = picture.getData();
+                            String fileName = FileUtils.writeImportBytes(data);
+                            propertyString.append(fileName).append(SEPARATOR);
+                        }
+                        val = StringUtils.stripEnd(propertyString.toString(), SEPARATOR);
+                    }
+                    ReflectUtils.invokeSetter(entity, propertyName, val);
                 }
                 list.add(entity);
             }
