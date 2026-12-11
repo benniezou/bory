@@ -245,7 +245,6 @@ public class FmGlReportServiceImpl implements IFmGlReportService
         }
         Map<String, BigDecimal> openingNets = new HashMap<>();
         Map<String, BigDecimal> endingNets = new HashMap<>();
-        BigDecimal ytdProfit = BigDecimal.ZERO;
         for (FmGlBalance row : yearRows)
         {
             Integer rowPeriodNo = row.getPeriodNo();
@@ -263,12 +262,24 @@ public class FmGlReportServiceImpl implements IFmGlReportService
                 accumulate(openingNets, row.getSubjectCode(),
                         AmountUtils.signedNet(row.getOpeningDebit(), row.getOpeningCredit()));
             }
-            if (rowPeriodNo <= periodNo
-                    && FmsConstants.CATEGORY_PROFIT.equals(row.getSubjectCategory()))
+        }
+
+        // 本年累计损益与本年利润科目期末取明细账并排除结转凭证：
+        // 结转会把损益发生额清零并搬进 4103，报表必须还原为结转前的口径
+        Map<String, BigDecimal> carryExcludedNets = new HashMap<>();
+        BigDecimal ytdProfit = BigDecimal.ZERO;
+        for (Map<String, Object> row : ledgerMapper.sumPostedBySubject(fiscalYear, periodNo, null,
+                FmsConstants.SOURCE_TYPE_CLOSE_CARRY))
+        {
+            BigDecimal debit = toDecimal(row.get("localDebit"));
+            BigDecimal credit = toDecimal(row.get("localCredit"));
+            if (FmsConstants.CATEGORY_PROFIT.equals(toText(row.get("subjectCategory"))))
             {
-                ytdProfit = AmountUtils.add(ytdProfit,
-                        AmountUtils.subtract(row.getPeriodCredit(), row.getPeriodDebit()));
+                ytdProfit = AmountUtils.add(ytdProfit, AmountUtils.subtract(credit, debit));
+                continue;
             }
+            accumulate(carryExcludedNets, toText(row.get("subjectCode")),
+                    AmountUtils.signedNet(debit, credit));
         }
 
         BalanceSheetReport report = new BalanceSheetReport();
@@ -388,7 +399,7 @@ public class FmGlReportServiceImpl implements IFmGlReportService
         BigDecimal surplusReserveEnding = sumMapped(endingNets, minus("4101"));
         BigDecimal undistributedOpening = sumMapped(openingNets, minus("4103"), minus("4104"));
         BigDecimal undistributedEnding = AmountUtils.add(
-                sumMapped(endingNets, minus("4103"), minus("4104")), ytdProfit);
+                sumMapped(carryExcludedNets, minus("4103"), minus("4104")), ytdProfit);
         BigDecimal totalEquityOpening = sum(paidInCapitalOpening, capitalReserveOpening,
                 surplusReserveOpening, undistributedOpening);
         BigDecimal totalEquityEnding = sum(paidInCapitalEnding, capitalReserveEnding,
@@ -420,22 +431,18 @@ public class FmGlReportServiceImpl implements IFmGlReportService
         FmGlPeriod period = requirePeriod(periodId);
         Integer fiscalYear = period.getFiscalYear();
         Integer periodNo = period.getPeriodNo();
-        List<FmGlBalance> yearRows = balanceMapper.selectViewByFiscalYear(
-                fiscalYear, null, FmsConstants.CURRENCY_CNY);
+        // 损益发生额取明细账并排除结转凭证：结转后余额表里的损益发生额已被清零
         Map<String, BigDecimal[]> current = new HashMap<>();
         Map<String, BigDecimal[]> year = new HashMap<>();
-        for (FmGlBalance row : yearRows)
+        for (Map<String, Object> row : ledgerMapper.sumPostedBySubject(fiscalYear, null, periodId,
+                FmsConstants.SOURCE_TYPE_CLOSE_CARRY))
         {
-            Integer rowPeriodNo = row.getPeriodNo();
-            if (rowPeriodNo == null || rowPeriodNo > periodNo)
-            {
-                continue;
-            }
-            accumulatePeriod(year, row);
-            if (rowPeriodNo.equals(periodNo))
-            {
-                accumulatePeriod(current, row);
-            }
+            accumulatePosted(current, row);
+        }
+        for (Map<String, Object> row : ledgerMapper.sumPostedBySubject(fiscalYear, periodNo, null,
+                FmsConstants.SOURCE_TYPE_CLOSE_CARRY))
+        {
+            accumulatePosted(year, row);
         }
 
         IncomeStatementReport report = new IncomeStatementReport();
@@ -661,16 +668,17 @@ public class FmGlReportServiceImpl implements IFmGlReportService
         nets.merge(subjectCode, amount, AmountUtils::add);
     }
 
-    private static void accumulatePeriod(Map<String, BigDecimal[]> sums, FmGlBalance row)
+    private static void accumulatePosted(Map<String, BigDecimal[]> sums, Map<String, Object> row)
     {
-        if (row.getSubjectCode() == null)
+        String subjectCode = toText(row.get("subjectCode"));
+        if (subjectCode == null)
         {
             return;
         }
-        BigDecimal[] pair = sums.computeIfAbsent(row.getSubjectCode(),
+        BigDecimal[] pair = sums.computeIfAbsent(subjectCode,
                 code -> new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
-        pair[0] = AmountUtils.add(pair[0], row.getPeriodDebit());
-        pair[1] = AmountUtils.add(pair[1], row.getPeriodCredit());
+        pair[0] = AmountUtils.add(pair[0], toDecimal(row.get("localDebit")));
+        pair[1] = AmountUtils.add(pair[1], toDecimal(row.get("localCredit")));
     }
 
     private static BigDecimal sum(BigDecimal... values)

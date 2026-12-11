@@ -9,11 +9,13 @@ import com.bory.common.exception.ServiceException;
 import com.bory.exchange.service.ICurrencyService;
 import com.bory.fms.constant.FmsConstants;
 import com.bory.fms.domain.FmAuxiliaryType;
+import com.bory.fms.domain.FmCashFlowItem;
 import com.bory.fms.domain.FmGlPeriod;
 import com.bory.fms.domain.FmGlSubject;
 import com.bory.fms.domain.FmGlSubjectAuxRule;
 import com.bory.fms.domain.FmGlVoucher;
 import com.bory.fms.domain.FmGlVoucherLine;
+import com.bory.fms.domain.dto.VoucherDetail;
 import com.bory.fms.domain.dto.VoucherSaveRequest;
 import com.bory.fms.mapper.FmAuxiliaryItemMapper;
 import com.bory.fms.mapper.FmAuxiliaryTypeMapper;
@@ -35,6 +37,7 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -281,6 +284,42 @@ class FmVoucherServiceImplTest
         assertEquals(2, postedLines.getValue().size());
         // 原凭证必须落到 REVERSED 并回填冲销凭证（CAS 条件更新）
         verify(voucherMapper).update(any(), any());
+    }
+
+    @Test
+    void selectDetailFillsCashFlowItemDisplayFields()
+    {
+        FmGlVoucher voucher = new FmGlVoucher();
+        voucher.setId(1L);
+        voucher.setPeriodId(10L);
+        when(voucherMapper.selectById(1L)).thenReturn(voucher);
+        when(periodService.selectById(10L)).thenReturn(period);
+
+        FmGlVoucherLine tagged = postedLine(600L, 1, 1001L, new BigDecimal("100"), BigDecimal.ZERO);
+        tagged.setVoucherId(1L);
+        tagged.setCashFlowItemId(300L);
+        FmGlVoucherLine untagged = postedLine(601L, 2, 2201L, BigDecimal.ZERO, new BigDecimal("100"));
+        untagged.setVoucherId(1L);
+        when(lineMapper.selectList(any())).thenReturn(List.of(tagged, untagged));
+
+        FmCashFlowItem item = new FmCashFlowItem();
+        item.setId(300L);
+        item.setItemCode("CF01");
+        item.setItemName("销售商品收到的现金");
+        item.setCashFlowCategory("OPERATING");
+        item.setDirection("INFLOW");
+        when(cashFlowItemMapper.selectBatchIds(any())).thenReturn(List.of(item));
+
+        VoucherDetail detail = service.selectDetail(1L);
+
+        assertEquals(2, detail.getLines().size());
+        FmGlVoucherLine first = detail.getLines().get(0);
+        assertEquals("CF01", first.getCashFlowItemCode());
+        assertEquals("销售商品收到的现金", first.getCashFlowItemName());
+        assertEquals("OPERATING", first.getCashFlowCategory());
+        assertEquals("INFLOW", first.getCashFlowDirection());
+        assertNull(detail.getLines().get(1).getCashFlowItemCode());
+        assertNull(detail.getLines().get(1).getCashFlowItemName());
     }
 
     private FmGlVoucherLine postedLine(Long id, int lineNo, Long subjectId, BigDecimal debit, BigDecimal credit)

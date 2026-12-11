@@ -13,6 +13,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.fms.constant.FmsConstants;
+import com.bory.fms.domain.FmCashFlowItem;
 import com.bory.fms.domain.FmGlPeriod;
 import com.bory.fms.domain.FmGlSubject;
 import com.bory.fms.domain.FmGlVoucher;
@@ -22,6 +23,7 @@ import com.bory.fms.domain.FmGlVoucherSource;
 import com.bory.fms.domain.FmGlVoucherTemplate;
 import com.bory.fms.domain.FmsBaseEntity;
 import com.bory.fms.domain.dto.VoucherGenerateCommand;
+import com.bory.fms.mapper.FmCashFlowItemMapper;
 import com.bory.fms.mapper.FmGlSubjectMapper;
 import com.bory.fms.mapper.FmGlVoucherLineMapper;
 import com.bory.fms.mapper.FmGlVoucherMapper;
@@ -60,6 +62,7 @@ public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
     private final FmGlVoucherTemplateMapper templateMapper;
     private final FmGlVoucherRuleMapper ruleMapper;
     private final FmGlSubjectMapper subjectMapper;
+    private final FmCashFlowItemMapper cashFlowItemMapper;
     private final FmGlVoucherMapper voucherMapper;
     private final FmGlVoucherLineMapper lineMapper;
     private final FmGlVoucherSourceMapper sourceMapper;
@@ -68,13 +71,14 @@ public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
 
     public FmVoucherGenerateServiceImpl(FmGlVoucherTemplateMapper templateMapper,
             FmGlVoucherRuleMapper ruleMapper, FmGlSubjectMapper subjectMapper,
-            FmGlVoucherMapper voucherMapper, FmGlVoucherLineMapper lineMapper,
-            FmGlVoucherSourceMapper sourceMapper, IFmPeriodService periodService,
-            BusinessNumberService businessNumberService)
+            FmCashFlowItemMapper cashFlowItemMapper, FmGlVoucherMapper voucherMapper,
+            FmGlVoucherLineMapper lineMapper, FmGlVoucherSourceMapper sourceMapper,
+            IFmPeriodService periodService, BusinessNumberService businessNumberService)
     {
         this.templateMapper = templateMapper;
         this.ruleMapper = ruleMapper;
         this.subjectMapper = subjectMapper;
+        this.cashFlowItemMapper = cashFlowItemMapper;
         this.voucherMapper = voucherMapper;
         this.lineMapper = lineMapper;
         this.sourceMapper = sourceMapper;
@@ -108,8 +112,9 @@ public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
         Map<String, BigDecimal> variables = command.getVariables() == null
                 ? Map.of() : command.getVariables();
         Map<Long, FmGlSubject> subjects = loadSubjects(rules);
+        Map<Long, FmCashFlowItem> cashFlowItems = loadCashFlowItems(rules);
         String headerSummary = buildHeaderSummary(command, template);
-        List<FmGlVoucherLine> lines = buildLines(rules, subjects, variables, headerSummary,
+        List<FmGlVoucherLine> lines = buildLines(rules, subjects, cashFlowItems, variables, headerSummary,
                 command.getOperator());
         if (lines.isEmpty())
         {
@@ -299,9 +304,32 @@ public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
         return subjects;
     }
 
+    /** 批量取模板规则配置的现金流量项目；未配置的规则不参与查询 */
+    private Map<Long, FmCashFlowItem> loadCashFlowItems(List<FmGlVoucherRule> rules)
+    {
+        Set<Long> itemIds = new HashSet<>();
+        for (FmGlVoucherRule rule : rules)
+        {
+            if (rule.getCashFlowItemId() != null)
+            {
+                itemIds.add(rule.getCashFlowItemId());
+            }
+        }
+        Map<Long, FmCashFlowItem> items = new HashMap<>();
+        if (itemIds.isEmpty())
+        {
+            return items;
+        }
+        for (FmCashFlowItem item : cashFlowItemMapper.selectBatchIds(itemIds))
+        {
+            items.put(item.getId(), item);
+        }
+        return items;
+    }
+
     private List<FmGlVoucherLine> buildLines(List<FmGlVoucherRule> rules,
-            Map<Long, FmGlSubject> subjects, Map<String, BigDecimal> variables,
-            String headerSummary, String operator)
+            Map<Long, FmGlSubject> subjects, Map<Long, FmCashFlowItem> cashFlowItems,
+            Map<String, BigDecimal> variables, String headerSummary, String operator)
     {
         List<FmGlVoucherLine> lines = new ArrayList<>();
         int lineNo = 0;
@@ -333,6 +361,25 @@ public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
                 continue;
             }
             FmGlSubject subject = subjects.get(rule.getSubjectId());
+            if (Integer.valueOf(1).equals(subject.getCashFlowCheck()) && rule.getCashFlowItemId() == null)
+            {
+                throw new ServiceException(String.format(
+                        "模板第 %s 行科目【%s %s】需要指定现金流量项目，请在模板规则中配置",
+                        rule.getLineNo(), subject.getSubjectCode(), subject.getSubjectName()));
+            }
+            if (rule.getCashFlowItemId() != null)
+            {
+                FmCashFlowItem cashFlowItem = cashFlowItems.get(rule.getCashFlowItemId());
+                if (cashFlowItem == null)
+                {
+                    throw new ServiceException(String.format("模板第 %s 行现金流量项目不存在", rule.getLineNo()));
+                }
+                if (!Integer.valueOf(1).equals(cashFlowItem.getEnabled()))
+                {
+                    throw new ServiceException(String.format("模板第 %s 行现金流量项目【%s】已停用",
+                            rule.getLineNo(), cashFlowItem.getItemName()));
+                }
+            }
             String summary = renderSummary(rule.getSummaryTemplate(), variables);
             if (StringUtils.isEmpty(summary))
             {
@@ -349,6 +396,7 @@ public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
             line.setCreditAmount(debit ? AmountUtils.scale(BigDecimal.ZERO) : amount);
             line.setLocalDebitAmount(line.getDebitAmount());
             line.setLocalCreditAmount(line.getCreditAmount());
+            line.setCashFlowItemId(rule.getCashFlowItemId());
             line.setIsDeleted(0);
             applyOperator(line, operator);
             FmsAuditSupport.stampCreate(line);

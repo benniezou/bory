@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.exception.ServiceException;
 import com.bory.fms.constant.FmsConstants;
+import com.bory.fms.domain.FmCashFlowItem;
 import com.bory.fms.domain.FmGlPeriod;
 import com.bory.fms.domain.FmGlSubject;
 import com.bory.fms.domain.FmGlVoucher;
@@ -17,6 +18,7 @@ import com.bory.fms.domain.FmGlVoucherRule;
 import com.bory.fms.domain.FmGlVoucherSource;
 import com.bory.fms.domain.FmGlVoucherTemplate;
 import com.bory.fms.domain.dto.VoucherGenerateCommand;
+import com.bory.fms.mapper.FmCashFlowItemMapper;
 import com.bory.fms.mapper.FmGlSubjectMapper;
 import com.bory.fms.mapper.FmGlVoucherLineMapper;
 import com.bory.fms.mapper.FmGlVoucherMapper;
@@ -36,6 +38,7 @@ import org.mockito.MockitoAnnotations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -66,6 +69,8 @@ class FmVoucherGenerateServiceImplTest
     private FmGlVoucherRuleMapper ruleMapper;
     @Mock
     private FmGlSubjectMapper subjectMapper;
+    @Mock
+    private FmCashFlowItemMapper cashFlowItemMapper;
     @Mock
     private FmGlVoucherMapper voucherMapper;
     @Mock
@@ -301,6 +306,105 @@ class FmVoucherGenerateServiceImplTest
             service.resolveSourceKey(command);
         });
         assertTrue(exception.getMessage().contains("来源唯一键"));
+    }
+
+    @Test
+    void generateCarriesRuleCashFlowItemOntoLine()
+    {
+        when(templateMapper.selectList(any())).thenReturn(List.of(template));
+        FmGlVoucherRule debitRule = rule(1, STOCK_SUBJECT_ID, FmsConstants.DIRECTION_DEBIT, "amount", null);
+        debitRule.setCashFlowItemId(300L);
+        when(ruleMapper.selectList(any())).thenReturn(List.of(
+                debitRule,
+                rule(2, PAYABLE_SUBJECT_ID, FmsConstants.DIRECTION_CREDIT, "amount", null)));
+        when(cashFlowItemMapper.selectBatchIds(any())).thenReturn(List.of(cashFlowItem(300L, 1)));
+        stubInserts();
+
+        service.generate(command(new BigDecimal("100")));
+
+        ArgumentCaptor<FmGlVoucherLine> lineCaptor = ArgumentCaptor.forClass(FmGlVoucherLine.class);
+        verify(lineMapper, times(2)).insert(lineCaptor.capture());
+        assertEquals(300L, lineCaptor.getAllValues().get(0).getCashFlowItemId());
+        assertNull(lineCaptor.getAllValues().get(1).getCashFlowItemId());
+    }
+
+    @Test
+    void generateRejectsCashFlowSubjectWithoutItemMapping()
+    {
+        when(templateMapper.selectList(any())).thenReturn(List.of(template));
+        when(ruleMapper.selectList(any())).thenReturn(List.of(
+                rule(1, STOCK_SUBJECT_ID, FmsConstants.DIRECTION_DEBIT, "amount", null),
+                rule(2, PAYABLE_SUBJECT_ID, FmsConstants.DIRECTION_CREDIT, "amount", null)));
+        FmGlSubject cashSubject = subject(STOCK_SUBJECT_ID, "1001", "库存现金", 1);
+        cashSubject.setCashFlowCheck(1);
+        when(subjectMapper.selectBatchIds(any())).thenReturn(List.of(cashSubject, payableSubject));
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.generate(command(new BigDecimal("100"))));
+        assertTrue(exception.getMessage().contains("需要指定现金流量项目"));
+        assertTrue(exception.getMessage().contains("库存现金"));
+        verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
+        verify(lineMapper, never()).insert(any(FmGlVoucherLine.class));
+    }
+
+    @Test
+    void generateRejectsMissingCashFlowItem()
+    {
+        when(templateMapper.selectList(any())).thenReturn(List.of(template));
+        FmGlVoucherRule debitRule = rule(1, STOCK_SUBJECT_ID, FmsConstants.DIRECTION_DEBIT, "amount", null);
+        debitRule.setCashFlowItemId(300L);
+        when(ruleMapper.selectList(any())).thenReturn(List.of(
+                debitRule,
+                rule(2, PAYABLE_SUBJECT_ID, FmsConstants.DIRECTION_CREDIT, "amount", null)));
+        when(cashFlowItemMapper.selectBatchIds(any())).thenReturn(List.of());
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.generate(command(new BigDecimal("100"))));
+        assertTrue(exception.getMessage().contains("现金流量项目不存在"));
+        verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
+    }
+
+    @Test
+    void generateRejectsDisabledCashFlowItem()
+    {
+        when(templateMapper.selectList(any())).thenReturn(List.of(template));
+        FmGlVoucherRule debitRule = rule(1, STOCK_SUBJECT_ID, FmsConstants.DIRECTION_DEBIT, "amount", null);
+        debitRule.setCashFlowItemId(300L);
+        when(ruleMapper.selectList(any())).thenReturn(List.of(
+                debitRule,
+                rule(2, PAYABLE_SUBJECT_ID, FmsConstants.DIRECTION_CREDIT, "amount", null)));
+        when(cashFlowItemMapper.selectBatchIds(any())).thenReturn(List.of(cashFlowItem(300L, 0)));
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.generate(command(new BigDecimal("100"))));
+        assertTrue(exception.getMessage().contains("已停用"));
+        verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
+    }
+
+    private void stubInserts()
+    {
+        when(businessNumberService.generate(eq(FmsConstants.NUMBER_VOUCHER), anyMap()))
+                .thenReturn("PV-202602-00001");
+        doAnswer(invocation -> {
+            FmGlVoucher voucher = invocation.getArgument(0);
+            voucher.setId(VOUCHER_ID);
+            return 1;
+        }).when(voucherMapper).insert(any(FmGlVoucher.class));
+        doAnswer(invocation -> {
+            FmGlVoucherLine line = invocation.getArgument(0);
+            line.setId(600L + line.getLineNo());
+            return 1;
+        }).when(lineMapper).insert(any(FmGlVoucherLine.class));
+    }
+
+    private FmCashFlowItem cashFlowItem(Long id, int enabled)
+    {
+        FmCashFlowItem item = new FmCashFlowItem();
+        item.setId(id);
+        item.setItemCode("CF01");
+        item.setItemName("销售商品收到的现金");
+        item.setEnabled(enabled);
+        return item;
     }
 
     private VoucherGenerateCommand command(BigDecimal amount)

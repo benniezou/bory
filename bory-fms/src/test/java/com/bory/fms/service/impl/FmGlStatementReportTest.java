@@ -74,6 +74,9 @@ class FmGlStatementReportTest
                                 "0", "100", "0", "0", "0", "100"),
                         yearRow(2, "6001", FmsConstants.CATEGORY_PROFIT,
                                 "0", "0", "0", "50", "0", "50")));
+        when(ledgerMapper.sumPostedBySubject(eq(FISCAL_YEAR), eq(2), isNull(),
+                eq(FmsConstants.SOURCE_TYPE_CLOSE_CARRY))).thenReturn(List.of(
+                        postedRow("6001", FmsConstants.CATEGORY_PROFIT, "0", "50")));
 
         BalanceSheetReport report = reportService.balanceSheet(PERIOD_ID);
 
@@ -110,6 +113,8 @@ class FmGlStatementReportTest
                                 "0", "0", "30", "0", "30", "0"),
                         yearRow(1, "4001", FmsConstants.CATEGORY_EQUITY,
                                 "0", "0", "0", "200", "0", "200")));
+        when(ledgerMapper.sumPostedBySubject(eq(FISCAL_YEAR), eq(1), isNull(),
+                eq(FmsConstants.SOURCE_TYPE_CLOSE_CARRY))).thenReturn(List.of());
 
         BalanceSheetReport report = reportService.balanceSheet(PERIOD_ID);
 
@@ -131,6 +136,8 @@ class FmGlStatementReportTest
                 eq(FmsConstants.CURRENCY_CNY))).thenReturn(List.of(
                         yearRow(1, "1001", FmsConstants.CATEGORY_ASSET,
                                 "0", "0", "100", "0", "100", "0")));
+        when(ledgerMapper.sumPostedBySubject(eq(FISCAL_YEAR), eq(1), isNull(),
+                eq(FmsConstants.SOURCE_TYPE_CLOSE_CARRY))).thenReturn(List.of());
 
         BalanceSheetReport report = reportService.balanceSheet(PERIOD_ID);
 
@@ -151,25 +158,21 @@ class FmGlStatementReportTest
     void incomeStatementComputesStandardLinesWithYtd()
     {
         when(periodMapper.selectById(PERIOD_ID)).thenReturn(period(6));
-        when(balanceMapper.selectViewByFiscalYear(eq(FISCAL_YEAR), isNull(),
-                eq(FmsConstants.CURRENCY_CNY))).thenReturn(List.of(
-                        yearRow(3, "6001", FmsConstants.CATEGORY_PROFIT,
-                                "0", "0", "0", "1000", "0", "1000"),
-                        yearRow(6, "6001", FmsConstants.CATEGORY_PROFIT,
-                                "0", "0", "0", "500", "0", "1500"),
-                        yearRow(3, "6401", FmsConstants.CATEGORY_PROFIT,
-                                "0", "0", "600", "0", "600", "0"),
-                        yearRow(6, "6401", FmsConstants.CATEGORY_PROFIT,
-                                "0", "0", "200", "0", "800", "0"),
-                        yearRow(6, "6602", FmsConstants.CATEGORY_PROFIT,
-                                "0", "0", "100", "0", "100", "0"),
-                        yearRow(6, "6603.01", FmsConstants.CATEGORY_PROFIT,
-                                "0", "0", "20", "0", "20", "0"),
-                        yearRow(6, "6801", FmsConstants.CATEGORY_PROFIT,
-                                "0", "0", "30", "0", "30", "0"),
-                        // 目标期间之后的损益不计入本年累计
-                        yearRow(7, "6001", FmsConstants.CATEGORY_PROFIT,
-                                "0", "0", "0", "999", "0", "999")));
+        when(ledgerMapper.sumPostedBySubject(eq(FISCAL_YEAR), isNull(), eq(PERIOD_ID),
+                eq(FmsConstants.SOURCE_TYPE_CLOSE_CARRY))).thenReturn(List.of(
+                        postedRow("6001", FmsConstants.CATEGORY_PROFIT, "0", "500"),
+                        postedRow("6401", FmsConstants.CATEGORY_PROFIT, "200", "0"),
+                        postedRow("6602", FmsConstants.CATEGORY_PROFIT, "100", "0"),
+                        postedRow("6603.01", FmsConstants.CATEGORY_PROFIT, "20", "0"),
+                        postedRow("6801", FmsConstants.CATEGORY_PROFIT, "30", "0")));
+        // 本年累计：期间 1–6 合计；目标期间之后的损益由 SQL 的 period_no 上限排除
+        when(ledgerMapper.sumPostedBySubject(eq(FISCAL_YEAR), eq(6), isNull(),
+                eq(FmsConstants.SOURCE_TYPE_CLOSE_CARRY))).thenReturn(List.of(
+                        postedRow("6001", FmsConstants.CATEGORY_PROFIT, "0", "1500"),
+                        postedRow("6401", FmsConstants.CATEGORY_PROFIT, "800", "0"),
+                        postedRow("6602", FmsConstants.CATEGORY_PROFIT, "100", "0"),
+                        postedRow("6603.01", FmsConstants.CATEGORY_PROFIT, "20", "0"),
+                        postedRow("6801", FmsConstants.CATEGORY_PROFIT, "30", "0")));
 
         IncomeStatementReport report = reportService.incomeStatement(PERIOD_ID);
 
@@ -186,16 +189,23 @@ class FmGlStatementReportTest
                 .getCurrentAmount().compareTo(new BigDecimal("150")));
         assertEquals(0, incomeLine(report.getRows(), "NET_PROFIT")
                 .getYearAmount().compareTo(new BigDecimal("550")));
+        // 损益发生额一律排除期末结转凭证，否则结转后利润表会被清零
+        verify(ledgerMapper).sumPostedBySubject(FISCAL_YEAR, null, PERIOD_ID,
+                FmsConstants.SOURCE_TYPE_CLOSE_CARRY);
+        verify(ledgerMapper).sumPostedBySubject(FISCAL_YEAR, 6, null,
+                FmsConstants.SOURCE_TYPE_CLOSE_CARRY);
     }
 
     @Test
     void incomeStatementRedReversalReducesRevenue()
     {
         when(periodMapper.selectById(PERIOD_ID)).thenReturn(period(1));
-        when(balanceMapper.selectViewByFiscalYear(eq(FISCAL_YEAR), isNull(),
-                eq(FmsConstants.CURRENCY_CNY))).thenReturn(List.of(
-                        yearRow(1, "6001", FmsConstants.CATEGORY_PROFIT,
-                                "0", "0", "40", "100", "0", "60")));
+        when(ledgerMapper.sumPostedBySubject(eq(FISCAL_YEAR), isNull(), eq(PERIOD_ID),
+                eq(FmsConstants.SOURCE_TYPE_CLOSE_CARRY))).thenReturn(List.of(
+                        postedRow("6001", FmsConstants.CATEGORY_PROFIT, "40", "100")));
+        when(ledgerMapper.sumPostedBySubject(eq(FISCAL_YEAR), eq(1), isNull(),
+                eq(FmsConstants.SOURCE_TYPE_CLOSE_CARRY))).thenReturn(List.of(
+                        postedRow("6001", FmsConstants.CATEGORY_PROFIT, "40", "100")));
 
         IncomeStatementReport report = reportService.incomeStatement(PERIOD_ID);
 
@@ -285,6 +295,17 @@ class FmGlStatementReportTest
         row.setPeriodCredit(new BigDecimal(periodCredit));
         row.setEndingDebit(new BigDecimal(endingDebit));
         row.setEndingCredit(new BigDecimal(endingCredit));
+        return row;
+    }
+
+    private static Map<String, Object> postedRow(String subjectCode, String category,
+            String debit, String credit)
+    {
+        Map<String, Object> row = new HashMap<>();
+        row.put("subjectCode", subjectCode);
+        row.put("subjectCategory", category);
+        row.put("localDebit", new BigDecimal(debit));
+        row.put("localCredit", new BigDecimal(credit));
         return row;
     }
 

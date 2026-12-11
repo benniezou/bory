@@ -32,6 +32,16 @@ public interface FmGlLedgerMapper extends BaseMapper<FmGlLedger>
             @Param("maxPeriodNo") Integer maxPeriodNo,
             @Param("exactPeriodId") Long exactPeriodId);
 
+    /**
+     * 报表取数：年度内已过账分录按科目汇总本位币借贷，排除期末结转凭证及其红字冲销。
+     * <p>
+     * exactPeriodId 非空取单期，否则取期间号不超 maxPeriodNo 的年度累计。
+     */
+    List<Map<String, Object>> sumPostedBySubject(@Param("fiscalYear") Integer fiscalYear,
+            @Param("maxPeriodNo") Integer maxPeriodNo,
+            @Param("exactPeriodId") Long exactPeriodId,
+            @Param("excludeSourceType") String excludeSourceType);
+
     BigDecimal sumLocalDebit(@Param("periodId") Long periodId);
 
     BigDecimal sumLocalCredit(@Param("periodId") Long periodId);

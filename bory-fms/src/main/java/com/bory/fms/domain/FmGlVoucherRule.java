@@ -29,6 +29,9 @@ public class FmGlVoucherRule extends FmsBaseEntity
     @TableField("summary_template")
     private String summaryTemplate;
 
+    @TableField("cash_flow_item_id")
+    private Long cashFlowItemId;
+
     @TableField(exist = false)
     private String subjectCode;
 
@@ -103,6 +106,16 @@ public class FmGlVoucherRule extends FmsBaseEntity
     public void setSummaryTemplate(String summaryTemplate)
     {
         this.summaryTemplate = summaryTemplate;
+    }
+
+    public Long getCashFlowItemId()
+    {
+        return cashFlowItemId;
+    }
+
+    public void setCashFlowItemId(Long cashFlowItemId)
+    {
+        this.cashFlowItemId = cashFlowItemId;
     }
 
     public String getSubjectCode()

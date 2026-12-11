@@ -126,6 +126,8 @@ public class VoucherTemplateSaveRequest
 
         private String summaryTemplate;
 
+        private Long cashFlowItemId;
+
         public Integer getLineNo()
         {
             return lineNo;
@@ -174,6 +176,16 @@ public class VoucherTemplateSaveRequest
         public void setSummaryTemplate(String summaryTemplate)
         {
             this.summaryTemplate = summaryTemplate;
+        }
+
+        public Long getCashFlowItemId()
+        {
+            return cashFlowItemId;
+        }
+
+        public void setCashFlowItemId(Long cashFlowItemId)
+        {
+            this.cashFlowItemId = cashFlowItemId;
         }
     }
 }

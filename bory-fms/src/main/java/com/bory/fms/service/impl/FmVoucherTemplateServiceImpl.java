@@ -10,10 +10,12 @@ import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.fms.constant.FmsConstants;
+import com.bory.fms.domain.FmCashFlowItem;
 import com.bory.fms.domain.FmGlSubject;
 import com.bory.fms.domain.FmGlVoucherRule;
 import com.bory.fms.domain.FmGlVoucherTemplate;
 import com.bory.fms.domain.dto.VoucherTemplateSaveRequest;
+import com.bory.fms.mapper.FmCashFlowItemMapper;
 import com.bory.fms.mapper.FmGlSubjectMapper;
 import com.bory.fms.mapper.FmGlVoucherRuleMapper;
 import com.bory.fms.mapper.FmGlVoucherTemplateMapper;
@@ -28,13 +30,16 @@ public class FmVoucherTemplateServiceImpl implements IFmVoucherTemplateService
     private final FmGlVoucherTemplateMapper templateMapper;
     private final FmGlVoucherRuleMapper ruleMapper;
     private final FmGlSubjectMapper subjectMapper;
+    private final FmCashFlowItemMapper cashFlowItemMapper;
 
     public FmVoucherTemplateServiceImpl(FmGlVoucherTemplateMapper templateMapper,
-            FmGlVoucherRuleMapper ruleMapper, FmGlSubjectMapper subjectMapper)
+            FmGlVoucherRuleMapper ruleMapper, FmGlSubjectMapper subjectMapper,
+            FmCashFlowItemMapper cashFlowItemMapper)
     {
         this.templateMapper = templateMapper;
         this.ruleMapper = ruleMapper;
         this.subjectMapper = subjectMapper;
+        this.cashFlowItemMapper = cashFlowItemMapper;
     }
 
     @Override
@@ -194,6 +199,19 @@ public class FmVoucherTemplateServiceImpl implements IFmVoucherTemplateService
                 throw new ServiceException(String.format("第 %d 行科目【%s】不是末级科目", rule.getLineNo(),
                         subject.getSubjectCode()));
             }
+            if (rule.getCashFlowItemId() != null)
+            {
+                FmCashFlowItem item = cashFlowItemMapper.selectById(rule.getCashFlowItemId());
+                if (item == null)
+                {
+                    throw new ServiceException(String.format("第 %d 行现金流量项目不存在", rule.getLineNo()));
+                }
+                if (!Integer.valueOf(1).equals(item.getEnabled()))
+                {
+                    throw new ServiceException(String.format("第 %d 行现金流量项目【%s】已停用",
+                            rule.getLineNo(), item.getItemName()));
+                }
+            }
             FmGlVoucherRule entity = new FmGlVoucherRule();
             entity.setTemplateId(templateId);
             entity.setLineNo(rule.getLineNo());
@@ -201,6 +219,7 @@ public class FmVoucherTemplateServiceImpl implements IFmVoucherTemplateService
             entity.setDirection(rule.getDirection());
             entity.setAmountExpression(rule.getAmountExpression());
             entity.setSummaryTemplate(rule.getSummaryTemplate());
+            entity.setCashFlowItemId(rule.getCashFlowItemId());
             entity.setIsDeleted(0);
             FmsAuditSupport.stampCreate(entity);
             ruleMapper.insert(entity);

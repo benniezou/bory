@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
 import com.bory.fms.constant.FmsConstants;
+import com.bory.fms.domain.FmGlBalance;
 import com.bory.fms.domain.FmGlClose;
 import com.bory.fms.domain.FmGlCloseLog;
 import com.bory.fms.domain.FmGlPeriod;
@@ -19,6 +20,7 @@ import com.bory.fms.mapper.FmGlPeriodMapper;
 import com.bory.fms.mapper.FmGlVoucherMapper;
 import com.bory.fms.service.IFmCloseService;
 import com.bory.fms.support.AmountUtils;
+import com.bory.fms.support.CarryForwardSupport;
 import com.bory.fms.support.FmsAuditSupport;
 import com.bory.fms.support.FmsPeriodUtils;
 import org.springframework.stereotype.Service;
@@ -32,15 +34,18 @@ public class FmCloseServiceImpl implements IFmCloseService
     private final FmGlLedgerMapper ledgerMapper;
     private final FmGlCloseMapper closeMapper;
     private final FmGlCloseLogMapper closeLogMapper;
+    private final CarryForwardSupport carrySupport;
 
     public FmCloseServiceImpl(FmGlPeriodMapper periodMapper, FmGlVoucherMapper voucherMapper,
-            FmGlLedgerMapper ledgerMapper, FmGlCloseMapper closeMapper, FmGlCloseLogMapper closeLogMapper)
+            FmGlLedgerMapper ledgerMapper, FmGlCloseMapper closeMapper, FmGlCloseLogMapper closeLogMapper,
+            CarryForwardSupport carrySupport)
     {
         this.periodMapper = periodMapper;
         this.voucherMapper = voucherMapper;
         this.ledgerMapper = ledgerMapper;
         this.closeMapper = closeMapper;
         this.closeLogMapper = closeLogMapper;
+        this.carrySupport = carrySupport;
     }
 
     @Override
@@ -144,6 +149,8 @@ public class FmCloseServiceImpl implements IFmCloseService
                         FmsPeriodUtils.label(candidate)));
             }
         }
+        requireNoPostedCarryVoucher(locked, later);
+
         Long operatorId = FmsAuditSupport.currentUserId();
         periodMapper.update(null, Wrappers.<FmGlPeriod>lambdaUpdate()
                 .eq(FmGlPeriod::getId, periodId)
@@ -214,6 +221,8 @@ public class FmCloseServiceImpl implements IFmCloseService
         result.getItems().add(new ClosePrecheckResult.Item("PRIOR_CLOSED", "以前期间已结账",
                 priorFail == null, false, priorFail == null ? "以前期间均已结账" : priorFail));
 
+        result.getItems().add(buildCarryItem(period));
+
         result.getItems().add(new ClosePrecheckResult.Item("AR_CHECK", "应收模块关闭检查",
                 false, true, "应收模块未上线（第一期范围外），不参与结账门禁"));
         result.getItems().add(new ClosePrecheckResult.Item("AP_CHECK", "应付模块关闭检查",
@@ -234,6 +243,63 @@ public class FmCloseServiceImpl implements IFmCloseService
         }
         result.setReady(ready);
         return result;
+    }
+
+    /** 本期及后续期间只要有已过账结转凭证就必须先红冲：结转金额取自这些期间的余额，反结账后余额会变 */
+    private void requireNoPostedCarryVoucher(FmGlPeriod period, List<FmGlPeriod> later)
+    {
+        List<Long> scope = new java.util.ArrayList<>();
+        scope.add(period.getId());
+        for (FmGlPeriod candidate : later)
+        {
+            scope.add(candidate.getId());
+        }
+        List<FmGlVoucher> carries = voucherMapper.selectList(new LambdaQueryWrapper<FmGlVoucher>()
+                .in(FmGlVoucher::getPeriodId, scope)
+                .eq(FmGlVoucher::getSourceType, FmsConstants.SOURCE_TYPE_CLOSE_CARRY)
+                .eq(FmGlVoucher::getStatus, FmsConstants.VOUCHER_POSTED));
+        if (carries.isEmpty())
+        {
+            return;
+        }
+        FmGlPeriod carried = period;
+        for (FmGlPeriod candidate : later)
+        {
+            if (candidate.getId().equals(carries.get(0).getPeriodId()))
+            {
+                carried = candidate;
+                break;
+            }
+        }
+        throw new ServiceException(String.format("期间 %s 存在期末结转凭证，反结账前请先红字冲销该结转凭证",
+                FmsPeriodUtils.label(carried)));
+    }
+
+    private ClosePrecheckResult.Item buildCarryItem(FmGlPeriod period)
+    {
+        List<FmGlBalance> pending = carrySupport.pendingProfitBalances(period.getId());
+        if (pending.isEmpty())
+        {
+            return new ClosePrecheckResult.Item("PERIOD_CARRIED", "本期损益已结转", true, false,
+                    carrySupport.hasPostedCarryVoucher(period.getId())
+                            ? "本期损益已结转" : "本期无损益余额，无需结转");
+        }
+        boolean carried = carrySupport.hasPostedCarryVoucher(period.getId());
+        StringBuilder codes = new StringBuilder();
+        for (FmGlBalance row : pending)
+        {
+            if (codes.length() > 0)
+            {
+                codes.append("、");
+            }
+            codes.append(row.getSubjectCode());
+        }
+        String detail = carried
+                ? String.format("本期结转后仍有 %d 个损益科目存在余额（%s），请先红字冲销结转凭证后重新结转",
+                        pending.size(), codes)
+                : String.format("本期损益尚未结转（%d 个科目存在余额：%s），请先执行期末结转",
+                        pending.size(), codes);
+        return new ClosePrecheckResult.Item("PERIOD_CARRIED", "本期损益已结转", false, false, detail);
     }
 
     private String findOpenPriorPeriod(FmGlPeriod period)

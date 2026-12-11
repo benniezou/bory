@@ -6,15 +6,18 @@ import java.time.LocalDateTime;
 import java.util.List;
 import com.bory.common.exception.ServiceException;
 import com.bory.fms.constant.FmsConstants;
+import com.bory.fms.domain.FmGlBalance;
 import com.bory.fms.domain.FmGlClose;
 import com.bory.fms.domain.FmGlCloseLog;
 import com.bory.fms.domain.FmGlPeriod;
+import com.bory.fms.domain.FmGlVoucher;
 import com.bory.fms.domain.dto.ClosePrecheckResult;
 import com.bory.fms.mapper.FmGlCloseLogMapper;
 import com.bory.fms.mapper.FmGlCloseMapper;
 import com.bory.fms.mapper.FmGlLedgerMapper;
 import com.bory.fms.mapper.FmGlPeriodMapper;
 import com.bory.fms.mapper.FmGlVoucherMapper;
+import com.bory.fms.support.CarryForwardSupport;
 import com.bory.fms.support.MybatisPlusTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +52,8 @@ class FmCloseServiceImplTest
     private FmGlCloseMapper closeMapper;
     @Mock
     private FmGlCloseLogMapper closeLogMapper;
+    @Mock
+    private CarryForwardSupport carrySupport;
 
     @InjectMocks
     private FmCloseServiceImpl service;
@@ -70,6 +75,8 @@ class FmCloseServiceImplTest
         february.setPeriodStatus(FmsConstants.PERIOD_OPEN);
         when(periodMapper.selectById(2L)).thenReturn(february);
         when(periodMapper.selectForUpdate(2L)).thenReturn(february);
+        when(carrySupport.pendingProfitBalances(2L)).thenReturn(List.of());
+        when(carrySupport.hasPostedCarryVoucher(2L)).thenReturn(false);
         // 模拟单行存储：预检插入后，结账阶段能读到同一行并升级为 CLOSED
         storedClose = null;
         when(closeMapper.selectOne(any())).thenAnswer(invocation -> storedClose);
@@ -139,6 +146,78 @@ class FmCloseServiceImplTest
     }
 
     @Test
+    void precheckBlocksWhenProfitNotCarried()
+    {
+        when(voucherMapper.selectCount(any())).thenReturn(0L);
+        when(ledgerMapper.sumLocalDebit(2L)).thenReturn(BigDecimal.ZERO);
+        when(ledgerMapper.sumLocalCredit(2L)).thenReturn(BigDecimal.ZERO);
+        when(periodMapper.selectList(any())).thenReturn(List.of());
+        when(carrySupport.pendingProfitBalances(2L)).thenReturn(List.of(profitBalance()));
+
+        ClosePrecheckResult result = service.precheck(2L);
+
+        assertFalse(result.isReady());
+        ClosePrecheckResult.Item carried = findByCode(result, "PERIOD_CARRIED");
+        assertFalse(carried.isPassed());
+        assertFalse(carried.isSkipped());
+        assertTrue(carried.getDetail().contains("尚未结转"));
+        assertTrue(carried.getDetail().contains("6001"));
+    }
+
+    @Test
+    void precheckBlocksWhenProfitPostedAfterCarry()
+    {
+        when(voucherMapper.selectCount(any())).thenReturn(0L);
+        when(ledgerMapper.sumLocalDebit(2L)).thenReturn(BigDecimal.ZERO);
+        when(ledgerMapper.sumLocalCredit(2L)).thenReturn(BigDecimal.ZERO);
+        when(periodMapper.selectList(any())).thenReturn(List.of());
+        when(carrySupport.pendingProfitBalances(2L)).thenReturn(List.of(profitBalance()));
+        when(carrySupport.hasPostedCarryVoucher(2L)).thenReturn(true);
+
+        ClosePrecheckResult result = service.precheck(2L);
+
+        assertFalse(result.isReady());
+        ClosePrecheckResult.Item carried = findByCode(result, "PERIOD_CARRIED");
+        assertFalse(carried.isPassed());
+        assertTrue(carried.getDetail().contains("红字冲销结转凭证"));
+    }
+
+    @Test
+    void precheckPassesCarryItemWhenNothingToCarry()
+    {
+        when(voucherMapper.selectCount(any())).thenReturn(0L);
+        when(ledgerMapper.sumLocalDebit(2L)).thenReturn(BigDecimal.ZERO);
+        when(ledgerMapper.sumLocalCredit(2L)).thenReturn(BigDecimal.ZERO);
+        when(periodMapper.selectList(any())).thenReturn(List.of());
+
+        ClosePrecheckResult result = service.precheck(2L);
+
+        assertTrue(result.isReady());
+        ClosePrecheckResult.Item carried = findByCode(result, "PERIOD_CARRIED");
+        assertTrue(carried.isPassed());
+        assertTrue(carried.getDetail().contains("无需结转"));
+    }
+
+    @Test
+    void reopenBlockedByPostedCarryVoucher()
+    {
+        february.setPeriodStatus(FmsConstants.PERIOD_CLOSED);
+        when(periodMapper.selectList(any())).thenReturn(List.of());
+        FmGlVoucher carry = new FmGlVoucher();
+        carry.setId(99L);
+        carry.setPeriodId(2L);
+        carry.setSourceType(FmsConstants.SOURCE_TYPE_CLOSE_CARRY);
+        carry.setStatus(FmsConstants.VOUCHER_POSTED);
+        when(voucherMapper.selectList(any())).thenReturn(List.of(carry));
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.reopen(2L, "反结账"));
+        assertTrue(exception.getMessage().contains("期末结转凭证"));
+        assertTrue(exception.getMessage().contains("2026-02"));
+        verify(periodMapper, never()).update(any(), any());
+    }
+
+    @Test
     void closeLocksPeriodRechecksAndWritesLog()
     {
         when(voucherMapper.selectCount(any())).thenReturn(0L);
@@ -200,6 +279,19 @@ class FmCloseServiceImplTest
         february.setPeriodStatus(FmsConstants.PERIOD_CLOSED);
         assertThrows(ServiceException.class, () -> service.close(2L, null));
         verify(closeMapper, never()).insert(any(FmGlClose.class));
+    }
+
+    private FmGlBalance profitBalance()
+    {
+        FmGlBalance balance = new FmGlBalance();
+        balance.setSubjectId(37L);
+        balance.setSubjectCode("6001");
+        balance.setSubjectName("主营业务收入");
+        balance.setSubjectCategory(FmsConstants.CATEGORY_PROFIT);
+        balance.setCurrencyCode(FmsConstants.CURRENCY_CNY);
+        balance.setEndingDebit(BigDecimal.ZERO);
+        balance.setEndingCredit(new BigDecimal("100"));
+        return balance;
     }
 
     private ClosePrecheckResult.Item findByCode(ClosePrecheckResult result, String code)

@@ -14,6 +14,12 @@ public final class FmsConstants
     /** 自动凭证来源系统标识 */
     public static final String SOURCE_SYSTEM = "FMS";
 
+    /** 期末结转凭证来源类型（账结法：损益余额结转至本年利润） */
+    public static final String SOURCE_TYPE_CLOSE_CARRY = "CLOSE_CARRY";
+
+    /** 本年利润科目编码 */
+    public static final String SUBJECT_CODE_CURRENT_YEAR_PROFIT = "4103";
+
     public static final String CURRENCY_CNY = "CNY";
 
     public static final int AMOUNT_SCALE = 6;

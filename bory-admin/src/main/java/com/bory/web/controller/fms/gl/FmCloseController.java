@@ -5,6 +5,7 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.enums.BusinessType;
 import com.bory.fms.domain.dto.CloseRequest;
+import com.bory.fms.service.IFmCarryForwardService;
 import com.bory.fms.service.IFmCloseService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,10 +23,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class FmCloseController extends BaseController
 {
     private final IFmCloseService closeService;
+    private final IFmCarryForwardService carryForwardService;
 
-    public FmCloseController(IFmCloseService closeService)
+    public FmCloseController(IFmCloseService closeService, IFmCarryForwardService carryForwardService)
     {
         this.closeService = closeService;
+        this.carryForwardService = carryForwardService;
     }
 
     @PreAuthorize("@ss.hasPermi('fms:close:precheck')")
@@ -42,6 +45,15 @@ public class FmCloseController extends BaseController
     {
         closeService.close(request.getPeriodId(), request.getReason());
         return success();
+    }
+
+    /** 期末结转：损益余额结转至本年利润并直接过账；复用执行结账权限 */
+    @PreAuthorize("@ss.hasPermi('fms:close:execute')")
+    @Log(title = "期末结转", businessType = BusinessType.INSERT)
+    @PostMapping("/carry-forward/{periodId}")
+    public AjaxResult carryForward(@PathVariable Long periodId)
+    {
+        return success(carryForwardService.carryForward(periodId));
     }
 
     @PreAuthorize("@ss.hasPermi('fms:close:reopen')")

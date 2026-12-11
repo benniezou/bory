@@ -53,6 +53,18 @@ public class FmGlVoucherLine extends FmsBaseEntity
     private String subjectName;
 
     @TableField(exist = false)
+    private String cashFlowItemCode;
+
+    @TableField(exist = false)
+    private String cashFlowItemName;
+
+    @TableField(exist = false)
+    private String cashFlowCategory;
+
+    @TableField(exist = false)
+    private String cashFlowDirection;
+
+    @TableField(exist = false)
     private List<FmGlVoucherLineAux> auxList;
 
     public Long getId()
@@ -193,6 +205,46 @@ public class FmGlVoucherLine extends FmsBaseEntity
     public void setSubjectName(String subjectName)
     {
         this.subjectName = subjectName;
+    }
+
+    public String getCashFlowItemCode()
+    {
+        return cashFlowItemCode;
+    }
+
+    public void setCashFlowItemCode(String cashFlowItemCode)
+    {
+        this.cashFlowItemCode = cashFlowItemCode;
+    }
+
+    public String getCashFlowItemName()
+    {
+        return cashFlowItemName;
+    }
+
+    public void setCashFlowItemName(String cashFlowItemName)
+    {
+        this.cashFlowItemName = cashFlowItemName;
+    }
+
+    public String getCashFlowCategory()
+    {
+        return cashFlowCategory;
+    }
+
+    public void setCashFlowCategory(String cashFlowCategory)
+    {
+        this.cashFlowCategory = cashFlowCategory;
+    }
+
+    public String getCashFlowDirection()
+    {
+        return cashFlowDirection;
+    }
+
+    public void setCashFlowDirection(String cashFlowDirection)
+    {
+        this.cashFlowDirection = cashFlowDirection;
     }
 
     public List<FmGlVoucherLineAux> getAuxList()

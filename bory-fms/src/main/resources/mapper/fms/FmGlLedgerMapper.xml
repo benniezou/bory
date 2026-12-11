@@ -96,6 +96,35 @@
         ORDER BY cfi.cash_flow_category, cfi.direction, cfi.item_code
     </select>
 
+    <select id="sumPostedBySubject" resultType="java.util.Map">
+        SELECT s.subject_code AS subjectCode,
+               s.subject_category AS subjectCategory,
+               COALESCE(SUM(l.local_debit_amount), 0) AS localDebit,
+               COALESCE(SUM(l.local_credit_amount), 0) AS localCredit
+        FROM fm_gl_ledger l
+        JOIN fm_gl_subject s ON s.id = l.subject_id
+        JOIN fm_gl_period p ON p.id = l.period_id
+        JOIN fm_gl_voucher v ON v.id = l.voucher_id
+        WHERE l.is_deleted = 0
+          AND p.is_deleted = 0
+          AND p.fiscal_year = #{fiscalYear}
+          AND (v.source_type IS NULL OR v.source_type &lt;&gt; #{excludeSourceType})
+          AND NOT EXISTS (SELECT 1 FROM fm_gl_voucher c
+                          WHERE c.is_deleted = 0
+                            AND c.source_type = #{excludeSourceType}
+                            AND c.id = v.reversal_voucher_id)
+        <choose>
+            <when test="exactPeriodId != null">
+                AND l.period_id = #{exactPeriodId}
+            </when>
+            <otherwise>
+                AND p.period_no &lt;= #{maxPeriodNo}
+            </otherwise>
+        </choose>
+        GROUP BY s.subject_code, s.subject_category
+        ORDER BY s.subject_code
+    </select>
+
     <select id="sumLocalDebit" resultType="java.math.BigDecimal">
         SELECT COALESCE(SUM(local_debit_amount), 0)
         FROM fm_gl_ledger

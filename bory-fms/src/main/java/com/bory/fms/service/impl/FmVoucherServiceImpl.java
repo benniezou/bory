@@ -708,16 +708,29 @@ public class FmVoucherServiceImpl implements IFmVoucherService
             return;
         }
         Set<Long> subjectIds = new HashSet<>();
+        Set<Long> cashFlowItemIds = new HashSet<>();
         List<Long> lineIds = new ArrayList<>();
         for (FmGlVoucherLine line : lines)
         {
             subjectIds.add(line.getSubjectId());
             lineIds.add(line.getId());
+            if (line.getCashFlowItemId() != null)
+            {
+                cashFlowItemIds.add(line.getCashFlowItemId());
+            }
         }
         Map<Long, FmGlSubject> subjects = new HashMap<>();
         for (FmGlSubject subject : subjectMapper.selectBatchIds(subjectIds))
         {
             subjects.put(subject.getId(), subject);
+        }
+        Map<Long, FmCashFlowItem> cashFlowItems = new HashMap<>();
+        if (!cashFlowItemIds.isEmpty())
+        {
+            for (FmCashFlowItem item : cashFlowItemMapper.selectBatchIds(cashFlowItemIds))
+            {
+                cashFlowItems.put(item.getId(), item);
+            }
         }
         List<FmGlVoucherLineAux> auxes = auxMapper.selectList(new LambdaQueryWrapper<FmGlVoucherLineAux>()
                 .in(FmGlVoucherLineAux::getVoucherLineId, lineIds));
@@ -752,6 +765,14 @@ public class FmVoucherServiceImpl implements IFmVoucherService
             {
                 line.setSubjectCode(subject.getSubjectCode());
                 line.setSubjectName(subject.getSubjectName());
+            }
+            FmCashFlowItem cashFlowItem = cashFlowItems.get(line.getCashFlowItemId());
+            if (cashFlowItem != null)
+            {
+                line.setCashFlowItemCode(cashFlowItem.getItemCode());
+                line.setCashFlowItemName(cashFlowItem.getItemName());
+                line.setCashFlowCategory(cashFlowItem.getCashFlowCategory());
+                line.setCashFlowDirection(cashFlowItem.getDirection());
             }
             line.setAuxList(auxByLine.getOrDefault(line.getId(), List.of()));
         }
