@@ -325,8 +325,7 @@
                 <version>3.16.0</version>
                 <configuration>
                     <parameters>true</parameters>
-                    <!-- 用 release 而非 source/target：按 JDK 25 的官方 API 签名编译，
-                         误用内部/已移除 API 会在编译期报错（源码已核对无 sun.*/com.sun.* 引用） -->
+                    <!-- 用 release 而非 source/target引用） -->
                     <release>${java.version}</release>
                     <encoding>${project.build.sourceEncoding}</encoding>
                 </configuration>
