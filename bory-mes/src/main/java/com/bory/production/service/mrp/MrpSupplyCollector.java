@@ -10,14 +10,15 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.bory.inventory.domain.vo.MaterialHeldQty;
+import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.production.domain.MrpSupply;
-import com.bory.production.domain.vo.MaterialQtySumVO;
 import com.bory.production.domain.vo.MrpSupplySumVO;
 import com.bory.production.mapper.MrpSourceMapper;
-import com.bory.production.mapper.ProductionOrderMaterialMapper;
+import com.bory.production.mapper.ProductionOrderMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -27,8 +28,9 @@ import org.springframework.stereotype.Component;
  * 六类供应：
  * <ul>
  * <li>STOCK：inv_balance 中 AVAILABLE 状态的 available_qty 合计（已扣下达预占）；</li>
- * <li>RESERVATION：未结案工单有效预占（reserved − fulfilled）。available_qty 已扣过
- * 预占，这里必须把预占作为独立供应补回，否则工单需求会被重复建议（阶段二/三两次踩坑）；</li>
+ * <li>RESERVATION：未结案工单有效预占（reserved − fulfilled，经库存分配服务按开放工单
+ * 集合汇总）。available_qty 已扣过预占，这里必须把预占作为独立供应补回，否则工单需求会
+ * 被重复建议（阶段二/三两次踩坑）；</li>
  * <li>PO：已生效、未完成、未收完，且到货日落在 90 天窗口内（没有到货日视为有效）；</li>
  * <li>SUGGESTION：OPEN ∪ 已转采购申请且申请未删，重跑不重复建议；</li>
  * <li>PRODUCTION_SUGGESTION：OPEN 生产建议（已承诺未建单），重跑不重复建议制造件；</li>
@@ -63,13 +65,19 @@ public class MrpSupplyCollector
 
     public static final String TYPE_MRP_ORDER = "MRP_ORDER";
 
+    /** 预占来源单据类型：生产工单（与 ProductionOrderServiceImpl.SOURCE_DOC_TYPE 一致） */
+    private static final String SOURCE_DOC_PRODUCTION_ORDER = "PRODUCTION_ORDER";
+
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(6);
 
     @Autowired
     private IInventoryPostingService postingService;
 
     @Autowired
-    private ProductionOrderMaterialMapper moMaterialMapper;
+    private IInventoryAllocationService allocationService;
+
+    @Autowired
+    private ProductionOrderMapper moMapper;
 
     @Autowired
     private MrpSourceMapper sourceMapper;
@@ -93,7 +101,8 @@ public class MrpSupplyCollector
             return pools;
         }
         Map<Long, Material> materials = materialInfoFiller.loadMaterials(ids);
-        Map<Long, BigDecimal> lockedQty = toQtyMap(moMaterialMapper.selectActiveLockedQty());
+        Map<Long, BigDecimal> lockedQty = toQtyMap(allocationService.sumHeldBySourceDocIds(
+                SOURCE_DOC_PRODUCTION_ORDER, moMapper.selectOpenOrderIds()));
 
         for (Long materialId : ids)
         {
@@ -185,14 +194,14 @@ public class MrpSupplyCollector
         return supply;
     }
 
-    private Map<Long, BigDecimal> toQtyMap(List<MaterialQtySumVO> sums)
+    private Map<Long, BigDecimal> toQtyMap(List<MaterialHeldQty> sums)
     {
         Map<Long, BigDecimal> result = new LinkedHashMap<>();
         if (sums == null)
         {
             return result;
         }
-        for (MaterialQtySumVO sum : sums)
+        for (MaterialHeldQty sum : sums)
         {
             if (sum != null && sum.getMaterialId() != null)
             {

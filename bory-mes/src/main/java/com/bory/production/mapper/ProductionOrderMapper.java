@@ -43,6 +43,14 @@ public interface ProductionOrderMapper extends BaseMapper<ProductionOrder>
     int countActiveChildOrders(@Param("parentOrderId") Long parentOrderId);
 
     /**
+     * 未结案工单ID清单：与 MRP 运算口径一致（RELEASED / IN_PROGRESS / PARTIAL_COMPLETED）。
+     * <p>
+     * 供库存分配服务按来源单据集合汇总有效预占量，避免 MES 直连 inv_reservation。
+     * </p>
+     */
+    List<Long> selectOpenOrderIds();
+
+    /**
      * 向上递归查祖先链（含自身，当前工单在首位）。
      */
     List<ProductionOrder> selectAncestorChain(@Param("orderId") Long orderId);

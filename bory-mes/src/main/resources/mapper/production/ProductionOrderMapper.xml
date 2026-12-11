@@ -27,6 +27,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         and mo_status not in ('COMPLETED','CANCELLED')
     </select>
 
+    <!-- 未结案工单ID清单：与 MRP 运算口径一致 -->
+    <select id="selectOpenOrderIds" resultType="java.lang.Long">
+        select id from production_order
+        where del_flag = '0' and mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+    </select>
+
     <!-- 向上递归查祖先链（含自身，当前工单在首位） -->
     <select id="selectAncestorChain" resultType="ProductionOrder">
         with recursive chain as (

@@ -48,18 +48,6 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
          order by o.mo_no, m.material_id
     </select>
 
-    <!-- 未结案工单已锁定但未领的物料量：来源为生产工单的有效预占（预占量 − 已核销量） -->
-    <select id="selectActiveLockedQty" resultType="com.bory.production.domain.vo.MaterialQtySumVO">
-        select r.material_id as materialId,
-               sum(greatest(r.reserved_qty - r.fulfilled_qty, 0)) as qty
-          from inv_reservation r
-          join production_order o on o.id = r.source_doc_id and o.del_flag = '0'
-               and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
-         where r.del_flag = '0' and r.source_doc_type = 'PRODUCTION_ORDER'
-               and r.status in ('ACTIVE','PARTIAL')
-         group by r.material_id
-    </select>
-
     <!-- 参与 MRP 运算的未结案工单数 -->
     <select id="countOpenOrders" resultType="int">
         select count(*) from production_order

@@ -9,7 +9,7 @@ import org.apache.ibatis.annotations.Param;
 /**
  * PMC 供应来源只读查询 Mapper（跨模块读表）
  * <p>
- * 先例：bory-production 的 MrpSourceMapper 同样跨模块 join inv_reservation 聚合，
+ * 库存表（inv_*）一律经 bory-inventory 服务读取，不在 Mapper 里 join；
  * 这里集中承载 MPS 净需求与齐套模拟需要的供应查询，避免在循环里逐物料查库。
  * 物料集合一律由调用方分批传入（每批 500 个），不提供全表扫描入口。
  * </p>

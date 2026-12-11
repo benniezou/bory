@@ -9,4 +9,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         SELECT * FROM inv_reservation WHERE id = #{id} AND del_flag = '0' FOR UPDATE
     </select>
 
+    <!-- 按来源单据集合汇总有效预占量（预占 − 已核销，负数按 0），按物料分组 -->
+    <select id="sumHeldBySourceDocIds" resultType="com.bory.inventory.domain.vo.MaterialHeldQty">
+        SELECT r.material_id AS materialId,
+               SUM(GREATEST(r.reserved_qty - r.fulfilled_qty, 0)) AS qty
+        FROM inv_reservation r
+        WHERE r.del_flag = '0' AND r.source_doc_type = #{sourceDocType}
+        AND r.status IN ('ACTIVE', 'PARTIAL')
+        AND r.source_doc_id IN
+        <foreach collection='sourceDocIds' item='did' open='(' separator=',' close=')'>#{did}</foreach>
+        GROUP BY r.material_id
+    </select>
+
 </mapper>

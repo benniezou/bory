@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Param;
 /**
  * MRP 引擎源数据只读查询 Mapper
  * <p>
- * 跨模块读表在本仓有先例（ProductionOrderMaterialMapper 聚合时 join inv_reservation），
+ * 库存表（inv_*）一律经 bory-inventory 服务读取，本 Mapper 不再直连预占/余额表；
  * 这里集中承载引擎需要的三类读查询，避免在循环里逐物料查库：
  * 默认已发布 BOM 展开行、在途采购、已占用建议。
  * 物料集合一律由调用方分批传入（每批 500 个），不提供全表扫描入口。

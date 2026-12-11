@@ -27,9 +27,8 @@ import com.bory.inventory.domain.InventoryReservation;
 import com.bory.inventory.domain.StockReceipt;
 import com.bory.inventory.domain.StockReceiptItem;
 import com.bory.inventory.domain.dto.ReceiptPostRequest;
-import com.bory.inventory.domain.dto.ReserveCommand;
-import com.bory.inventory.mapper.InventoryBalanceMapper;
-import com.bory.inventory.mapper.InventoryReservationMapper;
+import com.bory.inventory.domain.dto.ReserveFifoCommand;
+import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryIssueService;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.inventory.service.IInventoryReservationService;
@@ -70,9 +69,10 @@ import org.springframework.util.StringUtils;
  * 生产工单服务实现
  * <p>
  * 本类只做两件事：维护工单自身的数量与状态，以及把库存动作翻译成 bory-inventory 的
- * 预占/出库/入库单据，绝不直接写 inv_balance / inv_transaction。锁料按「先锁余额行再取
- * 权威可用量」分配，避免快照读超锁后预占服务抛异常连带整个事务回滚；缺口同步落
- * mrp_purchase_suggestion，让计划员在一个入口就能看到齐套结论与待采购量。
+ * 预占/出库/入库单据。库存数据一律经库存域服务读写，绝不直连 inv_balance / inv_transaction
+ * 的 Mapper；锁料由库存分配服务按「先锁余额行再取权威可用量」的固定口径分配，避免快照读
+ * 超锁后预占服务抛异常连带整个事务回滚；缺口同步落 mrp_purchase_suggestion，让计划员在
+ * 一个入口就能看到齐套结论与待采购量。
  * </p>
  *
  * @author bory
@@ -133,11 +133,6 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     private static final String RECEIPT_TYPE_PRODUCTION = "PRODUCTION";
 
-    /** 预占状态 */
-    private static final String RES_ACTIVE = "ACTIVE";
-
-    private static final String RES_PARTIAL = "PARTIAL";
-
     /** MRP 建议状态（字典 erp_mrp_status） */
     private static final String MRP_OPEN = "OPEN";
 
@@ -184,10 +179,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     private MrpPurchaseSuggestionMapper suggestionMapper;
 
     @Autowired
-    private InventoryBalanceMapper balanceMapper;
-
-    @Autowired
-    private InventoryReservationMapper reservationMapper;
+    private IInventoryAllocationService allocationService;
 
     @Autowired
     private SiteMapper siteMapper;
@@ -1247,7 +1239,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
                 continue;
             }
             InventoryBalance balance = reservation.getBalanceId() == null
-                    ? null : balanceMapper.selectById(reservation.getBalanceId());
+                    ? null : allocationService.getBalance(reservation.getBalanceId());
             if (balance == null)
             {
                 continue;
@@ -1273,13 +1265,8 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
                 throw new ServiceException(String.format("第 %s 行物料【%s】未指定发料仓库，无法按自由库存领料",
                         lineNoLabel(line), line.getMaterialCode()));
             }
-            List<InventoryBalance> balances = balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
-                    .eq(InventoryBalance::getMaterialId, line.getMaterialId())
-                    .eq(InventoryBalance::getWarehouseSiteId, warehouseSiteId)
-                    .eq(InventoryBalance::getStockStatus, STOCK_AVAILABLE)
-                    .gt(InventoryBalance::getAvailableQty, BigDecimal.ZERO)
-                    .orderByAsc(InventoryBalance::getGmtCreate)
-                    .orderByAsc(InventoryBalance::getId));
+            List<InventoryBalance> balances = allocationService.listAvailableBalancesFifo(line.getMaterialId(),
+                    warehouseSiteId);
             for (InventoryBalance balance : balances)
             {
                 if (remaining.signum() <= 0)
@@ -1356,57 +1343,28 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     }
 
     /**
-     * FIFO 锁料：先按创建顺序取候选余额，再逐行加锁取权威可用量，避免预占服务抛异常回滚整单。
+     * FIFO 锁料：过滤/排序/逐行加锁的分配口径在库存分配服务内统一，这里只描述来源单据
+     * 与需求量；分配服务逐行行锁后按权威可用量建预占，避免快照读超锁回滚整单。
      */
     private BigDecimal reserveFifo(ProductionOrder mo, ProductionOrderMaterial line, Long warehouseSiteId,
             BigDecimal need, String operator)
     {
-        List<InventoryBalance> candidates = balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
-                .eq(InventoryBalance::getMaterialId, line.getMaterialId())
-                .eq(InventoryBalance::getWarehouseSiteId, warehouseSiteId)
-                .eq(InventoryBalance::getStockStatus, STOCK_AVAILABLE)
-                .gt(InventoryBalance::getAvailableQty, BigDecimal.ZERO)
-                .orderByAsc(InventoryBalance::getGmtCreate)
-                .orderByAsc(InventoryBalance::getId));
-        BigDecimal locked = ZERO_QTY;
-        BigDecimal remaining = need;
-        for (InventoryBalance candidate : candidates)
-        {
-            if (remaining.signum() <= 0)
-            {
-                break;
-            }
-            InventoryBalance balance = balanceMapper.selectByIdForUpdate(candidate.getId());
-            if (balance == null)
-            {
-                continue;
-            }
-            BigDecimal alloc = nvl(balance.getAvailableQty()).min(remaining).setScale(QTY_SCALE, RoundingMode.DOWN);
-            if (alloc.signum() <= 0)
-            {
-                continue;
-            }
-            ReserveCommand command = new ReserveCommand();
-            command.setSourceDocType(SOURCE_DOC_TYPE);
-            command.setSourceDocId(mo.getId());
-            command.setSourceDocNo(mo.getMoNo());
-            command.setSourceLineId(line.getId());
-            command.setBalanceId(balance.getId());
-            command.setReservedQty(alloc);
-            command.setRemark("生产工单下达锁料");
-            reservationService.reserve(command, operator);
-            locked = locked.add(alloc);
-            remaining = remaining.subtract(alloc);
-        }
-        return locked;
+        ReserveFifoCommand command = new ReserveFifoCommand();
+        command.setMaterialId(line.getMaterialId());
+        command.setWarehouseSiteId(warehouseSiteId);
+        command.setNeedQty(need);
+        command.setSourceDocType(SOURCE_DOC_TYPE);
+        command.setSourceDocId(mo.getId());
+        command.setSourceDocNo(mo.getMoNo());
+        command.setSourceLineId(line.getId());
+        command.setRemark("生产工单下达锁料");
+        command.setOperator(operator);
+        return allocationService.reserveFifo(command).getLockedQty();
     }
 
     private void releaseReservations(ProductionOrder mo, String operator)
     {
-        List<InventoryReservation> holds = reservationMapper.selectList(new LambdaQueryWrapper<InventoryReservation>()
-                .eq(InventoryReservation::getSourceDocType, SOURCE_DOC_TYPE)
-                .eq(InventoryReservation::getSourceDocId, mo.getId())
-                .in(InventoryReservation::getStatus, RES_ACTIVE, RES_PARTIAL));
+        List<InventoryReservation> holds = allocationService.listActiveBySourceDoc(SOURCE_DOC_TYPE, mo.getId());
         for (InventoryReservation reservation : holds)
         {
             BigDecimal remaining = nvl(reservation.getReservedQty()).subtract(nvl(reservation.getFulfilledQty()));
@@ -1419,13 +1377,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     private Map<Long, List<InventoryReservation>> reservationsByLine(Long moId)
     {
-        List<InventoryReservation> reservations = reservationMapper.selectList(
-                new LambdaQueryWrapper<InventoryReservation>()
-                        .eq(InventoryReservation::getSourceDocType, SOURCE_DOC_TYPE)
-                        .eq(InventoryReservation::getSourceDocId, moId)
-                        .in(InventoryReservation::getStatus, RES_ACTIVE, RES_PARTIAL)
-                        .orderByAsc(InventoryReservation::getGmtCreate)
-                        .orderByAsc(InventoryReservation::getId));
+        List<InventoryReservation> reservations = allocationService.listActiveBySourceDoc(SOURCE_DOC_TYPE, moId);
         Map<Long, List<InventoryReservation>> grouped = new LinkedHashMap<>();
         for (InventoryReservation reservation : reservations)
         {

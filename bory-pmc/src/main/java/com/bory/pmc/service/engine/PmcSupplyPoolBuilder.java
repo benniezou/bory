@@ -11,10 +11,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.pmc.domain.vo.PmcSupplySumVO;
 import com.bory.pmc.mapper.PmcSupplySourceMapper;
-import com.bory.production.mapper.ProductionOrderMaterialMapper;
+import com.bory.production.mapper.ProductionOrderMapper;
 import com.bory.production.service.mrp.MrpSupplyCollector;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -59,11 +60,17 @@ public class PmcSupplyPoolBuilder
     /** IN 查询每批物料数（与 MRP 同值） */
     private static final int IN_BATCH = 500;
 
+    /** 预占来源单据类型：生产工单（与 MRP 供应池口径一致） */
+    private static final String SOURCE_DOC_PRODUCTION_ORDER = "PRODUCTION_ORDER";
+
     @Autowired
     private IInventoryPostingService postingService;
 
     @Autowired
-    private ProductionOrderMaterialMapper moMaterialMapper;
+    private IInventoryAllocationService allocationService;
+
+    @Autowired
+    private ProductionOrderMapper moMapper;
 
     @Autowired
     private PmcSupplySourceMapper supplySourceMapper;
@@ -117,8 +124,8 @@ public class PmcSupplyPoolBuilder
     private Map<Long, BigDecimal> loadLockedQty(List<Long> ids)
     {
         Map<Long, BigDecimal> all = new LinkedHashMap<>();
-        moMaterialMapper.selectActiveLockedQty().forEach(row -> all.put(row.getMaterialId(),
-                scale6(row.getQty())));
+        allocationService.sumHeldBySourceDocIds(SOURCE_DOC_PRODUCTION_ORDER, moMapper.selectOpenOrderIds())
+                .forEach(row -> all.put(row.getMaterialId(), scale6(row.getQty())));
         Map<Long, BigDecimal> picked = new LinkedHashMap<>();
         for (Long id : ids)
         {

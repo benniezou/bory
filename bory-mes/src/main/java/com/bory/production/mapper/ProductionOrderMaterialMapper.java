@@ -4,7 +4,6 @@ import java.util.List;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.production.domain.ProductionOrderMaterial;
-import com.bory.production.domain.vo.MaterialQtySumVO;
 import com.bory.production.domain.vo.MrpRequirementVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -46,14 +45,6 @@ public interface ProductionOrderMaterialMapper extends BaseMapper<ProductionOrde
      * </p>
      */
     List<MrpRequirementVO> selectOpenRequirementLines();
-
-    /**
-     * 未结案工单已锁定但未领的物料量：来源为生产工单的有效预占（预占量 − 已核销量）。
-     * <p>
-     * 净需求要把它当作在途供应扣掉，否则下达时已锁住的那部分会被重复建议采购。
-     * </p>
-     */
-    List<MaterialQtySumVO> selectActiveLockedQty();
 
     /**
      * 参与 MRP 运算的未结案工单数。
