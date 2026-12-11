@@ -1,0 +1,47 @@
+package com.bory.web.controller.fms.ap;
+
+import java.util.Map;
+import jakarta.validation.Valid;
+import com.bory.common.annotation.Log;
+import com.bory.common.core.controller.BaseController;
+import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.enums.BusinessType;
+import com.bory.fms.domain.dto.ApWriteoffRequest;
+import com.bory.fms.service.IFmApWriteoffService;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 应付核销 / 反核销（不生成 GL 凭证） */
+@RestController
+@RequestMapping("/fms/ap/writeoff")
+public class FmApWriteoffController extends BaseController
+{
+    private final IFmApWriteoffService writeoffService;
+
+    public FmApWriteoffController(IFmApWriteoffService writeoffService)
+    {
+        this.writeoffService = writeoffService;
+    }
+
+    @PreAuthorize("@ss.hasPermi('fms:apInvoice:writeoff')")
+    @Log(title = "应付核销", businessType = BusinessType.INSERT)
+    @PostMapping
+    public AjaxResult writeOff(@Valid @RequestBody ApWriteoffRequest request)
+    {
+        return success(writeoffService.writeOff(request));
+    }
+
+    @PreAuthorize("@ss.hasPermi('fms:apInvoice:unwriteoff')")
+    @Log(title = "应付核销反冲", businessType = BusinessType.UPDATE)
+    @PostMapping("/{id}/reverse")
+    public AjaxResult reverse(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body)
+    {
+        String reason = body == null ? null : body.get("reason");
+        writeoffService.reverse(id, reason);
+        return success();
+    }
+}

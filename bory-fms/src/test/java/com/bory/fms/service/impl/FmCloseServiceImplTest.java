@@ -12,6 +12,10 @@ import com.bory.fms.domain.FmGlCloseLog;
 import com.bory.fms.domain.FmGlPeriod;
 import com.bory.fms.domain.FmGlVoucher;
 import com.bory.fms.domain.dto.ClosePrecheckResult;
+import com.bory.fms.mapper.FmApInvoiceMapper;
+import com.bory.fms.mapper.FmApPaymentMapper;
+import com.bory.fms.mapper.FmArInvoiceMapper;
+import com.bory.fms.mapper.FmArReceiptMapper;
 import com.bory.fms.mapper.FmGlCloseLogMapper;
 import com.bory.fms.mapper.FmGlCloseMapper;
 import com.bory.fms.mapper.FmGlLedgerMapper;
@@ -38,7 +42,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * 结账预检必须诚实：未过账凭证/借贷不平/前期间未结账都会阻断；
- * AR/AP/COST/CASH 模块未上线时标记 skipped，不能伪装成通过。
+ * 已上线的 AR/AP 模块按本期未过账单据数阻断，COST/CASH 未上线时标记 skipped，不能伪装成通过。
  */
 class FmCloseServiceImplTest
 {
@@ -52,6 +56,14 @@ class FmCloseServiceImplTest
     private FmGlCloseMapper closeMapper;
     @Mock
     private FmGlCloseLogMapper closeLogMapper;
+    @Mock
+    private FmArInvoiceMapper arInvoiceMapper;
+    @Mock
+    private FmArReceiptMapper arReceiptMapper;
+    @Mock
+    private FmApInvoiceMapper apInvoiceMapper;
+    @Mock
+    private FmApPaymentMapper apPaymentMapper;
     @Mock
     private CarryForwardSupport carrySupport;
 
@@ -102,8 +114,8 @@ class FmCloseServiceImplTest
         assertTrue(unposted.isSkipped() == false);
         assertTrue(unposted.getDetail().contains("1 张"));
         ClosePrecheckResult.Item ar = findByCode(result, "AR_CHECK");
-        assertTrue(ar.isSkipped());
-        assertFalse(ar.isPassed());
+        assertFalse(ar.isSkipped());
+        assertTrue(ar.isPassed());
         ArgumentCaptor<FmGlClose> captor = ArgumentCaptor.forClass(FmGlClose.class);
         verify(closeMapper).insert(captor.capture());
         assertEquals(FmsConstants.CLOSE_BLOCKED, captor.getValue().getCloseStatus());
@@ -196,6 +208,73 @@ class FmCloseServiceImplTest
         ClosePrecheckResult.Item carried = findByCode(result, "PERIOD_CARRIED");
         assertTrue(carried.isPassed());
         assertTrue(carried.getDetail().contains("无需结转"));
+    }
+
+    @Test
+    void precheckBlocksOnUnpostedArDocuments()
+    {
+        when(voucherMapper.selectCount(any())).thenReturn(0L);
+        when(ledgerMapper.sumLocalDebit(2L)).thenReturn(BigDecimal.ZERO);
+        when(ledgerMapper.sumLocalCredit(2L)).thenReturn(BigDecimal.ZERO);
+        when(periodMapper.selectList(any())).thenReturn(List.of());
+        when(arInvoiceMapper.selectCount(any())).thenReturn(1L);
+        when(arReceiptMapper.selectCount(any())).thenReturn(2L);
+
+        ClosePrecheckResult result = service.precheck(2L);
+
+        assertFalse(result.isReady());
+        ClosePrecheckResult.Item ar = findByCode(result, "AR_CHECK");
+        assertFalse(ar.isPassed());
+        assertFalse(ar.isSkipped());
+        assertTrue(ar.getDetail().contains("3 张"));
+        assertTrue(ar.getDetail().contains("发票 1"));
+        assertTrue(ar.getDetail().contains("收款单 2"));
+        ClosePrecheckResult.Item ap = findByCode(result, "AP_CHECK");
+        assertTrue(ap.isPassed());
+    }
+
+    @Test
+    void precheckBlocksOnUnpostedApDocuments()
+    {
+        when(voucherMapper.selectCount(any())).thenReturn(0L);
+        when(ledgerMapper.sumLocalDebit(2L)).thenReturn(BigDecimal.ZERO);
+        when(ledgerMapper.sumLocalCredit(2L)).thenReturn(BigDecimal.ZERO);
+        when(periodMapper.selectList(any())).thenReturn(List.of());
+        when(apInvoiceMapper.selectCount(any())).thenReturn(2L);
+        when(apPaymentMapper.selectCount(any())).thenReturn(1L);
+
+        ClosePrecheckResult result = service.precheck(2L);
+
+        assertFalse(result.isReady());
+        ClosePrecheckResult.Item ap = findByCode(result, "AP_CHECK");
+        assertFalse(ap.isPassed());
+        assertFalse(ap.isSkipped());
+        assertTrue(ap.getDetail().contains("3 张"));
+        assertTrue(ap.getDetail().contains("发票 2"));
+        assertTrue(ap.getDetail().contains("付款单 1"));
+        ClosePrecheckResult.Item ar = findByCode(result, "AR_CHECK");
+        assertTrue(ar.isPassed());
+    }
+
+    @Test
+    void precheckPassesRevenueAndPayableGatesWhenAllPosted()
+    {
+        when(voucherMapper.selectCount(any())).thenReturn(0L);
+        when(ledgerMapper.sumLocalDebit(2L)).thenReturn(BigDecimal.ZERO);
+        when(ledgerMapper.sumLocalCredit(2L)).thenReturn(BigDecimal.ZERO);
+        when(periodMapper.selectList(any())).thenReturn(List.of());
+        when(arInvoiceMapper.selectCount(any())).thenReturn(0L);
+        when(arReceiptMapper.selectCount(any())).thenReturn(0L);
+        when(apInvoiceMapper.selectCount(any())).thenReturn(0L);
+        when(apPaymentMapper.selectCount(any())).thenReturn(0L);
+
+        ClosePrecheckResult result = service.precheck(2L);
+
+        assertTrue(result.isReady());
+        assertTrue(findByCode(result, "AR_CHECK").isPassed());
+        assertTrue(findByCode(result, "AP_CHECK").isPassed());
+        assertTrue(findByCode(result, "COST_CHECK").isSkipped());
+        assertTrue(findByCode(result, "CASH_CHECK").isSkipped());
     }
 
     @Test

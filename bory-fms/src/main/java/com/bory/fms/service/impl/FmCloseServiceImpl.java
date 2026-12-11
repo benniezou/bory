@@ -7,12 +7,20 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
 import com.bory.fms.constant.FmsConstants;
+import com.bory.fms.domain.FmApInvoice;
+import com.bory.fms.domain.FmApPayment;
+import com.bory.fms.domain.FmArInvoice;
+import com.bory.fms.domain.FmArReceipt;
 import com.bory.fms.domain.FmGlBalance;
 import com.bory.fms.domain.FmGlClose;
 import com.bory.fms.domain.FmGlCloseLog;
 import com.bory.fms.domain.FmGlPeriod;
 import com.bory.fms.domain.FmGlVoucher;
 import com.bory.fms.domain.dto.ClosePrecheckResult;
+import com.bory.fms.mapper.FmApInvoiceMapper;
+import com.bory.fms.mapper.FmApPaymentMapper;
+import com.bory.fms.mapper.FmArInvoiceMapper;
+import com.bory.fms.mapper.FmArReceiptMapper;
 import com.bory.fms.mapper.FmGlCloseLogMapper;
 import com.bory.fms.mapper.FmGlCloseMapper;
 import com.bory.fms.mapper.FmGlLedgerMapper;
@@ -34,10 +42,16 @@ public class FmCloseServiceImpl implements IFmCloseService
     private final FmGlLedgerMapper ledgerMapper;
     private final FmGlCloseMapper closeMapper;
     private final FmGlCloseLogMapper closeLogMapper;
+    private final FmArInvoiceMapper arInvoiceMapper;
+    private final FmArReceiptMapper arReceiptMapper;
+    private final FmApInvoiceMapper apInvoiceMapper;
+    private final FmApPaymentMapper apPaymentMapper;
     private final CarryForwardSupport carrySupport;
 
     public FmCloseServiceImpl(FmGlPeriodMapper periodMapper, FmGlVoucherMapper voucherMapper,
             FmGlLedgerMapper ledgerMapper, FmGlCloseMapper closeMapper, FmGlCloseLogMapper closeLogMapper,
+            FmArInvoiceMapper arInvoiceMapper, FmArReceiptMapper arReceiptMapper,
+            FmApInvoiceMapper apInvoiceMapper, FmApPaymentMapper apPaymentMapper,
             CarryForwardSupport carrySupport)
     {
         this.periodMapper = periodMapper;
@@ -45,6 +59,10 @@ public class FmCloseServiceImpl implements IFmCloseService
         this.ledgerMapper = ledgerMapper;
         this.closeMapper = closeMapper;
         this.closeLogMapper = closeLogMapper;
+        this.arInvoiceMapper = arInvoiceMapper;
+        this.arReceiptMapper = arReceiptMapper;
+        this.apInvoiceMapper = apInvoiceMapper;
+        this.apPaymentMapper = apPaymentMapper;
         this.carrySupport = carrySupport;
     }
 
@@ -223,10 +241,28 @@ public class FmCloseServiceImpl implements IFmCloseService
 
         result.getItems().add(buildCarryItem(period));
 
-        result.getItems().add(new ClosePrecheckResult.Item("AR_CHECK", "应收模块关闭检查",
-                false, true, "应收模块未上线（第一期范围外），不参与结账门禁"));
-        result.getItems().add(new ClosePrecheckResult.Item("AP_CHECK", "应付模块关闭检查",
-                false, true, "应付模块未上线（第一期范围外），不参与结账门禁"));
+        result.getItems().add(buildDocumentGate("AR_CHECK", "应收模块关闭检查", "应收", "收款",
+                safeCount(arInvoiceMapper.selectCount(new LambdaQueryWrapper<FmArInvoice>()
+                        .eq(FmArInvoice::getIsDeleted, 0)
+                        .in(FmArInvoice::getStatus, FmsConstants.VOUCHER_DRAFT, FmsConstants.VOUCHER_REVIEWED)
+                        .ge(period.getStartDate() != null, FmArInvoice::getInvoiceDate, period.getStartDate())
+                        .le(period.getEndDate() != null, FmArInvoice::getInvoiceDate, period.getEndDate()))),
+                safeCount(arReceiptMapper.selectCount(new LambdaQueryWrapper<FmArReceipt>()
+                        .eq(FmArReceipt::getIsDeleted, 0)
+                        .in(FmArReceipt::getStatus, FmsConstants.VOUCHER_DRAFT, FmsConstants.VOUCHER_REVIEWED)
+                        .ge(period.getStartDate() != null, FmArReceipt::getReceiptDate, period.getStartDate())
+                        .le(period.getEndDate() != null, FmArReceipt::getReceiptDate, period.getEndDate())))));
+        result.getItems().add(buildDocumentGate("AP_CHECK", "应付模块关闭检查", "应付", "付款",
+                safeCount(apInvoiceMapper.selectCount(new LambdaQueryWrapper<FmApInvoice>()
+                        .eq(FmApInvoice::getIsDeleted, 0)
+                        .in(FmApInvoice::getStatus, FmsConstants.VOUCHER_DRAFT, FmsConstants.VOUCHER_REVIEWED)
+                        .ge(period.getStartDate() != null, FmApInvoice::getInvoiceDate, period.getStartDate())
+                        .le(period.getEndDate() != null, FmApInvoice::getInvoiceDate, period.getEndDate()))),
+                safeCount(apPaymentMapper.selectCount(new LambdaQueryWrapper<FmApPayment>()
+                        .eq(FmApPayment::getIsDeleted, 0)
+                        .in(FmApPayment::getStatus, FmsConstants.VOUCHER_DRAFT, FmsConstants.VOUCHER_REVIEWED)
+                        .ge(period.getStartDate() != null, FmApPayment::getPaymentDate, period.getStartDate())
+                        .le(period.getEndDate() != null, FmApPayment::getPaymentDate, period.getEndDate())))));
         result.getItems().add(new ClosePrecheckResult.Item("COST_CHECK", "成本模块关闭检查",
                 false, true, "成本模块未上线（第一期范围外），不参与结账门禁"));
         result.getItems().add(new ClosePrecheckResult.Item("CASH_CHECK", "资金模块关闭检查",
@@ -243,6 +279,23 @@ public class FmCloseServiceImpl implements IFmCloseService
         }
         result.setReady(ready);
         return result;
+    }
+
+    private ClosePrecheckResult.Item buildDocumentGate(String code, String name, String module,
+            String secondDocLabel, long invoiceUnposted, long secondUnposted)
+    {
+        long total = invoiceUnposted + secondUnposted;
+        boolean passed = total == 0;
+        String detail = passed
+                ? String.format("本期%s发票与%s单已全部过账", module, secondDocLabel)
+                : String.format("仍有 %d 张未过账%s单据（发票 %d / %s单 %d）", total, module,
+                        invoiceUnposted, secondDocLabel, secondUnposted);
+        return new ClosePrecheckResult.Item(code, name, passed, false, detail);
+    }
+
+    private static long safeCount(Long value)
+    {
+        return value == null ? 0L : value;
     }
 
     /** 本期及后续期间只要有已过账结转凭证就必须先红冲：结转金额取自这些期间的余额，反结账后余额会变 */

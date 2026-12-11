@@ -2,6 +2,16 @@ package com.bory.fms.support;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.bory.fms.domain.FmApInvoice;
+import com.bory.fms.domain.FmApInvoiceLine;
+import com.bory.fms.domain.FmApPayment;
+import com.bory.fms.domain.FmApWriteoff;
+import com.bory.fms.domain.FmArInvoice;
+import com.bory.fms.domain.FmArInvoiceLine;
+import com.bory.fms.domain.FmArReceipt;
+import com.bory.fms.domain.FmArWriteoff;
+import com.bory.fms.domain.FmGlClose;
+import com.bory.fms.domain.FmGlCloseLog;
 import com.bory.fms.domain.FmGlPeriod;
 import com.bory.fms.domain.FmGlSubject;
 import com.bory.fms.domain.FmGlVoucher;
@@ -14,6 +24,13 @@ import org.apache.ibatis.builder.MapperBuilderAssistant;
  */
 public final class MybatisPlusTestSupport
 {
+    private static final Class<?>[] ENTITIES = {
+            FmGlVoucher.class, FmGlPeriod.class, FmGlVoucherSource.class, FmGlSubject.class,
+            FmGlClose.class, FmGlCloseLog.class,
+            FmArInvoice.class, FmArInvoiceLine.class, FmArReceipt.class, FmArWriteoff.class,
+            FmApInvoice.class, FmApInvoiceLine.class, FmApPayment.class, FmApWriteoff.class
+    };
+
     private MybatisPlusTestSupport()
     {
     }
@@ -21,9 +38,9 @@ public final class MybatisPlusTestSupport
     public static void initLambdaCache()
     {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
-        TableInfoHelper.initTableInfo(assistant, FmGlVoucher.class);
-        TableInfoHelper.initTableInfo(assistant, FmGlPeriod.class);
-        TableInfoHelper.initTableInfo(assistant, FmGlVoucherSource.class);
-        TableInfoHelper.initTableInfo(assistant, FmGlSubject.class);
+        for (Class<?> entity : ENTITIES)
+        {
+            TableInfoHelper.initTableInfo(assistant, entity);
+        }
     }
 }

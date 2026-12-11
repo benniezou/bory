@@ -11,8 +11,37 @@ public final class FmsConstants
     /** 凭证编号规则编码 */
     public static final String NUMBER_VOUCHER = "FM_VOUCHER";
 
+    /** 应收单据编号规则编码 */
+    public static final String NUMBER_AR_INVOICE = "AR_INVOICE";
+    public static final String NUMBER_AR_RECEIPT = "AR_RECEIPT";
+
+    /** 应付单据编号规则编码 */
+    public static final String NUMBER_AP_INVOICE = "AP_INVOICE";
+    public static final String NUMBER_AP_PAYMENT = "AP_PAYMENT";
+
     /** 自动凭证来源系统标识 */
     public static final String SOURCE_SYSTEM = "FMS";
+
+    /** 应收业务来源类型 */
+    public static final String SOURCE_TYPE_AR_INVOICE = "AR_INVOICE";
+    public static final String SOURCE_TYPE_AR_RECEIPT = "AR_RECEIPT";
+
+    /** 应付业务来源类型 */
+    public static final String SOURCE_TYPE_AP_INVOICE = "AP_INVOICE";
+    public static final String SOURCE_TYPE_AP_PAYMENT = "AP_PAYMENT";
+
+    /** 应收/应付核销状态 */
+    public static final String WRITEOFF_ACTIVE = "ACTIVE";
+    public static final String WRITEOFF_REVERSED = "REVERSED";
+
+    /** 应付装配凭证固定科目：贷方应付账款 / 借方进项税额；销项税为应收专用，禁选 */
+    public static final String SUBJECT_CODE_AP_PAYABLE = "2202";
+    public static final String SUBJECT_CODE_INPUT_TAX = "2221.01.01";
+    public static final String SUBJECT_CODE_OUTPUT_TAX = "2221.01.02";
+
+    /** 应付发票行借方科目禁选集：与固定贷方/税额行重复或错向 */
+    public static final Set<String> AP_EXPENSE_FORBIDDEN_SUBJECTS = Set.of(
+            SUBJECT_CODE_AP_PAYABLE, SUBJECT_CODE_INPUT_TAX, SUBJECT_CODE_OUTPUT_TAX);
 
     /** 期末结转凭证来源类型（账结法：损益余额结转至本年利润） */
     public static final String SOURCE_TYPE_CLOSE_CARRY = "CLOSE_CARRY";
@@ -75,6 +104,6 @@ public final class FmsConstants
 
     public static final Set<String> DIRECTIONS = Set.of(DIRECTION_DEBIT, DIRECTION_CREDIT);
 
-    /** 第一期已上线的结账检查项；AR/AP/COST/CASH 模块未上线，不参与门禁。 */
-    public static final Set<String> AVAILABLE_CLOSE_MODULES = Set.of("VOUCHER");
+    /** 已上线的结账检查项；COST/CASH 模块未上线，不参与门禁。 */
+    public static final Set<String> AVAILABLE_CLOSE_MODULES = Set.of("VOUCHER", "AR", "AP");
 }

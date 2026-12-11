@@ -1,0 +1,175 @@
+package com.bory.fms.service.impl;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Map;
+import com.bory.common.exception.ServiceException;
+import com.bory.fms.constant.FmsConstants;
+import com.bory.fms.domain.FmArReceipt;
+import com.bory.fms.domain.dto.ArReceiptSaveRequest;
+import com.bory.fms.mapper.FmArReceiptMapper;
+import com.bory.fms.service.IFmArWriteoffService;
+import com.bory.fms.support.AmountUtils;
+import com.bory.fms.support.ArVoucherSupport;
+import com.bory.fms.support.MybatisPlusTestSupport;
+import com.bory.system.number.service.BusinessNumberService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** 应收收款单：金额>0、unapplied=amount、过账 DR 1002 / CR 1122、零核销才可红冲 */
+class FmArReceiptServiceImplTest
+{
+    @Mock
+    private FmArReceiptMapper receiptMapper;
+    @Mock
+    private IFmArWriteoffService writeoffService;
+    @Mock
+    private ArVoucherSupport arVoucherSupport;
+    @Mock
+    private BusinessNumberService businessNumberService;
+
+    @InjectMocks
+    private FmArReceiptServiceImpl service;
+
+    @BeforeEach
+    void setUp()
+    {
+        MockitoAnnotations.openMocks(this);
+        MybatisPlusTestSupport.initLambdaCache();
+    }
+
+    @Test
+    void saveCreatesDraftWithUnappliedAmount()
+    {
+        when(businessNumberService.generate(eq(FmsConstants.NUMBER_AR_RECEIPT), anyMap()))
+                .thenReturn("RC-202612-00001");
+        when(receiptMapper.insert(any(FmArReceipt.class))).thenAnswer(invocation -> {
+            invocation.<FmArReceipt>getArgument(0).setId(200L);
+            return 1;
+        });
+
+        Long id = service.save(request());
+
+        assertEquals(200L, id);
+        ArgumentCaptor<FmArReceipt> captor = ArgumentCaptor.forClass(FmArReceipt.class);
+        verify(receiptMapper).insert(captor.capture());
+        FmArReceipt saved = captor.getValue();
+        assertEquals(FmsConstants.VOUCHER_DRAFT, saved.getStatus());
+        assertEquals(FmsConstants.CURRENCY_CNY, saved.getCurrencyCode());
+        assertTrue(AmountUtils.equals(new BigDecimal("500"), saved.getAmount()));
+        assertTrue(AmountUtils.equals(new BigDecimal("500"), saved.getUnappliedAmount()));
+        assertTrue(AmountUtils.isZero(saved.getAppliedAmount()));
+    }
+
+    @Test
+    void saveRejectsZeroAmount()
+    {
+        ArReceiptSaveRequest request = request();
+        request.setAmount(BigDecimal.ZERO);
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.save(request));
+
+        assertTrue(exception.getMessage().contains("大于 0"));
+        verify(receiptMapper, never()).insert(any(FmArReceipt.class));
+    }
+
+    @Test
+    void postGeneratesVoucherAndUpdatesStatus()
+    {
+        FmArReceipt receipt = posted("REVIEWED");
+        when(receiptMapper.selectForUpdate(9L)).thenReturn(receipt);
+        when(arVoucherSupport.postBusinessVoucher(eq(FmsConstants.SOURCE_TYPE_AR_RECEIPT), eq(9L),
+                eq("RC-202612-00009"), eq(LocalDate.of(2026, 12, 8)), anyString(), anyMap()))
+                .thenReturn(902L);
+        when(receiptMapper.update(any(), any())).thenReturn(1);
+
+        service.post(9L);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, BigDecimal>> variablesCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(arVoucherSupport).postBusinessVoucher(eq(FmsConstants.SOURCE_TYPE_AR_RECEIPT), eq(9L),
+                eq("RC-202612-00009"), eq(LocalDate.of(2026, 12, 8)),
+                org.mockito.ArgumentMatchers.contains("应收收款"), variablesCaptor.capture());
+        assertTrue(AmountUtils.equals(new BigDecimal("500"), variablesCaptor.getValue().get("amount")));
+    }
+
+    @Test
+    void reverseRejectsWhenApplied()
+    {
+        FmArReceipt receipt = posted("POSTED");
+        receipt.setAppliedAmount(new BigDecimal("100.000000"));
+        receipt.setVoucherId(600L);
+        when(receiptMapper.selectForUpdate(9L)).thenReturn(receipt);
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.reverse(9L, "红冲"));
+
+        assertTrue(exception.getMessage().contains("反核销"));
+        verify(arVoucherSupport, never()).reverseVoucher(any(), any());
+    }
+
+    @Test
+    void reverseDelegatesVoucherReversal()
+    {
+        FmArReceipt receipt = posted("POSTED");
+        receipt.setVoucherId(600L);
+        when(receiptMapper.selectForUpdate(9L)).thenReturn(receipt);
+        when(arVoucherSupport.reverseVoucher(600L, "错收")).thenReturn(903L);
+        when(receiptMapper.update(any(), any())).thenReturn(1);
+
+        Long reversalId = service.reverse(9L, "错收");
+
+        assertEquals(903L, reversalId);
+        verify(arVoucherSupport).reverseVoucher(600L, "错收");
+    }
+
+    @Test
+    void reviewReportsConcurrentChange()
+    {
+        FmArReceipt receipt = posted("DRAFT");
+        when(receiptMapper.selectById(9L)).thenReturn(receipt);
+        when(receiptMapper.update(any(), any())).thenReturn(0);
+
+        assertThrows(ServiceException.class, () -> service.review(9L));
+    }
+
+    private ArReceiptSaveRequest request()
+    {
+        ArReceiptSaveRequest request = new ArReceiptSaveRequest();
+        request.setReceiptDate(LocalDate.of(2026, 12, 8));
+        request.setCustomerName("客户A");
+        request.setReceiptMethod("电汇");
+        request.setAmount(new BigDecimal("500"));
+        return request;
+    }
+
+    private FmArReceipt posted(String status)
+    {
+        FmArReceipt receipt = new FmArReceipt();
+        receipt.setId(9L);
+        receipt.setReceiptNo("RC-202612-00009");
+        receipt.setReceiptDate(LocalDate.of(2026, 12, 8));
+        receipt.setCustomerName("客户A");
+        receipt.setStatus(status);
+        receipt.setCurrencyCode(FmsConstants.CURRENCY_CNY);
+        receipt.setAmount(new BigDecimal("500.000000"));
+        receipt.setAppliedAmount(BigDecimal.ZERO);
+        receipt.setUnappliedAmount(new BigDecimal("500.000000"));
+        receipt.setIsDeleted(0);
+        return receipt;
+    }
+}
