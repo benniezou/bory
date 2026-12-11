@@ -268,7 +268,7 @@
                 <version>${bory.version}</version>
             </dependency>
 
-            <!-- 打印中心模块（模板/打印任务/打印机；渲染引擎与打印代理后续迭代）-->
+            <!-- 打印中心模块（模板/打印任务/打印机/PDF 渲染归档/本地打印代理 X-Print-Token）-->
             <dependency>
                 <groupId>com.bory</groupId>
                 <artifactId>bory-print</artifactId>

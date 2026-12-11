@@ -12,9 +12,7 @@
     <artifactId>bory-print</artifactId>
 
     <description>
-        打印中心：打印模板（受控文件版本链：草稿→已批准→已作废）、打印任务（发号/状态流转/重打）、
-        打印机注册、PDF 渲染引擎（openhtmltopdf + 二维码）与本地打印代理接入协议；
-        控制器位于 bory-admin 的 com.bory.web.controller.print 包，与其余业务模块同构。
+        打印中心
     </description>
 
     <dependencies>

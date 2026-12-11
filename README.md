@@ -19,7 +19,7 @@ BORY 是一套面向离散制造企业的 ERP 管理平台，前后端分离。�
 | 文档 | springdoc 3.2.0（OpenAPI，可经前端 `/v3/api-docs` 代理访问） |
 | 其他 | Fastjson2 2.0.66、POI 6.0（Excel）、Yauaa 8.3（UA 解析）、OSHI 7.7（服务器监控） |
 
-## 模块一览（18 个）
+## 模块一览（15 个）
 
 | 模块 | 说明 |
 | --- | --- |
@@ -30,20 +30,19 @@ BORY 是一套面向离散制造企业的 ERP 管理平台，前后端分离。�
 | `bory-common` | 公共层。`BaseController`、注解、Excel、常量与工具类 |
 | `bory-md` | 主数据。物料/BOM/图纸（`material`）、站点厂房（`site`）、币种与汇率（`exchange`） |
 | `bory-ams` | 资产域。资产台账与折旧（`asset`）、设备点检保养维修（`eam`）、模具（`mold`） |
-| `bory-purchase` | 采购与供应商（协议/订单/收料/申请/寻源；`supplier`） |
-| `bory-inventory` | 库存（入库/出库/调拨/盘点/预留） |
-| `bory-production` | 生产（工单、生产检验、MRP 计划与建议） |
-| `bory-pmc` | 计划物控（MPS、排程、齐套、需求、变更、监控） |
-| `bory-outsource` | 委外（订单/发料/模具/质检/预警） |
+| `bory-erp` | 业务域（客户/销售/采购/供应商/库存）。原 `bory-customer`、`bory-purchase`、`bory-inventory` 并入，包名保持 `com.bory.customer` / `com.bory.sales` / `com.bory.purchase` / `com.bory.supplier` / `com.bory.inventory` |
+| `bory-mes` | 生产（工单、生产检验、MRP 计划与建议；原 `bory-production`） |
+| `bory-pmc` | 计划物控（MPS、排程、齐套、需求、变更、监控；委外代码并入，包 `com.bory.outsource` 不变） |
 | `bory-qms` | 质量管理（检验项目/方案、NCR、CAPA、冻结、缺陷） |
-| `bory-pm` | 项目管理（预算/成本/交付物/文件/结项） |
+| `bory-plm` | 项目管理（预算/成本/交付物/文件/结项；原 `bory-pm`） |
 | `bory-fms` | 财务（汇总看板与财务服务） |
-| `bory-customer` | 客户与销售（主档/地址/银行/联系人/合约；销售订单与发货） |
 | `bory-dataproc` | 数据处理。SQL 视图/调度执行、授权与参数、泛微 token（`weaver`） |
 | `bory-print` | 打印中心。PDF 渲染归档 + 本地打印代理（模板/打印机/任务） |
 
 > 业务分层：`bory-admin` 只放 Controller 与装配；domain / mapper / service 在各自业务模块。
 > 新增业务域时按此分层建模块或归入已有模块，不把服务代码写进 admin。
+> 模块整合（2026-12）：客户/销售/采购/库存 → `bory-erp`，生产 → `bory-mes`，项目 → `bory-plm`，
+> 委外 → `bory-pmc`（包名 `com.bory.outsource` 不变）。旧模块名不得再新建，避免重复开发。
 
 ## 快速开始
 
@@ -103,7 +102,7 @@ bory/
 │   ├── migration/     # 增量迁移脚本
 │   └── print/         # 打印中心 DDL / 菜单
 ├── .env.example       # 环境变量模板（.env 已被 git 忽略）
-└── pom.xml            # 聚合 POM（18 个模块）
+└── pom.xml            # 聚合 POM（15 个模块）
 ```
 
 ## 开发约定
