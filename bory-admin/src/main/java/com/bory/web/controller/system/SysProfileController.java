@@ -18,6 +18,7 @@ import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.enums.BusinessType;
 import com.bory.common.utils.DateUtils;
+import com.bory.common.utils.PasswordPolicy;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.file.FileUploadUtils;
@@ -105,6 +106,11 @@ public class SysProfileController extends BaseController
         if (SecurityUtils.matchesPassword(newPassword, password))
         {
             return error("新密码不能与旧密码相同");
+        }
+        String policyError = PasswordPolicy.check(newPassword);
+        if (policyError != null)
+        {
+            return error(policyError);
         }
         newPassword = SecurityUtils.encryptPassword(newPassword);
         tokenService.delLoginUserByUserId(userId, loginUser.getToken());

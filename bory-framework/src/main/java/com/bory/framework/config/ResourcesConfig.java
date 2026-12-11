@@ -1,6 +1,7 @@
 package com.bory.framework.config;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -11,6 +12,7 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import com.bory.common.config.BoryConfig;
 import com.bory.common.constant.Constants;
+import com.bory.common.utils.StringUtils;
 import com.bory.framework.interceptor.RepeatSubmitInterceptor;
 
 /**
@@ -23,6 +25,17 @@ public class ResourcesConfig implements WebMvcConfigurer
 {
     @Autowired
     private RepeatSubmitInterceptor repeatSubmitInterceptor;
+
+    /**
+     * 跨域允许来源（BORY-12-0068）
+     * <p>
+     * 逗号分隔，支持 Spring 的 origin pattern 通配（如 http://localhost:[*]）。
+     * 默认空 = 不返回任何 CORS 头（仅同源访问）；跨域部署必须显式配置，
+     * 不能再以任意 Origin 反射放行。
+     * </p>
+     */
+    @Value("${bory.cors.allowed-origin-patterns:}")
+    private String[] allowedOriginPatterns;
 
     /**
      * 静态资源映射
@@ -53,8 +66,17 @@ public class ResourcesConfig implements WebMvcConfigurer
     public CorsFilter corsFilter()
     {
         CorsConfiguration config = new CorsConfiguration();
-        // 设置访问源地址
-        config.addAllowedOriginPattern("*");
+        // 设置访问源地址：仅放行显式配置的来源，未配置则不返回 CORS 头
+        if (allowedOriginPatterns != null)
+        {
+            for (String pattern : allowedOriginPatterns)
+            {
+                if (StringUtils.isNotEmpty(pattern))
+                {
+                    config.addAllowedOriginPattern(pattern.trim());
+                }
+            }
+        }
         // 设置访问源请求头
         config.addAllowedHeader("*");
         // 设置访问源请求方法

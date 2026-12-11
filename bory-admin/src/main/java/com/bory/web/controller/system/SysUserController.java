@@ -27,6 +27,7 @@ import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
 import com.bory.common.enums.UserStatus;
+import com.bory.common.utils.PasswordPolicy;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.poi.ExcelUtil;
@@ -131,6 +132,11 @@ public class SysUserController extends BaseController
     @PostMapping
     public AjaxResult add(@Validated @RequestBody SysUser user)
     {
+        String passwordError = PasswordPolicy.check(user.getPassword());
+        if (passwordError != null)
+        {
+            return error(passwordError);
+        }
         deptService.checkDeptDataScope(user.getDeptId());
         roleService.checkRoleDataScope(user.getRoleIds());
         if (!userService.checkUserNameUnique(user))
@@ -215,6 +221,11 @@ public class SysUserController extends BaseController
     {
         userService.checkUserAllowed(user);
         userService.checkUserDataScope(user.getUserId());
+        String passwordError = PasswordPolicy.check(user.getPassword());
+        if (passwordError != null)
+        {
+            return error(passwordError);
+        }
         user.setPassword(SecurityUtils.encryptPassword(user.getPassword()));
         user.setUpdateBy(getUsername());
         tokenService.delLoginUserByUserId(user.getUserId());

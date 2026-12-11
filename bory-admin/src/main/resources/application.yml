@@ -38,6 +38,11 @@ bory:
   # 定时任务调度节点开关：多实例部署时仅一个节点置 true，其余节点置 false（调度器待机、不加载任务）
   scheduler:
     enabled: ${BORY_SCHEDULER_ENABLED:true}
+  # 跨域允许来源（BORY-12-0068）：逗号分隔，[*] 表示任意端口；默认仅放行本机回环。
+  # 开发经 vite 代理访问时浏览器 Origin 是前端地址（localhost:80），需在此放行；
+  # 生产同源经 nginx 代理不触发 CORS，其他跨域部署按实际来源显式追加（env: BORY_CORS_ALLOWED_ORIGIN_PATTERNS）。
+  cors:
+    allowed-origin-patterns: "${BORY_CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:[*],http://127.0.0.1:[*]}"
 
 # 汇率模块配置（ERP 汇率管理 V1.0：数据源自动同步 + 人民币换算中台）
 exchange-rate:

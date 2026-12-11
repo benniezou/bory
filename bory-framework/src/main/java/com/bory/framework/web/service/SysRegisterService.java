@@ -12,6 +12,7 @@ import com.bory.common.exception.user.CaptchaException;
 import com.bory.common.exception.user.CaptchaExpireException;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.MessageUtils;
+import com.bory.common.utils.PasswordPolicy;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.framework.manager.AsyncManager;
@@ -42,6 +43,7 @@ public class SysRegisterService
     public String register(RegisterBody registerBody)
     {
         String msg = "", username = registerBody.getUsername(), password = registerBody.getPassword();
+        String passwordError = PasswordPolicy.check(password);
         SysUser sysUser = new SysUser();
         sysUser.setUserName(username);
 
@@ -60,15 +62,14 @@ public class SysRegisterService
         {
             msg = "用户密码不能为空";
         }
+        else if (passwordError != null)
+        {
+            msg = passwordError;
+        }
         else if (username.length() < UserConstants.USERNAME_MIN_LENGTH
                 || username.length() > UserConstants.USERNAME_MAX_LENGTH)
         {
             msg = "账户长度必须在2到20个字符之间";
-        }
-        else if (password.length() < UserConstants.PASSWORD_MIN_LENGTH
-                || password.length() > UserConstants.PASSWORD_MAX_LENGTH)
-        {
-            msg = "密码长度必须在5到20个字符之间";
         }
         else if (!userService.checkUserNameUnique(sysUser))
         {
