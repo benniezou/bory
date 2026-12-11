@@ -1,5 +1,9 @@
 package com.bory.web.controller.print;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +40,8 @@ import com.bory.print.service.IPrintRenderService;
 @RequestMapping("/print/agent")
 public class PrintAgentController extends BaseController
 {
+    private static final Logger log = LoggerFactory.getLogger(PrintAgentController.class);
+
     private static final String TOKEN_HEADER = "X-Print-Token";
 
     @Autowired
@@ -108,13 +114,25 @@ public class PrintAgentController extends BaseController
 
     private void checkToken(String token)
     {
-        if (StringUtils.isEmpty(printProperties.getAgentToken()))
+        String expected = printProperties.getAgentToken();
+        if (StringUtils.isEmpty(expected))
         {
             throw new ServiceException("打印代理通道未启用（bory.print.agent-token 未配置）", HttpStatus.FORBIDDEN);
         }
-        if (!printProperties.getAgentToken().equals(token))
+        if (!constantTimeEquals(expected, token))
         {
+            log.warn("打印代理令牌校验失败，请求被拒绝");
             throw new ServiceException("打印代理令牌无效", HttpStatus.FORBIDDEN);
         }
+    }
+
+    private static boolean constantTimeEquals(String expected, String actual)
+    {
+        if (actual == null)
+        {
+            return false;
+        }
+        return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+                actual.getBytes(StandardCharsets.UTF_8));
     }
 }

@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.bory.common.config.BoryConfig;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.utils.StringUtils;
+import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.file.FileUploadUtils;
 import com.bory.common.utils.file.FileUtils;
 import com.bory.framework.config.ServerConfig;
@@ -51,13 +52,20 @@ public class CommonController
             {
                 throw new Exception(StringUtils.format("文件名称({})非法，不允许下载。 ", fileName));
             }
+            // 下载后删除属于共享目录写操作：仅管理员允许，避免任意登录用户删他人导出文件
+            boolean deleteAfterDownload = Boolean.TRUE.equals(delete);
+            if (deleteAfterDownload && !SecurityUtils.isAdmin())
+            {
+                log.warn("用户[{}]请求下载[{}]后删除文件，非管理员操作已忽略", SecurityUtils.getUsername(), fileName);
+                deleteAfterDownload = false;
+            }
             String realFileName = System.currentTimeMillis() + fileName.substring(fileName.indexOf("_") + 1);
             String filePath = BoryConfig.getDownloadPath() + fileName;
 
             response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
             FileUtils.setAttachmentResponseHeader(response, realFileName);
             FileUtils.writeBytes(filePath, response.getOutputStream());
-            if (delete)
+            if (deleteAfterDownload)
             {
                 FileUtils.deleteFile(filePath);
             }

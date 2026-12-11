@@ -196,7 +196,9 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
         {
             throw new ServiceException("收货明细不能为空");
         }
-        PurchaseOrder order = purchaseOrderMapper.selectById(receipt.getPoId());
+        // 锁订单头再校验与回写：同一订单的收货/作废/审批/关闭串行，
+        // 并发收货不会各自读到旧累计数量后互相覆盖
+        PurchaseOrder order = purchaseOrderMapper.selectByIdForUpdate(receipt.getPoId());
         if (order == null)
         {
             throw new ServiceException("采购订单不存在或已删除");
@@ -424,6 +426,18 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
         {
             throw new ServiceException("CNERP 历史导入单不支持作废");
         }
+        // 先锁订单头再重读收货单：并发收货/作废在同一订单上排队，
+        // 重读保证单状态与订单累计数量都是锁内最新值
+        PurchaseOrder order = purchaseOrderMapper.selectByIdForUpdate(receipt.getPoId());
+        if (order == null)
+        {
+            throw new ServiceException("关联采购订单不存在或已删除");
+        }
+        receipt = purchaseReceiptMapper.selectById(id);
+        if (receipt == null)
+        {
+            throw new ServiceException("采购收货单不存在或已删除");
+        }
         if (RECEIPT_CANCELLED.equals(receipt.getReceiptStatus()))
         {
             return 1;
@@ -431,11 +445,6 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
         if (!RECEIPT_STORED.equals(receipt.getReceiptStatus()))
         {
             throw new ServiceException("仅已入库的收货单允许作废");
-        }
-        PurchaseOrder order = purchaseOrderMapper.selectById(receipt.getPoId());
-        if (order == null)
-        {
-            throw new ServiceException("关联采购订单不存在或已删除");
         }
         if (PO_CLOSED.equals(order.getPoStatus()))
         {

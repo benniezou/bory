@@ -1578,6 +1578,7 @@ public class ExcelUtil<T>
             }
             catch (NumberFormatException e)
             {
+                // 非数值单元格按 0 计入统计
             }
             statistics.put(index, statistics.get(index) + temp);
         }

@@ -233,11 +233,11 @@ springdoc:
     tags-sorter: alpha
   group-configs:
     - group: 'default'
-      display-name: '测试模块'
+      display-name: '全部接口'
       paths-to-match:
         - '/**'
       packages-to-scan:
-        - com.bory.web.controller.tool
+        - com.bory.web.controller
 
 # 防盗链配置
 referer:

@@ -204,7 +204,8 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         {
             throw new ServiceException("采购订单ID不能为空");
         }
-        PurchaseOrder existing = purchaseOrderMapper.selectById(order.getId());
+        // 编辑也锁订单头：与审批/关闭/收货共用同一把行锁，避免「编辑读旧状态、审批并发生效」
+        PurchaseOrder existing = purchaseOrderMapper.selectByIdForUpdate(order.getId());
         if (existing == null)
         {
             throw new ServiceException("采购订单不存在或已删除");
@@ -243,7 +244,8 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         }
         for (Long id : ids)
         {
-            PurchaseOrder order = purchaseOrderMapper.selectById(id);
+            // 删除前锁订单头：与收货/审批串行，杜绝「查无收货单→并发落了一张收货单→订单被删」
+            PurchaseOrder order = purchaseOrderMapper.selectByIdForUpdate(id);
             if (order == null)
             {
                 continue;
@@ -269,7 +271,9 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     @Transactional(rollbackFor = Exception.class)
     public int approveOrder(Long id)
     {
-        PurchaseOrder order = purchaseOrderMapper.selectById(id);
+        // 状态迁移先锁单再判状态（当前读）：并发审批/关闭串行，
+        // 否则「读到草稿→并发关闭→再把已关闭订单审批生效」会留下矛盾状态
+        PurchaseOrder order = purchaseOrderMapper.selectByIdForUpdate(id);
         if (order == null)
         {
             throw new ServiceException("采购订单不存在或已删除");
@@ -277,6 +281,10 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         if (AUDIT_APPROVED.equals(order.getAuditStatus()))
         {
             return 1;
+        }
+        if (PO_CLOSED.equals(order.getPoStatus()))
+        {
+            throw new ServiceException("采购订单已关闭，不允许再审批生效");
         }
         if (!AUDIT_DRAFT.equals(order.getAuditStatus()) && !AUDIT_REJECTED.equals(order.getAuditStatus()))
         {
@@ -296,7 +304,7 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     @Transactional(rollbackFor = Exception.class)
     public int closeOrder(Long id)
     {
-        PurchaseOrder order = purchaseOrderMapper.selectById(id);
+        PurchaseOrder order = purchaseOrderMapper.selectByIdForUpdate(id);
         if (order == null)
         {
             throw new ServiceException("采购订单不存在或已删除");

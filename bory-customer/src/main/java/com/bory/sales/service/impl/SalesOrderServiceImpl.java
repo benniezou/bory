@@ -874,6 +874,33 @@ public class SalesOrderServiceImpl implements ISalesOrderService
 
         BigDecimal totalOrderQty = ZERO6;
         BigDecimal totalReservedQty = ZERO6;
+        // 余额预载一次：同一次审批的所有明细行共享同一快照（查询条件与排序和逐行版一致），
+        // 避免大订单按行 N+1 查余额表；reserve 成功后同步扣减快照可用量，
+        // 保证同物料多行时后一行看到的可用量与逐行紧查询口径相同
+        Set<Long> atpMaterialIds = new HashSet<>();
+        for (SalesOrderLine line : lines)
+        {
+            if (nvl(line.getOrderQty()).subtract(nvl(line.getReservedQty())).signum() > 0
+                    && line.getMaterialId() != null)
+            {
+                atpMaterialIds.add(line.getMaterialId());
+            }
+        }
+        Map<Long, List<InventoryBalance>> balancesByMaterial = new HashMap<>();
+        if (!atpMaterialIds.isEmpty())
+        {
+            List<InventoryBalance> atpBalances = balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
+                    .eq(InventoryBalance::getWarehouseSiteId, order.getWarehouseSiteId())
+                    .in(InventoryBalance::getMaterialId, atpMaterialIds)
+                    .eq(InventoryBalance::getStockStatus, STOCK_AVAILABLE)
+                    .gt(InventoryBalance::getAvailableQty, BigDecimal.ZERO)
+                    .orderByAsc(InventoryBalance::getGmtCreate)
+                    .orderByAsc(InventoryBalance::getId));
+            for (InventoryBalance balance : atpBalances)
+            {
+                balancesByMaterial.computeIfAbsent(balance.getMaterialId(), key -> new ArrayList<>()).add(balance);
+            }
+        }
         for (SalesOrderLine line : lines)
         {
             BigDecimal orderQty = nvl(line.getOrderQty());
@@ -882,13 +909,7 @@ public class SalesOrderServiceImpl implements ISalesOrderService
             BigDecimal newReserved = nvl(line.getReservedQty());
             if (remaining.signum() > 0)
             {
-                List<InventoryBalance> balances = balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
-                        .eq(InventoryBalance::getWarehouseSiteId, order.getWarehouseSiteId())
-                        .eq(InventoryBalance::getMaterialId, line.getMaterialId())
-                        .eq(InventoryBalance::getStockStatus, STOCK_AVAILABLE)
-                        .gt(InventoryBalance::getAvailableQty, BigDecimal.ZERO)
-                        .orderByAsc(InventoryBalance::getGmtCreate)
-                        .orderByAsc(InventoryBalance::getId));
+                List<InventoryBalance> balances = balancesByMaterial.getOrDefault(line.getMaterialId(), List.of());
                 for (InventoryBalance balance : balances)
                 {
                     if (remaining.signum() <= 0)
@@ -910,6 +931,8 @@ public class SalesOrderServiceImpl implements ISalesOrderService
                     command.setReservedQty(alloc);
                     command.setRemark("销售订单审核锁库");
                     reservationService.reserve(command, operator);
+                    // 快照扣减：同物料后续行复用预载结果时看到的是本次预占后的可用量
+                    balance.setAvailableQty(nvl(balance.getAvailableQty()).subtract(alloc));
                     newReserved = newReserved.add(alloc);
                     remaining = remaining.subtract(alloc);
                 }

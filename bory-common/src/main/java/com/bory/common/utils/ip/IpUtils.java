@@ -224,6 +224,7 @@ public class IpUtils
         }
         catch (UnknownHostException e)
         {
+            // 主机地址解析失败：回退 127.0.0.1
         }
         return "127.0.0.1";
     }
@@ -241,6 +242,7 @@ public class IpUtils
         }
         catch (UnknownHostException e)
         {
+            // 主机名解析失败：回退"未知"
         }
         return "未知";
     }

@@ -140,7 +140,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
     {
         if (StringUtils.isEmpty(sysFieldMapping.getApplicant()))
         {
-            try { sysFieldMapping.setApplicant(SecurityUtils.getUsername()); } catch (Exception ignore) { }
+            try { sysFieldMapping.setApplicant(SecurityUtils.getUsername()); } catch (Exception ignore) { /* 非 Web 线程无上下文：申请人允许为空 */ }
         }
         // 申请单号统一由编码中心发号：前端带上来的号一律不作数，
         // 否则两条路各发各的号，撞了只会报唯一键冲突

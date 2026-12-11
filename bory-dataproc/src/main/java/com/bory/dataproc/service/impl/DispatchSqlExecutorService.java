@@ -992,7 +992,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (SQLException batchErr)
         {
-            try { dstConn.rollback(); } catch (SQLException ignore) { }
+            try { dstConn.rollback(); } catch (SQLException ignore) { /* 清理路径：保留原始异常 */ }
             throw new ServiceException("数据映射写入失败(目标表 " + ctx.table + "，已提交 "
                     + committedBatches + " 批 / " + committedRows + " 行): " + batchErr.getMessage());
         }
@@ -1420,7 +1420,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                 java.util.Date d = f.parse(s, pos);
                 if (d != null && pos.getIndex() == s.length()) return d;
             }
-            catch (Exception ignore) { }
+            catch (Exception ignore) { /* 该格式不匹配：试下一模式 */ }
         }
         return null;
     }
@@ -2254,12 +2254,12 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             catch (SQLException batchErr)
             {
                 // 回滚该批已部分写入的行，避免退化逐行时重复插入
-                try { conn.rollback(sp); } catch (SQLException ignore) { }
+                try { conn.rollback(sp); } catch (SQLException ignore) { /* 清理路径：保留原始异常 */ }
                 addError(errors, "批量提交失败已退化逐行: " + batchErr.getMessage());
             }
             finally
             {
-                if (batchOk) { try { conn.releaseSavepoint(sp); } catch (SQLException ignore) { } }
+                if (batchOk) { try { conn.releaseSavepoint(sp); } catch (SQLException ignore) { /* 保存点释放尽力而为 */ } }
             }
 
             if (!batchOk)

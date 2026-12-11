@@ -3,6 +3,8 @@ package com.bory.pmc.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.pmc.domain.PmcSchedulePlan;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 /**
  * PMC 排程计划 Mapper
@@ -17,4 +19,10 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface PmcSchedulePlanMapper extends BaseMapper<PmcSchedulePlan>
 {
+    /**
+     * 计划头行锁：自动排程/发布等计划级写操作先锁计划行，串行化同一计划的
+     * 并发重排（purge/重建互踩）与草稿→发布状态迁移；调用方必须处于事务内。
+     */
+    @Select("select * from pmc_schedule_plan where id = #{id} and del_flag = '0' for update")
+    PmcSchedulePlan selectByIdForUpdate(@Param("id") Long id);
 }

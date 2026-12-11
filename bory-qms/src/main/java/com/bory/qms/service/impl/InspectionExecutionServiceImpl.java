@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
@@ -110,7 +111,9 @@ public class InspectionExecutionServiceImpl implements IInspectionExecutionServi
     @Transactional(rollbackFor = Exception.class)
     public Long start(Long taskId, Long userId)
     {
-        QmInspectionTask task = taskMapper.selectById(taskId);
+        // 先锁任务行（当前读）：并发「开始」串行化，后到者拿锁后能看到前者的进行中执行单并直接返回，
+        // 杜绝同一任务并发双开执行单（双份 attemptNo 相同的 IN_PROGRESS 单）
+        QmInspectionTask task = taskMapper.selectByIdForUpdate(taskId);
         if (task == null)
         {
             throw new ServiceException("检验任务不存在：" + taskId);
@@ -234,7 +237,19 @@ public class InspectionExecutionServiceImpl implements IInspectionExecutionServi
         }
         order.setSampledQty(entries.size());
         order.setUpdatedAt(now);
-        orderMapper.updateById(order);
+        // 条件更新：保存结果与提交并发时，后到者影响行数为 0 抛错回滚，
+        // 不允许用旧快照把已提交（SUBMITTED）的单子回写成 IN_PROGRESS
+        QmInspectionOrder touch = new QmInspectionOrder();
+        touch.setId(order.getId());
+        touch.setSampledQty(entries.size());
+        touch.setUpdatedAt(now);
+        int updated = orderMapper.update(touch, new LambdaUpdateWrapper<QmInspectionOrder>()
+                .eq(QmInspectionOrder::getId, order.getId())
+                .eq(QmInspectionOrder::getOrderStatus, QmsStatus.OrderStatus.IN_PROGRESS));
+        if (updated == 0)
+        {
+            throw new ServiceException("检验单已被提交或状态已变化，结果未保存，请刷新后重试");
+        }
     }
 
     @Override
@@ -360,17 +375,27 @@ public class InspectionExecutionServiceImpl implements IInspectionExecutionServi
         }
 
         String overall = anyItemFail ? QmsStatus.Result.FAIL : QmsStatus.Result.PASS;
-        order.setInspectedQty(inspectedQty);
-        order.setPassQty(passQty);
-        order.setFailQty(failQty);
-        order.setSampledQty(results.size());
-        order.setOverallResult(overall);
-        order.setOrderStatus(QmsStatus.OrderStatus.SUBMITTED);
-        order.setSubmittedAt(new Date());
-        order.setConclusion(dto == null ? null : dto.getConclusion());
-        orderMapper.updateById(order);
+        QmInspectionOrder finish = new QmInspectionOrder();
+        finish.setId(orderId);
+        finish.setInspectedQty(inspectedQty);
+        finish.setPassQty(passQty);
+        finish.setFailQty(failQty);
+        finish.setSampledQty(results.size());
+        finish.setOverallResult(overall);
+        finish.setOrderStatus(QmsStatus.OrderStatus.SUBMITTED);
+        finish.setSubmittedAt(new Date());
+        finish.setConclusion(dto == null ? null : dto.getConclusion());
+        // 条件更新（当前读）：并发双提交只有一次 IN_PROGRESS→SUBMITTED 能命中，
+        // 后到者影响行数为 0 即抛错回滚，杜绝双份检验结论与状态日志
+        int updated = orderMapper.update(finish, new LambdaUpdateWrapper<QmInspectionOrder>()
+                .eq(QmInspectionOrder::getId, orderId)
+                .eq(QmInspectionOrder::getOrderStatus, QmsStatus.OrderStatus.IN_PROGRESS));
+        if (updated == 0)
+        {
+            throw new ServiceException("检验单已被他人提交或状态已变化，请刷新后重试");
+        }
         statusLogService.log(QmsStatus.BusinessType.INSPECTION_ORDER, orderId,
-                QmsStatus.OrderStatus.IN_PROGRESS, order.getOrderStatus(), "提交检验，判定：" + overall, userId);
+                QmsStatus.OrderStatus.IN_PROGRESS, QmsStatus.OrderStatus.SUBMITTED, "提交检验，判定：" + overall, userId);
     }
 
     @Override
@@ -404,7 +429,22 @@ public class InspectionExecutionServiceImpl implements IInspectionExecutionServi
             order.setConclusion(dto.getConclusion());
         }
         order.setOrderStatus(QmsStatus.OrderStatus.CONFIRMED);
-        orderMapper.updateById(order);
+        QmInspectionOrder finish = new QmInspectionOrder();
+        finish.setId(orderId);
+        finish.setOverallResult(result);
+        finish.setConfirmedBy(userId);
+        finish.setConfirmedAt(order.getConfirmedAt());
+        finish.setConclusion(order.getConclusion());
+        finish.setOrderStatus(QmsStatus.OrderStatus.CONFIRMED);
+        // 条件更新（当前读）：并发双确认只有一次 SUBMITTED→CONFIRMED 能命中，
+        // 后到者影响行数为 0 即抛错回滚，杜绝双份不合格单（NCR）/双份状态日志/双份事件投递
+        int updated = orderMapper.update(finish, new LambdaUpdateWrapper<QmInspectionOrder>()
+                .eq(QmInspectionOrder::getId, orderId)
+                .eq(QmInspectionOrder::getOrderStatus, QmsStatus.OrderStatus.SUBMITTED));
+        if (updated == 0)
+        {
+            throw new ServiceException("检验单已被他人确认或状态已变化，请刷新后重试");
+        }
 
         QmInspectionTask task = taskMapper.selectById(order.getTaskId());
         String fromTask = task.getTaskStatus();
@@ -443,7 +483,8 @@ public class InspectionExecutionServiceImpl implements IInspectionExecutionServi
         {
             throw new ServiceException("复检原因必填");
         }
-        QmInspectionTask task = taskMapper.selectById(dto.getTaskId());
+        // 同 start：复检插入新执行单前先锁任务行，串行化并发复检（防 attemptNo 撞车/双生进行中单）
+        QmInspectionTask task = taskMapper.selectByIdForUpdate(dto.getTaskId());
         if (task == null)
         {
             throw new ServiceException("检验任务不存在：" + dto.getTaskId());
@@ -492,6 +533,7 @@ public class InspectionExecutionServiceImpl implements IInspectionExecutionServi
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void cancelOrder(Long orderId, String reason, Long userId)
     {
         QmInspectionOrder order = getOrder(orderId);
@@ -500,22 +542,39 @@ public class InspectionExecutionServiceImpl implements IInspectionExecutionServi
         {
             throw new ServiceException("取消检验单必须填写原因");
         }
-        order.setOrderStatus(QmsStatus.OrderStatus.CANCELLED);
-        order.setConclusion(reason);
-        orderMapper.updateById(order);
+        // 条件更新（当前读）：取消与提交/确认并发时只有一方能命中 IN_PROGRESS，
+        // 后到者影响行数为 0 抛错回滚，不允许取消掉已被提交的单子
+        QmInspectionOrder cancel = new QmInspectionOrder();
+        cancel.setId(orderId);
+        cancel.setOrderStatus(QmsStatus.OrderStatus.CANCELLED);
+        cancel.setConclusion(reason);
+        int updated = orderMapper.update(cancel, new LambdaUpdateWrapper<QmInspectionOrder>()
+                .eq(QmInspectionOrder::getId, orderId)
+                .eq(QmInspectionOrder::getOrderStatus, QmsStatus.OrderStatus.IN_PROGRESS));
+        if (updated == 0)
+        {
+            throw new ServiceException("检验单已被他人处理或状态已变化，请刷新后重试");
+        }
         statusLogService.log(QmsStatus.BusinessType.INSPECTION_ORDER, orderId,
-                QmsStatus.OrderStatus.IN_PROGRESS, order.getOrderStatus(), reason, userId);
+                QmsStatus.OrderStatus.IN_PROGRESS, QmsStatus.OrderStatus.CANCELLED, reason, userId);
 
         QmInspectionTask task = taskMapper.selectById(order.getTaskId());
         if (task != null && QmsStatus.TaskStatus.IN_PROGRESS.equals(task.getTaskStatus()))
         {
-            String from = task.getTaskStatus();
-            task.setTaskStatus(task.getAssignedTo() == null
+            // 任务退回同样带当前状态条件：并发的确认已把任务置 COMPLETED 时不回退
+            QmInspectionTask revert = new QmInspectionTask();
+            revert.setId(task.getId());
+            revert.setTaskStatus(task.getAssignedTo() == null
                     ? QmsStatus.TaskStatus.PENDING : QmsStatus.TaskStatus.ASSIGNED);
-            task.setUpdatedBy(userId);
-            taskMapper.updateById(task);
-            statusLogService.log(QmsStatus.BusinessType.TASK, task.getId(), from,
-                    task.getTaskStatus(), "检验单取消，任务退回", userId);
+            revert.setUpdatedBy(userId);
+            int reverted = taskMapper.update(revert, new LambdaUpdateWrapper<QmInspectionTask>()
+                    .eq(QmInspectionTask::getId, task.getId())
+                    .eq(QmInspectionTask::getTaskStatus, QmsStatus.TaskStatus.IN_PROGRESS));
+            if (reverted > 0)
+            {
+                statusLogService.log(QmsStatus.BusinessType.TASK, task.getId(),
+                        QmsStatus.TaskStatus.IN_PROGRESS, revert.getTaskStatus(), "检验单取消，任务退回", userId);
+            }
         }
     }
 

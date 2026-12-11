@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -15,9 +16,11 @@ import com.alibaba.druid.spring.boot4.autoconfigure.DruidDataSourceBuilder;
 import com.alibaba.druid.spring.boot4.autoconfigure.properties.DruidStatProperties;
 import com.alibaba.druid.util.Utils;
 import com.bory.common.enums.DataSourceType;
+import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.spring.SpringUtils;
 import com.bory.framework.config.properties.DruidProperties;
 import com.bory.framework.datasource.DynamicDataSource;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -32,6 +35,24 @@ import jakarta.servlet.ServletResponse;
 @Configuration
 public class DruidConfig
 {
+    /** 监控台开关：SecurityConfig 对 /druid/** 放行，口令是唯一闸门，空口令必须拒绝启动 */
+    @Value("${spring.datasource.druid.statViewServlet.enabled:false}")
+    private boolean statViewServletEnabled;
+
+    @Value("${spring.datasource.druid.statViewServlet.login-password:}")
+    private String statViewLoginPassword;
+
+    @PostConstruct
+    public void validateStatViewPassword()
+    {
+        if (statViewServletEnabled && StringUtils.isEmpty(statViewLoginPassword))
+        {
+            throw new IllegalStateException(
+                    "Druid 监控台已启用但 DRUID_PASSWORD 为空：拒绝启动。请在 .env 设置非空口令，"
+                            + "或将 spring.datasource.druid.statViewServlet.enabled 置为 false。");
+        }
+    }
+
     @Bean
     @ConfigurationProperties("spring.datasource.druid.master")
     public DataSource masterDataSource(DruidProperties druidProperties)
@@ -75,6 +96,7 @@ public class DruidConfig
         }
         catch (Exception e)
         {
+            // 从数据源可选：未配置时跳过，主库照常启动
         }
     }
 

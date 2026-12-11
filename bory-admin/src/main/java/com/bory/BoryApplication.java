@@ -1,6 +1,8 @@
 package com.bory;
 
 import org.mybatis.spring.annotation.MapperScan;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
@@ -18,10 +20,12 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 @MapperScan("com.bory.**.mapper")
 public class BoryApplication
 {
+    private static final Logger log = LoggerFactory.getLogger(BoryApplication.class);
+
     public static void main(String[] args)
     {
         // System.setProperty("spring.devtools.restart.enabled", "false");
         SpringApplication.run(BoryApplication.class, args);
-        System.out.println("<<<<<<<<<< 启动成功 >>>>>>>>>>");
+        log.info("<<<<<<<<<< 启动成功 >>>>>>>>>>");
     }
 }

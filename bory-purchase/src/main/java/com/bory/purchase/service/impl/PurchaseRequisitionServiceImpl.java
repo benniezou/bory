@@ -192,7 +192,7 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
         {
             throw new ServiceException("采购申请ID不能为空");
         }
-        PurchaseRequisition existing = purchaseRequisitionMapper.selectById(requisition.getId());
+        PurchaseRequisition existing = purchaseRequisitionMapper.selectByIdForUpdate(requisition.getId());
         if (existing == null)
         {
             throw new ServiceException("采购申请不存在或已删除");
@@ -240,7 +240,7 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
         }
         for (Long id : ids)
         {
-            PurchaseRequisition requisition = purchaseRequisitionMapper.selectById(id);
+            PurchaseRequisition requisition = purchaseRequisitionMapper.selectByIdForUpdate(id);
             if (requisition == null)
             {
                 continue;
@@ -261,7 +261,8 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
     @Transactional(rollbackFor = Exception.class)
     public int approveRequisition(Long id)
     {
-        PurchaseRequisition requisition = purchaseRequisitionMapper.selectById(id);
+        // 状态迁移先锁单再判状态（当前读）：并发审批/删除/转单在同一申请上串行
+        PurchaseRequisition requisition = purchaseRequisitionMapper.selectByIdForUpdate(id);
         if (requisition == null)
         {
             throw new ServiceException("采购申请不存在或已删除");
@@ -296,7 +297,9 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
         {
             throw new ServiceException("转单供应商不能为空");
         }
-        PurchaseRequisition requisition = purchaseRequisitionMapper.selectById(dto.getPrId());
+        // 转单先锁申请头：并发转单/审批/删除在同一申请上串行，
+        // 剩余可转量按锁后快照消化，杜绝双人同时转单各生成一张订单
+        PurchaseRequisition requisition = purchaseRequisitionMapper.selectByIdForUpdate(dto.getPrId());
         if (requisition == null)
         {
             throw new ServiceException("采购申请不存在或已删除");

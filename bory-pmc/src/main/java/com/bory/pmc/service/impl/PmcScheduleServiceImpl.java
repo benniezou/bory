@@ -19,6 +19,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -299,7 +300,9 @@ public class PmcScheduleServiceImpl implements IPmcScheduleService
     @Transactional(rollbackFor = Exception.class)
     public AutoScheduleResult autoSchedule(Long planId, AutoScheduleRequest request, String operator)
     {
-        PmcSchedulePlan plan = requirePlan(planId);
+        // 计划头行锁（当前读）：并发自动排程串行化，后到者在锁释放后看到前者重建的任务与占用，
+        // 杜绝同一计划 purge/重建互踩产生重复任务
+        PmcSchedulePlan plan = requirePlanForUpdate(planId);
         requireDraft(plan);
         AutoScheduleRequest req = request == null ? new AutoScheduleRequest() : request;
 
@@ -982,7 +985,8 @@ public class PmcScheduleServiceImpl implements IPmcScheduleService
     @Transactional(rollbackFor = Exception.class)
     public void publishPlan(Long planId, String operator)
     {
-        PmcSchedulePlan plan = requirePlan(planId);
+        // 与自动排程同一计划头行锁：草稿→发布不得与并发重排交错，后到者拿锁后按最新状态判定
+        PmcSchedulePlan plan = requirePlanForUpdate(planId);
         requireDraft(plan);
         List<PmcScheduleTask> tasks = taskMapper.selectList(new LambdaQueryWrapper<PmcScheduleTask>()
                 .eq(PmcScheduleTask::getPlanId, planId)
@@ -1052,13 +1056,22 @@ public class PmcScheduleServiceImpl implements IPmcScheduleService
             mo.setRemark("排程计划 " + plan.getPlanNo() + " 建单（排程任务行 " + task.getLineNo() + "）");
             // createMo 强制 DRAFT：只建草稿，何时下达（releaseMo 锁库存）由计划员决定
             Long moId = productionOrderService.createMo(mo, operator);
-            PmcScheduleTask entity = new PmcScheduleTask();
-            entity.setId(task.getId());
-            entity.setProductionOrderId(moId);
-            entity.setProductionOrderNo(mo.getMoNo());
-            entity.setTaskStatus(TASK_ORDERED);
-            entity.setUpdateBy(operator);
-            taskMapper.updateById(entity);
+            PmcScheduleTask claim = new PmcScheduleTask();
+            claim.setId(task.getId());
+            claim.setProductionOrderId(moId);
+            claim.setProductionOrderNo(mo.getMoNo());
+            claim.setTaskStatus(TASK_ORDERED);
+            claim.setUpdateBy(operator);
+            // 建单抢占（当前读）：WHERE 命中 PENDING 且未建单才落 ORDERED；
+            // 并发下后到者影响行数为 0，抛错回滚本事务内刚建的工单，杜绝同一排程任务双生 MO
+            int claimed = taskMapper.update(claim, new LambdaUpdateWrapper<PmcScheduleTask>()
+                    .eq(PmcScheduleTask::getId, task.getId())
+                    .eq(PmcScheduleTask::getTaskStatus, TASK_PENDING)
+                    .isNull(PmcScheduleTask::getProductionOrderId));
+            if (claimed == 0)
+            {
+                throw new ServiceException("排程任务行" + task.getLineNo() + "已被他人建单，请刷新后重试");
+            }
             result.getMoNos().add(mo.getMoNo());
         }
         result.setCreatedCount(result.getMoNos().size());
@@ -1109,6 +1122,19 @@ public class PmcScheduleServiceImpl implements IPmcScheduleService
     private PmcSchedulePlan requirePlan(Long id)
     {
         PmcSchedulePlan plan = id == null ? null : planMapper.selectById(id);
+        if (plan == null)
+        {
+            throw new ServiceException("排程计划不存在或已删除");
+        }
+        return plan;
+    }
+
+    /**
+     * 计划级写操作（自动排程/发布）专用：锁计划头后再读当前状态，跑在同一计划上的并发写串行化
+     */
+    private PmcSchedulePlan requirePlanForUpdate(Long id)
+    {
+        PmcSchedulePlan plan = id == null ? null : planMapper.selectByIdForUpdate(id);
         if (plan == null)
         {
             throw new ServiceException("排程计划不存在或已删除");
