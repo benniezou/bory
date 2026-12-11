@@ -1,0 +1,316 @@
+package com.bory.fms.service.impl;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.bory.common.exception.ServiceException;
+import com.bory.fms.constant.FmsConstants;
+import com.bory.fms.domain.FmGlBalance;
+import com.bory.fms.domain.FmGlPeriod;
+import com.bory.fms.domain.dto.BalanceSheetReport;
+import com.bory.fms.domain.dto.CashFlowReport;
+import com.bory.fms.domain.dto.IncomeStatementReport;
+import com.bory.fms.mapper.FmGlBalanceMapper;
+import com.bory.fms.mapper.FmGlLedgerMapper;
+import com.bory.fms.mapper.FmGlPeriodMapper;
+import com.bory.fms.service.IFmSubjectService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+/**
+ * 财务报表口径：资产负债表（年初/期末、备抵净额、存货含成本类、
+ * 未分配利润含本年累计损益）、利润表（本期/本年累计、红字冲销）、
+ * 现金流量表（项目 × 流入流出、三类小计与净增加额）。
+ */
+@ExtendWith(MockitoExtension.class)
+class FmGlStatementReportTest
+{
+    private static final Long PERIOD_ID = 20L;
+
+    private static final Integer FISCAL_YEAR = 2026;
+
+    @Mock
+    private FmGlBalanceMapper balanceMapper;
+
+    @Mock
+    private FmGlLedgerMapper ledgerMapper;
+
+    @Mock
+    private FmGlPeriodMapper periodMapper;
+
+    @Mock
+    private IFmSubjectService subjectService;
+
+    @InjectMocks
+    private FmGlReportServiceImpl reportService;
+
+    @Test
+    void balanceSheetCarriesYtdProfitIntoUndistributedProfit()
+    {
+        when(periodMapper.selectById(PERIOD_ID)).thenReturn(period(2));
+        when(balanceMapper.selectViewByFiscalYear(eq(FISCAL_YEAR), isNull(),
+                eq(FmsConstants.CURRENCY_CNY))).thenReturn(List.of(
+                        yearRow(1, "1001", FmsConstants.CATEGORY_ASSET,
+                                "0", "0", "100", "0", "100", "0"),
+                        yearRow(2, "1001", FmsConstants.CATEGORY_ASSET,
+                                "100", "0", "50", "0", "150", "0"),
+                        yearRow(1, "4001", FmsConstants.CATEGORY_EQUITY,
+                                "0", "0", "0", "100", "0", "100"),
+                        yearRow(2, "4001", FmsConstants.CATEGORY_EQUITY,
+                                "0", "100", "0", "0", "0", "100"),
+                        yearRow(2, "6001", FmsConstants.CATEGORY_PROFIT,
+                                "0", "0", "0", "50", "0", "50")));
+
+        BalanceSheetReport report = reportService.balanceSheet(PERIOD_ID);
+
+        assertEquals("2026-02", report.getPeriodName());
+        BalanceSheetReport.Line totalAssets = line(report.getAssets(), "TOTAL_ASSETS");
+        assertEquals(0, totalAssets.getOpeningAmount().compareTo(BigDecimal.ZERO));
+        assertEquals(0, totalAssets.getEndingAmount().compareTo(new BigDecimal("150")));
+        // 未结转的损益类余额（6001 本期贷 50）并入未分配利润，期末才平
+        BalanceSheetReport.Line undistributed = line(report.getEquity(), "UNDISTRIBUTED_PROFIT");
+        assertEquals(0, undistributed.getOpeningAmount().compareTo(BigDecimal.ZERO));
+        assertEquals(0, undistributed.getEndingAmount().compareTo(new BigDecimal("50")));
+        BalanceSheetReport.Line totalLiabilitiesEquity =
+                line(report.getEquity(), "TOTAL_LIABILITIES_EQUITY");
+        assertEquals(0, totalLiabilitiesEquity.getEndingAmount().compareTo(new BigDecimal("150")));
+        assertTrue(report.isOpeningBalanced());
+        assertTrue(report.isEndingBalanced());
+    }
+
+    @Test
+    void balanceSheetNetsContraAccountsAndCostSubjectsIntoInventory()
+    {
+        when(periodMapper.selectById(PERIOD_ID)).thenReturn(period(1));
+        when(balanceMapper.selectViewByFiscalYear(eq(FISCAL_YEAR), isNull(),
+                eq(FmsConstants.CURRENCY_CNY))).thenReturn(List.of(
+                        yearRow(1, "1122", FmsConstants.CATEGORY_ASSET,
+                                "0", "0", "100", "0", "100", "0"),
+                        yearRow(1, "1231", FmsConstants.CATEGORY_ASSET,
+                                "0", "0", "0", "10", "0", "10"),
+                        yearRow(1, "1401", FmsConstants.CATEGORY_ASSET,
+                                "0", "0", "100", "0", "100", "0"),
+                        yearRow(1, "1471", FmsConstants.CATEGORY_ASSET,
+                                "0", "0", "0", "20", "0", "20"),
+                        yearRow(1, "5001", FmsConstants.CATEGORY_COST,
+                                "0", "0", "30", "0", "30", "0"),
+                        yearRow(1, "4001", FmsConstants.CATEGORY_EQUITY,
+                                "0", "0", "0", "200", "0", "200")));
+
+        BalanceSheetReport report = reportService.balanceSheet(PERIOD_ID);
+
+        // 应收账款 = 1122 − 1231；存货 = 1401 − 1471 + 成本类 5001
+        assertEquals(0, line(report.getAssets(), "ACCOUNTS_RECEIVABLE")
+                .getEndingAmount().compareTo(new BigDecimal("90")));
+        assertEquals(0, line(report.getAssets(), "INVENTORY")
+                .getEndingAmount().compareTo(new BigDecimal("110")));
+        assertEquals(0, line(report.getAssets(), "TOTAL_ASSETS")
+                .getEndingAmount().compareTo(new BigDecimal("200")));
+        assertTrue(report.isEndingBalanced());
+    }
+
+    @Test
+    void balanceSheetFlagsUnbalanced()
+    {
+        when(periodMapper.selectById(PERIOD_ID)).thenReturn(period(1));
+        when(balanceMapper.selectViewByFiscalYear(eq(FISCAL_YEAR), isNull(),
+                eq(FmsConstants.CURRENCY_CNY))).thenReturn(List.of(
+                        yearRow(1, "1001", FmsConstants.CATEGORY_ASSET,
+                                "0", "0", "100", "0", "100", "0")));
+
+        BalanceSheetReport report = reportService.balanceSheet(PERIOD_ID);
+
+        // 年初两段都是零，天然相等；期末资产 100 对负债权益 0，判不平
+        assertTrue(report.isOpeningBalanced());
+        assertFalse(report.isEndingBalanced());
+    }
+
+    @Test
+    void balanceSheetRejectsMissingPeriod()
+    {
+        assertThrows(ServiceException.class, () -> reportService.balanceSheet(null));
+        when(periodMapper.selectById(PERIOD_ID)).thenReturn(null);
+        assertThrows(ServiceException.class, () -> reportService.balanceSheet(PERIOD_ID));
+    }
+
+    @Test
+    void incomeStatementComputesStandardLinesWithYtd()
+    {
+        when(periodMapper.selectById(PERIOD_ID)).thenReturn(period(6));
+        when(balanceMapper.selectViewByFiscalYear(eq(FISCAL_YEAR), isNull(),
+                eq(FmsConstants.CURRENCY_CNY))).thenReturn(List.of(
+                        yearRow(3, "6001", FmsConstants.CATEGORY_PROFIT,
+                                "0", "0", "0", "1000", "0", "1000"),
+                        yearRow(6, "6001", FmsConstants.CATEGORY_PROFIT,
+                                "0", "0", "0", "500", "0", "1500"),
+                        yearRow(3, "6401", FmsConstants.CATEGORY_PROFIT,
+                                "0", "0", "600", "0", "600", "0"),
+                        yearRow(6, "6401", FmsConstants.CATEGORY_PROFIT,
+                                "0", "0", "200", "0", "800", "0"),
+                        yearRow(6, "6602", FmsConstants.CATEGORY_PROFIT,
+                                "0", "0", "100", "0", "100", "0"),
+                        yearRow(6, "6603.01", FmsConstants.CATEGORY_PROFIT,
+                                "0", "0", "20", "0", "20", "0"),
+                        yearRow(6, "6801", FmsConstants.CATEGORY_PROFIT,
+                                "0", "0", "30", "0", "30", "0"),
+                        // 目标期间之后的损益不计入本年累计
+                        yearRow(7, "6001", FmsConstants.CATEGORY_PROFIT,
+                                "0", "0", "0", "999", "0", "999")));
+
+        IncomeStatementReport report = reportService.incomeStatement(PERIOD_ID);
+
+        IncomeStatementReport.Line revenue = incomeLine(report.getRows(), "REVENUE");
+        assertEquals(0, revenue.getCurrentAmount().compareTo(new BigDecimal("500")));
+        assertEquals(0, revenue.getYearAmount().compareTo(new BigDecimal("1500")));
+        // 财务费用按 6603 前缀匹配到子科目 6603.01
+        IncomeStatementReport.Line finance = incomeLine(report.getRows(), "FINANCE_EXPENSE");
+        assertEquals(0, finance.getCurrentAmount().compareTo(new BigDecimal("20")));
+        // 营业利润 = 500 − 200 − 100 − 20；净利润再减所得税 30
+        assertEquals(0, incomeLine(report.getRows(), "OPERATING_PROFIT")
+                .getCurrentAmount().compareTo(new BigDecimal("180")));
+        assertEquals(0, incomeLine(report.getRows(), "NET_PROFIT")
+                .getCurrentAmount().compareTo(new BigDecimal("150")));
+        assertEquals(0, incomeLine(report.getRows(), "NET_PROFIT")
+                .getYearAmount().compareTo(new BigDecimal("550")));
+    }
+
+    @Test
+    void incomeStatementRedReversalReducesRevenue()
+    {
+        when(periodMapper.selectById(PERIOD_ID)).thenReturn(period(1));
+        when(balanceMapper.selectViewByFiscalYear(eq(FISCAL_YEAR), isNull(),
+                eq(FmsConstants.CURRENCY_CNY))).thenReturn(List.of(
+                        yearRow(1, "6001", FmsConstants.CATEGORY_PROFIT,
+                                "0", "0", "40", "100", "0", "60")));
+
+        IncomeStatementReport report = reportService.incomeStatement(PERIOD_ID);
+
+        assertEquals(0, incomeLine(report.getRows(), "REVENUE")
+                .getCurrentAmount().compareTo(new BigDecimal("60")));
+        assertEquals(0, incomeLine(report.getRows(), "NET_PROFIT")
+                .getCurrentAmount().compareTo(new BigDecimal("60")));
+    }
+
+    @Test
+    void cashFlowAggregatesItemsAndSections()
+    {
+        when(periodMapper.selectById(PERIOD_ID)).thenReturn(period(6));
+        when(ledgerMapper.selectCashFlowTotals(eq(FISCAL_YEAR), isNull(), eq(PERIOD_ID)))
+                .thenReturn(List.of(
+                        cashFlowRow("OI01", "销售商品、提供劳务收到的现金",
+                                "OPERATING", "INFLOW", "300", "0"),
+                        cashFlowRow("OO01", "购买商品、接受劳务支付的现金",
+                                "OPERATING", "OUTFLOW", "0", "120"),
+                        cashFlowRow("II01", "收回投资收到的现金",
+                                "INVESTING", "INFLOW", "50", "0"),
+                        cashFlowRow("FO02", "分配股利、利润或偿付利息支付的现金",
+                                "FINANCING", "OUTFLOW", "0", "30")));
+        when(ledgerMapper.selectCashFlowTotals(eq(FISCAL_YEAR), eq(6), isNull()))
+                .thenReturn(List.of(
+                        cashFlowRow("OI01", "销售商品、提供劳务收到的现金",
+                                "OPERATING", "INFLOW", "800", "0"),
+                        cashFlowRow("OO01", "购买商品、接受劳务支付的现金",
+                                "OPERATING", "OUTFLOW", "0", "200")));
+
+        CashFlowReport report = reportService.cashFlow(PERIOD_ID);
+
+        CashFlowReport.Section current = report.getCurrent();
+        assertEquals(4, current.getItems().size());
+        assertEquals(0, current.getOperatingInflow().compareTo(new BigDecimal("300")));
+        assertEquals(0, current.getOperatingOutflow().compareTo(new BigDecimal("120")));
+        assertEquals(0, current.getOperatingNet().compareTo(new BigDecimal("180")));
+        assertEquals(0, current.getInvestingNet().compareTo(new BigDecimal("50")));
+        assertEquals(0, current.getFinancingNet().compareTo(new BigDecimal("-30")));
+        assertEquals(0, current.getNetIncrease().compareTo(new BigDecimal("200")));
+        assertEquals(0, report.getYearToDate().getOperatingNet().compareTo(new BigDecimal("600")));
+        assertEquals(0, report.getYearToDate().getNetIncrease().compareTo(new BigDecimal("600")));
+        assertEquals(0, current.getItems().get(0).getAmount().compareTo(new BigDecimal("300")));
+        assertEquals("INFLOW", current.getItems().get(0).getDirection());
+    }
+
+    @Test
+    void cashFlowWithoutTaggedLinesReturnsZeroSections()
+    {
+        when(periodMapper.selectById(PERIOD_ID)).thenReturn(period(6));
+        when(ledgerMapper.selectCashFlowTotals(eq(FISCAL_YEAR), isNull(), eq(PERIOD_ID)))
+                .thenReturn(List.of());
+        when(ledgerMapper.selectCashFlowTotals(eq(FISCAL_YEAR), eq(6), isNull()))
+                .thenReturn(List.of());
+
+        CashFlowReport report = reportService.cashFlow(PERIOD_ID);
+
+        assertTrue(report.getCurrent().getItems().isEmpty());
+        assertTrue(report.getYearToDate().getItems().isEmpty());
+        assertEquals(0, report.getCurrent().getNetIncrease().compareTo(BigDecimal.ZERO));
+        assertEquals(0, report.getYearToDate().getNetIncrease().compareTo(BigDecimal.ZERO));
+        verify(ledgerMapper).selectCashFlowTotals(FISCAL_YEAR, null, PERIOD_ID);
+        verify(ledgerMapper).selectCashFlowTotals(FISCAL_YEAR, 6, null);
+    }
+
+    private static FmGlPeriod period(int periodNo)
+    {
+        FmGlPeriod period = new FmGlPeriod();
+        period.setId(PERIOD_ID);
+        period.setFiscalYear(FISCAL_YEAR);
+        period.setPeriodNo(periodNo);
+        return period;
+    }
+
+    private static FmGlBalance yearRow(int periodNo, String subjectCode, String category,
+            String openingDebit, String openingCredit, String periodDebit, String periodCredit,
+            String endingDebit, String endingCredit)
+    {
+        FmGlBalance row = new FmGlBalance();
+        row.setPeriodNo(periodNo);
+        row.setSubjectCode(subjectCode);
+        row.setSubjectCategory(category);
+        row.setCurrencyCode(FmsConstants.CURRENCY_CNY);
+        row.setOpeningDebit(new BigDecimal(openingDebit));
+        row.setOpeningCredit(new BigDecimal(openingCredit));
+        row.setPeriodDebit(new BigDecimal(periodDebit));
+        row.setPeriodCredit(new BigDecimal(periodCredit));
+        row.setEndingDebit(new BigDecimal(endingDebit));
+        row.setEndingCredit(new BigDecimal(endingCredit));
+        return row;
+    }
+
+    private static Map<String, Object> cashFlowRow(String itemCode, String itemName,
+            String category, String direction, String debit, String credit)
+    {
+        Map<String, Object> row = new HashMap<>();
+        row.put("itemCode", itemCode);
+        row.put("itemName", itemName);
+        row.put("cashFlowCategory", category);
+        row.put("direction", direction);
+        row.put("localDebit", new BigDecimal(debit));
+        row.put("localCredit", new BigDecimal(credit));
+        return row;
+    }
+
+    private static BalanceSheetReport.Line line(List<BalanceSheetReport.Line> lines, String code)
+    {
+        return lines.stream().filter(line -> code.equals(line.getCode())).findFirst()
+                .orElseThrow(() -> new AssertionError("missing balance line: " + code));
+    }
+
+    private static IncomeStatementReport.Line incomeLine(List<IncomeStatementReport.Line> lines,
+            String code)
+    {
+        return lines.stream().filter(line -> code.equals(line.getCode())).findFirst()
+                .orElseThrow(() -> new AssertionError("missing income line: " + code));
+    }
+}

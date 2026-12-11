@@ -57,6 +57,9 @@ public class FmGlBalance extends FmsBaseEntity
     @TableField(exist = false)
     private String periodName;
 
+    @TableField(exist = false)
+    private Integer periodNo;
+
     public Long getId()
     {
         return id;
@@ -215,5 +218,15 @@ public class FmGlBalance extends FmsBaseEntity
     public void setPeriodName(String periodName)
     {
         this.periodName = periodName;
+    }
+
+    public Integer getPeriodNo()
+    {
+        return periodNo;
+    }
+
+    public void setPeriodNo(Integer periodNo)
+    {
+        this.periodNo = periodNo;
     }
 }

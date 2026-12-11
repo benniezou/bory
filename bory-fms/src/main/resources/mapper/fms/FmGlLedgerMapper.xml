@@ -38,6 +38,25 @@
         ORDER BY l.voucher_date, v.voucher_no, l.id
     </select>
 
+    <select id="selectDetailBySubject" resultType="com.bory.fms.domain.FmGlLedger">
+        SELECT l.id, l.voucher_line_id, l.voucher_id, l.period_id, l.subject_id, l.voucher_date,
+               l.currency_code, l.debit_amount, l.credit_amount, l.local_debit_amount, l.local_credit_amount,
+               l.is_deleted, l.version,
+               s.subject_code, s.subject_name, v.voucher_no, vl.line_no,
+               COALESCE(NULLIF(vl.summary, ''), v.summary) AS summary
+        FROM fm_gl_ledger l
+        JOIN fm_gl_subject s ON s.id = l.subject_id
+        JOIN fm_gl_voucher v ON v.id = l.voucher_id
+        LEFT JOIN fm_gl_voucher_line vl ON vl.id = l.voucher_line_id
+        WHERE l.is_deleted = 0
+          AND l.period_id = #{periodId}
+          AND l.subject_id = #{subjectId}
+        <if test="currencyCode != null and currencyCode != ''">
+            AND l.currency_code = #{currencyCode}
+        </if>
+        ORDER BY l.voucher_date, v.voucher_no, vl.line_no, l.id
+    </select>
+
     <select id="aggregateBySubjectCurrency" resultType="java.util.Map">
         SELECT subject_id AS subjectId,
                currency_code AS currencyCode,
@@ -48,6 +67,33 @@
         FROM fm_gl_ledger
         WHERE period_id = #{periodId} AND is_deleted = 0
         GROUP BY subject_id, currency_code
+    </select>
+
+    <select id="selectCashFlowTotals" resultType="java.util.Map">
+        SELECT cfi.item_code AS itemCode,
+               cfi.item_name AS itemName,
+               cfi.cash_flow_category AS cashFlowCategory,
+               cfi.direction AS direction,
+               COALESCE(SUM(l.local_debit_amount), 0) AS localDebit,
+               COALESCE(SUM(l.local_credit_amount), 0) AS localCredit
+        FROM fm_gl_ledger l
+        JOIN fm_gl_voucher_line vl ON vl.id = l.voucher_line_id
+        JOIN fm_cash_flow_item cfi ON cfi.id = vl.cash_flow_item_id
+        JOIN fm_gl_period p ON p.id = l.period_id
+        WHERE l.is_deleted = 0
+          AND cfi.is_deleted = 0
+          AND p.is_deleted = 0
+          AND p.fiscal_year = #{fiscalYear}
+        <choose>
+            <when test="exactPeriodId != null">
+                AND l.period_id = #{exactPeriodId}
+            </when>
+            <otherwise>
+                AND p.period_no &lt;= #{maxPeriodNo}
+            </otherwise>
+        </choose>
+        GROUP BY cfi.item_code, cfi.item_name, cfi.cash_flow_category, cfi.direction
+        ORDER BY cfi.cash_flow_category, cfi.direction, cfi.item_code
     </select>
 
     <select id="sumLocalDebit" resultType="java.math.BigDecimal">

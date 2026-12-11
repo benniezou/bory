@@ -22,6 +22,16 @@ public interface FmGlLedgerMapper extends BaseMapper<FmGlLedger>
 
     List<Map<String, Object>> aggregateBySubjectCurrency(@Param("periodId") Long periodId);
 
+    /** 明细账：期间+科目全量分录（币种为空不过滤），按日期/凭证号/行号升序 */
+    List<FmGlLedger> selectDetailBySubject(@Param("periodId") Long periodId,
+            @Param("subjectId") Long subjectId,
+            @Param("currencyCode") String currencyCode);
+
+    /** 现金流量项目汇总：exactPeriodId 非空取单期，否则取期间号不超 maxPeriodNo 的年度累计 */
+    List<Map<String, Object>> selectCashFlowTotals(@Param("fiscalYear") Integer fiscalYear,
+            @Param("maxPeriodNo") Integer maxPeriodNo,
+            @Param("exactPeriodId") Long exactPeriodId);
+
     BigDecimal sumLocalDebit(@Param("periodId") Long periodId);
 
     BigDecimal sumLocalCredit(@Param("periodId") Long periodId);

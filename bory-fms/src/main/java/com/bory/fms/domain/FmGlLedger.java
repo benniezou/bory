@@ -53,6 +53,9 @@ public class FmGlLedger extends FmsBaseEntity
     private String voucherNo;
 
     @TableField(exist = false)
+    private Integer lineNo;
+
+    @TableField(exist = false)
     private String summary;
 
     @TableField(exist = false)
@@ -196,6 +199,16 @@ public class FmGlLedger extends FmsBaseEntity
     public void setVoucherNo(String voucherNo)
     {
         this.voucherNo = voucherNo;
+    }
+
+    public Integer getLineNo()
+    {
+        return lineNo;
+    }
+
+    public void setLineNo(Integer lineNo)
+    {
+        this.lineNo = lineNo;
     }
 
     public String getSummary()
