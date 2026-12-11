@@ -23,7 +23,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.exception.ServiceException;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.dto.OutboundCommand;
-import com.bory.inventory.mapper.InventoryBalanceMapper;
+import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.outsource.domain.OsMaterialIssue;
 import com.bory.outsource.domain.OsMaterialIssueDetail;
@@ -81,7 +81,7 @@ class OutsourceIssueConfirmIdempotencyTest
     @Mock
     private OsOrderMaterialMapper orderMaterialMapper;
     @Mock
-    private InventoryBalanceMapper balanceMapper;
+    private IInventoryAllocationService allocationService;
     @Mock
     private IInventoryPostingService postingService;
     @Mock
@@ -106,7 +106,7 @@ class OutsourceIssueConfirmIdempotencyTest
 
         assertTrue(ex.getMessage().contains("OS_ISSUE_CONFIRMED_LOCK"));
         verify(issueMapper, never()).selectById(any());
-        verifyNoInteractions(detailMapper, orderMapper, orderMaterialMapper, balanceMapper,
+        verifyNoInteractions(detailMapper, orderMapper, orderMaterialMapper, allocationService,
                 postingService, outsideStockDomainService, orderService, businessCodeService, siteMapper);
         verify(issueMapper, never()).updateById(any(OsMaterialIssue.class));
     }
@@ -120,7 +120,7 @@ class OutsourceIssueConfirmIdempotencyTest
                 () -> issueService.confirmIssue(ISSUE_ID, "tester"));
 
         assertTrue(ex.getMessage().contains("OS_ISSUE_STATUS_INVALID"));
-        verifyNoInteractions(detailMapper, orderMapper, orderMaterialMapper, balanceMapper,
+        verifyNoInteractions(detailMapper, orderMapper, orderMaterialMapper, allocationService,
                 postingService, outsideStockDomainService, orderService);
         verify(issueMapper, never()).updateById(any(OsMaterialIssue.class));
     }
@@ -172,7 +172,7 @@ class OutsourceIssueConfirmIdempotencyTest
         assertTrue(ex.getMessage().contains("OS_ISSUE_STOCK_SHORT"));
         assertTrue(ex.getMessage().contains("10、20"));
         assertTrue(ex.getMessage().contains("小于本次发料合计 6"));
-        verify(balanceMapper, times(1)).selectForUpdate(anyLong(), anyLong(), anyLong(), anyLong(), anyString(),
+        verify(allocationService, times(1)).lockBalance(anyLong(), anyLong(), anyLong(), anyLong(), anyString(),
                 anyString());
         verifyNoInteractions(postingService, outsideStockDomainService);
         verify(detailMapper, never()).updateById(any(OsMaterialIssueDetail.class));
@@ -187,7 +187,7 @@ class OutsourceIssueConfirmIdempotencyTest
         when(detailMapper.selectList(any())).thenReturn(Collections.singletonList(detail(9001L, 10, "5")));
         when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order());
         when(orderMaterialMapper.selectList(any())).thenReturn(Collections.singletonList(material()));
-        when(balanceMapper.selectForUpdate(anyLong(), anyLong(), anyLong(), anyLong(), anyString(), anyString()))
+        when(allocationService.lockBalance(anyLong(), anyLong(), anyLong(), anyLong(), anyString(), anyString()))
                 .thenReturn(stock("5", "2.0"));
         when(postingService.postOutbound(any())).thenReturn(1);
         when(outsideStockDomainService.receiveIn(any())).thenReturn(70001L);
@@ -244,7 +244,7 @@ class OutsourceIssueConfirmIdempotencyTest
         when(detailMapper.selectList(any())).thenReturn(details);
         when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order());
         when(orderMaterialMapper.selectList(any())).thenReturn(Collections.singletonList(material()));
-        when(balanceMapper.selectForUpdate(anyLong(), anyLong(), anyLong(), anyLong(), anyString(), anyString()))
+        when(allocationService.lockBalance(anyLong(), anyLong(), anyLong(), anyLong(), anyString(), anyString()))
                 .thenReturn(stock("5", "2.0"));
     }
 

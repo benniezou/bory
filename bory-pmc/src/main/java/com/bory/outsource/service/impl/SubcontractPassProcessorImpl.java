@@ -5,7 +5,7 @@ import com.bory.common.exception.ServiceException;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.dto.QcTransitionCommand;
 import com.bory.inventory.domain.dto.QcTransitionLine;
-import com.bory.inventory.mapper.InventoryBalanceMapper;
+import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.outsource.domain.*;
 import com.bory.outsource.domain.dto.OsQcJudgeDTO;
@@ -144,7 +144,7 @@ public class SubcontractPassProcessorImpl implements SubcontractPassProcessor
     private OsMaterialIssueMapper issueMapper;
 
     @Autowired
-    private InventoryBalanceMapper balanceMapper;
+    private IInventoryAllocationService allocationService;
 
     @Autowired
     private IInventoryPostingService inventoryPostingService;
@@ -568,14 +568,8 @@ public class SubcontractPassProcessorImpl implements SubcontractPassProcessor
 
     private InventoryBalance findPendingBalance(OsReceipt receipt, OsReceiptDetail receiptDetail)
     {
-        List<InventoryBalance> rows = balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
-                .eq(InventoryBalance::getMaterialId, receiptDetail.getMaterialId())
-                .eq(InventoryBalance::getWarehouseSiteId, receipt.getWarehouseId())
-                .eq(InventoryBalance::getLocationSiteId, receiptDetail.getLocationSiteId())
-                .eq(InventoryBalance::getLotNo, normalizeLotNo(receiptDetail.getLotNo()))
-                .eq(InventoryBalance::getStockStatus, STOCK_IQC_PENDING)
-                .orderByDesc(InventoryBalance::getId));
-        return rows == null || rows.isEmpty() ? null : rows.get(0);
+        return allocationService.findLatestBalance(receiptDetail.getMaterialId(), receipt.getWarehouseId(),
+                receiptDetail.getLocationSiteId(), normalizeLotNo(receiptDetail.getLotNo()), STOCK_IQC_PENDING);
     }
 
     private static String resolveDutyParty(String dutyParty)

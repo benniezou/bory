@@ -10,7 +10,9 @@ import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
 import com.bory.fms.domain.FmGlVoucher;
+import com.bory.fms.domain.dto.VoucherGenerateCommand;
 import com.bory.fms.domain.dto.VoucherSaveRequest;
+import com.bory.fms.service.IFmVoucherGenerateService;
 import com.bory.fms.service.IFmVoucherService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,9 +33,22 @@ public class FmVoucherController extends BaseController
 {
     private final IFmVoucherService voucherService;
 
-    public FmVoucherController(IFmVoucherService voucherService)
+    private final IFmVoucherGenerateService voucherGenerateService;
+
+    public FmVoucherController(IFmVoucherService voucherService,
+            IFmVoucherGenerateService voucherGenerateService)
     {
         this.voucherService = voucherService;
+        this.voucherGenerateService = voucherGenerateService;
+    }
+
+    /** 按来源单据生成草稿凭证：幂等键 sourceSystem:sourceType:sourceNo，重复提交返回已关联凭证ID */
+    @PreAuthorize("@ss.hasPermi('fms:voucher:generate')")
+    @Log(title = "会计凭证自动生成", businessType = BusinessType.INSERT)
+    @PostMapping("/generate")
+    public AjaxResult generate(@RequestBody VoucherGenerateCommand command)
+    {
+        return success(voucherGenerateService.generate(command));
     }
 
     @PreAuthorize("@ss.hasPermi('fms:voucher:list')")

@@ -2,6 +2,7 @@ package com.bory.inventory.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.bory.common.event.BusinessDocumentPostedEvent;
 import com.bory.common.exception.ServiceException;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.InventoryLot;
@@ -16,6 +17,7 @@ import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,6 +44,13 @@ import java.util.Objects;
  * 成本口径：入库/盘盈/调入按移动加权更新 unit_cost；出库/盘亏/冲销按当前 unit_cost
  * 记账并回填流水 unit_cost + change_amount。只有 AVAILABLE 状态行维护
  * available_qty = on_hand - reserved - frozen，其余状态行在库即全额可用。
+ * </p>
+ * <p>
+ * 过账事件：每个过账入口在实际写入流水（written &gt; 0）后，同事务同步发布一次
+ * {@link BusinessDocumentPostedEvent}，variables 固定为 amount = inAmount - outAmount、
+ * inAmount / outAmount（2 位）与 qty（6 位），行金额与流水 change_amount 同式
+ * （数量 × 单价，HALF_UP 保留 2 位）。幂等重放全部行被跳过（written == 0）时不发布，
+ * 避免下游凭证重复生成；冲销的 sourceType 追加 ":REVERSE"、sourceNo 沿用原单号以区分幂等键。
  * </p>
  *
  * @author bory
@@ -94,6 +104,12 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
     /** 编码规则：库存预占 */
     private static final String RULE_RESERVATION = "STOCK_RESERVATION";
 
+    /** 过账事件来源系统：与 FMS 凭证模板 source_system 口径一致 */
+    private static final String EVENT_SOURCE_SYSTEM = "ERP";
+
+    /** 冲销事件来源类型后缀：原单据凭证的幂等键是 sourceType 原值，冲销必须与之区分 */
+    private static final String EVENT_REVERSE_SUFFIX = ":REVERSE";
+
     /** 预占状态 */
     private static final String RES_ACTIVE = "ACTIVE";
 
@@ -115,12 +131,15 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
 
     private final IBusinessCodeService businessCodeService;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     public InventoryPostingServiceImpl(InventoryLotMapper lotMapper,
                                        InventoryBalanceMapper balanceMapper,
                                        InventoryTransactionMapper transactionMapper,
                                        InventoryReservationMapper reservationMapper,
                                        SiteMapper siteMapper,
-                                       IBusinessCodeService businessCodeService)
+                                       IBusinessCodeService businessCodeService,
+                                       ApplicationEventPublisher eventPublisher)
     {
         this.lotMapper = lotMapper;
         this.balanceMapper = balanceMapper;
@@ -128,6 +147,7 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         this.reservationMapper = reservationMapper;
         this.siteMapper = siteMapper;
         this.businessCodeService = businessCodeService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -141,6 +161,9 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         siteCache.put(warehouse.getId(), warehouse);
 
         int written = 0;
+        BigDecimal inAmount = BigDecimal.ZERO;
+        BigDecimal outAmount = BigDecimal.ZERO;
+        BigDecimal qtyTotal = BigDecimal.ZERO;
         for (InboundLine line : command.getLines())
         {
             if (line.getQty() == null || line.getQty().signum() <= 0)
@@ -181,7 +204,14 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             transactionMapper.insert(newTransaction(idempotentKey, command.getBizType(), command.getDocType(),
                     command.getDocId(), command.getDocNo(), line.getDocLineId(), command.getSourceDocNo(), balance,
                     DIR_IN, beforeQty, addQty, afterQty, appliedCost, command.getOperator()));
+            inAmount = inAmount.add(lineAmount(addQty, appliedCost));
+            qtyTotal = qtyTotal.add(addQty);
             written++;
+        }
+        if (written > 0)
+        {
+            publishPosted(command.getDocType(), command.getDocId(), command.getDocNo(),
+                    bizDateOrToday(command.getBizDate()), command.getOperator(), inAmount, outAmount, qtyTotal);
         }
         return written;
     }
@@ -197,6 +227,9 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         siteCache.put(warehouse.getId(), warehouse);
 
         int written = 0;
+        BigDecimal inAmount = BigDecimal.ZERO;
+        BigDecimal outAmount = BigDecimal.ZERO;
+        BigDecimal qtyTotal = BigDecimal.ZERO;
         for (OutboundLine line : command.getLines())
         {
             if (line.getQty() == null || line.getQty().signum() <= 0)
@@ -253,7 +286,14 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             transactionMapper.insert(newTransaction(idempotentKey, command.getBizType(), command.getDocType(),
                     command.getDocId(), command.getDocNo(), line.getDocLineId(), command.getSourceDocNo(), balance,
                     DIR_OUT, beforeQty, qty, afterQty, unitCost, command.getOperator()));
+            outAmount = outAmount.add(lineAmount(qty, unitCost));
+            qtyTotal = qtyTotal.add(qty);
             written++;
+        }
+        if (written > 0)
+        {
+            publishPosted(command.getDocType(), command.getDocId(), command.getDocNo(),
+                    bizDateOrToday(command.getBizDate()), command.getOperator(), inAmount, outAmount, qtyTotal);
         }
         return written;
     }
@@ -271,6 +311,9 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         siteCache.put(toWarehouse.getId(), toWarehouse);
 
         int written = 0;
+        BigDecimal inAmount = BigDecimal.ZERO;
+        BigDecimal outAmount = BigDecimal.ZERO;
+        BigDecimal qtyTotal = BigDecimal.ZERO;
         for (TransferLine line : command.getLines())
         {
             if (line.getQty() == null || line.getQty().signum() <= 0)
@@ -340,7 +383,17 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             transactionMapper.insert(newTransaction(keyIn, command.getBizType(), DOC_STOCK_TRANSFER,
                     command.getDocId(), command.getDocNo(), line.getDocLineId(), null, toBalance,
                     DIR_IN, inBefore, qty, inAfter, unitCost, command.getOperator()));
+            // 两条腿同价：调入 = 调出，价值不变，故 amount 恒为 0
+            BigDecimal legValue = lineAmount(qty, unitCost);
+            inAmount = inAmount.add(legValue);
+            outAmount = outAmount.add(legValue);
+            qtyTotal = qtyTotal.add(qty);
             written += 2;
+        }
+        if (written > 0)
+        {
+            publishPosted(DOC_STOCK_TRANSFER, command.getDocId(), command.getDocNo(),
+                    bizDateOrToday(command.getBizDate()), command.getOperator(), inAmount, outAmount, qtyTotal);
         }
         return written;
     }
@@ -354,6 +407,9 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         Site warehouse = requireEnabledSite(command.getWarehouseSiteId(), "盘点仓库");
 
         int written = 0;
+        BigDecimal inAmount = BigDecimal.ZERO;
+        BigDecimal outAmount = BigDecimal.ZERO;
+        BigDecimal qtyTotal = BigDecimal.ZERO;
         for (CountAdjustLine line : command.getLines())
         {
             if (line.getActualQty() == null)
@@ -419,7 +475,22 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             transactionMapper.insert(newTransaction(idempotentKey, command.getBizType(), DOC_STOCK_COUNT,
                     command.getDocId(), command.getDocNo(), line.getDocLineId(), null, balance,
                     direction, beforeQty, qty, afterQty, unitCost, command.getOperator()));
+            // 盘盈记入 inAmount，盘亏记入 outAmount，方向与流水 direction 一致
+            if (DIR_IN.equals(direction))
+            {
+                inAmount = inAmount.add(lineAmount(qty, unitCost));
+            }
+            else
+            {
+                outAmount = outAmount.add(lineAmount(qty, unitCost));
+            }
+            qtyTotal = qtyTotal.add(qty);
             written++;
+        }
+        if (written > 0)
+        {
+            publishPosted(DOC_STOCK_COUNT, command.getDocId(), command.getDocNo(),
+                    bizDateOrToday(command.getBizDate()), command.getOperator(), inAmount, outAmount, qtyTotal);
         }
         return written;
     }
@@ -428,6 +499,8 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
     @Transactional(rollbackFor = Exception.class)
     public int postQcStatusTransition(QcTransitionCommand command)
     {
+        // 不发布过账事件：QC 判定只是把数量在同价的两个状态行之间搬运（原行出、目标行入），
+        // 总价值不变，对账务没有影响，若发布反而会让下游生成零金额或重复的凭证。
         validateQcTransition(command);
 
         int written = 0;
@@ -509,6 +582,9 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         }
 
         int written = 0;
+        BigDecimal inAmount = BigDecimal.ZERO;
+        BigDecimal outAmount = BigDecimal.ZERO;
+        BigDecimal qtyTotal = BigDecimal.ZERO;
         for (InventoryTransaction source : original)
         {
             String idempotentKey = "REVERSE:" + source.getTxNo();
@@ -543,7 +619,15 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             transactionMapper.insert(newTransaction(idempotentKey, BIZ_REVERSAL, source.getDocType(),
                     source.getDocId(), source.getDocNo(), source.getDocLineId(), source.getSourceDocNo(), balance,
                     DIR_OUT, beforeQty, qty, afterQty, unitCost, operator));
+            outAmount = outAmount.add(lineAmount(qty, unitCost));
+            qtyTotal = qtyTotal.add(qty);
             written++;
+        }
+        if (written > 0)
+        {
+            InventoryTransaction first = original.get(0);
+            publishPosted(first.getDocType() + EVENT_REVERSE_SUFFIX, first.getDocId(), first.getDocNo(),
+                    LocalDate.now(), operator, inAmount, outAmount, qtyTotal);
         }
         return written;
     }
@@ -568,6 +652,9 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         }
 
         int written = 0;
+        BigDecimal inAmount = BigDecimal.ZERO;
+        BigDecimal outAmount = BigDecimal.ZERO;
+        BigDecimal qtyTotal = BigDecimal.ZERO;
         for (InventoryTransaction source : original)
         {
             String idempotentKey = "REVERSE_OUT:" + source.getTxNo();
@@ -598,7 +685,15 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             transactionMapper.insert(newTransaction(idempotentKey, BIZ_REVERSAL, source.getDocType(),
                     source.getDocId(), source.getDocNo(), source.getDocLineId(), source.getSourceDocNo(), balance,
                     DIR_IN, beforeQty, qty, afterQty, unitCost, operator));
+            inAmount = inAmount.add(lineAmount(qty, unitCost));
+            qtyTotal = qtyTotal.add(qty);
             written++;
+        }
+        if (written > 0)
+        {
+            InventoryTransaction first = original.get(0);
+            publishPosted(first.getDocType() + EVENT_REVERSE_SUFFIX, first.getDocId(), first.getDocNo(),
+                    LocalDate.now(), operator, inAmount, outAmount, qtyTotal);
         }
         return written;
     }
@@ -1104,6 +1199,38 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         reservation.setUpdateBy(operator);
         reservationMapper.updateById(reservation);
         return qty;
+    }
+
+    /**
+     * 过账行金额口径：与流水 change_amount 完全同式（数量 × 单价，HALF_UP 保留 2 位）。
+     */
+    private BigDecimal lineAmount(BigDecimal qty, BigDecimal unitCost)
+    {
+        return qty.multiply(unitCost).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 业务日期缺失时以当天兜底（冲销等无入参日期的入口由调用方直接传当天）。
+     */
+    private LocalDate bizDateOrToday(LocalDate bizDate)
+    {
+        return bizDate == null ? LocalDate.now() : bizDate;
+    }
+
+    /**
+     * 过账成功后同事务同步发布事件；只在 written &gt; 0 时调用，幂等重放全部跳过时不发布。
+     * variables 固定四键：amount = inAmount - outAmount、inAmount、outAmount（2 位）、qty（6 位）。
+     */
+    private void publishPosted(String sourceType, Long sourceId, String sourceNo, LocalDate bizDate,
+                               String operator, BigDecimal inAmount, BigDecimal outAmount, BigDecimal qtyTotal)
+    {
+        Map<String, BigDecimal> variables = new LinkedHashMap<>();
+        variables.put("amount", inAmount.subtract(outAmount).setScale(2, RoundingMode.HALF_UP));
+        variables.put("inAmount", inAmount.setScale(2, RoundingMode.HALF_UP));
+        variables.put("outAmount", outAmount.setScale(2, RoundingMode.HALF_UP));
+        variables.put("qty", qtyTotal.setScale(6, RoundingMode.HALF_UP));
+        eventPublisher.publishEvent(new BusinessDocumentPostedEvent(EVENT_SOURCE_SYSTEM, sourceType, sourceId,
+                sourceNo, bizDate, null, operator, variables));
     }
 
     private InventoryTransaction newTransaction(String idempotentKey, String bizType, String docType, Long docId,

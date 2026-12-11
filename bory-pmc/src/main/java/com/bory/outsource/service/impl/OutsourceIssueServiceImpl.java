@@ -8,7 +8,7 @@ import com.bory.common.utils.DateUtils;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.dto.OutboundCommand;
 import com.bory.inventory.domain.dto.OutboundLine;
-import com.bory.inventory.mapper.InventoryBalanceMapper;
+import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.outsource.domain.OsMaterialIssue;
 import com.bory.outsource.domain.OsMaterialIssueDetail;
@@ -85,7 +85,7 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
     private OsOrderMaterialMapper orderMaterialMapper;
 
     @Autowired
-    private InventoryBalanceMapper balanceMapper;
+    private IInventoryAllocationService allocationService;
 
     @Autowired
     private IInventoryPostingService postingService;
@@ -436,7 +436,7 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
     private InventoryBalance requireGroupBalance(Long warehouseSiteId, BalanceKey key,
             List<OsMaterialIssueDetail> group)
     {
-        InventoryBalance balance = balanceMapper.selectForUpdate(key.materialId(), warehouseSiteId,
+        InventoryBalance balance = allocationService.lockBalance(key.materialId(), warehouseSiteId,
                 key.zoneSiteId(), key.locationSiteId(), key.lotNo(), STOCK_AVAILABLE);
         if (balance == null)
         {

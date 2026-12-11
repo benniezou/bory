@@ -10,7 +10,7 @@ import com.bory.inventory.domain.dto.InboundCommand;
 import com.bory.inventory.domain.dto.InboundLine;
 import com.bory.inventory.domain.dto.OutboundCommand;
 import com.bory.inventory.domain.dto.OutboundLine;
-import com.bory.inventory.mapper.InventoryBalanceMapper;
+import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.outsource.domain.*;
 import com.bory.outsource.domain.dto.OsReturnLineDTO;
@@ -108,7 +108,7 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
     private OsMaterialIssueMapper issueMapper;
 
     @Autowired
-    private InventoryBalanceMapper balanceMapper;
+    private IInventoryAllocationService allocationService;
 
     @Autowired
     private SiteMapper siteMapper;
@@ -824,7 +824,7 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
 
     private InventoryBalance requireBalance(Long warehouseSiteId, OsMaterialReturnDetail detail)
     {
-        InventoryBalance balance = balanceMapper.selectForUpdate(detail.getMaterialId(), warehouseSiteId,
+        InventoryBalance balance = allocationService.lockBalance(detail.getMaterialId(), warehouseSiteId,
                 detail.getZoneSiteId(), detail.getLocationSiteId(), normalizeLotNo(detail.getLotNo()),
                 STOCK_AVAILABLE);
         if (balance == null)

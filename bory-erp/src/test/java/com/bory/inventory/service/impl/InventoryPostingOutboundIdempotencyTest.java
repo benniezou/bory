@@ -1,6 +1,7 @@
 package com.bory.inventory.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,6 +23,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.bory.common.event.BusinessDocumentPostedEvent;
 import com.bory.common.exception.ServiceException;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.InventoryTransaction;
@@ -43,6 +45,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * 库存出库幂等窗口：同一单据号重放时按流水幂等键跳过，行锁后按
@@ -77,6 +80,8 @@ class InventoryPostingOutboundIdempotencyTest
     private SiteMapper siteMapper;
     @Mock
     private IBusinessCodeService businessCodeService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private InventoryPostingServiceImpl postingService;
@@ -200,6 +205,57 @@ class InventoryPostingOutboundIdempotencyTest
 
         verify(balanceMapper).selectForUpdate(MATERIAL_ID, WAREHOUSE_ID, ZONE_ID, LOCATION_ID, "", "AVAILABLE");
         verify(balanceMapper, never()).selectById(any());
+    }
+
+    @Test
+    void successfulPostPublishesOnePostedEventWithOutAmountAndQty()
+    {
+        when(transactionMapper.selectCount(any())).thenReturn(0L);
+        when(balanceMapper.selectForUpdate(anyLong(), anyLong(), anyLong(), anyLong(), any(), any()))
+                .thenReturn(balance("10", "0", "0", "2.5"));
+
+        assertEquals(1, postingService.postOutbound(command(line(10, "5"))));
+
+        ArgumentCaptor<BusinessDocumentPostedEvent> eventCaptor =
+                ArgumentCaptor.forClass(BusinessDocumentPostedEvent.class);
+        verify(eventPublisher, times(1)).publishEvent(eventCaptor.capture());
+        BusinessDocumentPostedEvent event = eventCaptor.getValue();
+        assertEquals("ERP", event.getSourceSystem());
+        assertEquals("STOCK_ISSUE", event.getSourceType());
+        assertEquals(9001L, event.getSourceId());
+        assertEquals(DOC_NO, event.getSourceNo());
+        assertEquals(LocalDate.of(2026, 12, 11), event.getBizDate());
+        assertEquals("tester", event.getOperator());
+        assertNull(event.getSummary());
+        // 与流水 change_amount 同式：5 × 2.5 = 12.50（scale 2）
+        assertEquals(new BigDecimal("12.50"), event.getVariables().get("outAmount"));
+        assertEquals(new BigDecimal("0.00"), event.getVariables().get("inAmount"));
+        assertEquals(new BigDecimal("-12.50"), event.getVariables().get("amount"));
+        assertEquals(new BigDecimal("5.000000"), event.getVariables().get("qty"));
+    }
+
+    @Test
+    void replayWithoutWrittenLinesPublishesNoEvent()
+    {
+        when(transactionMapper.selectCount(any())).thenReturn(1L);
+
+        assertEquals(0, postingService.postOutbound(command(line(10, "5"))));
+
+        verify(eventPublisher, never()).publishEvent(any(BusinessDocumentPostedEvent.class));
+    }
+
+    @Test
+    void successfulPostThenReplayPublishesOnlyOnce()
+    {
+        when(transactionMapper.selectCount(any())).thenReturn(0L, 1L);
+        InventoryBalance balance = balance("10", "0", "0", "2.5");
+        when(balanceMapper.selectForUpdate(anyLong(), anyLong(), anyLong(), anyLong(), any(), any()))
+                .thenReturn(balance);
+
+        assertEquals(1, postingService.postOutbound(command(line(10, "5"))));
+        assertEquals(0, postingService.postOutbound(command(line(10, "5"))));
+
+        verify(eventPublisher, times(1)).publishEvent(any(BusinessDocumentPostedEvent.class));
     }
 
     private static OutboundCommand command(OutboundLine... lines)

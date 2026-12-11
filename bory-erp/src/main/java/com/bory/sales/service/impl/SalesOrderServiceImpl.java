@@ -29,11 +29,11 @@ import com.bory.customer.domain.CustomerContact;
 import com.bory.customer.mapper.CustomerAddressMapper;
 import com.bory.customer.mapper.CustomerContactMapper;
 import com.bory.customer.mapper.CustomerMapper;
-import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.InventoryReservation;
-import com.bory.inventory.domain.dto.ReserveCommand;
-import com.bory.inventory.mapper.InventoryBalanceMapper;
+import com.bory.inventory.domain.dto.ReserveFifoCommand;
+import com.bory.inventory.domain.vo.ReserveFifoResult;
 import com.bory.inventory.mapper.InventoryReservationMapper;
+import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryReservationService;
 import com.bory.material.domain.Material;
 import com.bory.material.mapper.MaterialMapper;
@@ -60,7 +60,7 @@ import org.springframework.util.StringUtils;
  * 销售订单服务实现
  * <p>
  * 创建订单只落单据快照与价税，不动库存；审核时按库存余额 FIFO 建立预占
- * （委托 IInventoryReservationService），作废时释放有效预占。
+ * （委托 IInventoryAllocationService），作废时释放有效预占。
  * 发货进度（delivered_qty）的唯一写入口在 ISalesDeliveryService.postDelivery。
  * </p>
  *
@@ -96,8 +96,6 @@ public class SalesOrderServiceImpl implements ISalesOrderService
     private static final String RESV_ACTIVE = "ACTIVE";
 
     private static final String RESV_PARTIAL = "PARTIAL";
-
-    private static final String STOCK_AVAILABLE = "AVAILABLE";
 
     private static final String MATERIAL_NORMAL = "0";
 
@@ -152,7 +150,7 @@ public class SalesOrderServiceImpl implements ISalesOrderService
     private MaterialMapper materialMapper;
 
     @Autowired
-    private InventoryBalanceMapper balanceMapper;
+    private IInventoryAllocationService allocationService;
 
     @Autowired
     private InventoryReservationMapper reservationMapper;
@@ -874,33 +872,8 @@ public class SalesOrderServiceImpl implements ISalesOrderService
 
         BigDecimal totalOrderQty = ZERO6;
         BigDecimal totalReservedQty = ZERO6;
-        // 余额预载一次：同一次审批的所有明细行共享同一快照（查询条件与排序和逐行版一致），
-        // 避免大订单按行 N+1 查余额表；reserve 成功后同步扣减快照可用量，
-        // 保证同物料多行时后一行看到的可用量与逐行紧查询口径相同
-        Set<Long> atpMaterialIds = new HashSet<>();
-        for (SalesOrderLine line : lines)
-        {
-            if (nvl(line.getOrderQty()).subtract(nvl(line.getReservedQty())).signum() > 0
-                    && line.getMaterialId() != null)
-            {
-                atpMaterialIds.add(line.getMaterialId());
-            }
-        }
-        Map<Long, List<InventoryBalance>> balancesByMaterial = new HashMap<>();
-        if (!atpMaterialIds.isEmpty())
-        {
-            List<InventoryBalance> atpBalances = balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
-                    .eq(InventoryBalance::getWarehouseSiteId, order.getWarehouseSiteId())
-                    .in(InventoryBalance::getMaterialId, atpMaterialIds)
-                    .eq(InventoryBalance::getStockStatus, STOCK_AVAILABLE)
-                    .gt(InventoryBalance::getAvailableQty, BigDecimal.ZERO)
-                    .orderByAsc(InventoryBalance::getGmtCreate)
-                    .orderByAsc(InventoryBalance::getId));
-            for (InventoryBalance balance : atpBalances)
-            {
-                balancesByMaterial.computeIfAbsent(balance.getMaterialId(), key -> new ArrayList<>()).add(balance);
-            }
-        }
+        // 逐行委托中心分配服务：候选过滤、FIFO 排序与行锁顺序统一下沉到分配服务，
+        // 锁不足时不抛错（lockedQty 可小于 needQty），审核不因缺料失败
         for (SalesOrderLine line : lines)
         {
             BigDecimal orderQty = nvl(line.getOrderQty());
@@ -909,32 +882,20 @@ public class SalesOrderServiceImpl implements ISalesOrderService
             BigDecimal newReserved = nvl(line.getReservedQty());
             if (remaining.signum() > 0)
             {
-                List<InventoryBalance> balances = balancesByMaterial.getOrDefault(line.getMaterialId(), List.of());
-                for (InventoryBalance balance : balances)
+                if (line.getMaterialId() != null)
                 {
-                    if (remaining.signum() <= 0)
-                    {
-                        break;
-                    }
-                    BigDecimal alloc = nvl(balance.getAvailableQty()).min(remaining)
-                            .setScale(6, RoundingMode.HALF_UP);
-                    if (alloc.signum() <= 0)
-                    {
-                        continue;
-                    }
-                    ReserveCommand command = new ReserveCommand();
+                    ReserveFifoCommand command = new ReserveFifoCommand();
+                    command.setMaterialId(line.getMaterialId());
+                    command.setWarehouseSiteId(order.getWarehouseSiteId());
+                    command.setNeedQty(remaining);
                     command.setSourceDocType(SOURCE_DOC_TYPE);
                     command.setSourceDocId(order.getId());
                     command.setSourceDocNo(order.getOrderNo());
                     command.setSourceLineId(line.getId());
-                    command.setBalanceId(balance.getId());
-                    command.setReservedQty(alloc);
                     command.setRemark("销售订单审核锁库");
-                    reservationService.reserve(command, operator);
-                    // 快照扣减：同物料后续行复用预载结果时看到的是本次预占后的可用量
-                    balance.setAvailableQty(nvl(balance.getAvailableQty()).subtract(alloc));
-                    newReserved = newReserved.add(alloc);
-                    remaining = remaining.subtract(alloc);
+                    command.setOperator(operator);
+                    ReserveFifoResult result = allocationService.reserveFifo(command);
+                    newReserved = newReserved.add(nvl(result.getLockedQty()));
                 }
                 SalesOrderLine update = new SalesOrderLine();
                 update.setId(line.getId());

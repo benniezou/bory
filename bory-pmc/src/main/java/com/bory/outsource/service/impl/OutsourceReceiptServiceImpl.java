@@ -8,7 +8,7 @@ import com.bory.common.utils.DateUtils;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.dto.InboundCommand;
 import com.bory.inventory.domain.dto.InboundLine;
-import com.bory.inventory.mapper.InventoryBalanceMapper;
+import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.outsource.domain.*;
 import com.bory.outsource.domain.dto.OsQcJudgeDTO;
@@ -88,7 +88,7 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
     private OsQcRecordMapper qcRecordMapper;
 
     @Autowired
-    private InventoryBalanceMapper balanceMapper;
+    private IInventoryAllocationService allocationService;
 
     @Autowired
     private SiteMapper siteMapper;
@@ -431,14 +431,8 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
 
     private InventoryBalance findBalance(OsReceiptDetail detail, Long warehouseSiteId, String lotNo, String stockStatus)
     {
-        List<InventoryBalance> rows = balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
-                .eq(InventoryBalance::getMaterialId, detail.getMaterialId())
-                .eq(InventoryBalance::getWarehouseSiteId, warehouseSiteId)
-                .eq(InventoryBalance::getLocationSiteId, detail.getLocationSiteId())
-                .eq(InventoryBalance::getLotNo, lotNo)
-                .eq(InventoryBalance::getStockStatus, stockStatus)
-                .orderByDesc(InventoryBalance::getId));
-        return rows == null || rows.isEmpty() ? null : rows.get(0);
+        return allocationService.findLatestBalance(detail.getMaterialId(), warehouseSiteId,
+                detail.getLocationSiteId(), lotNo, stockStatus);
     }
 
     private List<OsReceiptDetail> buildDetails(List<OsReceiptLineDTO> lines, Map<Long, OsOrderDetail> detailById)
