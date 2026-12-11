@@ -41,6 +41,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -194,6 +195,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int updateDispatchInfo(DispatchInfo sysFieldMapping)
     {
         // 调度单号是规则 dat_dispatch.code 管的号面：编辑不许改号，置 null 让 MyBatis-Plus 不更新这一列

@@ -111,8 +111,8 @@ public class SecurityConfig
             .logout(logout -> logout.logoutUrl("/logout").logoutSuccessHandler(logoutSuccessHandler))
             // 添加JWT filter
             .addFilterBefore(authenticationTokenFilter, UsernamePasswordAuthenticationFilter.class)
-            // 添加CORS filter
-            .addFilterBefore(corsFilter, JwtAuthenticationTokenFilter.class)
+            // 添加CORS filter（BORY-12-0068：同一实例只注册一次并前置于 LogoutFilter，
+            // 保证 OPTIONS 预检先于认证/授权处理；原 JWT 位置的重复注册已移除）
             .addFilterBefore(corsFilter, LogoutFilter.class)
             .build();
     }

@@ -35,6 +35,12 @@ public class HttpUtils
 {
     private static final Logger log = LoggerFactory.getLogger(HttpUtils.class);
 
+    /** 连接超时毫秒数：对端不可达时快速失败，避免长期占用请求线程 */
+    private static final int CONNECT_TIMEOUT = 5000;
+
+    /** 读取超时毫秒数：对端受理后挂起响应时不再无限等待 */
+    private static final int READ_TIMEOUT = 30000;
+
     /**
      * 向指定 URL 发送GET方法的请求
      *
@@ -76,6 +82,8 @@ public class HttpUtils
             log.info("sendGet - {}", urlNameString);
             URL realUrl = new URL(urlNameString);
             URLConnection connection = realUrl.openConnection();
+            connection.setConnectTimeout(CONNECT_TIMEOUT);
+            connection.setReadTimeout(READ_TIMEOUT);
             connection.setRequestProperty("accept", "*/*");
             connection.setRequestProperty("connection", "Keep-Alive");
             connection.setRequestProperty("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
@@ -151,6 +159,8 @@ public class HttpUtils
             log.info("sendPost - {}", url);
             URL realUrl = new URL(url);
             URLConnection conn = realUrl.openConnection();
+            conn.setConnectTimeout(CONNECT_TIMEOUT);
+            conn.setReadTimeout(READ_TIMEOUT);
             conn.setRequestProperty("accept", "*/*");
             conn.setRequestProperty("connection", "Keep-Alive");
             conn.setRequestProperty("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
@@ -222,6 +232,8 @@ public class HttpUtils
             sc.init(null, new TrustManager[] { new TrustAnyTrustManager() }, new java.security.SecureRandom());
             URL console = new URL(urlNameString);
             HttpsURLConnection conn = (HttpsURLConnection) console.openConnection();
+            conn.setConnectTimeout(CONNECT_TIMEOUT);
+            conn.setReadTimeout(READ_TIMEOUT);
             conn.setRequestProperty("accept", "*/*");
             conn.setRequestProperty("connection", "Keep-Alive");
             conn.setRequestProperty("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
@@ -331,6 +343,8 @@ public class HttpUtils
         {
             log.info("sendGetStream - {}", urlNameString);
             URLConnection connection = new URL(urlNameString).openConnection();
+            connection.setConnectTimeout(CONNECT_TIMEOUT);
+            connection.setReadTimeout(READ_TIMEOUT);
             applyHeaders(connection, headers);
             return connection.getInputStream();
         }
@@ -351,6 +365,8 @@ public class HttpUtils
         {
             log.info("send{} - {}", method, urlNameString);
             URLConnection connection = new URL(urlNameString).openConnection();
+            connection.setConnectTimeout(CONNECT_TIMEOUT);
+            connection.setReadTimeout(READ_TIMEOUT);
             applyHeaders(connection, headers);
             if (contentType != null)
             {

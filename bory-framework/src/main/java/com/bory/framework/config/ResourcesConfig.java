@@ -2,6 +2,7 @@ package com.bory.framework.config;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -88,5 +89,21 @@ public class ResourcesConfig implements WebMvcConfigurer
         source.registerCorsConfiguration("/**", config);
         // 返回新的CorsFilter
         return new CorsFilter(source);
+    }
+
+    /**
+     * 禁用容器层对 corsFilter 的自动注册（BORY-12-0068）
+     * <p>
+     * CORS 由 SecurityFilterChain 内的注册点统一处理（预检需先于认证/授权）；
+     * 若不显式登记，Spring Boot 会把 Filter Bean 再注册一次到 Servlet 容器，
+     * 同一实例在链尾重复执行。此处登记并禁用仅为去重，不改变过滤行为。
+     * </p>
+     */
+    @Bean
+    public FilterRegistrationBean<CorsFilter> corsFilterRegistration(CorsFilter corsFilter)
+    {
+        FilterRegistrationBean<CorsFilter> registration = new FilterRegistrationBean<>(corsFilter);
+        registration.setEnabled(false);
+        return registration;
     }
 }

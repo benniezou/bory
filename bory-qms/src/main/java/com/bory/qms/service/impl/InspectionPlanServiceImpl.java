@@ -150,6 +150,7 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id)
     {
         QmInspectionPlan plan = loadPlan(id);
@@ -165,6 +166,7 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void publish(Long id, Long userId)
     {
         QmInspectionPlan plan = loadPlan(id);

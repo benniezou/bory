@@ -45,6 +45,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 汇率同步实现。
@@ -95,6 +97,9 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     /** Spring 会把所有 ExchangeRateProvider 实现注入进来 */
     @Autowired
     private List<ExchangeRateProvider> providers = new ArrayList<>();
@@ -109,7 +114,8 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
         }
         try
         {
-            return doSync(triggerType);
+            // 批次/明细/汇率/状态一次提交，且提交先于释放 Redis 锁，避免下一实例读到未收敛的中间状态
+            return new TransactionTemplate(transactionManager).execute(status -> doSync(triggerType));
         }
         finally
         {

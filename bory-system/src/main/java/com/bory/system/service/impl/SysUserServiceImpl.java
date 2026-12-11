@@ -557,7 +557,10 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
      * @param operName 操作用户
      * @return 结果
      */
+    // 任一行失败时方法末尾抛 ServiceException：事务整体回滚，避免"提示导入失败但已留下部分用户"。
+    // 行级异常在循环内捕获只用于收集失败明细，见下方 failureMsg。
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public String importUser(List<SysUser> userList, Boolean isUpdateSupport, String operName)
     {
         if (StringUtils.isNull(userList) || userList.size() == 0)

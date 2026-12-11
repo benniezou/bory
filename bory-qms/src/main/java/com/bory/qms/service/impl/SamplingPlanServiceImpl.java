@@ -129,6 +129,7 @@ public class SamplingPlanServiceImpl implements ISamplingPlanService
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id)
     {
         QmSamplingPlan plan = loadPlan(id);
