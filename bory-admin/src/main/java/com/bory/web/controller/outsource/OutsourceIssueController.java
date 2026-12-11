@@ -1,5 +1,7 @@
 package com.bory.web.controller.outsource;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -58,7 +60,7 @@ public class OutsourceIssueController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:issue:add')")
     @Log(title = "委外发料", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody OsIssueSaveDTO dto)
+    public AjaxResult add(@Valid @RequestBody OsIssueSaveDTO dto)
     {
         return success(issueService.saveIssue(dto, getUsername()));
     }
@@ -69,7 +71,7 @@ public class OutsourceIssueController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:issue:edit')")
     @Log(title = "委外发料", businessType = BusinessType.UPDATE)
     @PutMapping("/{id}")
-    public AjaxResult edit(@PathVariable Long id, @RequestBody OsIssueSaveDTO dto)
+    public AjaxResult edit(@PathVariable Long id, @Valid @RequestBody OsIssueSaveDTO dto)
     {
         dto.setId(id);
         return success(issueService.saveIssue(dto, getUsername()));

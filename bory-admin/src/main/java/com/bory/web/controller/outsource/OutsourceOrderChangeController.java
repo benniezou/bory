@@ -8,6 +8,7 @@ import com.bory.common.enums.BusinessType;
 import com.bory.outsource.domain.OsOrderChange;
 import com.bory.outsource.domain.dto.OsOrderChangeSaveDTO;
 import com.bory.outsource.service.IOutsourceOrderChangeService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,7 +47,7 @@ public class OutsourceOrderChangeController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:order:change')")
     @Log(title = "委外订单变更", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody OsOrderChangeSaveDTO dto)
+    public AjaxResult add(@Valid @RequestBody OsOrderChangeSaveDTO dto)
     {
         return success(changeService.createChange(dto, getUsername()));
     }

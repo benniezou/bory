@@ -3,6 +3,9 @@ package com.bory.inventory.domain;
 import com.baomidou.mybatisplus.annotation.*;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -36,6 +39,7 @@ public class InventoryIssue extends BaseEntity
     private String issueNo;
 
     /** 出库类型：字典 erp_inv_issue_type（PRODUCTION_PICK/SALES_OUT/OTHER/REPAIR_PART） */
+    @NotBlank(message = "出库类型不能为空")
     private String issueType;
 
     /** 来源单据类型 */
@@ -52,6 +56,7 @@ public class InventoryIssue extends BaseEntity
     private String receivingDept;
 
     /** 出库仓库ID（site.id，usage=WAREHOUSE） */
+    @NotNull(message = "出库仓库不能为空")
     @JsonSerialize(using = ToStringSerializer.class)
     private Long warehouseSiteId;
 
@@ -86,6 +91,7 @@ public class InventoryIssue extends BaseEntity
     private String delFlag;
 
     /** 出库明细行，非数据库字段 */
+    @NotEmpty(message = "出库明细不能为空")
     @TableField(exist = false)
     private List<InventoryIssueItem> items;
 

@@ -8,6 +8,7 @@ import com.bory.common.enums.BusinessType;
 import com.bory.inventory.domain.InventoryReservation;
 import com.bory.inventory.domain.dto.ReserveCommand;
 import com.bory.inventory.service.IInventoryReservationService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -51,7 +52,7 @@ public class InventoryReservationController extends BaseController
     @PreAuthorize("@ss.hasPermi('inventory:reservation:add')")
     @Log(title = "库存预占", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody ReserveCommand command)
+    public AjaxResult add(@Valid @RequestBody ReserveCommand command)
     {
         return success(inventoryReservationService.reserve(command, getUsername()));
     }

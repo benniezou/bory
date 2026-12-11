@@ -8,6 +8,8 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -38,6 +40,8 @@ public class MrpPlan extends BaseEntity
     private String planNo;
 
     /** 计划名称 */
+    @NotBlank(message = "计划名称不能为空")
+    @Size(max = 128, message = "计划名称不能超过 128 个字符")
     private String planName;
 
     /** 计划类型（预留，本期固定 STANDARD） */

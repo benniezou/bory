@@ -8,6 +8,7 @@ import com.bory.common.enums.BusinessType;
 import com.bory.fms.domain.FmGlVoucherTemplate;
 import com.bory.fms.domain.dto.VoucherTemplateSaveRequest;
 import com.bory.fms.service.IFmVoucherTemplateService;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,7 +48,7 @@ public class FmVoucherTemplateController extends BaseController
     @PreAuthorize("@ss.hasPermi('fms:template:add')")
     @Log(title = "凭证模板", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody VoucherTemplateSaveRequest request)
+    public AjaxResult add(@Valid @RequestBody VoucherTemplateSaveRequest request)
     {
         return success(templateService.create(request));
     }
@@ -55,7 +56,7 @@ public class FmVoucherTemplateController extends BaseController
     @PreAuthorize("@ss.hasPermi('fms:template:edit')")
     @Log(title = "凭证模板", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody VoucherTemplateSaveRequest request)
+    public AjaxResult edit(@Valid @RequestBody VoucherTemplateSaveRequest request)
     {
         templateService.update(request);
         return success();

@@ -1,5 +1,8 @@
 package com.bory.outsource.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 import java.time.LocalDate;
 
 /**
@@ -11,18 +14,23 @@ import java.time.LocalDate;
 public class OsOrderFromDemandDTO
 {
     /** 来源类型：PRODUCTION_ORDER / MRP_SUGGESTION */
+    @NotBlank(message = "来源类型不能为空")
     private String sourceType;
 
     /** 来源单据ID */
+    @NotNull(message = "来源单据不能为空")
     private Long sourceId;
 
     /** 供应商ID */
+    @NotNull(message = "供应商不能为空")
     private Long supplierId;
 
     /** 外协仓 site.id */
+    @NotNull(message = "外协仓不能为空")
     private Long outWarehouseId;
 
     /** 收货仓 site.id */
+    @NotNull(message = "收货仓不能为空")
     private Long inWarehouseId;
 
     /** 期望交付日期，空则取来源单据的计划日期 */

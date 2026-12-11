@@ -19,6 +19,8 @@ import com.bory.common.enums.BusinessType;
 import com.bory.qms.domain.QmDefectCode;
 import com.bory.qms.service.IQmsMasterDataService;
 
+import jakarta.validation.Valid;
+
 /**
  * 缺陷代码Controller
  *
@@ -56,7 +58,7 @@ public class QmsDefectController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:defect:add')")
     @Log(title = "缺陷代码", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody QmDefectCode defect)
+    public AjaxResult add(@Valid @RequestBody QmDefectCode defect)
     {
         masterDataService.createDefect(defect, getUserId());
         return success();
@@ -65,7 +67,7 @@ public class QmsDefectController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:defect:edit')")
     @Log(title = "缺陷代码", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody QmDefectCode defect)
+    public AjaxResult edit(@Valid @RequestBody QmDefectCode defect)
     {
         masterDataService.updateDefect(defect, getUserId());
         return success();

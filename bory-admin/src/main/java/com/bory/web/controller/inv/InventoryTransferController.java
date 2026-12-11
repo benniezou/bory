@@ -1,5 +1,7 @@
 package com.bory.web.controller.inv;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -60,7 +62,7 @@ public class InventoryTransferController extends BaseController
     @PreAuthorize("@ss.hasPermi('inventory:transfer:add')")
     @Log(title = "库存调拨", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody InventoryTransfer transfer)
+    public AjaxResult add(@Valid @RequestBody InventoryTransfer transfer)
     {
         return success(inventoryTransferService.createTransfer(transfer, getUsername()));
     }
@@ -71,7 +73,7 @@ public class InventoryTransferController extends BaseController
     @PreAuthorize("@ss.hasPermi('inventory:transfer:add')")
     @Log(title = "库存调拨", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody InventoryTransfer transfer)
+    public AjaxResult edit(@Valid @RequestBody InventoryTransfer transfer)
     {
         inventoryTransferService.updateTransfer(transfer, getUsername());
         return success();

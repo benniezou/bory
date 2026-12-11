@@ -1,5 +1,7 @@
 package com.bory.web.controller.inv;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -60,7 +62,7 @@ public class InventoryCountController extends BaseController
     @PreAuthorize("@ss.hasPermi('inventory:count:add')")
     @Log(title = "库存盘点", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody InventoryCount count)
+    public AjaxResult add(@Valid @RequestBody InventoryCount count)
     {
         return success(inventoryCountService.createCount(count, getUsername()));
     }
@@ -71,7 +73,7 @@ public class InventoryCountController extends BaseController
     @PreAuthorize("@ss.hasPermi('inventory:count:edit')")
     @Log(title = "库存盘点", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody InventoryCount count)
+    public AjaxResult edit(@Valid @RequestBody InventoryCount count)
     {
         inventoryCountService.updateCount(count, getUsername());
         return success();

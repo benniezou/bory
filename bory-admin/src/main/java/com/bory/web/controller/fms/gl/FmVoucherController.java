@@ -2,6 +2,8 @@ package com.bory.web.controller.fms.gl;
 
 import java.time.LocalDate;
 import java.util.Map;
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -53,7 +55,7 @@ public class FmVoucherController extends BaseController
     @PreAuthorize("@ss.hasPermi('fms:voucher:add')")
     @Log(title = "会计凭证", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody VoucherSaveRequest request)
+    public AjaxResult add(@Valid @RequestBody VoucherSaveRequest request)
     {
         return success(voucherService.save(request));
     }
@@ -61,7 +63,7 @@ public class FmVoucherController extends BaseController
     @PreAuthorize("@ss.hasPermi('fms:voucher:edit')")
     @Log(title = "会计凭证", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody VoucherSaveRequest request)
+    public AjaxResult edit(@Valid @RequestBody VoucherSaveRequest request)
     {
         return success(voucherService.save(request));
     }

@@ -2,6 +2,8 @@ package com.bory.production.domain.dto;
 
 import java.util.List;
 
+import jakarta.validation.Valid;
+
 /**
  * 巡检任务提交/暂存入参
  * <p>
@@ -15,7 +17,7 @@ import java.util.List;
 public class ProdInspTaskSubmitDTO
 {
     /** 明细提交行（必须覆盖当前任务全部明细） */
-    private List<ProdInspTaskItemSubmitDTO> items;
+    private List<@Valid ProdInspTaskItemSubmitDTO> items;
 
     /** 现场执行备注/异常总述 */
     private String execRemark;

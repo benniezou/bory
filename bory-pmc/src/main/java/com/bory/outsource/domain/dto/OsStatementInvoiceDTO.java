@@ -1,5 +1,7 @@
 package com.bory.outsource.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 import java.time.LocalDate;
 
 /**
@@ -11,6 +13,7 @@ import java.time.LocalDate;
 public class OsStatementInvoiceDTO
 {
     /** 发票号 */
+    @NotBlank(message = "发票号不能为空")
     private String invoiceNo;
 
     /** 开票日期，空默认今天 */

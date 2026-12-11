@@ -24,6 +24,8 @@ import com.bory.qms.domain.dto.QmsDtos.ReinspectDTO;
 import com.bory.qms.domain.dto.QmsDtos.ResultSaveDTO;
 import com.bory.qms.service.IInspectionExecutionService;
 
+import jakarta.validation.Valid;
+
 /**
  * 检验执行Controller（开始/录入/提交/确认/复检）
  *
@@ -74,7 +76,7 @@ public class QmsOrderController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:order:submit')")
     @Log(title = "检验执行", businessType = BusinessType.UPDATE)
     @PutMapping("/results")
-    public AjaxResult saveResults(@RequestBody ResultSaveDTO dto)
+    public AjaxResult saveResults(@Valid @RequestBody ResultSaveDTO dto)
     {
         executionService.saveResults(dto, getUserId());
         return success();
@@ -86,7 +88,7 @@ public class QmsOrderController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:order:submit')")
     @Log(title = "检验执行", businessType = BusinessType.INSERT)
     @PostMapping("/defect")
-    public AjaxResult addDefect(@RequestBody DefectEntryDTO dto)
+    public AjaxResult addDefect(@Valid @RequestBody DefectEntryDTO dto)
     {
         executionService.addDefect(dto, getUserId());
         return success();
@@ -98,7 +100,7 @@ public class QmsOrderController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:order:submit')")
     @Log(title = "检验执行", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/submit")
-    public AjaxResult submit(@PathVariable Long id, @RequestBody(required = false) OrderSubmitDTO dto)
+    public AjaxResult submit(@PathVariable Long id, @Valid @RequestBody(required = false) OrderSubmitDTO dto)
     {
         executionService.submit(id, dto, getUserId());
         return success();
@@ -110,7 +112,7 @@ public class QmsOrderController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:order:confirm')")
     @Log(title = "检验执行", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/confirm")
-    public AjaxResult confirm(@PathVariable Long id, @RequestBody OrderConfirmDTO dto)
+    public AjaxResult confirm(@PathVariable Long id, @Valid @RequestBody OrderConfirmDTO dto)
     {
         executionService.confirm(id, dto, getUserId());
         return success();
@@ -122,7 +124,7 @@ public class QmsOrderController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:order:reinspect')")
     @Log(title = "检验执行", businessType = BusinessType.UPDATE)
     @PostMapping("/reinspect")
-    public AjaxResult reinspect(@RequestBody ReinspectDTO dto)
+    public AjaxResult reinspect(@Valid @RequestBody ReinspectDTO dto)
     {
         return success(executionService.reinspect(dto, getUserId()));
     }

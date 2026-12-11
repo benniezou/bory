@@ -12,6 +12,8 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -52,6 +54,7 @@ public class SalesOrder extends BaseEntity
 
     /** 客户ID（customer.id） */
     @JsonSerialize(using = ToStringSerializer.class)
+    @NotNull(message = "请选择客户")
     private Long customerId;
 
     /** 客户编码快照 */
@@ -85,6 +88,7 @@ public class SalesOrder extends BaseEntity
 
     /** 发货仓库ID（site.id，usage=WAREHOUSE） */
     @JsonSerialize(using = ToStringSerializer.class)
+    @NotNull(message = "发货仓库不能为空")
     private Long warehouseSiteId;
 
     /** 仓库名称快照 */
@@ -141,6 +145,7 @@ public class SalesOrder extends BaseEntity
 
     /** 订单明细行，非数据库字段 */
     @TableField(exist = false)
+    @NotEmpty(message = "销售订单明细不能为空")
     private List<SalesOrderLine> lines;
 
     public Long getId() { return id; }

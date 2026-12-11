@@ -1,5 +1,8 @@
 package com.bory.outsource.domain.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 
 /**
@@ -15,18 +18,22 @@ public class OsReceiptLineDTO
     private Integer lineNo;
 
     /** 委外订单明细ID */
+    @NotNull(message = "订单明细不能为空")
     private Long orderDetailId;
 
     /** 委外工序行ID：工序委外时填写，必须属于该订单明细 */
     private Long orderOperationId;
 
     /** 收货库位 site.id（usage=BIN） */
+    @NotNull(message = "收货库位不能为空")
     private Long locationSiteId;
 
     /** 批次号：空表示无批次 */
     private String lotNo;
 
     /** 本次报检量 */
+    @NotNull(message = "收货数量不能为空")
+    @DecimalMin(value = "0", inclusive = false, message = "收货数量必须大于 0")
     private BigDecimal qty;
 
     public Integer getLineNo()

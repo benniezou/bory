@@ -6,6 +6,8 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
+import jakarta.validation.constraints.NotBlank;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -26,9 +28,11 @@ public class QmDefectCode implements Serializable
     private Long id;
 
     /** 缺陷代码 */
+    @NotBlank(message = "缺陷代码与名称必填")
     private String defectCode;
 
     /** 缺陷名称 */
+    @NotBlank(message = "缺陷代码与名称必填")
     private String defectName;
 
     /** 缺陷类别 */

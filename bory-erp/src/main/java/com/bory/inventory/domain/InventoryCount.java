@@ -3,6 +3,7 @@ package com.bory.inventory.domain;
 import com.baomidou.mybatisplus.annotation.*;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -42,6 +43,7 @@ public class InventoryCount extends BaseEntity
     private Integer isBlind;
 
     /** 盘点仓库ID（site.id） */
+    @NotNull(message = "盘点仓库不能为空")
     @JsonSerialize(using = ToStringSerializer.class)
     private Long warehouseSiteId;
 

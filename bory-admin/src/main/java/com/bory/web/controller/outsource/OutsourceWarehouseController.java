@@ -8,6 +8,7 @@ import com.bory.common.enums.BusinessType;
 import com.bory.outsource.domain.OsOutsideWarehouse;
 import com.bory.outsource.domain.dto.OsOutsideWarehouseSaveDTO;
 import com.bory.outsource.service.IOutsourceWarehouseService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,7 +48,7 @@ public class OutsourceWarehouseController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:warehouse:add')")
     @Log(title = "外协仓配置", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody OsOutsideWarehouseSaveDTO dto)
+    public AjaxResult add(@Valid @RequestBody OsOutsideWarehouseSaveDTO dto)
     {
         return success(warehouseService.saveWarehouse(dto, getUsername()));
     }
@@ -58,7 +59,7 @@ public class OutsourceWarehouseController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:warehouse:edit')")
     @Log(title = "外协仓配置", businessType = BusinessType.UPDATE)
     @PutMapping("/{id}")
-    public AjaxResult edit(@PathVariable Long id, @RequestBody OsOutsideWarehouseSaveDTO dto)
+    public AjaxResult edit(@PathVariable Long id, @Valid @RequestBody OsOutsideWarehouseSaveDTO dto)
     {
         warehouseService.updateWarehouse(id, dto, getUsername());
         return success();

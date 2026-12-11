@@ -1,5 +1,8 @@
 package com.bory.outsource.domain.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 
 /**
@@ -31,12 +34,15 @@ public class OsReturnLineDTO
     private String specModel;
 
     /** 本厂仓库位ID：余额退回为入库库位，补发/不良退修为出库库位 */
+    @NotNull(message = "库位不能为空")
     private Long locationSiteId;
 
     /** 批次号：余料退回可空（按 FIFO 扣减） */
     private String lotNo;
 
     /** 数量 */
+    @NotNull(message = "数量不能为空")
+    @DecimalMin(value = "0", inclusive = false, message = "数量必须大于 0")
     private BigDecimal qty;
 
     /** 备注 */

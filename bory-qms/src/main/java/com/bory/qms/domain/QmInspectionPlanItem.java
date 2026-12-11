@@ -7,6 +7,9 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -31,6 +34,7 @@ public class QmInspectionPlanItem implements Serializable
     private Long planId;
 
     /** 检验项目主数据ID */
+    @NotNull(message = "检验方案项目缺少检验项目ID")
     @JsonSerialize(using = ToStringSerializer.class)
     private Long inspectionItemId;
 
@@ -44,6 +48,7 @@ public class QmInspectionPlanItem implements Serializable
     private String dataType;
 
     /** 判定方式：RANGE/EXACT/OPTIONS/TEXT/BOOLEAN/MANUAL */
+    @NotBlank(message = "方案项目缺少判定方式")
     private String judgementType;
 
     /** 检验标准/文字要求快照 */

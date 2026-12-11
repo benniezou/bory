@@ -6,6 +6,8 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
+import jakarta.validation.constraints.NotBlank;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -29,12 +31,14 @@ public class QmInspectionPlan implements Serializable
     private String planCode;
 
     /** 检验方案名称 */
+    @NotBlank(message = "检验方案编码与名称必填")
     private String planName;
 
     /** 版本号，从1开始递增 */
     private Integer versionNo;
 
     /** 检验类型：IQC/FAI/IPQC/OPQC/FQC/OQC */
+    @NotBlank(message = "检验类型必填")
     private String inspectionType;
 
     /** 触发方式：MANUAL/AUTO/EVENT/TIMER */

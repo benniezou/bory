@@ -6,6 +6,7 @@ import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.enums.BusinessType;
 import com.bory.fms.domain.dto.CloseRequest;
 import com.bory.fms.service.IFmCloseService;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,7 +38,7 @@ public class FmCloseController extends BaseController
     @PreAuthorize("@ss.hasPermi('fms:close:execute')")
     @Log(title = "期间结账", businessType = BusinessType.UPDATE)
     @PostMapping("/execute")
-    public AjaxResult execute(@RequestBody CloseRequest request)
+    public AjaxResult execute(@Valid @RequestBody CloseRequest request)
     {
         closeService.close(request.getPeriodId(), request.getReason());
         return success();
@@ -46,7 +47,7 @@ public class FmCloseController extends BaseController
     @PreAuthorize("@ss.hasPermi('fms:close:reopen')")
     @Log(title = "期间反结账", businessType = BusinessType.UPDATE)
     @PostMapping("/reopen")
-    public AjaxResult reopen(@RequestBody CloseRequest request)
+    public AjaxResult reopen(@Valid @RequestBody CloseRequest request)
     {
         closeService.reopen(request.getPeriodId(), request.getReason());
         return success();

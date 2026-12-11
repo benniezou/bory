@@ -2,12 +2,20 @@ package com.bory.fms.domain.dto;
 
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+
 public class VoucherTemplateSaveRequest
 {
     private Long id;
 
+    @NotBlank(message = "模板编码不能为空")
     private String templateCode;
 
+    @NotBlank(message = "模板名称不能为空")
     private String templateName;
 
     private String sourceSystem;
@@ -18,7 +26,7 @@ public class VoucherTemplateSaveRequest
 
     private Integer version;
 
-    private List<Rule> rules;
+    private List<@Valid Rule> rules;
 
     public Long getId()
     {
@@ -102,12 +110,18 @@ public class VoucherTemplateSaveRequest
 
     public static class Rule
     {
+        @NotNull(message = "模板分录行号必须为正整数")
+        @Positive(message = "模板分录行号必须为正整数")
         private Integer lineNo;
 
+        @NotNull(message = "分录科目不能为空")
         private Long subjectId;
 
+        @NotBlank(message = "分录方向只能是 DEBIT 或 CREDIT")
+        @Pattern(regexp = "DEBIT|CREDIT", message = "分录方向只能是 DEBIT 或 CREDIT")
         private String direction;
 
+        @NotBlank(message = "取数表达式不能为空")
         private String amountExpression;
 
         private String summaryTemplate;

@@ -1,5 +1,9 @@
 package com.bory.outsource.domain.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,9 +23,11 @@ public class OsOrderDetailSaveDTO
     private Integer lineNo;
 
     /** 委外模式：PROCESS/PRODUCT */
+    @NotBlank(message = "委外模式不能为空")
     private String subcontractMode;
 
     /** 物料ID */
+    @NotNull(message = "物料不能为空")
     private Long materialId;
 
     /** 工序ID（工序委外行可选） */
@@ -43,12 +49,15 @@ public class OsOrderDetailSaveDTO
     private Long bomId;
 
     /** 计价数量 */
+    @NotNull(message = "计价数量不能为空")
+    @DecimalMin(value = "0", inclusive = false, message = "计价数量必须大于 0")
     private BigDecimal planQty;
 
     /** 计价方式：PER_UNIT/PER_WEIGHT/PER_BATCH，空默认 PER_UNIT */
     private String pricingBasis;
 
     /** 含税单价 */
+    @DecimalMin(value = "0", message = "单价不能为负")
     private BigDecimal unitPrice;
 
     /** 行税率，空则取订单税率 */

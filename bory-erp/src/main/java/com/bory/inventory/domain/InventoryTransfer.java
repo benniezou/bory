@@ -3,6 +3,8 @@ package com.bory.inventory.domain;
 import com.baomidou.mybatisplus.annotation.*;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -38,6 +40,7 @@ public class InventoryTransfer extends BaseEntity
     private String transferType;
 
     /** 调出仓库ID（site.id） */
+    @NotNull(message = "调出仓库不能为空")
     @JsonSerialize(using = ToStringSerializer.class)
     private Long fromWarehouseSiteId;
 
@@ -45,6 +48,7 @@ public class InventoryTransfer extends BaseEntity
     private String fromWarehouseName;
 
     /** 调入仓库ID（site.id） */
+    @NotNull(message = "调入仓库不能为空")
     @JsonSerialize(using = ToStringSerializer.class)
     private Long toWarehouseSiteId;
 
@@ -79,6 +83,7 @@ public class InventoryTransfer extends BaseEntity
     private String delFlag;
 
     /** 调拨明细行，非数据库字段 */
+    @NotEmpty(message = "调拨明细不能为空")
     @TableField(exist = false)
     private List<InventoryTransferItem> items;
 

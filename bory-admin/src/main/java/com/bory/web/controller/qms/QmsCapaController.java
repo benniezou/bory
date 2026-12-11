@@ -23,6 +23,8 @@ import com.bory.qms.domain.dto.QmsDtos.CapaCreateDTO;
 import com.bory.qms.domain.dto.QmsDtos.CapaVerifyDTO;
 import com.bory.qms.service.ICapaService;
 
+import jakarta.validation.Valid;
+
 /**
  * CAPA Controller
  *
@@ -86,7 +88,7 @@ public class QmsCapaController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:capa:action')")
     @Log(title = "CAPA", businessType = BusinessType.INSERT)
     @PostMapping("/actions")
-    public AjaxResult addAction(@RequestBody CapaActionDTO dto)
+    public AjaxResult addAction(@Valid @RequestBody CapaActionDTO dto)
     {
         return success(capaService.addAction(dto, getUserId()));
     }
@@ -97,7 +99,7 @@ public class QmsCapaController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:capa:action')")
     @Log(title = "CAPA", businessType = BusinessType.UPDATE)
     @PostMapping("/actions/complete")
-    public AjaxResult completeAction(@RequestBody CapaActionCompleteDTO dto)
+    public AjaxResult completeAction(@Valid @RequestBody CapaActionCompleteDTO dto)
     {
         capaService.completeAction(dto, getUserId());
         return success();
@@ -109,7 +111,7 @@ public class QmsCapaController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:capa:verify')")
     @Log(title = "CAPA", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/verify")
-    public AjaxResult verify(@PathVariable Long id, @RequestBody CapaVerifyDTO dto)
+    public AjaxResult verify(@PathVariable Long id, @Valid @RequestBody CapaVerifyDTO dto)
     {
         dto.setCapaId(id);
         capaService.verify(dto, getUserId());

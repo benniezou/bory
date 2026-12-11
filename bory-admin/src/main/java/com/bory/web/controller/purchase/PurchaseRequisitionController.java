@@ -73,7 +73,7 @@ public class PurchaseRequisitionController extends BaseController
     @PreAuthorize("@ss.hasPermi('purchase:requisition:edit')")
     @Log(title = "采购申请", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody PurchaseRequisition requisition)
+    public AjaxResult edit(@Valid @RequestBody PurchaseRequisition requisition)
     {
         return toAjax(purchaseRequisitionService.updateRequisition(requisition));
     }

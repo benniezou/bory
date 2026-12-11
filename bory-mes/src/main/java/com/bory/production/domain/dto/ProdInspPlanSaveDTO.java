@@ -3,6 +3,10 @@ package com.bory.production.domain.dto;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
 /**
  * 巡检计划保存入参
  * <p>
@@ -20,15 +24,19 @@ public class ProdInspPlanSaveDTO
     private Long id;
 
     /** 计划名称 */
+    @NotBlank(message = "计划名称不能为空")
     private String planName;
 
     /** 计划类型（V1 固定 PRODUCT） */
     private String planType;
 
     /** 巡检对象类型（PROD_ORDER/MATERIAL） */
+    @NotBlank(message = "巡检对象类型不能为空")
+    @Pattern(regexp = "PROD_ORDER|MATERIAL", message = "巡检对象类型只支持生产工单（PROD_ORDER）或物料（MATERIAL）")
     private String targetType;
 
     /** 巡检对象主ID */
+    @NotNull(message = "巡检对象不能为空")
     private Long targetId;
 
     /** 巡检对象编码快照 */
@@ -59,6 +67,7 @@ public class ProdInspPlanSaveDTO
     private String processName;
 
     /** 关联 QMS 检验方案ID（qm_inspection_plan.id，必填） */
+    @NotNull(message = "检验方案不能为空")
     private Long baselineId;
 
     /** 检验方案名称快照（可空，服务端按方案回填） */
@@ -98,6 +107,7 @@ public class ProdInspPlanSaveDTO
     private String assignMode;
 
     /** 负责人ID */
+    @NotNull(message = "计划负责人不能为空")
     private Long ownerId;
 
     /** 负责人姓名快照 */

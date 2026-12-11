@@ -10,6 +10,15 @@ import com.bory.qms.domain.QmInspectionPlanScope;
 import com.bory.qms.domain.QmSamplingPlan;
 import com.bory.qms.domain.QmSamplingRule;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+
 /**
  * QMS 出入参 DTO（静态内嵌类，避免每表一组文件）
  *
@@ -25,8 +34,11 @@ public final class QmsDtos
     /** 抽样方案保存（主表 + 规则集） */
     public static class SamplingSaveDTO
     {
+        @NotNull(message = "抽样方案编码与名称必填")
         private QmSamplingPlan plan;
-        private List<QmSamplingRule> rules;
+
+        @NotEmpty(message = "抽样方案未配置任何抽样规则")
+        private List<@Valid QmSamplingRule> rules;
 
         public QmSamplingPlan getPlan() { return plan; }
         public void setPlan(QmSamplingPlan v) { this.plan = v; }
@@ -37,9 +49,13 @@ public final class QmsDtos
     /** 检验方案保存（主表 + 适用范围 + 项目） */
     public static class PlanSaveDTO
     {
+        @NotNull(message = "检验方案编码与名称必填")
         private QmInspectionPlan plan;
-        private List<QmInspectionPlanScope> scopes;
-        private List<QmInspectionPlanItem> items;
+
+        private List<@Valid QmInspectionPlanScope> scopes;
+
+        @NotEmpty(message = "检验方案至少配置一个检验项目")
+        private List<@Valid QmInspectionPlanItem> items;
 
         public QmInspectionPlan getPlan() { return plan; }
         public void setPlan(QmInspectionPlan v) { this.plan = v; }
@@ -52,7 +68,11 @@ public final class QmsDtos
     /** 检验任务创建 */
     public static class TaskCreateDTO
     {
+        @NotBlank(message = "检验类型必填")
+        @Pattern(regexp = "IQC|FAI|IPQC|OPQC|FQC|OQC", message = "检验类型非法")
         private String inspectionType;
+
+        @NotBlank(message = "来源类型必填")
         private String sourceType;
         private Long sourceId;
         private Long sourceLineId;
@@ -69,7 +89,11 @@ public final class QmsDtos
         private Long warehouseId;
         private Long locationId;
         private String batchNo;
+
+        @NotNull(message = "待检批量必须大于 0")
+        @DecimalMin(value = "0", inclusive = false, message = "待检批量必须大于 0")
         private BigDecimal lotQty;
+
         private Long planId;
         private Long patrolScheduleId;
         private String priority;
@@ -133,8 +157,10 @@ public final class QmsDtos
     /** 实测结果录入（整单覆盖式保存当前样本） */
     public static class ResultSaveDTO
     {
+        @NotNull(message = "执行单ID必填")
         private Long orderId;
-        private List<ResultEntry> results;
+
+        private List<@Valid ResultEntry> results;
 
         public Long getOrderId() { return orderId; }
         public void setOrderId(Long v) { this.orderId = v; }
@@ -145,7 +171,11 @@ public final class QmsDtos
     /** 单条样本结果 */
     public static class ResultEntry
     {
+        @NotNull(message = "结果条目引用了不属于该任务的项目")
         private Long taskItemId;
+
+        @NotNull(message = "样本序号必须为正整数")
+        @Positive(message = "样本序号必须为正整数")
         private Integer sampleNo;
         private BigDecimal resultNumeric;
         private String resultText;
@@ -181,11 +211,19 @@ public final class QmsDtos
     /** 缺陷登记 */
     public static class DefectEntryDTO
     {
+        @NotNull(message = "执行单ID必填")
         private Long orderId;
+
         private Long taskItemId;
         private Long inspectionResultId;
+
+        @NotNull(message = "缺陷代码必填")
         private Long defectCodeId;
+
+        @NotNull(message = "缺陷数量必须大于 0")
+        @DecimalMin(value = "0", inclusive = false, message = "缺陷数量必须大于 0")
         private BigDecimal defectQty;
+
         private String description;
 
         public Long getOrderId() { return orderId; }
@@ -205,6 +243,7 @@ public final class QmsDtos
     /** 提交检验 */
     public static class OrderSubmitDTO
     {
+        @DecimalMin(value = "0", inclusive = false, message = "实际检验数量必须大于 0")
         private BigDecimal inspectedQty;
         private BigDecimal passQty;
         private BigDecimal failQty;
@@ -223,7 +262,10 @@ public final class QmsDtos
     /** 质量判定（确认） */
     public static class OrderConfirmDTO
     {
+        @NotBlank(message = "确认判定结果必填")
+        @Pattern(regexp = "PASS|FAIL|CONCESSION", message = "确认判定结果非法")
         private String result;
+
         private String conclusion;
 
         public String getResult() { return result; }
@@ -235,7 +277,10 @@ public final class QmsDtos
     /** 复检发起 */
     public static class ReinspectDTO
     {
+        @NotNull(message = "任务ID必填")
         private Long taskId;
+
+        @NotBlank(message = "复检原因必填")
         private String reason;
 
         public Long getTaskId() { return taskId; }
@@ -247,7 +292,10 @@ public final class QmsDtos
     /** 手工登记不合格单 */
     public static class NcrCreateDTO
     {
+        @NotBlank(message = "来源类型必填")
         private String sourceType;
+
+        @NotNull(message = "物料必填")
         private Long materialId;
         private String materialCodeSnapshot;
         private String materialNameSnapshot;
@@ -255,7 +303,11 @@ public final class QmsDtos
         private Long productionOrderId;
         private String batchNo;
         private BigDecimal affectedQty;
+
+        @NotNull(message = "不合格数量必须大于 0")
+        @DecimalMin(value = "0", inclusive = false, message = "不合格数量必须大于 0")
         private BigDecimal defectQty;
+
         private String defectLevel;
         private String defectDescription;
         private String rootCauseCategory;
@@ -317,8 +369,15 @@ public final class QmsDtos
     public static class DispositionCreateDTO
     {
         private Long ncrId;
+
+        @NotBlank(message = "处置方式非法")
+        @Pattern(regexp = "RETURN|REWORK|REPAIR|SCRAP|USE_AS_IS|SORTING", message = "处置方式非法")
         private String dispositionType;
+
+        @NotNull(message = "处置数量必须大于 0")
+        @DecimalMin(value = "0", inclusive = false, message = "处置数量必须大于 0")
         private BigDecimal dispositionQty;
+
         private String decisionReason;
 
         public Long getNcrId() { return ncrId; }
@@ -334,8 +393,12 @@ public final class QmsDtos
     /** 处置决定审批 */
     public static class DispositionApproveDTO
     {
+        @NotNull(message = "审批参数不完整")
         private Long dispositionId;
+
+        @NotNull(message = "审批参数不完整")
         private Boolean approved;
+
         private String remark;
 
         public Long getDispositionId() { return dispositionId; }
@@ -349,10 +412,19 @@ public final class QmsDtos
     /** 处置执行完成 */
     public static class ActionCompleteDTO
     {
+        @NotNull(message = "执行记录ID必填")
         private Long actionId;
+
+        @NotNull(message = "已处理数量必须大于 0")
+        @DecimalMin(value = "0", inclusive = false, message = "已处理数量必须大于 0")
         private BigDecimal handledQty;
+
+        @DecimalMin(value = "0", message = "合格/仍不合格数量不能为负数")
         private BigDecimal goodQty;
+
+        @DecimalMin(value = "0", message = "合格/仍不合格数量不能为负数")
         private BigDecimal badQty;
+
         private String actionResult;
         private Long verificationOrderId;
         private Boolean needVerify;
@@ -377,14 +449,24 @@ public final class QmsDtos
     public static class HoldCreateDTO
     {
         private Long ncrId;
+
+        @NotBlank(message = "冻结范围必填")
+        @Pattern(regexp = "LOT|DEFECT_QTY|SELECTED_QTY", message = "冻结范围非法")
         private String holdScope;
+
+        @NotBlank(message = "库存对象类型必填")
+        @Pattern(regexp = "RECEIPT_LINE|INVENTORY_LOT|WIP_LOT|FINISHED_LOT|OTHER", message = "库存对象类型非法")
         private String inventoryRefType;
         private Long inventoryRefId;
         private Long materialId;
         private String batchNo;
         private Long warehouseId;
         private Long locationId;
+
+        @NotNull(message = "冻结数量必须大于 0")
+        @DecimalMin(value = "0", inclusive = false, message = "冻结数量必须大于 0")
         private BigDecimal holdQty;
+
         private String holdReason;
 
         public Long getNcrId() { return ncrId; }
@@ -413,7 +495,12 @@ public final class QmsDtos
     public static class HoldReleaseDTO
     {
         private Long holdId;
+
+        @NotNull(message = "释放数量必须大于 0")
+        @DecimalMin(value = "0", inclusive = false, message = "释放数量必须大于 0")
         private BigDecimal releaseQty;
+
+        @NotBlank(message = "释放原因必填")
         private String reason;
 
         public Long getHoldId() { return holdId; }
@@ -463,8 +550,14 @@ public final class QmsDtos
     /** CAPA措施 */
     public static class CapaActionDTO
     {
+        @NotNull(message = "CAPA ID必填")
         private Long capaId;
+
+        @NotBlank(message = "措施类型非法")
+        @Pattern(regexp = "CONTAINMENT|CORRECTIVE|PREVENTIVE", message = "措施类型非法")
         private String actionType;
+
+        @NotBlank(message = "措施内容必填")
         private String actionDescription;
         private Long ownerId;
         private Date plannedDate;
@@ -484,7 +577,10 @@ public final class QmsDtos
     /** CAPA措施完成 */
     public static class CapaActionCompleteDTO
     {
+        @NotNull(message = "措施ID必填")
         private Long capaActionId;
+
+        @NotBlank(message = "措施完成必须填写完成证据")
         private String completionEvidence;
 
         public Long getCapaActionId() { return capaActionId; }
@@ -497,8 +593,15 @@ public final class QmsDtos
     public static class CapaVerifyDTO
     {
         private Long capaId;
+
+        @NotBlank(message = "验证方法与验证标准必填")
         private String verificationMethod;
+
+        @NotBlank(message = "验证方法与验证标准必填")
         private String verificationCriteria;
+
+        @NotBlank(message = "验证结果必须为 PASS 或 FAIL")
+        @Pattern(regexp = "PASS|FAIL", message = "验证结果必须为 PASS 或 FAIL")
         private String verificationResult;
         private String verificationComment;
         private Date nextReviewDate;
@@ -520,11 +623,14 @@ public final class QmsDtos
     /** 巡检排程生成 */
     public static class PatrolGenerateDTO
     {
+        @NotNull(message = "巡检规则ID必填")
         private Long ruleId;
         private Long productionOrderId;
         private Long productionOperationId;
         private Long equipmentId;
         private Date anchorAt;
+
+        @Min(value = 1, message = "排程生成窗口必须大于 0 小时")
         private Integer horizonHours;
 
         public Long getRuleId() { return ruleId; }

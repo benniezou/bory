@@ -8,6 +8,7 @@ import com.bory.common.enums.BusinessType;
 import com.bory.outsource.domain.OsMoldTransfer;
 import com.bory.outsource.domain.dto.OsMoldTransferDTO;
 import com.bory.outsource.service.IOutsourceMoldService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,7 +47,7 @@ public class OutsourceMoldController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:mold:transfer')")
     @Log(title = "委外模具", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult transferOut(@RequestBody OsMoldTransferDTO dto)
+    public AjaxResult transferOut(@Valid @RequestBody OsMoldTransferDTO dto)
     {
         return success(moldService.transferOut(dto, getUsername()));
     }

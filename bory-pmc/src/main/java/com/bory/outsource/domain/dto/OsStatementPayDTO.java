@@ -1,5 +1,8 @@
 package com.bory.outsource.domain.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 
 /**
@@ -12,6 +15,8 @@ import java.math.BigDecimal;
 public class OsStatementPayDTO
 {
     /** 本次付款金额，必须大于 0、最多 2 位小数，且累计不超过应付 */
+    @NotNull(message = "付款金额不能为空")
+    @DecimalMin(value = "0", inclusive = false, message = "付款金额必须大于 0")
     private BigDecimal amount;
 
     public BigDecimal getAmount()

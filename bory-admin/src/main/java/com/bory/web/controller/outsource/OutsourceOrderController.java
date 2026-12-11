@@ -10,6 +10,7 @@ import com.bory.outsource.domain.OsOrder;
 import com.bory.outsource.domain.dto.OsOrderFromDemandDTO;
 import com.bory.outsource.domain.dto.OsOrderSaveDTO;
 import com.bory.outsource.service.IOutsourceOrderService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -61,7 +62,7 @@ public class OutsourceOrderController extends BaseController
     @Log(title = "委外订单", businessType = BusinessType.INSERT)
     @RepeatSubmit(interval = 5000, message = "委外订单正在创建，请勿重复提交")
     @PostMapping
-    public AjaxResult add(@RequestBody OsOrderSaveDTO dto)
+    public AjaxResult add(@Valid @RequestBody OsOrderSaveDTO dto)
     {
         return success(orderService.saveOrder(dto, getUsername()));
     }
@@ -72,7 +73,7 @@ public class OutsourceOrderController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:order:edit')")
     @Log(title = "委外订单", businessType = BusinessType.UPDATE)
     @PutMapping("/{id}")
-    public AjaxResult edit(@PathVariable Long id, @RequestBody OsOrderSaveDTO dto)
+    public AjaxResult edit(@PathVariable Long id, @Valid @RequestBody OsOrderSaveDTO dto)
     {
         dto.setId(id);
         return success(orderService.saveOrder(dto, getUsername()));
@@ -97,7 +98,7 @@ public class OutsourceOrderController extends BaseController
     @Log(title = "委外订单", businessType = BusinessType.INSERT)
     @RepeatSubmit(interval = 5000, message = "委外订单正在按需求建单，请勿重复提交")
     @PostMapping("/from-demand")
-    public AjaxResult fromDemand(@RequestBody OsOrderFromDemandDTO dto)
+    public AjaxResult fromDemand(@Valid @RequestBody OsOrderFromDemandDTO dto)
     {
         return success(orderService.createFromDemand(dto, getUsername()));
     }

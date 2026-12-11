@@ -6,6 +6,11 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -29,22 +34,29 @@ public class QmPatrolRule implements Serializable
     private String ruleCode;
 
     /** 巡检规则名称 */
+    @NotBlank(message = "巡检规则名称必填")
     private String ruleName;
 
     /** 关联IPQC/OPQC检验方案版本ID */
+    @NotNull(message = "巡检规则必须绑定检验方案")
     @JsonSerialize(using = ToStringSerializer.class)
     private Long inspectionPlanId;
 
     /** 巡检间隔分钟数，必须大于0 */
+    @NotNull(message = "巡检间隔分钟数必须大于 0")
+    @Min(value = 1, message = "巡检间隔分钟数必须大于 0")
     private Integer intervalMinutes;
 
     /** 排程锚点：PRODUCTION_START/SHIFT_START/MANUAL_START */
+    @Pattern(regexp = "PRODUCTION_START|SHIFT_START|MANUAL_START", message = "排程锚点类型非法")
     private String anchorType;
 
     /** 首次巡检相对锚点偏移分钟数 */
+    @Min(value = 0, message = "首次巡检偏移不能为负数")
     private Integer firstDueOffsetMin;
 
     /** 允许延迟分钟数 */
+    @Min(value = 0, message = "允许延迟分钟数不能为负数")
     private Integer graceMinutes;
 
     /** 生产线ID，逻辑关联生产模块 */

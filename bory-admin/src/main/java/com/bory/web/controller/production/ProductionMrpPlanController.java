@@ -9,6 +9,7 @@ import com.bory.production.domain.MrpPlan;
 import com.bory.production.domain.MrpPlanRun;
 import com.bory.production.service.IMrpLinkageQueryService;
 import com.bory.production.service.IMrpPlanService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -69,7 +70,7 @@ public class ProductionMrpPlanController extends BaseController
     @PreAuthorize("@ss.hasPermi('production:mrp:plan:add')")
     @Log(title = "MRP计划", businessType = BusinessType.INSERT)
     @PostMapping("/plan")
-    public AjaxResult addPlan(@RequestBody MrpPlan plan)
+    public AjaxResult addPlan(@Valid @RequestBody MrpPlan plan)
     {
         return success(mrpPlanService.createPlan(plan, getUsername()));
     }
@@ -80,7 +81,7 @@ public class ProductionMrpPlanController extends BaseController
     @PreAuthorize("@ss.hasPermi('production:mrp:plan:edit')")
     @Log(title = "MRP计划", businessType = BusinessType.UPDATE)
     @PutMapping("/plan")
-    public AjaxResult editPlan(@RequestBody MrpPlan plan)
+    public AjaxResult editPlan(@Valid @RequestBody MrpPlan plan)
     {
         mrpPlanService.updatePlan(plan, getUsername());
         return success();

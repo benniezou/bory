@@ -22,6 +22,8 @@ import com.bory.qms.domain.dto.QmsDtos.DispositionCreateDTO;
 import com.bory.qms.domain.dto.QmsDtos.NcrCreateDTO;
 import com.bory.qms.service.INonconformanceService;
 
+import jakarta.validation.Valid;
+
 /**
  * 不合格品（NCR）Controller
  *
@@ -52,7 +54,7 @@ public class QmsNcrController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:ncr:add')")
     @Log(title = "不合格品", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody NcrCreateDTO dto)
+    public AjaxResult add(@Valid @RequestBody NcrCreateDTO dto)
     {
         return success(nonconformanceService.create(dto, getUserId()));
     }
@@ -63,7 +65,7 @@ public class QmsNcrController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:disposition:add')")
     @Log(title = "不合格品处置", businessType = BusinessType.INSERT)
     @PostMapping("/{id}/dispositions")
-    public AjaxResult addDisposition(@PathVariable Long id, @RequestBody DispositionCreateDTO dto)
+    public AjaxResult addDisposition(@PathVariable Long id, @Valid @RequestBody DispositionCreateDTO dto)
     {
         dto.setNcrId(id);
         return success(nonconformanceService.addDisposition(dto, getUserId()));
@@ -75,7 +77,7 @@ public class QmsNcrController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:disposition:approve')")
     @Log(title = "不合格品处置", businessType = BusinessType.UPDATE)
     @PostMapping("/dispositions/approve")
-    public AjaxResult approveDisposition(@RequestBody DispositionApproveDTO dto)
+    public AjaxResult approveDisposition(@Valid @RequestBody DispositionApproveDTO dto)
     {
         nonconformanceService.approveDisposition(dto, getUserId());
         return success();
@@ -98,7 +100,7 @@ public class QmsNcrController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:action:complete')")
     @Log(title = "不合格品处置", businessType = BusinessType.UPDATE)
     @PostMapping("/actions/complete")
-    public AjaxResult completeAction(@RequestBody ActionCompleteDTO dto)
+    public AjaxResult completeAction(@Valid @RequestBody ActionCompleteDTO dto)
     {
         nonconformanceService.completeAction(dto, getUserId());
         return success();

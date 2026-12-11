@@ -6,6 +6,8 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
+import jakarta.validation.constraints.NotBlank;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -30,6 +32,7 @@ public class QmInspectionPlanScope implements Serializable
     private Long planId;
 
     /** 适用对象：MATERIAL/PRODUCT/PROCESS/SUPPLIER/CUSTOMER/EQUIPMENT */
+    @NotBlank(message = "适用范围类型必填")
     private String scopeType;
 
     /** 适用对象ID；0表示该类型全部对象 */

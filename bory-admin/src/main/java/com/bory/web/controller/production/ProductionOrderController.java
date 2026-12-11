@@ -97,7 +97,7 @@ public class ProductionOrderController extends BaseController
     @Log(title = "生产工单", businessType = BusinessType.INSERT)
     @RepeatSubmit(interval = 5000, message = "生产工单正在创建，请勿重复提交")
     @PostMapping
-    public AjaxResult add(@RequestBody ProductionOrder mo)
+    public AjaxResult add(@Valid @RequestBody ProductionOrder mo)
     {
         return success(moService.createMo(mo, getUsername()));
     }
@@ -108,7 +108,7 @@ public class ProductionOrderController extends BaseController
     @PreAuthorize("@ss.hasPermi('production:order:edit')")
     @Log(title = "生产工单", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody ProductionOrder mo)
+    public AjaxResult edit(@Valid @RequestBody ProductionOrder mo)
     {
         moService.updateMo(mo, getUsername());
         return success();
@@ -155,7 +155,7 @@ public class ProductionOrderController extends BaseController
     @PreAuthorize("@ss.hasPermi('production:order:report')")
     @Log(title = "工序报工", businessType = BusinessType.INSERT)
     @PostMapping("/report")
-    public AjaxResult report(@RequestBody ProductionWorkReport report)
+    public AjaxResult report(@Valid @RequestBody ProductionWorkReport report)
     {
         return success(moService.reportWork(report, getUsername()));
     }

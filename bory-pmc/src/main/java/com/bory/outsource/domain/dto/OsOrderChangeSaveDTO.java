@@ -1,5 +1,10 @@
 package com.bory.outsource.domain.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+
 import java.util.List;
 
 /**
@@ -11,16 +16,19 @@ import java.util.List;
 public class OsOrderChangeSaveDTO
 {
     /** 订单ID */
+    @NotNull(message = "订单ID不能为空")
     private Long orderId;
 
     /** 变更类型：QTY/DELIVERY/PRICE/MATERIAL/MIXED */
+    @NotBlank(message = "变更类型不能为空")
     private String changeType;
 
     /** 变更原因 */
     private String changeReason;
 
     /** 变更后行数据 */
-    private List<OsChangeLineDTO> lines;
+    @NotEmpty(message = "变更明细不能为空")
+    private List<@Valid OsChangeLineDTO> lines;
 
     public Long getOrderId()
     {

@@ -1,6 +1,9 @@
 package com.bory.outsource.domain.dto;
 
 import com.bory.outsource.domain.dto.OsReturnLineDTO;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -22,6 +25,7 @@ public class OsReturnSaveDTO
     private Long orderId;
 
     /** 单据类型：REMAIN_RETURN / DEFECT_RETURN / REPLENISH_ISSUE */
+    @NotBlank(message = "单据类型不能为空")
     private String returnType;
 
     /** 退补料日期，空默认今天 */
@@ -37,7 +41,8 @@ public class OsReturnSaveDTO
     private String remark;
 
     /** 明细行 */
-    private List<OsReturnLineDTO> lines;
+    @NotEmpty(message = "退补料单明细不能为空")
+    private List<@Valid OsReturnLineDTO> lines;
 
     public Long getId()
     {

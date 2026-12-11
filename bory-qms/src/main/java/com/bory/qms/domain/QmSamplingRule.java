@@ -7,6 +7,12 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -34,27 +40,36 @@ public class QmSamplingRule implements Serializable
     private String ruleNo;
 
     /** 批量下限，含本值 */
+    @NotNull(message = "规则的批量下限不能为空")
+    @DecimalMin(value = "0", message = "规则的批量下限不能为负数")
     private BigDecimal lotQtyMin;
 
     /** 批量上限，含本值；NULL表示无上限 */
     private BigDecimal lotQtyMax;
 
     /** 样本量模式：FULL/FIXED/PERCENT */
+    @NotBlank(message = "样本量模式非法")
+    @Pattern(regexp = "FULL|FIXED|PERCENT", message = "样本量模式非法")
     private String sampleSizeMode;
 
     /** FIXED为固定样本数；PERCENT为百分比；FULL时为空 */
     private BigDecimal sampleSizeValue;
 
     /** 最小样本数（百分比计算后取值下限） */
+    @NotNull(message = "规则的最小样本数必须大于等于 1")
+    @Min(value = 1, message = "规则的最小样本数必须大于等于 1")
     private Integer minSampleQty;
 
     /** 最大样本数，NULL表示不限制；不得超过批量 */
     private Integer maxSampleQty;
 
     /** 允收缺陷数Ac */
+    @NotNull(message = "规则的允收数 Ac 不能为负数")
+    @Min(value = 0, message = "规则的允收数 Ac 不能为负数")
     private Integer acceptQty;
 
     /** 拒收缺陷数Re */
+    @NotNull(message = "规则的拒收数 Re 必须大于允收数 Ac")
     private Integer rejectQty;
 
     /** 可选AQL标识，仅作方案说明/统计，不代替自定义Ac/Re */

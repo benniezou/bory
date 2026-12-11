@@ -1,5 +1,7 @@
 package com.bory.outsource.domain.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.time.LocalDate;
 
 /**
@@ -12,6 +14,7 @@ import java.time.LocalDate;
 public class OsMoldTransferDTO
 {
     /** 订单模具关联行 ID（os_order_mold.id） */
+    @NotNull(message = "借出必须指定订单模具")
     private Long orderMoldId;
 
     /** 借出日期，缺省取当天 */

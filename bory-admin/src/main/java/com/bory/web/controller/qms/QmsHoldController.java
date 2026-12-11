@@ -20,6 +20,8 @@ import com.bory.qms.domain.dto.QmsDtos.HoldCreateDTO;
 import com.bory.qms.domain.dto.QmsDtos.HoldReleaseDTO;
 import com.bory.qms.service.IQualityHoldService;
 
+import jakarta.validation.Valid;
+
 /**
  * 质量冻结Controller
  *
@@ -50,7 +52,7 @@ public class QmsHoldController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:hold:add')")
     @Log(title = "质量冻结", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody HoldCreateDTO dto)
+    public AjaxResult add(@Valid @RequestBody HoldCreateDTO dto)
     {
         return success(holdService.create(dto, getUserId()));
     }
@@ -61,7 +63,7 @@ public class QmsHoldController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:hold:release')")
     @Log(title = "质量冻结", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/release")
-    public AjaxResult release(@PathVariable Long id, @RequestBody HoldReleaseDTO dto)
+    public AjaxResult release(@PathVariable Long id, @Valid @RequestBody HoldReleaseDTO dto)
     {
         dto.setHoldId(id);
         holdService.release(dto, getUserId());

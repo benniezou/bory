@@ -1,5 +1,9 @@
 package com.bory.fms.domain.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -10,12 +14,17 @@ public class VoucherSaveRequest
 
     private String voucherType;
 
+    @NotNull(message = "凭证日期不能为空")
     private LocalDate voucherDate;
 
+    @NotBlank(message = "凭证摘要不能为空")
+    @Size(max = 500, message = "凭证摘要不能超过 500 字")
     private String summary;
 
     private Integer version;
 
+    @NotNull(message = "凭证至少需要两条分录")
+    @Size(min = 2, message = "凭证至少需要两条分录")
     private List<VoucherLineRequest> lines;
 
     private VoucherSourceRequest source;

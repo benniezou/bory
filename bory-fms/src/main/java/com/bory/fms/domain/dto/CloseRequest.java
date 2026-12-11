@@ -1,7 +1,10 @@
 package com.bory.fms.domain.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 public class CloseRequest
 {
+    @NotNull(message = "会计期间不能为空")
     private Long periodId;
 
     private String reason;

@@ -7,6 +7,7 @@ import com.bory.common.enums.BusinessType;
 import com.bory.fms.domain.FmGlSubject;
 import com.bory.fms.domain.dto.SubjectAuxRuleSaveRequest;
 import com.bory.fms.service.IFmSubjectService;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -54,7 +55,7 @@ public class FmSubjectController extends BaseController
     @PreAuthorize("@ss.hasPermi('fms:subject:add')")
     @Log(title = "会计科目", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody FmGlSubject subject)
+    public AjaxResult add(@Valid @RequestBody FmGlSubject subject)
     {
         return success(subjectService.create(subject));
     }
@@ -62,7 +63,7 @@ public class FmSubjectController extends BaseController
     @PreAuthorize("@ss.hasPermi('fms:subject:edit')")
     @Log(title = "会计科目", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody FmGlSubject subject)
+    public AjaxResult edit(@Valid @RequestBody FmGlSubject subject)
     {
         subjectService.update(subject);
         return success();
@@ -96,7 +97,7 @@ public class FmSubjectController extends BaseController
     @PreAuthorize("@ss.hasPermi('fms:subject:edit')")
     @Log(title = "科目辅助核算规则", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/aux-rules")
-    public AjaxResult saveAuxRules(@PathVariable Long id, @RequestBody SubjectAuxRuleSaveRequest request)
+    public AjaxResult saveAuxRules(@PathVariable Long id, @Valid @RequestBody SubjectAuxRuleSaveRequest request)
     {
         subjectService.saveAuxRules(id, request == null ? null : request.getRules());
         return success();

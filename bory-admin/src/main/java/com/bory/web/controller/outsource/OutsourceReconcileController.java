@@ -10,6 +10,7 @@ import com.bory.outsource.domain.dto.OsStatementGenerateDTO;
 import com.bory.outsource.domain.dto.OsStatementInvoiceDTO;
 import com.bory.outsource.domain.dto.OsStatementPayDTO;
 import com.bory.outsource.service.IOutsourceReconcileService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -58,7 +59,7 @@ public class OutsourceReconcileController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:reconcile:generate')")
     @Log(title = "委外对账", businessType = BusinessType.INSERT)
     @PostMapping("/generate")
-    public AjaxResult generate(@RequestBody OsStatementGenerateDTO dto)
+    public AjaxResult generate(@Valid @RequestBody OsStatementGenerateDTO dto)
     {
         return success(reconcileService.generateStatement(dto, getUsername()));
     }
@@ -81,7 +82,7 @@ public class OutsourceReconcileController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:reconcile:invoice')")
     @Log(title = "委外对账", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/invoice")
-    public AjaxResult invoice(@PathVariable Long id, @RequestBody OsStatementInvoiceDTO dto)
+    public AjaxResult invoice(@PathVariable Long id, @Valid @RequestBody OsStatementInvoiceDTO dto)
     {
         reconcileService.invoiceStatement(id, dto, getUsername());
         return success();
@@ -93,7 +94,7 @@ public class OutsourceReconcileController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:reconcile:pay')")
     @Log(title = "委外对账", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/pay")
-    public AjaxResult pay(@PathVariable Long id, @RequestBody OsStatementPayDTO dto)
+    public AjaxResult pay(@PathVariable Long id, @Valid @RequestBody OsStatementPayDTO dto)
     {
         reconcileService.payStatement(id, dto, getUsername());
         return success();

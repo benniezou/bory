@@ -1,5 +1,7 @@
 package com.bory.web.controller.inv;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -61,7 +63,7 @@ public class InventoryReceiptController extends BaseController
     @PreAuthorize("@ss.hasPermi('inventory:receipt:add')")
     @Log(title = "仓库入库", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody StockReceipt receipt)
+    public AjaxResult add(@Valid @RequestBody StockReceipt receipt)
     {
         return success(stockReceiptService.createReceipt(receipt, getUsername()));
     }
@@ -72,7 +74,7 @@ public class InventoryReceiptController extends BaseController
     @PreAuthorize("@ss.hasPermi('inventory:receipt:edit')")
     @Log(title = "仓库入库", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody StockReceipt receipt)
+    public AjaxResult edit(@Valid @RequestBody StockReceipt receipt)
     {
         stockReceiptService.updateReceipt(receipt, getUsername());
         return success();

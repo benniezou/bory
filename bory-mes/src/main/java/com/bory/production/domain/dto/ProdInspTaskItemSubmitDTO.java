@@ -2,6 +2,8 @@ package com.bory.production.domain.dto;
 
 import java.math.BigDecimal;
 
+import jakarta.validation.constraints.NotNull;
+
 /**
  * 巡检任务明细提交行
  * <p>
@@ -15,6 +17,7 @@ import java.math.BigDecimal;
 public class ProdInspTaskItemSubmitDTO
 {
     /** 任务明细ID（prod_insp_task_item.id） */
+    @NotNull(message = "提交的明细行缺少任务明细ID")
     private Long taskItemId;
 
     /** 实际测量数值（定量有效） */

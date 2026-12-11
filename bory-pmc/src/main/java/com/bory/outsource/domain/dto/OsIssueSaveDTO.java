@@ -1,6 +1,7 @@
 package com.bory.outsource.domain.dto;
 
 import com.bory.outsource.domain.dto.OsIssueLineDTO;
+import jakarta.validation.constraints.NotEmpty;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -31,6 +32,7 @@ public class OsIssueSaveDTO
     private String remark;
 
     /** 发料明细行 */
+    @NotEmpty(message = "发料单明细不能为空")
     private List<OsIssueLineDTO> lines;
 
     public Long getId()

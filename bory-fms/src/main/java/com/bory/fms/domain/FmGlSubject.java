@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 @TableName("fm_gl_subject")
 public class FmGlSubject extends FmsBaseEntity
@@ -16,15 +18,19 @@ public class FmGlSubject extends FmsBaseEntity
     private Long parentId;
 
     @TableField("subject_code")
+    @NotBlank(message = "科目编码不能为空")
     private String subjectCode;
 
     @TableField("subject_name")
+    @NotBlank(message = "科目名称不能为空")
     private String subjectName;
 
     @TableField("subject_category")
+    @Pattern(regexp = "ASSET|LIABILITY|EQUITY|PROFIT|COST", message = "科目类别不合法")
     private String subjectCategory;
 
     @TableField("balance_direction")
+    @Pattern(regexp = "DEBIT|CREDIT", message = "余额方向只能是 DEBIT 或 CREDIT")
     private String balanceDirection;
 
     @TableField("level_no")

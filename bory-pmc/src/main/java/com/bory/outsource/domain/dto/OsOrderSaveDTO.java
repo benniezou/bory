@@ -1,6 +1,10 @@
 package com.bory.outsource.domain.dto;
 
 import com.bory.outsource.domain.dto.OsOrderDetailSaveDTO;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -19,6 +23,7 @@ public class OsOrderSaveDTO
     private Long id;
 
     /** 供应商ID */
+    @NotNull(message = "供应商不能为空")
     private Long supplierId;
 
     /** 来源类型：PRODUCTION_ORDER/MRP_SUGGESTION/MANUAL，空默认 MANUAL */
@@ -31,9 +36,11 @@ public class OsOrderSaveDTO
     private String orderType;
 
     /** 外协仓 site.id（须为供应商已启用映射） */
+    @NotNull(message = "外协仓不能为空")
     private Long outWarehouseId;
 
     /** 收货仓 site.id（primaryUsage=WAREHOUSE） */
+    @NotNull(message = "收货仓不能为空")
     private Long inWarehouseId;
 
     /** 订单日期，空默认今天 */
@@ -46,13 +53,15 @@ public class OsOrderSaveDTO
     private String currencyCode;
 
     /** 订单税率，空默认 0.13 */
+    @DecimalMin(value = "0", message = "税率不能为负")
     private BigDecimal taxRate;
 
     /** 备注 */
     private String remark;
 
     /** 明细行 */
-    private List<OsOrderDetailSaveDTO> details;
+    @NotEmpty(message = "订单明细不能为空")
+    private List<@Valid OsOrderDetailSaveDTO> details;
 
     public Long getId()
     {

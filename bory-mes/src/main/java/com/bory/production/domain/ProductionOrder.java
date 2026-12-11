@@ -12,6 +12,8 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -68,6 +70,7 @@ public class ProductionOrder extends BaseEntity
 
     /** 产出物料ID（material.id） */
     @JsonSerialize(using = ToStringSerializer.class)
+    @NotNull(message = "产出物料不能为空")
     private Long productId;
 
     /** 产出物料编码快照 */
@@ -135,6 +138,8 @@ public class ProductionOrder extends BaseEntity
     private String targetLocationCode;
 
     /** 计划数量（>0） */
+    @NotNull(message = "计划数量必须大于 0")
+    @DecimalMin(value = "0", inclusive = false, message = "计划数量必须大于 0")
     private BigDecimal planQty;
 
     /** 累计完工合格数量 */

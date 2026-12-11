@@ -2,9 +2,14 @@ package com.bory.fms.domain.dto;
 
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+
 public class SubjectAuxRuleSaveRequest
 {
-    private List<Item> rules;
+    private List<@Valid Item> rules;
 
     public List<Item> getRules()
     {
@@ -18,8 +23,11 @@ public class SubjectAuxRuleSaveRequest
 
     public static class Item
     {
+        @NotNull(message = "辅助核算类型不能为空")
         private Long auxiliaryTypeId;
 
+        @Min(value = 0, message = "必填标志只能是 0 或 1")
+        @Max(value = 1, message = "必填标志只能是 0 或 1")
         private Integer requiredFlag;
 
         public Long getAuxiliaryTypeId()

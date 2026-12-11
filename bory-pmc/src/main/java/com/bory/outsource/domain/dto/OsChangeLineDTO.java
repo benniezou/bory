@@ -1,5 +1,8 @@
 package com.bory.outsource.domain.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -13,12 +16,17 @@ import java.util.List;
 public class OsChangeLineDTO
 {
     /** 订单明细行ID */
+    @NotNull(message = "变更行必须指定订单明细行ID")
     private Long orderDetailId;
 
     /** 变更后计划数量（不得低于已收货量） */
+    @NotNull(message = "变更后计划数量不能为空")
+    @DecimalMin(value = "0", inclusive = false, message = "变更后计划数量必须大于 0")
     private BigDecimal planQty;
 
     /** 变更后含税单价（不得为负） */
+    @NotNull(message = "变更后单价不能为空")
+    @DecimalMin(value = "0", message = "变更后单价不能为负")
     private BigDecimal unitPrice;
 
     /** 变更后期望交付日期 */

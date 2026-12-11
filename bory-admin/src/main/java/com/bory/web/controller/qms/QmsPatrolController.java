@@ -22,6 +22,8 @@ import com.bory.qms.domain.QmPatrolSchedule;
 import com.bory.qms.domain.dto.QmsDtos.PatrolGenerateDTO;
 import com.bory.qms.service.IPatrolSchedulerService;
 
+import jakarta.validation.Valid;
+
 /**
  * 定时巡检Controller（规则 / 排程 / 派发）
  *
@@ -59,7 +61,7 @@ public class QmsPatrolController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:patrol:add')")
     @Log(title = "巡检规则", businessType = BusinessType.INSERT)
     @PostMapping("/rule")
-    public AjaxResult addRule(@RequestBody QmPatrolRule rule)
+    public AjaxResult addRule(@Valid @RequestBody QmPatrolRule rule)
     {
         return success(patrolSchedulerService.createRule(rule, getUserId()));
     }
@@ -67,7 +69,7 @@ public class QmsPatrolController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:patrol:edit')")
     @Log(title = "巡检规则", businessType = BusinessType.UPDATE)
     @PutMapping("/rule")
-    public AjaxResult editRule(@RequestBody QmPatrolRule rule)
+    public AjaxResult editRule(@Valid @RequestBody QmPatrolRule rule)
     {
         patrolSchedulerService.updateRule(rule, getUserId());
         return success();
@@ -95,7 +97,7 @@ public class QmsPatrolController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:patrol:edit')")
     @Log(title = "巡检排程", businessType = BusinessType.INSERT)
     @PostMapping("/schedule/generate")
-    public AjaxResult generate(@RequestBody PatrolGenerateDTO dto)
+    public AjaxResult generate(@Valid @RequestBody PatrolGenerateDTO dto)
     {
         return success(patrolSchedulerService.generateSchedules(dto, getUserId()));
     }

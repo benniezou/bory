@@ -1,5 +1,9 @@
 package com.bory.inventory.domain.dto;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 
 /**
@@ -11,21 +15,26 @@ import java.math.BigDecimal;
 public class ReserveCommand
 {
     /** 来源单据类型：SALES_ORDER / PRODUCTION_ORDER / MANUAL */
+    @NotBlank(message = "预占来源单据类型与单据号不能为空")
     private String sourceDocType;
 
     /** 来源单据主ID（手工预占可为空） */
     private Long sourceDocId;
 
     /** 来源单据号（必填，幂等与追溯用） */
+    @NotBlank(message = "预占来源单据类型与单据号不能为空")
     private String sourceDocNo;
 
     /** 来源单据行ID（可空） */
     private Long sourceLineId;
 
     /** 账面余额行ID（inv_balance.id） */
+    @NotNull(message = "预占库存余额不能为空")
     private Long balanceId;
 
     /** 预占数量（基本单位，必须大于 0） */
+    @NotNull(message = "预占数量必须大于 0")
+    @DecimalMin(value = "0", inclusive = false, message = "预占数量必须大于 0")
     private BigDecimal reservedQty;
 
     /** 操作人 */

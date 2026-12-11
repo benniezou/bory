@@ -1,5 +1,7 @@
 package com.bory.web.controller.sales;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -94,7 +96,7 @@ public class SalesOrderController extends BaseController
     @PreAuthorize("@ss.hasPermi('sales:order:add')")
     @Log(title = "销售订单", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody SalesOrder order)
+    public AjaxResult add(@Valid @RequestBody SalesOrder order)
     {
         return success(salesOrderService.createOrder(order, getUsername()));
     }

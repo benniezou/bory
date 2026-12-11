@@ -8,6 +8,7 @@ import com.bory.common.enums.BusinessType;
 import com.bory.outsource.domain.OsReceipt;
 import com.bory.outsource.domain.dto.OsReceiptSaveDTO;
 import com.bory.outsource.service.IOutsourceReceiptService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -58,7 +59,7 @@ public class OutsourceReceiptController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:receipt:add')")
     @Log(title = "委外收货", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody OsReceiptSaveDTO dto)
+    public AjaxResult add(@Valid @RequestBody OsReceiptSaveDTO dto)
     {
         return success(receiptService.saveReceipt(dto, getUsername()));
     }
@@ -69,7 +70,7 @@ public class OutsourceReceiptController extends BaseController
     @PreAuthorize("@ss.hasPermi('outsource:receipt:edit')")
     @Log(title = "委外收货", businessType = BusinessType.UPDATE)
     @PutMapping("/{id}")
-    public AjaxResult edit(@PathVariable Long id, @RequestBody OsReceiptSaveDTO dto)
+    public AjaxResult edit(@PathVariable Long id, @Valid @RequestBody OsReceiptSaveDTO dto)
     {
         dto.setId(id);
         return success(receiptService.saveReceipt(dto, getUsername()));

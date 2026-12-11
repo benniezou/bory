@@ -3,6 +3,9 @@ package com.bory.inventory.domain;
 import com.baomidou.mybatisplus.annotation.*;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -36,6 +39,7 @@ public class StockReceipt extends BaseEntity
     private String receiptNo;
 
     /** 入库类型：字典 erp_inv_receipt_type（PRODUCTION/RETURN/OTHER） */
+    @NotBlank(message = "入库类型不能为空")
     private String receiptType;
 
     /** 来源单据类型 */
@@ -53,6 +57,7 @@ public class StockReceipt extends BaseEntity
     private Long supplierId;
 
     /** 入库仓库ID（site.id，usage=WAREHOUSE） */
+    @NotNull(message = "入库仓库不能为空")
     @JsonSerialize(using = ToStringSerializer.class)
     private Long warehouseSiteId;
 
@@ -87,6 +92,7 @@ public class StockReceipt extends BaseEntity
     private String delFlag;
 
     /** 入库明细行，非数据库字段 */
+    @NotEmpty(message = "入库明细不能为空")
     @TableField(exist = false)
     private List<StockReceiptItem> items;
 

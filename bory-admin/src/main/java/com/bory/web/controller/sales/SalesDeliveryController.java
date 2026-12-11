@@ -1,5 +1,7 @@
 package com.bory.web.controller.sales;
 
+import jakarta.validation.Valid;
+
 import com.bory.common.annotation.Log;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
@@ -62,7 +64,7 @@ public class SalesDeliveryController extends BaseController
     @Log(title = "销售发货", businessType = BusinessType.INSERT)
     @RepeatSubmit(interval = 5000, message = "销售发货单正在创建，请勿重复提交")
     @PostMapping
-    public AjaxResult add(@RequestBody SalesDelivery delivery)
+    public AjaxResult add(@Valid @RequestBody SalesDelivery delivery)
     {
         return success(salesDeliveryService.createDelivery(delivery, getUsername()));
     }
@@ -73,7 +75,7 @@ public class SalesDeliveryController extends BaseController
     @PreAuthorize("@ss.hasPermi('sales:delivery:edit')")
     @Log(title = "销售发货", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody SalesDelivery delivery)
+    public AjaxResult edit(@Valid @RequestBody SalesDelivery delivery)
     {
         salesDeliveryService.updateDelivery(delivery.getId(), delivery, getUsername());
         return success();

@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -41,6 +42,7 @@ public class SalesDelivery extends BaseEntity
 
     /** 销售订单ID */
     @JsonSerialize(using = ToStringSerializer.class)
+    @NotNull(message = "请选择销售订单")
     private Long orderId;
 
     /** 销售订单号快照 */

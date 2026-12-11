@@ -1,5 +1,8 @@
 package com.bory.outsource.domain.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -26,7 +29,8 @@ public class OsReceiptSaveDTO
     private String remark;
 
     /** 明细行 */
-    private List<OsReceiptLineDTO> lines;
+    @NotEmpty(message = "收货单明细不能为空")
+    private List<@Valid OsReceiptLineDTO> lines;
 
     public Long getId()
     {

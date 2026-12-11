@@ -6,6 +6,8 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+
+import jakarta.validation.constraints.NotBlank;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -26,9 +28,11 @@ public class QmSamplingPlan implements Serializable
     private Long id;
 
     /** 抽样方案编码（同一编码可有多个版本） */
+    @NotBlank(message = "抽样方案编码与名称必填")
     private String samplingCode;
 
     /** 抽样方案名称 */
+    @NotBlank(message = "抽样方案编码与名称必填")
     private String samplingName;
 
     /** 版本号，从1开始递增 */

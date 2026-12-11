@@ -19,6 +19,8 @@ import com.bory.common.enums.BusinessType;
 import com.bory.qms.domain.QmInspectionItem;
 import com.bory.qms.service.IQmsMasterDataService;
 
+import jakarta.validation.Valid;
+
 /**
  * 检验项目Controller
  *
@@ -59,7 +61,7 @@ public class QmsItemController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:item:add')")
     @Log(title = "检验项目", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody QmInspectionItem item)
+    public AjaxResult add(@Valid @RequestBody QmInspectionItem item)
     {
         masterDataService.createItem(item, getUserId());
         return success();
@@ -68,7 +70,7 @@ public class QmsItemController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:item:edit')")
     @Log(title = "检验项目", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody QmInspectionItem item)
+    public AjaxResult edit(@Valid @RequestBody QmInspectionItem item)
     {
         masterDataService.updateItem(item, getUserId());
         return success();

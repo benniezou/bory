@@ -21,6 +21,8 @@ import com.bory.qms.domain.QmInspectionPlan;
 import com.bory.qms.domain.dto.QmsDtos.PlanSaveDTO;
 import com.bory.qms.service.IInspectionPlanService;
 
+import jakarta.validation.Valid;
+
 /**
  * 检验方案Controller（版本化；发布后不可变）
  *
@@ -80,7 +82,7 @@ public class QmsPlanController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:plan:add')")
     @Log(title = "检验方案", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody PlanSaveDTO dto)
+    public AjaxResult add(@Valid @RequestBody PlanSaveDTO dto)
     {
         return success(planService.create(dto.getPlan(), dto.getScopes(), dto.getItems(), getUserId()));
     }
@@ -88,7 +90,7 @@ public class QmsPlanController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:plan:edit')")
     @Log(title = "检验方案", businessType = BusinessType.UPDATE)
     @PutMapping("/{id}")
-    public AjaxResult edit(@PathVariable Long id, @RequestBody PlanSaveDTO dto)
+    public AjaxResult edit(@PathVariable Long id, @Valid @RequestBody PlanSaveDTO dto)
     {
         dto.getPlan().setId(id);
         planService.update(dto.getPlan(), dto.getScopes(), dto.getItems(), getUserId());

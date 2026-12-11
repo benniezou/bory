@@ -13,6 +13,7 @@ import com.bory.production.domain.dto.ProdInspPlanSaveDTO;
 import com.bory.production.domain.dto.ProdInspTaskSubmitDTO;
 import com.bory.production.service.IProdInspPlanService;
 import com.bory.production.service.IProdInspTaskService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -76,7 +77,7 @@ public class ProductionInspectionController extends BaseController
     @PreAuthorize("@ss.hasPermi('production:inspPlan:add')")
     @Log(title = "巡检计划", businessType = BusinessType.INSERT)
     @PostMapping("/plan")
-    public AjaxResult planSave(@RequestBody ProdInspPlanSaveDTO dto)
+    public AjaxResult planSave(@Valid @RequestBody ProdInspPlanSaveDTO dto)
     {
         return success(planService.savePlan(dto, getUsername()));
     }
@@ -87,7 +88,7 @@ public class ProductionInspectionController extends BaseController
     @PreAuthorize("@ss.hasPermi('production:inspPlan:edit')")
     @Log(title = "巡检计划", businessType = BusinessType.UPDATE)
     @PutMapping("/plan")
-    public AjaxResult planEdit(@RequestBody ProdInspPlanSaveDTO dto)
+    public AjaxResult planEdit(@Valid @RequestBody ProdInspPlanSaveDTO dto)
     {
         return success(planService.savePlan(dto, getUsername()));
     }
@@ -166,7 +167,7 @@ public class ProductionInspectionController extends BaseController
     @PreAuthorize("@ss.hasPermi('production:inspTask:execute')")
     @Log(title = "巡检任务执行", businessType = BusinessType.UPDATE)
     @PostMapping("/task/draft/{id}")
-    public AjaxResult taskDraft(@PathVariable Long id, @RequestBody ProdInspTaskSubmitDTO dto)
+    public AjaxResult taskDraft(@PathVariable Long id, @Valid @RequestBody ProdInspTaskSubmitDTO dto)
     {
         taskService.saveTaskDraft(id, dto, getUsername());
         return success();
@@ -178,7 +179,7 @@ public class ProductionInspectionController extends BaseController
     @PreAuthorize("@ss.hasPermi('production:inspTask:execute')")
     @Log(title = "巡检任务提交", businessType = BusinessType.UPDATE)
     @PostMapping("/task/submit/{id}")
-    public AjaxResult taskSubmit(@PathVariable Long id, @RequestBody ProdInspTaskSubmitDTO dto)
+    public AjaxResult taskSubmit(@PathVariable Long id, @Valid @RequestBody ProdInspTaskSubmitDTO dto)
     {
         taskService.submitTask(id, dto, getUsername());
         return success();

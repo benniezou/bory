@@ -76,7 +76,7 @@ public class PurchaseOrderController extends BaseController
     @Log(title = "采购订单", businessType = BusinessType.UPDATE)
     @RepeatSubmit(interval = 5000, message = "采购订单正在保存，请勿重复提交")
     @PutMapping
-    public AjaxResult edit(@RequestBody PurchaseOrder order)
+    public AjaxResult edit(@Valid @RequestBody PurchaseOrder order)
     {
         return toAjax(purchaseOrderService.updateOrder(order));
     }

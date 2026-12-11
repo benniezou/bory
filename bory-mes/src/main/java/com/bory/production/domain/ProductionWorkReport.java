@@ -9,6 +9,8 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -39,6 +41,7 @@ public class ProductionWorkReport extends BaseEntity
 
     /** 工单ID（production_order.id） */
     @JsonSerialize(using = ToStringSerializer.class)
+    @NotNull(message = "生产工单不能为空")
     private Long moId;
 
     /** 工单号快照 */
@@ -64,9 +67,11 @@ public class ProductionWorkReport extends BaseEntity
     private String operatorName;
 
     /** 本次合格数量 */
+    @DecimalMin(value = "0", message = "报工数量不能为负数")
     private BigDecimal qualifiedQty;
 
     /** 本次报废数量 */
+    @DecimalMin(value = "0", message = "报工数量不能为负数")
     private BigDecimal scrapQty;
 
     /** 实际工时（小时） */
