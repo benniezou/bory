@@ -23,6 +23,8 @@ import com.bory.qms.domain.QmSamplingPlan;
 import com.bory.qms.domain.dto.QmsDtos.SamplingSaveDTO;
 import com.bory.qms.service.ISamplingPlanService;
 
+import jakarta.validation.Valid;
+
 /**
  * 抽样方案Controller（版本化；发布后不可变）
  *
@@ -60,7 +62,7 @@ public class QmsSamplingController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:sampling:add')")
     @Log(title = "抽样方案", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody SamplingSaveDTO dto)
+    public AjaxResult add(@Valid @RequestBody SamplingSaveDTO dto)
     {
         return success(samplingPlanService.create(dto.getPlan(), dto.getRules(), getUserId()));
     }
@@ -68,7 +70,7 @@ public class QmsSamplingController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:sampling:edit')")
     @Log(title = "抽样方案", businessType = BusinessType.UPDATE)
     @PutMapping("/{id}")
-    public AjaxResult edit(@PathVariable Long id, @RequestBody SamplingSaveDTO dto)
+    public AjaxResult edit(@PathVariable Long id, @Valid @RequestBody SamplingSaveDTO dto)
     {
         dto.getPlan().setId(id);
         samplingPlanService.update(dto.getPlan(), dto.getRules(), getUserId());

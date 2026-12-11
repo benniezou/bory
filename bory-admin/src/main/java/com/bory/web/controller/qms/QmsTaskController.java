@@ -19,6 +19,8 @@ import com.bory.qms.domain.QmInspectionTask;
 import com.bory.qms.domain.dto.QmsDtos.TaskCreateDTO;
 import com.bory.qms.service.IInspectionTaskService;
 
+import jakarta.validation.Valid;
+
 /**
  * 检验任务Controller
  *
@@ -58,7 +60,7 @@ public class QmsTaskController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:task:add')")
     @Log(title = "检验任务", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody TaskCreateDTO dto)
+    public AjaxResult add(@Valid @RequestBody TaskCreateDTO dto)
     {
         return success(taskService.createTask(dto, getUserId()));
     }
