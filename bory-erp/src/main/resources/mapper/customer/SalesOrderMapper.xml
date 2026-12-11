@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.sales.mapper.SalesOrderMapper">
+
+    <!-- 行锁读取订单：审核/作废/发货先锁单，防止并发重复预占与超发 -->
+    <select id="selectByIdForUpdate" resultType="SalesOrder">
+        SELECT * FROM sales_order WHERE id = #{id} AND del_flag = '0' FOR UPDATE
+    </select>
+
+</mapper>
