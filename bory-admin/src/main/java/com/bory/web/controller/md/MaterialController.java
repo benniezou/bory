@@ -42,10 +42,13 @@ import org.springframework.web.multipart.MultipartFile;
  * - 选择器（GET /material/info/options，供 BOM 成品/子件下拉使用）
  * - 分类选择器（GET /material/info/categoryOptions，value=dict_code）
  * - 重复物料检测报告（GET /material/info/duplicates，只读分页，perms material:info:duplicate）
+ * - 物料审核生效（PUT /material/info/approve/{id}，perms material:info:approve，Q056）
  * </p>
  * <p>
  * 写侧纠重（Q053）：新增与三要素（名称+规格+基本单位）变更在服务层拦截疑似重复，
  * 导入行同规则计入失败明细；存量重复以检测报告输出，由主数据逐组裁定后走停用/删除收敛。
+ * 受控状态机（Q056）：审核开关启用后新增落草稿、审核通过生效、关键要素变更回落复审；
+ * 开关默认关闭，存量与关闭态行为不变。
  * </p>
  *
  * @author bory
@@ -147,6 +150,20 @@ public class MaterialController extends BaseController
     public AjaxResult changeStatus(@RequestBody Material material)
     {
         return toAjax(materialService.changeStatus(material));
+    }
+
+    /**
+     * 物料审核生效（Q056 / BORY-12-0129）：草稿 → 已生效（PUT /material/info/approve/{id}）。
+     * 审核开关（bory.material.audit.enabled）启用后新增物料落草稿，需本端点置位生效；
+     * 生效物料关键要素变更会自动回落草稿申请复审。每次流转写 material_audit_flow 留痕，
+     * 操作人取当前登录用户，audit 请求体可选字段 remark 作为审核意见。
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:approve')")
+    @Log(title = "物料信息", businessType = BusinessType.UPDATE)
+    @PutMapping("/approve/{id}")
+    public AjaxResult approve(@PathVariable Long id, @RequestBody(required = false) Material audit)
+    {
+        return toAjax(materialService.approveMaterial(id, audit == null ? null : audit.getRemark()));
     }
 
     /**

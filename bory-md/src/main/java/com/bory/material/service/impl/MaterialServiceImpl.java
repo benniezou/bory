@@ -18,6 +18,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -30,6 +31,7 @@ import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.UpdateFieldUtils;
 import com.bory.material.domain.Material;
 import com.bory.material.domain.MaterialAttrValue;
+import com.bory.material.domain.MaterialAuditFlow;
 import com.bory.material.domain.MaterialBom;
 import com.bory.material.domain.MaterialBomItem;
 import com.bory.material.domain.MaterialBomSubstitute;
@@ -38,6 +40,7 @@ import com.bory.material.domain.vo.MaterialCategoryOptionVO;
 import com.bory.material.domain.vo.MaterialDuplicateGroupVO;
 import com.bory.material.domain.vo.MaterialExcelVO;
 import com.bory.material.mapper.MaterialAttrValueMapper;
+import com.bory.material.mapper.MaterialAuditFlowMapper;
 import com.bory.material.mapper.MaterialBomItemMapper;
 import com.bory.material.mapper.MaterialBomMapper;
 import com.bory.material.mapper.MaterialBomSubstituteMapper;
@@ -65,6 +68,11 @@ import com.bory.system.service.ISysDeleteLogService;
  * 新增与三要素变更在写侧拦截（口径对齐供应商名称查重 BORY-12-0153），导入逐行同规则失败；
  * 存量重复组由 {@link #selectDuplicateGroups} 出检测报告，治理逐组裁定后经
  * changeStatus（淘汰）/deleteMaterialByIds（引用守卫兜底）收敛，系统不做自动合并。
+ * 受控状态机（Q056/BORY-12-0129）：物料新增/变更此前直接生效、无草稿/审核环节。现引入
+ * audit_status（0草稿 1已生效）两态流转：审核开关（bory.material.audit.enabled，默认关）
+ * 开启时新增落草稿、审核通过（{@link #approveMaterial}）后置为生效，生效物料的关键要素
+ * （名称/规格/单位/属性/分类）变更自动回落草稿申请复审；每次流转写 material_audit_flow 留痕。
+ * 开关关闭与全部存量行（库端默认 1）行为不变；业务选择器恒过滤草稿，审核动作不受开关限制。
  * </p>
  *
  * @author bory
@@ -97,6 +105,21 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     /** 物料状态：淘汰 */
     private static final String STATUS_OBSOLETE = "2";
 
+    /** 审核状态：草稿（未生效，业务选择器不可见） */
+    private static final String AUDIT_DRAFT = "0";
+
+    /** 审核状态：已生效 */
+    private static final String AUDIT_EFFECTIVE = "1";
+
+    /** 审核流水动作：新增落草稿（仅开关启用时记录） */
+    private static final String AUDIT_ACTION_CREATE = "1";
+
+    /** 审核流水动作：审核通过（草稿→生效） */
+    private static final String AUDIT_ACTION_APPROVE = "2";
+
+    /** 审核流水动作：关键要素变更回落（生效→草稿） */
+    private static final String AUDIT_ACTION_REAUDIT = "3";
+
     /** 是否标志：否 */
     private static final String NO = "0";
 
@@ -124,6 +147,14 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     /** 扩展属性取值（Q054）：物料删除时随图纸口径一并逻辑删除 */
     @Autowired
     private MaterialAttrValueMapper attrValueMapper;
+
+    /** 审核流水（Q056）：新增落草稿/审核通过/关键要素变更回落逐次留痕，只增不改 */
+    @Autowired
+    private MaterialAuditFlowMapper auditFlowMapper;
+
+    /** 物料审核开关（Q056）：默认关闭 = 新增直接生效（存量行为不变）；开启 = 新增落草稿、审核后置位 */
+    @Value("${bory.material.audit.enabled:false}")
+    private boolean auditEnabled;
 
     @Autowired
     private BusinessNumberService businessNumberService;
@@ -202,6 +233,8 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
                 .like(StringUtils.isNotEmpty(query.getMaterialName()), Material::getMaterialName, query.getMaterialName())
                 .like(StringUtils.isNotEmpty(query.getSpecModel()), Material::getSpecModel, query.getSpecModel())
                 .eq(Material::getStatus, STATUS_NORMAL)
+                // Q056：草稿物料未生效，不进入业务选择器（存量行库端默认已生效，不受影响）
+                .ne(Material::getAuditStatus, AUDIT_DRAFT)
                 .orderByAsc(Material::getMaterialCode)
                 .last("LIMIT " + OPTION_LIMIT));
     }
@@ -260,15 +293,23 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
                 materialMapper::selectMaxMaterialSerial);
         material.setMaterialCode(businessNumberService.generate(RULE_MATERIAL, numberContext, material.getId()));
         fillAudit(material, true);
+        int rows;
         try
         {
-            return materialMapper.insert(material);
+            rows = materialMapper.insert(material);
         }
         catch (DuplicateKeyException e)
         {
             // 唯一索引兜底并发：uk_material_code
             throw new ServiceException("物料编码已存在，请刷新后重试");
         }
+        // Q056：开关启用时新增落草稿，留一条「新增落草稿」审核流水（from 为空表示首次建档）
+        if (auditEnabled && rows > 0)
+        {
+            writeAuditFlow(material.getId(), AUDIT_ACTION_CREATE, null, AUDIT_DRAFT,
+                    "物料审核开关启用，新增默认落草稿，待审核生效");
+        }
+        return rows;
     }
 
     @Override
@@ -326,9 +367,19 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             assertNoDuplicateMaterial(effectiveName, effectiveSpec, effectiveUnit, material.getId());
         }
-        // 编码永久唯一且不可变更；删除标志不允许被回写
+        // 编码永久唯一且不可变更；删除标志不允许被回写；审核状态只由服务端流转（Q056）
         material.setMaterialCode(null);
         material.setDelFlag(null);
+        material.setAuditStatus(null);
+        // Q056 受控状态机：开关启用时，生效物料的关键要素（三要素/属性/分类）实际变更
+        // 自动回落草稿申请复审；非关键变更（备注等）保持已生效不回落；草稿物料维持草稿不重复落值
+        boolean backToDraft = false;
+        if (auditEnabled && AUDIT_EFFECTIVE.equals(existing.getAuditStatus())
+                && (tripleChanged || profileChanged(material, existing)))
+        {
+            material.setAuditStatus(AUDIT_DRAFT);
+            backToDraft = true;
+        }
         fillAudit(material, false);
         int rows = materialMapper.updateById(material);
         if (clearRemark)
@@ -337,6 +388,11 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             materialMapper.update(null, Wrappers.<Material>lambdaUpdate()
                     .set(Material::getRemark, null)
                     .eq(Material::getId, material.getId()));
+        }
+        if (backToDraft)
+        {
+            writeAuditFlow(material.getId(), AUDIT_ACTION_REAUDIT, AUDIT_EFFECTIVE, AUDIT_DRAFT,
+                    "关键要素（名称/规格/单位/属性/分类）变更，回落草稿申请复审");
         }
         return rows;
     }
@@ -401,11 +457,78 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             throw new ServiceException("物料状态只能是0（正常）、1（停用）或2（淘汰）");
         }
+        // Q056：草稿物料尚未生效，业务状态流转以审核生效为前置（存量行默认已生效，不受影响）
+        Material existing = materialMapper.selectById(material.getId());
+        if (existing == null)
+        {
+            throw new ServiceException("物料不存在或已删除");
+        }
+        if (AUDIT_DRAFT.equals(existing.getAuditStatus()))
+        {
+            throw new ServiceException("草稿物料未生效，不能变更业务状态，请先完成物料审核");
+        }
         Material update = new Material();
         update.setId(material.getId());
         update.setStatus(material.getStatus());
         fillAudit(update, false);
         return materialMapper.updateById(update);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int approveMaterial(Long id, String opinion)
+    {
+        if (id == null)
+        {
+            throw new ServiceException("物料ID不能为空");
+        }
+        Material existing = materialMapper.selectById(id);
+        if (existing == null)
+        {
+            throw new ServiceException("物料不存在或已删除");
+        }
+        if (!AUDIT_DRAFT.equals(existing.getAuditStatus()))
+        {
+            throw new ServiceException("仅草稿状态的物料可审核生效，当前审核状态["
+                    + existing.getAuditStatus() + "]");
+        }
+        // 条件更新防并发：仅仍为草稿的行可被本次置位，撞车方 rows=0 重试即可
+        int rows = materialMapper.update(null, Wrappers.<Material>lambdaUpdate()
+                .set(Material::getAuditStatus, AUDIT_EFFECTIVE)
+                .set(Material::getUpdateBy, SecurityUtils.getUsername())
+                .eq(Material::getId, id)
+                .eq(Material::getAuditStatus, AUDIT_DRAFT));
+        if (rows == 0)
+        {
+            throw new ServiceException("物料审核状态已变更，请刷新后重试");
+        }
+        writeAuditFlow(id, AUDIT_ACTION_APPROVE, AUDIT_DRAFT, AUDIT_EFFECTIVE,
+                StringUtils.trimToNull(opinion));
+        return rows;
+    }
+
+    /** 关键要素变更判定（Q056 复审回落）：物料属性或分类实际变更（部分更新语义：null = 未提交保持原值） */
+    private boolean profileChanged(Material material, Material existing)
+    {
+        boolean typeChanged = StringUtils.isNotEmpty(material.getMaterialType())
+                && !StringUtils.equals(material.getMaterialType(), existing.getMaterialType());
+        boolean categoryChanged = material.getCategoryId() != null
+                && !Objects.equals(material.getCategoryId(), existing.getCategoryId());
+        return typeChanged || categoryChanged;
+    }
+
+    /** 审核流水落库（Q056）：只增不改，操作人取当前登录用户，与主档写入同事务 */
+    private void writeAuditFlow(Long materialId, String actionType, String fromStatus,
+                                String toStatus, String opinion)
+    {
+        MaterialAuditFlow flow = new MaterialAuditFlow();
+        flow.setMaterialId(materialId);
+        flow.setActionType(actionType);
+        flow.setFromStatus(fromStatus);
+        flow.setToStatus(toStatus);
+        flow.setOpinion(opinion);
+        flow.setCreateBy(SecurityUtils.getUsername());
+        auditFlowMapper.insert(flow);
     }
 
     /** 去噪与空串归一：单值列留空统一落 null */
@@ -430,6 +553,8 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         material.setIsBatch(StringUtils.isEmpty(material.getIsBatch()) ? NO : material.getIsBatch());
         material.setIsSerial(StringUtils.isEmpty(material.getIsSerial()) ? NO : material.getIsSerial());
         material.setStatus(StringUtils.isEmpty(material.getStatus()) ? STATUS_NORMAL : material.getStatus());
+        // Q056 受控状态机：审核状态只由服务端流转，前端传入一律不采信；开关启用新增落草稿，关闭直接生效
+        material.setAuditStatus(auditEnabled ? AUDIT_DRAFT : AUDIT_EFFECTIVE);
         if (material.getBaseUnitId() == null)
         {
             throw new ServiceException("基本计量单位不能为空");

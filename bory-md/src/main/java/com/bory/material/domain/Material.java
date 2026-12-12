@@ -86,6 +86,14 @@ public class Material extends BaseEntity
     @Excel(name = "物料状态", readConverterExp = "0=正常,1=停用,2=淘汰")
     private String status;
 
+    /**
+     * 审核状态（Q056 / BORY-12-0129）：0草稿（未生效，业务选择器不可见）1已生效。
+     * 仅由服务端受控流转（新增落值、关键要素变更回落、审核通过置位），前端传入一律不作数；
+     * 库端默认 1，存量行全部视为已生效，行为不破坏。
+     */
+    @Pattern(regexp = "[01]", message = "审核状态只能是0（草稿）或1（已生效）")
+    private String auditStatus;
+
     /** 删除标志：0存在，2删除（库列 del_flag，取值域走全局 logic-delete-value） */
     @TableField("del_flag")
     @TableLogic
@@ -124,6 +132,9 @@ public class Material extends BaseEntity
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
+    public String getAuditStatus() { return auditStatus; }
+    public void setAuditStatus(String auditStatus) { this.auditStatus = auditStatus; }
+
     public String getDelFlag() { return delFlag; }
     public void setDelFlag(String delFlag) { this.delFlag = delFlag; }
 
@@ -141,6 +152,7 @@ public class Material extends BaseEntity
                 .append("isBatch", getIsBatch())
                 .append("isSerial", getIsSerial())
                 .append("status", getStatus())
+                .append("auditStatus", getAuditStatus())
                 .append("delFlag", getDelFlag())
                 .append("createBy", getCreateBy())
                 .append("gmtCreate", getGmtCreate())

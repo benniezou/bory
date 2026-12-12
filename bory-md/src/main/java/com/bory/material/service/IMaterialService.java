@@ -95,6 +95,16 @@ public interface IMaterialService
     int changeStatus(Material material);
 
     /**
+     * 物料审核生效（Q056 / BORY-12-0129）：草稿 → 已生效，附审核留痕。
+     * 仅草稿状态可置位；已生效重复审核报错（并发下按条件更新兜底）。
+     *
+     * @param id      物料主键ID
+     * @param opinion 审核意见，可空
+     * @return 受影响的行数
+     */
+    int approveMaterial(Long id, String opinion);
+
+    /**
      * Excel 导入物料主档（复用地点档案的 Excel 组件惯例，以物料编码为业务键，逐行事务）
      * <p>
      * 编码留空视为新增，物料编码仍由编码中心发号；编码已存在且 updateSupport 为 true 时
