@@ -4,6 +4,8 @@ import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.Map;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.core.domain.entity.SysDictData;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.material.domain.Material;
@@ -17,6 +19,8 @@ import com.bory.material.service.IMaterialBomEngineService;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.system.mapper.SysDictDataMapper;
 import com.bory.system.number.service.BusinessNumberService;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -47,6 +51,14 @@ import static org.mockito.Mockito.when;
  */
 class MdNumberCenterSwitchTest
 {
+    @BeforeEach
+    void initTableInfo()
+    {
+        // 合并 Q053 后 insertMaterial 先走重复守卫（LambdaQueryWrapper），列名解析依赖表元数据
+        TableInfoHelper.initTableInfo(
+                new MapperBuilderAssistant(new MybatisConfiguration(), ""), Material.class);
+    }
+
     // ---------- 前缀解析（守卫与两种编码格式的适配核心） ----------
 
     @Test

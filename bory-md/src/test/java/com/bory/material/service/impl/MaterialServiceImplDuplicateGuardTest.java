@@ -20,7 +20,7 @@ import com.bory.material.mapper.MaterialDrawingMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.system.mapper.SysDictDataMapper;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeleteLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -50,7 +51,7 @@ class MaterialServiceImplDuplicateGuardTest
 {
     private MaterialMapper materialMapper;
 
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     private MaterialInfoFiller materialInfoFiller;
 
@@ -65,7 +66,7 @@ class MaterialServiceImplDuplicateGuardTest
         TableInfoHelper.initTableInfo(
                 new MapperBuilderAssistant(new MybatisConfiguration(), ""), Material.class);
         materialMapper = mock(MaterialMapper.class);
-        businessCodeService = mock(IBusinessCodeService.class);
+        businessNumberService = mock(BusinessNumberService.class);
         materialInfoFiller = mock(MaterialInfoFiller.class);
         dictDataMapper = mock(SysDictDataMapper.class);
         service = new MaterialServiceImpl();
@@ -74,7 +75,7 @@ class MaterialServiceImplDuplicateGuardTest
         inject("bomItemMapper", mock(MaterialBomItemMapper.class));
         inject("bomSubstituteMapper", mock(MaterialBomSubstituteMapper.class));
         inject("drawingMapper", mock(MaterialDrawingMapper.class));
-        inject("businessCodeService", businessCodeService);
+        inject("businessNumberService", businessNumberService);
         inject("materialInfoFiller", materialInfoFiller);
         inject("dictDataMapper", dictDataMapper);
         inject("deleteLogService", mock(ISysDeleteLogService.class));
@@ -143,7 +144,7 @@ class MaterialServiceImplDuplicateGuardTest
         assertTrue(ex.getMessage().contains("M20261201009"), ex.getMessage());
         assertTrue(ex.getMessage().contains("疑似重复"), ex.getMessage());
         // 拦截必须发生在发号之前，避免白占编码
-        verify(businessCodeService, never()).generate(anyString());
+        verify(businessNumberService, never()).generate(anyString(), any(), any());
         verify(materialMapper, never()).insert(any(Material.class));
     }
 
@@ -151,7 +152,7 @@ class MaterialServiceImplDuplicateGuardTest
     void insertAllowedWhenNoDuplicateTriple()
     {
         when(materialMapper.selectOne(any())).thenReturn(null);
-        when(businessCodeService.generate("MATERIAL")).thenReturn("M20261213001");
+        when(businessNumberService.generate(eq("MATERIAL"), any(), any())).thenReturn("M20261213001");
         when(materialMapper.insert(any(Material.class))).thenReturn(1);
 
         try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class))
@@ -270,7 +271,7 @@ class MaterialServiceImplDuplicateGuardTest
     void importNewRowBlockedWhenDuplicateTripleExists()
     {
         when(materialMapper.selectList(any())).thenReturn(List.of());
-        when(businessCodeService.generate("MATERIAL")).thenReturn("M20261213001");
+        when(businessNumberService.generate(eq("MATERIAL"), any(), any())).thenReturn("M20261213001");
         when(materialMapper.insert(any(Material.class))).thenReturn(1);
         // 第一行查重放行并入库，第二行同三要素被守卫拦截
         when(materialMapper.selectOne(any()))
