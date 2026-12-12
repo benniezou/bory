@@ -72,7 +72,8 @@ public final class PmcScheduleExecRules
         if (moStatus == null)
         {
             return EXEC_ORDERED;
-        }        switch (moStatus)
+        }
+        switch (moStatus)
         {
             case MO_DRAFT:
                 return EXEC_ORDERED;

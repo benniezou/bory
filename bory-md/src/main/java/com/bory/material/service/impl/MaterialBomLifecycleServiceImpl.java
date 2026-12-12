@@ -411,17 +411,101 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
     @Transactional(rollbackFor = Exception.class)
     public void archiveBom(Long bomId, String operator)
     {
-        // red stub: not implemented
+        MaterialBom targetBom = bomMapper.selectById(bomId);
+        if (targetBom == null)
+        {
+            throw new ServiceException("BOM不存在或已删除，ID: " + bomId);
         }
+        // 与发布共用成品物料行锁：归档与「归档旧默认+激活新版」不可交叉执行
+        Long lockedMaterialId = bomMapper.lockParentMaterialForUpdate(targetBom.getParentMaterialId());
+        if (lockedMaterialId == null)
+        {
+            throw new ServiceException("成品物料不存在或已删除，无法归档BOM");
+        }
+        targetBom = bomMapper.selectById(bomId);
+        if (targetBom == null)
+        {
+            throw new ServiceException("BOM不存在或已删除，ID: " + bomId);
+        }
+        if (!BOM_STATUS_PUBLISHED.equals(targetBom.getBomStatus()))
+        {
+            throw new ServiceException(String.format(
+                    "当前BOM状态[%s]不允许执行归档操作，仅已发布状态可归档（重复归档将被拒绝）",
+                    targetBom.getBomStatus()));
+        }
+        // TODO(BORY-12-0132) 归档前「在用工单引用」校验需跨模块查询 bory-mes ProductionOrder.bom_id，
+        // bory-md 对业务模块无反向依赖先例（MaterialReferenceGuard SPI 按物料ID而非BOM ID匹配），
+        // 新增该耦合需主会话裁定，本批先不拦截。
+
+        Date now = new Date();
+        // 条件更新兜并发：状态仍为已发布才落归档，同时摘掉默认版本标志
+        int updated = bomMapper.update(null, new LambdaUpdateWrapper<MaterialBom>()
+                .eq(MaterialBom::getId, bomId)
+                .eq(MaterialBom::getBomStatus, BOM_STATUS_PUBLISHED)
+                .set(MaterialBom::getBomStatus, BOM_STATUS_ARCHIVED)
+                .set(MaterialBom::getIsDefault, NO)
+                .set(MaterialBom::getUpdateBy, operator)
+                .set(MaterialBom::getGmtModified, now));
+        if (updated == 0)
+        {
+            throw new ServiceException("归档过程中BOM状态已发生变化，请刷新后重试");
+        }
+        writeStatusChangeEcnLog(targetBom, "ARCHIVE", BOM_STATUS_PUBLISHED, BOM_STATUS_ARCHIVED,
+                String.format("手动归档已发布BOM版本：%s", targetBom.getBomVersion()), operator, now);
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void unarchiveBom(Long bomId, String operator)
     {
-        // red stub: not implemented
+        MaterialBom targetBom = bomMapper.selectById(bomId);
+        if (targetBom == null)
+        {
+            throw new ServiceException("BOM不存在或已删除，ID: " + bomId);
+        }
+        Long lockedMaterialId = bomMapper.lockParentMaterialForUpdate(targetBom.getParentMaterialId());
+        if (lockedMaterialId == null)
+        {
+            throw new ServiceException("成品物料不存在或已删除，无法取消归档");
+        }
+        targetBom = bomMapper.selectById(bomId);
+        if (targetBom == null)
+        {
+            throw new ServiceException("BOM不存在或已删除，ID: " + bomId);
+        }
+        if (!BOM_STATUS_ARCHIVED.equals(targetBom.getBomStatus()))
+        {
+            throw new ServiceException(String.format(
+                    "当前BOM状态[%s]不允许执行取消归档操作，仅已归档状态可恢复", targetBom.getBomStatus()));
+        }
+        // 恢复目标态是「已发布+默认」，同成品同类型已有生效版本时直接拒绝，避免双生效
+        Long publishedCount = bomMapper.selectCount(new LambdaQueryWrapper<MaterialBom>()
+                .eq(MaterialBom::getParentMaterialId, targetBom.getParentMaterialId())
+                .eq(MaterialBom::getBomType, targetBom.getBomType())
+                .eq(MaterialBom::getBomStatus, BOM_STATUS_PUBLISHED)
+                .ne(MaterialBom::getId, bomId));
+        if (publishedCount != null && publishedCount > 0)
+        {
+            throw new ServiceException("该成品物料同类型下已有其它已发布BOM版本，请通过复制升版发布切换，不能直接取消归档");
         }
 
-    /** 归档/取消归档留痕：沿用发布链路的 ECN 记录范式（update_by + gmt_modified + JSON 差异） */
+        Date now = new Date();
+        int updated = bomMapper.update(null, new LambdaUpdateWrapper<MaterialBom>()
+                .eq(MaterialBom::getId, bomId)
+                .eq(MaterialBom::getBomStatus, BOM_STATUS_ARCHIVED)
+                .set(MaterialBom::getBomStatus, BOM_STATUS_PUBLISHED)
+                .set(MaterialBom::getIsDefault, YES)
+                .set(MaterialBom::getUpdateBy, operator)
+                .set(MaterialBom::getGmtModified, now));
+        if (updated == 0)
+        {
+            throw new ServiceException("取消归档过程中BOM状态已发生变化，请刷新后重试");
+        }
+        writeStatusChangeEcnLog(targetBom, "UNARCHIVE", BOM_STATUS_ARCHIVED, BOM_STATUS_PUBLISHED,
+                String.format("取消归档恢复已发布BOM版本：%s", targetBom.getBomVersion()), operator, now);
+    }
+
+    /** 归档/取消归档留痕：沿用发布链路的 ECN 记录范式（update_by + update_time + JSON 差异） */
     private void writeStatusChangeEcnLog(MaterialBom bom, String action, String fromStatus, String toStatus,
                                          String reason, String operator, Date now)
     {

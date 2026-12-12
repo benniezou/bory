@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.production.mapper.ProductionStatsMapper">
+
+    <!-- 质量·期间侧：报工按 report_time 归期（台账 0082 以报工合格数为质量事实来源），
+         仅统计未删除报工行；关联不到未删除工单 → orphanReportRows、工单车间未维护
+         → unknownWorkshopRows、数量列为 NULL → null*Rows 分别单列，不静默归 0 -->
+    <select id="selectQualityByPeriod" resultType="java.util.Map">
+        SELECT DATE_FORMAT(r.report_time, #{periodFormat}) AS period,
+               COUNT(*) AS reportRows,
+               COALESCE(SUM(r.qualified_qty), 0) AS qualifiedQty,
+               COALESCE(SUM(r.scrap_qty), 0) AS scrapQty,
+               COALESCE(SUM(r.work_hours), 0) AS workHours,
+               COALESCE(SUM(CASE WHEN r.qualified_qty IS NULL THEN 1 ELSE 0 END), 0) AS nullQualifiedRows,
+               COALESCE(SUM(CASE WHEN r.scrap_qty IS NULL THEN 1 ELSE 0 END), 0) AS nullScrapRows,
+               COALESCE(SUM(CASE WHEN o.id IS NULL THEN 1 ELSE 0 END), 0) AS orphanReportRows,
+               COALESCE(SUM(CASE WHEN o.id IS NOT NULL AND o.workshop_site_id IS NULL THEN 1 ELSE 0 END), 0) AS unknownWorkshopRows
+        FROM production_work_report r
+        LEFT JOIN production_order o ON o.id = r.mo_id AND o.del_flag = '0'
+        WHERE r.del_flag = '0'
+          AND r.report_time &gt;= #{beginDate}
+          AND r.report_time &lt; #{endExclusive}
+        <if test="workshopSiteId != null">
+            AND o.workshop_site_id = #{workshopSiteId}
+        </if>
+        GROUP BY DATE_FORMAT(r.report_time, #{periodFormat})
+        ORDER BY period
+    </select>
+
+    <!-- 质量·车间侧：全窗口按工单车间聚合；车间 NULL 单独成行（不并入任何具名车间）；
+         差异工单数在此单列，暴露完成数与报工合格数不一致（0082 P1） -->
+    <select id="selectQualityByWorkshop" resultType="java.util.Map">
+        SELECT o.workshop_site_id AS workshopSiteId,
+               MIN(o.workshop_site_code) AS workshopSiteCode,
+               MIN(o.workshop_site_name) AS workshopSiteName,
+               COUNT(*) AS reportRows,
+               COALESCE(SUM(r.qualified_qty), 0) AS qualifiedQty,
+               COALESCE(SUM(r.scrap_qty), 0) AS scrapQty,
+               COALESCE(SUM(r.work_hours), 0) AS workHours,
+               COALESCE(SUM(CASE WHEN o.id IS NULL THEN 1 ELSE 0 END), 0) AS orphanReportRows,
+               COALESCE(SUM(CASE WHEN d.mo_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS diffReportRows
+        FROM production_work_report r
+        LEFT JOIN production_order o ON o.id = r.mo_id AND o.del_flag = '0'
+        LEFT JOIN (
+            SELECT o2.id AS mo_id
+            FROM production_order o2
+            LEFT JOIN (
+                SELECT mo_id, SUM(qualified_qty) AS rep_q
+                FROM production_work_report
+                WHERE del_flag = '0'
+                GROUP BY mo_id
+            ) x ON x.mo_id = o2.id
+            WHERE o2.del_flag = '0'
+              AND o2.mo_status &lt;&gt; 'CANCELLED'
+              AND o2.completed_qty &lt;&gt; COALESCE(x.rep_q, 0)
+        ) d ON d.mo_id = r.mo_id
+        WHERE r.del_flag = '0'
+          AND r.report_time &gt;= #{beginDate}
+          AND r.report_time &lt; #{endExclusive}
+        <if test="workshopSiteId != null">
+            AND o.workshop_site_id = #{workshopSiteId}
+        </if>
+        GROUP BY o.workshop_site_id
+        ORDER BY qualifiedQty DESC
+    </select>
+
+    <!-- 差异工单明细：工单完成数 ≠ 全历史报工合格数（已作废工单不参与考核、不计差异），
+         限窗口内有报工或有实际完工时间，服务层按报工/完工时间归期 -->
+    <select id="selectCompletedDiffOrders" resultType="java.util.Map">
+        SELECT o.id AS moId,
+               o.mo_no AS moNo,
+               o.mo_status AS moStatus,
+               o.workshop_site_id AS workshopSiteId,
+               o.completed_qty AS completedQty,
+               COALESCE(x.rep_q, 0) AS reportedQualifiedQty,
+               o.scrap_qty AS orderScrapQty,
+               COALESCE(x.rep_s, 0) AS reportedScrapQty,
+               x.last_report_time AS lastReportTime,
+               o.actual_end_time AS actualEndTime
+        FROM production_order o
+        LEFT JOIN (
+            SELECT mo_id, SUM(qualified_qty) AS rep_q, SUM(scrap_qty) AS rep_s,
+                   MAX(report_time) AS last_report_time
+            FROM production_work_report
+            WHERE del_flag = '0'
+            GROUP BY mo_id
+        ) x ON x.mo_id = o.id
+        WHERE o.del_flag = '0'
+          AND o.mo_status &lt;&gt; 'CANCELLED'
+          AND o.completed_qty &lt;&gt; COALESCE(x.rep_q, 0)
+          AND (x.last_report_time IS NOT NULL OR o.actual_end_time IS NOT NULL)
+          AND COALESCE(x.last_report_time, o.actual_end_time) &gt;= #{beginDate}
+          AND COALESCE(x.last_report_time, o.actual_end_time) &lt; #{endExclusive}
+        <if test="workshopSiteId != null">
+            AND o.workshop_site_id = #{workshopSiteId}
+        </if>
+        ORDER BY moNo
+    </select>
+
+    <!-- 执行达成率分桶：按 plan_end_date 归期，plan_end_date NULL 单独成行（period 为 null）；
+         作废/未下达/无计划量分列，服务层不入分母；
+         状态桶覆盖全部取值，字典外新状态入 otherStatus 不静默丢 -->
+    <select id="selectExecutionByPeriod" resultType="java.util.Map">
+        SELECT DATE_FORMAT(o.plan_end_date, #{periodFormat}) AS period,
+               COALESCE(SUM(CASE WHEN o.mo_status = 'CANCELLED' THEN 1 ELSE 0 END), 0) AS cancelledOrders,
+               COALESCE(SUM(CASE WHEN o.mo_status = 'DRAFT' THEN 1 ELSE 0 END), 0) AS draftOrders,
+               COALESCE(SUM(CASE WHEN o.mo_status NOT IN ('CANCELLED','DRAFT')
+                                  AND COALESCE(o.plan_qty, 0) &lt;= 0 THEN 1 ELSE 0 END), 0) AS zeroPlanOrders,
+               COALESCE(SUM(CASE WHEN o.mo_status NOT IN ('CANCELLED','DRAFT')
+                                  AND COALESCE(o.plan_qty, 0) &gt; 0
+                                  AND o.mo_status = 'COMPLETED' THEN 1 ELSE 0 END), 0) AS completedOrders,
+               COALESCE(SUM(CASE WHEN o.mo_status = 'COMPLETED' AND o.actual_end_time IS NOT NULL
+                                  AND COALESCE(o.plan_qty, 0) &gt; 0
+                                  AND DATE(o.actual_end_time) &lt;= o.plan_end_date THEN 1 ELSE 0 END), 0) AS onTimeCompletedOrders,
+               COALESCE(SUM(CASE WHEN o.mo_status = 'COMPLETED' AND o.actual_end_time IS NOT NULL
+                                  AND COALESCE(o.plan_qty, 0) &gt; 0
+                                  AND DATE(o.actual_end_time) &gt; o.plan_end_date THEN 1 ELSE 0 END), 0) AS lateCompletedOrders,
+               COALESCE(SUM(CASE WHEN o.mo_status = 'COMPLETED' AND o.actual_end_time IS NULL
+                                  AND COALESCE(o.plan_qty, 0) &gt; 0 THEN 1 ELSE 0 END), 0) AS completedNoEndOrders,
+               COALESCE(SUM(CASE WHEN o.mo_status = 'PARTIAL_COMPLETED'
+                                  AND COALESCE(o.plan_qty, 0) &gt; 0 THEN 1 ELSE 0 END), 0) AS partialCompletedOrders,
+               COALESCE(SUM(CASE WHEN o.mo_status IN ('RELEASED','IN_PROGRESS')
+                                  AND COALESCE(o.plan_qty, 0) &gt; 0 THEN 1 ELSE 0 END), 0) AS inWorkOrders,
+               COALESCE(SUM(CASE WHEN o.mo_status NOT IN ('CANCELLED','DRAFT','COMPLETED','PARTIAL_COMPLETED','RELEASED','IN_PROGRESS')
+                                  AND COALESCE(o.plan_qty, 0) &gt; 0 THEN 1 ELSE 0 END), 0) AS otherStatusOrders,
+               COALESCE(SUM(CASE WHEN o.mo_status NOT IN ('CANCELLED','DRAFT')
+                                  AND COALESCE(o.plan_qty, 0) &gt; 0 THEN o.plan_qty ELSE 0 END), 0) AS planQty,
+               COALESCE(SUM(CASE WHEN o.mo_status NOT IN ('CANCELLED','DRAFT')
+                                  AND COALESCE(o.plan_qty, 0) &gt; 0 THEN o.completed_qty ELSE 0 END), 0) AS completedQty
+        FROM production_order o
+        WHERE o.del_flag = '0'
+          AND (
+               (o.plan_end_date &gt;= #{beginDate} AND o.plan_end_date &lt; #{endExclusive})
+               OR o.plan_end_date IS NULL
+          )
+        <if test="workshopSiteId != null">
+            AND o.workshop_site_id = #{workshopSiteId}
+        </if>
+        GROUP BY DATE_FORMAT(o.plan_end_date, #{periodFormat})
+        ORDER BY period
+    </select>
+
+    <!-- 物料消耗：用料行 INNER JOIN 未删除工单（关联不到的行走 selectOrphanMaterialRows
+         单列，不静默丢），按物料聚合需求/退料/实发 -->
+    <select id="selectMaterialConsumption" resultType="java.util.Map">
+        SELECT m.material_id AS materialId,
+               MIN(m.material_code) AS materialCode,
+               MIN(m.material_name) AS materialName,
+               MIN(m.base_uom) AS baseUom,
+               COUNT(*) AS lineCount,
+               COALESCE(SUM(m.required_qty), 0) AS requiredQty,
+               COALESCE(SUM(m.returned_qty), 0) AS returnedQty,
+               COALESCE(SUM(m.issued_qty), 0) AS issuedQty,
+               COUNT(DISTINCT m.mo_id) AS orderCount
+        FROM production_order_material m
+        JOIN production_order o ON o.id = m.mo_id AND o.del_flag = '0'
+        WHERE m.del_flag = '0'
+          AND o.mo_status NOT IN ('CANCELLED','DRAFT')
+          AND o.plan_end_date &gt;= #{beginDate}
+          AND o.plan_end_date &lt; #{endExclusive}
+        <if test="workshopSiteId != null">
+            AND o.workshop_site_id = #{workshopSiteId}
+        </if>
+        GROUP BY m.material_id
+        ORDER BY requiredQty DESC
+    </select>
+
+    <!-- 缺料汇总：未领数量 = required − issued + returned（查询侧计算，与
+         ProductionOrderMaterial.unissuedQty 口径一致），仅计正差 -->
+    <select id="selectMaterialShortage" resultType="java.util.Map">
+        SELECT m.material_id AS materialId,
+               MIN(m.material_code) AS materialCode,
+               MIN(m.material_name) AS materialName,
+               MIN(m.base_uom) AS baseUom,
+               COUNT(DISTINCT m.mo_id) AS shortageOrderCount,
+               COALESCE(SUM(GREATEST(COALESCE(m.required_qty, 0) - COALESCE(m.issued_qty, 0)
+                   + COALESCE(m.returned_qty, 0), 0)), 0) AS shortageQty
+        FROM production_order_material m
+        JOIN production_order o ON o.id = m.mo_id AND o.del_flag = '0'
+        WHERE m.del_flag = '0'
+          AND o.mo_status NOT IN ('CANCELLED','DRAFT')
+          AND o.plan_end_date &gt;= #{beginDate}
+          AND o.plan_end_date &lt; #{endExclusive}
+          AND COALESCE(m.required_qty, 0) - COALESCE(m.issued_qty, 0)
+              + COALESCE(m.returned_qty, 0) &gt; 0
+        <if test="workshopSiteId != null">
+            AND o.workshop_site_id = #{workshopSiteId}
+        </if>
+        GROUP BY m.material_id
+        ORDER BY shortageQty DESC
+    </select>
+
+    <!-- 孤儿用料行：del_flag='0' 但 mo_id 关联不到未删除工单，单列暴露 -->
+    <select id="selectOrphanMaterialRows" resultType="java.util.Map">
+        SELECT COUNT(*) AS orphanRows,
+               COALESCE(SUM(m.required_qty), 0) AS orphanRequiredQty
+        FROM production_order_material m
+        LEFT JOIN production_order o ON o.id = m.mo_id AND o.del_flag = '0'
+        WHERE m.del_flag = '0'
+          AND o.id IS NULL
+    </select>
+
+    <!-- 无用料明细的分母口径工单数（与达成率分母同状态/量口径） -->
+    <select id="selectOrderWithoutMaterialCount" resultType="long">
+        SELECT COUNT(*)
+        FROM production_order o
+        LEFT JOIN production_order_material m ON m.mo_id = o.id AND m.del_flag = '0'
+        WHERE o.del_flag = '0'
+          AND o.mo_status NOT IN ('CANCELLED','DRAFT')
+          AND COALESCE(o.plan_qty, 0) &gt; 0
+          AND o.plan_end_date &gt;= #{beginDate}
+          AND o.plan_end_date &lt; #{endExclusive}
+          AND m.id IS NULL
+        <if test="workshopSiteId != null">
+            AND o.workshop_site_id = #{workshopSiteId}
+        </if>
+    </select>
+
+    <!-- 参与物料聚合的去重工单数（与 selectMaterialConsumption 同过滤口径） -->
+    <select id="countConsumptionOrders" resultType="long">
+        SELECT COUNT(DISTINCT m.mo_id)
+        FROM production_order_material m
+        JOIN production_order o ON o.id = m.mo_id AND o.del_flag = '0'
+        WHERE m.del_flag = '0'
+          AND o.mo_status NOT IN ('CANCELLED','DRAFT')
+          AND o.plan_end_date &gt;= #{beginDate}
+          AND o.plan_end_date &lt; #{endExclusive}
+        <if test="workshopSiteId != null">
+            AND o.workshop_site_id = #{workshopSiteId}
+        </if>
+    </select>
+
+</mapper>
