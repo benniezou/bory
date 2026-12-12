@@ -239,7 +239,8 @@ public class PurchaseSourcingServiceImpl implements IPurchaseSourcingService
         }
         if (price.getExpiryDate().isBefore(price.getEffectiveDate()))
         {
-            throw new ServiceException("价格失效日期不能早于生效日期");
+            throw new ServiceException(String.format("价格失效日期 %s 不能早于生效日期 %s（供货关系 %d）",
+                    price.getExpiryDate(), price.getEffectiveDate(), price.getSupplierMaterialId()));
         }
         // 行锁：先锁供货关系，避免并发改资格后落价
         SupplierMaterial supply = supplierMaterialMapper.selectByIdForUpdate(price.getSupplierMaterialId());

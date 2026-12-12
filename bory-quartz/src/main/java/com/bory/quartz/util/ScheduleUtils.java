@@ -90,10 +90,10 @@ public class ScheduleUtils
             scheduler.deleteJob(getJobKey(jobId, jobGroup));
         }
 
-        // 暂停任务
-        if (job.getStatus().equals(ScheduleConstants.Status.PAUSE.getValue()))
+        // 暂停任务（sys_job.status：0 正常 1 暂停）；状态为空按正常处理，由调用方回查库里权威值
+        if (ScheduleConstants.Status.PAUSE.getValue().equals(job.getStatus()))
         {
-            scheduler.pauseJob(ScheduleUtils.getJobKey(jobId, jobGroup));
+            scheduler.pauseJob(getJobKey(jobId, jobGroup));
         }
     }
 

@@ -339,12 +339,20 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
         }
         Map<Long, Material> materials = materialInfoFiller.loadMaterials(seen);
         List<AgreementItem> rows = new ArrayList<>(items.size());
-        for (AgreementItem item : items)
+        for (int i = 0; i < items.size(); i++)
         {
+            AgreementItem item = items.get(i);
             Material material = materials.get(item.getMaterialId());
             if (material == null)
             {
-                throw new ServiceException("物料不存在或已删除：" + item.getMaterialId());
+                throw new ServiceException(String.format("第 %d 行物料不存在或已删除：%d", i + 1, item.getMaterialId()));
+            }
+            LocalDate rowEffective = item.getEffectiveDate() != null ? item.getEffectiveDate() : agreement.getEffectiveDate();
+            LocalDate rowExpiry = item.getExpiryDate() != null ? item.getExpiryDate() : agreement.getExpiryDate();
+            if (rowEffective != null && rowExpiry != null && rowExpiry.isBefore(rowEffective))
+            {
+                throw new ServiceException(String.format("第 %d 行物料【%s】失效日期 %s 不能早于生效日期 %s",
+                        i + 1, material.getMaterialCode(), rowExpiry, rowEffective));
             }
             AgreementItem row = new AgreementItem();
             row.setAgreementId(agreement.getId());
@@ -353,8 +361,8 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
             row.setMaterialName(material.getMaterialName());
             row.setSpecModel(material.getSpecModel());
             row.setItemStatus(StringUtils.isNotEmpty(item.getItemStatus()) ? item.getItemStatus() : "ACTIVE");
-            row.setEffectiveDate(item.getEffectiveDate() != null ? item.getEffectiveDate() : agreement.getEffectiveDate());
-            row.setExpiryDate(item.getExpiryDate() != null ? item.getExpiryDate() : agreement.getExpiryDate());
+            row.setEffectiveDate(rowEffective);
+            row.setExpiryDate(rowExpiry);
             row.setRemark(item.getRemark());
             rows.add(row);
         }
@@ -450,7 +458,8 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
         }
         if (agreement.getExpiryDate().isBefore(agreement.getEffectiveDate()))
         {
-            throw new ServiceException("合约终止日期不能早于生效日期");
+            throw new ServiceException(String.format("合约终止日期 %s 不能早于生效日期 %s",
+                    agreement.getExpiryDate(), agreement.getEffectiveDate()));
         }
         if (agreement.getSupplierId() == null)
         {

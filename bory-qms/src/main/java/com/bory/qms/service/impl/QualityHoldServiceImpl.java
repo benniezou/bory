@@ -148,6 +148,15 @@ public class QualityHoldServiceImpl implements IQualityHoldService
         {
             throw new ServiceException("冻结数量必须大于 0");
         }
+        // qm_quality_hold.ncr_id 为 NOT NULL 且无默认值：先校验再落库，避免直调接口命中库侧约束返回 500
+        if (dto.getNcrId() == null)
+        {
+            throw new ServiceException("手工冻结需关联不合格品处理单（NCR），请先在「不合格品处理」创建 NCR 后再冻结");
+        }
+        if (ncrMapper.selectById(dto.getNcrId()) == null)
+        {
+            throw new ServiceException("关联的不合格品处理单（NCR）不存在：" + dto.getNcrId());
+        }
         QmQualityHold hold = new QmQualityHold();
         hold.setHoldNo(businessCodeService.generate(QmsStatus.CodeRule.HOLD));
         hold.setNcrId(dto.getNcrId());
@@ -181,7 +190,7 @@ public class QualityHoldServiceImpl implements IQualityHoldService
     @Transactional(rollbackFor = Exception.class)
     public Long createAutoHold(QmNonconformance ncr, Long userId)
     {
-        if (ncr == null)
+        if (ncr == null || ncr.getId() == null)
         {
             throw new ServiceException("自动冻结缺少不合格单");
         }

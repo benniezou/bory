@@ -385,7 +385,15 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
             inboundLine.setQty(line.qualified());
             inboundLine.setZoneSiteId(zoneId);
             inboundLine.setLocationSiteId(item.getLocationId());
-            inboundLine.setLotNo(item.getBatchNo());
+            // 批次管控以物料主档 is_batch 为准，与出库同口径；不管控物料批次号清空，保证余额维度一致
+            if (material != null && "1".equals(material.getIsBatch()))
+            {
+                inboundLine.setLotNo(item.getBatchNo() == null ? "" : item.getBatchNo().trim());
+            }
+            else
+            {
+                inboundLine.setLotNo("");
+            }
             command.getLines().add(inboundLine);
         }
         for (InboundCommand command : commands.values())

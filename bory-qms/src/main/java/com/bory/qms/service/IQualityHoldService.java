@@ -28,6 +28,13 @@ public interface IQualityHoldService
 
     List<QmQualityHold> selectActiveByNcr(Long ncrId);
 
+    /**
+     * 手工创建质量冻结。
+     * <p>
+     * {@code qm_quality_hold.ncr_id} 为 NOT NULL，dto.ncrId 必填且须指向已存在的不合格品处理单，
+     * 否则抛 {@code ServiceException}（不落库）。
+     * </p>
+     */
     Long create(HoldCreateDTO dto, Long userId);
 
     /** 不合格单自动冻结（NCR 数量默认全冻） */

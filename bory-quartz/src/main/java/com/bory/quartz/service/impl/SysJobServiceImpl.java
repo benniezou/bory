@@ -58,6 +58,7 @@ public class SysJobServiceImpl extends ServiceImpl<SysJobMapper, SysJob> impleme
         scheduler.clear();
         List<SysJob> jobList = jobMapper.selectJobAll();
         int failed = 0;
+        int paused = 0;
         for (SysJob job : jobList)
         {
             if (StringUtils.isEmpty(job.getCronExpression()) || !CronUtils.isValid(job.getCronExpression()))
@@ -70,6 +71,10 @@ public class SysJobServiceImpl extends ServiceImpl<SysJobMapper, SysJob> impleme
             try
             {
                 ScheduleUtils.createScheduleJob(scheduler, job);
+                if (ScheduleConstants.Status.PAUSE.getValue().equals(job.getStatus()))
+                {
+                    paused++;
+                }
             }
             catch (Exception e)
             {
@@ -77,7 +82,7 @@ public class SysJobServiceImpl extends ServiceImpl<SysJobMapper, SysJob> impleme
                 log.error("定时任务恢复失败, jobId={}, jobName={}", job.getJobId(), job.getJobName(), e);
             }
         }
-        log.info("定时任务初始化完成, 总数={}, 失败={}", jobList.size(), failed);
+        log.info("定时任务初始化完成, 总数={}, 暂停={}, 失败={}", jobList.size(), paused, failed);
     }
 
     /**
@@ -278,12 +283,20 @@ public class SysJobServiceImpl extends ServiceImpl<SysJobMapper, SysJob> impleme
     @Transactional(rollbackFor = Exception.class)
     public int updateJob(SysJob job) throws SchedulerException, TaskException
     {
-        // 任务组只在没传时才回查：编辑请求一般已带 jobGroup，能省一条 SELECT
+        // 任务组/状态只在没传时才回查：编辑请求一般两者都带，能省一条 SELECT
         String jobGroup = job.getJobGroup();
-        if (StringUtils.isEmpty(jobGroup))
+        if (StringUtils.isEmpty(jobGroup) || StringUtils.isEmpty(job.getStatus()))
         {
             SysJob properties = selectJobById(job.getJobId());
-            jobGroup = properties.getJobGroup();
+            if (StringUtils.isEmpty(jobGroup))
+            {
+                jobGroup = properties.getJobGroup();
+            }
+            // 库里的状态是权威值：补丁不带状态时按库值注册，否则编辑已暂停任务会被静默激活
+            if (StringUtils.isEmpty(job.getStatus()))
+            {
+                job.setStatus(properties.getStatus());
+            }
         }
         int rows = jobMapper.updateJob(job);
         if (rows > 0)
