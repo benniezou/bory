@@ -21,6 +21,7 @@ import com.bory.print.mapper.PrintJobMapper;
 import com.bory.print.service.IPrintJobService;
 import com.bory.print.service.IPrintPrinterService;
 import com.bory.print.service.IPrintTemplateService;
+import com.bory.print.util.PrintArchivePaths;
 import com.bory.system.service.IBusinessCodeService;
 
 /**
@@ -147,7 +148,8 @@ public class PrintJobServiceImpl implements IPrintJobService
         // 归档信息只在明确上报时覆盖：代理下载环节已回填的 pdfPath/pdfSha256 不被空值洗掉
         if (StringUtils.isNotEmpty(request.getPdfPath()))
         {
-            job.setPdfPath(request.getPdfPath());
+            // 路径穿越守卫（BORY-12-0324）：仅接受服务端归档生成的 yyyyMMdd/<任务号>.pdf 相对路径
+            job.setPdfPath(PrintArchivePaths.requireArchiveRelative(request.getPdfPath(), job.getJobNo()));
         }
         if (StringUtils.isNotEmpty(request.getPdfSha256()))
         {

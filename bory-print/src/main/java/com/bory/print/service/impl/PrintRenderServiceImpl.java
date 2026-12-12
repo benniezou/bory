@@ -30,6 +30,8 @@ import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
@@ -42,6 +44,7 @@ import com.bory.print.domain.PrintTemplate;
 import com.bory.print.mapper.PrintJobMapper;
 import com.bory.print.service.IPrintRenderService;
 import com.bory.print.service.IPrintTemplateService;
+import com.bory.print.util.PrintArchivePaths;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
 import com.google.zxing.qrcode.QRCodeWriter;
@@ -66,6 +69,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class PrintRenderServiceImpl implements IPrintRenderService
 {
+    private static final Logger log = LoggerFactory.getLogger(PrintRenderServiceImpl.class);
+
     /** 与设计器一致：仅 word 字符作为占位 key */
     /** 标量字段：{{key}} 或 {{key|缺值文案}}（缺值文案由生成器转义后随模板持久化） */
     private static final Pattern TOKEN = Pattern.compile("\\{\\{(\\w+)(?:\\|([^}]*))?\\}\\}");
@@ -135,7 +140,9 @@ public class PrintRenderServiceImpl implements IPrintRenderService
         PrintJob job = requireJob(id);
         if (StringUtils.isNotEmpty(job.getPdfPath()))
         {
-            Path archived = Paths.get(properties.getStoragePath()).resolve(job.getPdfPath());
+            // 路径穿越守卫（BORY-12-0324）：normalize 后强制仍在 storage-path 内且为 .pdf，
+            // 非法路径直接拒绝，不回退渲染也不外显路径原文
+            Path archived = PrintArchivePaths.resolveWithin(properties.getStoragePath(), job.getPdfPath());
             if (Files.isRegularFile(archived))
             {
                 try
@@ -144,7 +151,9 @@ public class PrintRenderServiceImpl implements IPrintRenderService
                 }
                 catch (Exception e)
                 {
-                    throw new ServiceException("归档 PDF 读取失败：" + e.getMessage());
+                    // 底层 IOException 消息含服务器绝对路径，只落日志不外显（BORY-12-0324）
+                    log.warn("归档 PDF 读取失败 jobId={}", job.getId(), e);
+                    throw new ServiceException("归档 PDF 读取失败，请重新生成渲染");
                 }
             }
         }
@@ -880,7 +889,9 @@ public class PrintRenderServiceImpl implements IPrintRenderService
         }
         catch (Exception e)
         {
-            throw new ServiceException("PDF 归档失败：" + e.getMessage());
+            // 磁盘异常消息含归档绝对路径，只落日志不外显（BORY-12-0324）
+            log.warn("PDF 归档失败 jobId={}", job.getId(), e);
+            throw new ServiceException("PDF 归档失败，请稍后重试");
         }
     }
 

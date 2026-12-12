@@ -13,7 +13,10 @@ public class PrintReportRequest
     /** 失败信息（status=3 时填写） */
     private String errorMsg;
 
-    /** 归档 PDF 路径 */
+    /**
+     * 归档 PDF 相对路径（可选；仅接受服务端归档生成的 yyyyMMdd/任务号.pdf，
+     * 绝对路径、.. 穿越、非 .pdf 后缀一律拒绝，见 PrintArchivePaths）
+     */
     private String pdfPath;
 
     /** 归档 PDF SHA-256 */
