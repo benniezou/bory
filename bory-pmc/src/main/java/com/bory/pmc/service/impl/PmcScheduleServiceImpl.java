@@ -40,6 +40,7 @@ import com.bory.pmc.mapper.PmcScheduleTaskMapper;
 import com.bory.pmc.service.IPmcScheduleService;
 import com.bory.production.domain.ProductionOrder;
 import com.bory.production.service.IProductionOrderService;
+import com.bory.production.service.IWorkCenterService;
 import com.bory.system.service.IBusinessCodeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -58,7 +59,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 车间下拉虽以 site.primary_usage='PRODUCTION' 为准，但排程入参车间只校验站点存在且未删除——
  * 现网 PRODUCTION 主数据缺失，若强校验 usage 整个功能不可用，usage 约束由主数据侧收口。</li>
  * <li>工期：从窗口起点逐日消耗车间日历产能（day_type 非 WORK 或 capacity=0 跳过；
- * 未维护日按「标准工作日、产能取该车间 WORK 日均值」兜底，见 PmcScheduleCalendar 注释），
+ * 未维护日按「标准工作日、产能优先取该车间启用工作中心主档标准产能合计、未配置时退回
+ * 该车间 WORK 日均值」兜底，见 PmcScheduleCalendar 注释与 Q089），
  * 首个消耗日为 plan_start_date、消耗完为 plan_end_date；窗口末仍排不完 → 未排程（产能不足）。</li>
  * <li>序号：任务按 优先级(1最高)→需求交期 顺序落位，同车间同日按落位次序 10 步进编号；
  * 优先级取 pegging 需求单 MIN(priority)，无关联默认 5。</li>
@@ -124,6 +126,10 @@ public class PmcScheduleServiceImpl implements IPmcScheduleService
 
     @Autowired
     private IProductionOrderService productionOrderService;
+
+    /** 工作中心主档读取（Q089）：日历未维护日的兜底产能优先取车间启用工作中心的标准产能合计 */
+    @Autowired(required = false)
+    private IWorkCenterService workCenterService;
 
     @Autowired
     private IBusinessCodeService businessCodeService;
@@ -603,10 +609,12 @@ public class PmcScheduleServiceImpl implements IPmcScheduleService
 
     /**
      * 日历产能池：day_type=WORK 且 capacity>0 的日期入池（同天多班次求和）；
-     * 有维护记录但未覆盖的日期按「标准工作日 + 该车间 WORK 日均产能」兜底；
+     * 有维护记录但未覆盖的日期按「标准工作日 + 兜底产能」填充：兜底产能优先取该车间
+     * 启用工作中心主档的标准日产能合计（Q089 产能读取），主档未配置时退回该车间 WORK 日均值；
      * 区间内一条聚合查询，无任何 WORK 产能返回 null（车间不可排）。
+     * 包内可见以便单测直接验证兜底产能口径（Q089）。
      */
-    private NavigableMap<LocalDate, BigDecimal> buildCapacityPool(Long siteId, LocalDate windowStart, LocalDate windowEnd)
+    NavigableMap<LocalDate, BigDecimal> buildCapacityPool(Long siteId, LocalDate windowStart, LocalDate windowEnd)
     {
         List<PmcCalendarVO.DayCapacity> rows =
                 calendarMapper.selectWorkCapacityBySiteDates(List.of(siteId), windowStart, windowEnd);
@@ -631,10 +639,21 @@ public class PmcScheduleServiceImpl implements IPmcScheduleService
             return null;
         }
         BigDecimal avg = total.divide(BigDecimal.valueOf(workDays), 6, RoundingMode.HALF_UP);
+        // Q089：工作中心主档标准产能合计优先作为未维护日的兜底产能（主档缺失/未配置退回均值）
+        BigDecimal fallback = avg;
+        if (workCenterService != null)
+        {
+            BigDecimal wcStd = workCenterService.selectEnabledStdCapacity(siteId);
+            if (wcStd != null && wcStd.signum() > 0)
+            {
+                fallback = wcStd;
+            }
+        }
+        BigDecimal dayFallback = fallback;
         NavigableMap<LocalDate, BigDecimal> pool = new TreeMap<>();
         for (LocalDate d = windowStart; !d.isAfter(windowEnd); d = d.plusDays(1))
         {
-            BigDecimal cap = declared.getOrDefault(d, avg);
+            BigDecimal cap = declared.getOrDefault(d, dayFallback);
             if (cap != null && cap.signum() > 0)
             {
                 pool.put(d, cap);

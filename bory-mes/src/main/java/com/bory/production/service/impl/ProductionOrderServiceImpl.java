@@ -44,6 +44,7 @@ import com.bory.production.domain.ProductionOrder;
 import com.bory.production.domain.ProductionOrderMaterial;
 import com.bory.production.domain.ProductionOrderMrpRel;
 import com.bory.production.domain.ProductionWorkReport;
+import com.bory.production.domain.WorkCenter;
 import com.bory.production.domain.dto.MoCompleteRequest;
 import com.bory.production.domain.dto.MoPickRequest;
 import com.bory.production.domain.vo.MoReleaseResultVO;
@@ -54,6 +55,7 @@ import com.bory.production.mapper.ProductionOrderMaterialMapper;
 import com.bory.production.mapper.ProductionOrderMapper;
 import com.bory.production.mapper.ProductionOrderMrpRelMapper;
 import com.bory.production.mapper.ProductionWorkReportMapper;
+import com.bory.production.mapper.WorkCenterMapper;
 import com.bory.production.service.IProductionOrderService;
 import com.bory.production.service.MrpLinkedRecalcService;
 import com.bory.production.service.ProductionOrderStateLogWriter;
@@ -146,6 +148,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     private static final String SITE_ENABLED = "ENABLED";
 
+    /** 工作中心启用态（Q089，与 site 主档口径一致） */
+    private static final String WORK_CENTER_ENABLED = "ENABLED";
+
     private static final String MATERIAL_NORMAL = "0";
 
     private static final String DEL_EXIST = "0";
@@ -175,6 +180,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     @Autowired
     private ProductionWorkReportMapper reportMapper;
+
+    @Autowired
+    private WorkCenterMapper workCenterMapper;
 
     @Autowired
     private MrpPurchaseSuggestionMapper suggestionMapper;
@@ -847,6 +855,20 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         if (report.getWorkstationSiteId() != null)
         {
             report.setWorkstationSiteName(requireSite(report.getWorkstationSiteId(), "工位/产线").getSiteName());
+        }
+        // Q089 工序引用工作中心主档：只接受存在且启用的工作中心，名称落快照
+        if (report.getWorkCenterId() != null)
+        {
+            WorkCenter workCenter = workCenterMapper.selectById(report.getWorkCenterId());
+            if (workCenter == null)
+            {
+                throw new ServiceException("工作中心不存在或已删除");
+            }
+            if (!WORK_CENTER_ENABLED.equals(workCenter.getStatus()))
+            {
+                throw new ServiceException("工作中心【" + workCenter.getWcName() + "】已停用，不能报工");
+            }
+            report.setWorkCenterName(workCenter.getWcName());
         }
         if (!StringUtils.hasText(report.getOperatorName()))
         {

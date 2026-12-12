@@ -21,6 +21,7 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
  * 报工是工序过程数，不直接改写库存，也不累加主档 completed_qty —— 完工入库才是产品入账的事实数；
  * 但对 RELEASED 工单的首次报工视为开工，会补写 actual_start_time 并把状态推到 IN_PROGRESS。
  * 工位引用 site 地点树，设备只存 CNERP 口径的设备编码，避免为设备台账再建一张表。
+ * 工序报工可挂工作中心主档（work_center.id，Q089）：报工时校验存在且启用并落名称快照。
  * </p>
  *
  * @author bory
@@ -59,6 +60,13 @@ public class ProductionWorkReport extends BaseEntity
 
     /** 工位名称快照 */
     private String workstationSiteName;
+
+    /** 工作中心ID（work_center.id，Q089 工序引用主档，可空） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long workCenterId;
+
+    /** 工作中心名称快照 */
+    private String workCenterName;
 
     /** 设备编码（CNERP 设备台账口径，可空） */
     private String equipmentCode;
@@ -108,6 +116,12 @@ public class ProductionWorkReport extends BaseEntity
 
     public String getWorkstationSiteName() { return workstationSiteName; }
     public void setWorkstationSiteName(String workstationSiteName) { this.workstationSiteName = workstationSiteName; }
+
+    public Long getWorkCenterId() { return workCenterId; }
+    public void setWorkCenterId(Long workCenterId) { this.workCenterId = workCenterId; }
+
+    public String getWorkCenterName() { return workCenterName; }
+    public void setWorkCenterName(String workCenterName) { this.workCenterName = workCenterName; }
 
     public String getEquipmentCode() { return equipmentCode; }
     public void setEquipmentCode(String equipmentCode) { this.equipmentCode = equipmentCode; }
