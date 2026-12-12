@@ -194,7 +194,9 @@ spring:
 token:
   # 令牌自定义标识
   header: Authorization
-  # 令牌密钥（无默认值：缺失则启动失败；生产要求 >=32 字符随机串，更换后已签发 token 全部失效）
+  # 令牌密钥（无默认值：缺失则启动失败；TokenService 启动校验强度：
+  # 长度 >=32 且非纯数字/低熵重复/连续序列/常见弱值，BORY-12-0073。
+  # 生成：openssl rand -base64 48；更换后已签发 token 全部失效，需运维窗口执行）
   secret: ${TOKEN_SECRET}
   # 令牌有效期（默认30分钟）
   expireTime: 30

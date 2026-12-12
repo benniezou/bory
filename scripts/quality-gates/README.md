@@ -9,6 +9,7 @@
 |---|---|---|---|
 | G1 | `check-source-hygiene.sh` | A) 副本命名残留（`"<原名> <数字>.<扩展名>"`）；B) 顶层公有类型名与文件名一致性。`--allow-build-copies`：`target/` 内副本降级为提示（仅用于必定 `mvn clean` 的入口与 git hook，源树副本仍硬拦） | 0 通过 / 1 违规 / 2 环境或参数错误 |
 | G2 | `build-verify.sh` | G1 → Maven 构建串行守卫 → `mvn clean verify`（参数可透传） | 0 通过 / 1 门禁或构建失败 / 2 环境错误（含检出并发构建） |
+| G3 | `check-token-secret.sh` | Q031/BORY-12-0073：token.secret 必须为无默认值占位符 `${TOKEN_SECRET}`（禁硬编码/禁兜底默认值）；`.env.example` 模板 TOKEN_SECRET 留空。运行期强度由 `TokenService.validateSecret` 启动 fail-fast 兜底 | 0 通过 / 1 违规 / 2 环境或参数错误 |
 
 依据：0186/0193 两轮均为「未跟踪副本源文件让 clean 构建必失败、增量构建按 stale 子集跳过」。
 G1 把 `javac` 的报错前置，G2 把「必须带 clean」固化进唯一入口。

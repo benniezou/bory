@@ -71,7 +71,7 @@ java -jar bory-admin/target/bory-admin.jar --server.port=8080
 | `DB_SLAVE_URL` / `DB_SLAVE_USERNAME` / `DB_SLAVE_PASSWORD` | 从库连接（Druid 主从） |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | Redis 连接（端口默认 6379） |
 | `DRUID_USERNAME` / `DRUID_PASSWORD` | Druid 监控台登录账号 |
-| `TOKEN_SECRET` | JWT 签名密钥 |
+| `TOKEN_SECRET` | JWT 签名密钥（启动校验强度：≥32 位随机串，拒绝弱值；生成 `openssl rand -base64 48`，换值即全员重登录） |
 | `BORY_SUPPLIER_BANK_KEY` | 供应商银行账号加密密钥（AES-256-GCM，Base64 编码 32 字节；换 key 会导致历史密文不可解） |
 | `BORY_PROFILE` | 上传文件根目录（可选，有默认值） |
 | `BORY_PRINT_STORAGE_PATH` / `BORY_PRINT_FONT_PATH` / `BORY_PRINT_FONT_FAMILY` / `BORY_PRINT_LOGO_PATH` / `BORY_PRINT_AGENT_TOKEN` | 打印中心配置（可选，有默认值） |
