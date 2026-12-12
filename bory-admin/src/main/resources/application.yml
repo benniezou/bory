@@ -42,6 +42,10 @@ bory:
     # 本地打印代理通道显式开关（BORY-12-0325）：默认 false 整条 /print/agent/** 关闭；
     # 打开前置条件是已在「打印代理」注册一机一令（令牌存 print_agent 表摘要，不落配置文件）
     agent-enabled: ${BORY_PRINT_AGENT_ENABLED:false}
+    # SENT 悬挂回收（BORY-12-0327）：代理认领后超时未回报退回待打印，达上限置失败；
+    # 扫描周期走 bory.print.reclaim-cron（默认每 5 分钟），多实例由上方 scheduler.enabled 收敛
+    sent-timeout-minutes: ${BORY_PRINT_SENT_TIMEOUT_MINUTES:10}
+    claim-max-retry: ${BORY_PRINT_CLAIM_MAX_RETRY:3}
   # 定时任务调度节点开关：多实例部署时仅一个节点置 true，其余节点置 false（调度器待机、不加载任务）
   scheduler:
     enabled: ${BORY_SCHEDULER_ENABLED:true}

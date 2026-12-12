@@ -10,7 +10,8 @@ import com.bory.print.domain.dto.PrintReportRequest;
  * 打印任务 服务层
  *
  * <p>任务号走编码中心（PRINT_JOB）；发起时校验模板已批准并快照模板版本与渲染参数，
- * 只有待打印可取消，已结束任务重打生成新记录并回指原任务。</p>
+ * 待打印/已发送可取消，已发送超时由回收任务退回待打印或置失败，
+ * 已结束任务重打生成新记录并回指原任务。</p>
  *
  * @author bory
  */
@@ -38,7 +39,7 @@ public interface IPrintJobService
     PrintJob createJob(PrintJob job);
 
     /**
-     * 取消任务（仅待打印；仅管理员或本人可操作，BORY-12-0326）
+     * 取消任务（待打印/已发送均可取消，原子更新防与回报竞争；仅管理员或本人可操作，BORY-12-0326/0327）
      */
     int cancelJob(Long id, String reason);
 
@@ -53,9 +54,24 @@ public interface IPrintJobService
     int reportResult(Long id, PrintReportRequest request, String operator);
 
     /**
-     * 代理认领任务：待打印 → 已发送（原子更新，校验打印机归属代理）
+     * 代理认领任务：待打印 → 已发送（原子更新，校验打印机归属代理；写入 claimed_at 供超时回收判定，BORY-12-0327）
      */
     PrintJob claimJob(Long id, String agentCode);
+
+    /**
+     * 手动重派：已发送 → 待打印（原子更新，清除认领代理与 claimed_at；
+     * 仅管理员或本人可操作，用于代理掉线后不等回收周期立即改派，BORY-12-0327）
+     */
+    int requeueJob(Long id, String reason);
+
+    /**
+     * SENT 悬挂回收（BORY-12-0327）：claimed_at 早于 bory.print.sent-timeout-minutes 阈值
+     * 的已发送任务，未达重试上限的原子退回待打印（retry_count+1），达上限的置失败留痕。
+     * 逐条 CAS（eq status=SENT + eq claimed_at），与迟到回报/并发回收互不覆盖，多实例幂等。
+     *
+     * @return 本轮实际处理（退回或置失败）的任务数
+     */
+    int reclaimTimeoutSentJobs();
 
     /**
      * 代理可见的待打印任务（按代理绑定的启用打印机过滤，按创建时间升序）
