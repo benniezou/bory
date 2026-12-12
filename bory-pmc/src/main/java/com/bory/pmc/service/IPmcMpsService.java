@@ -71,4 +71,70 @@ public interface IPmcMpsService
      * 至少一行的 planQty &gt; 0 才允许审核（空计划审核无意义，且下游排程会拿到零量任务）。
      */
     void approve(Long planId, String operator);
+
+    /**
+     * 下达：计划 APPROVED → RELEASED，写下达人/下达时间。
+     * 行状态不动（排程切片按行 APPROVED 取数，下达只把计划头推入执行期）；
+     * 下达后计划不可撤回至草稿/审核态，终止执行义务走取消，执行完毕走关闭。
+     */
+    void release(Long planId, String operator);
+
+    /**
+     * 关闭：计划 RELEASED → CLOSED，写关闭人/关闭时间。
+     * 关闭前校验无未建单行（APPROVED 且 planQty&gt;0、SCHEDULED）且无未建单排程任务；
+     * 零量残留行（APPROVED 且 planQty=0）随行清理为 CLOSED。
+     */
+    void close(Long planId, String operator);
+
+    /**
+     * 取消：计划 DRAFT/APPROVED/RELEASED → CANCELLED，写取消人/取消时间/取消原因。
+     * 存在 SCHEDULED/ORDERED 行时拒绝（同删除守卫，已进排程/建单的行须先由排程/工单侧处理）；
+     * 取消动作释放 pegging：本计划行 DRAFT/APPROVED → CLOSED、关系行物理删除，
+     * 并把受影响需求行按剩余挂钩量回落 OPEN/PARTIAL/PLANNED。
+     */
+    void cancel(Long planId, String reason, String operator);
+
+    /**
+     * 拆分：仅 DRAFT 计划。把所选 DRAFT 行迁移到一张新发号的 DRAFT 计划
+     * （期间类型/展望期沿用源计划），行号在新计划内按期间、原行号顺序 10 步进重排；
+     * pegging 关系随行ID走，不动需求行状态。
+     *
+     * @return 新建的目标计划（含发号 planNo 与 id）
+     */
+    PmcMpsPlan split(Long planId, SplitRequest request, String operator);
+
+    /**
+     * 合并：仅 DRAFT 计划之间。把源计划的全部 DRAFT 行迁入目标计划（行号续排），
+     * 期间类型与展望期必须与目标一致，同物料同期间冲突即拒绝；
+     * 迁空后的源计划逻辑删除（同删除计划的清键口径）。
+     */
+    void merge(Long targetPlanId, MergeRequest request, String operator);
+
+    /** 拆分入参：要迁出的行ID（必填）+ 新计划名称/备注（选填，缺省沿用源计划名加后缀） */
+    class SplitRequest
+    {
+        private List<Long> lineIds;
+
+        private String planName;
+
+        private String remark;
+
+        public List<Long> getLineIds() { return lineIds; }
+        public void setLineIds(List<Long> lineIds) { this.lineIds = lineIds; }
+
+        public String getPlanName() { return planName; }
+        public void setPlanName(String planName) { this.planName = planName; }
+
+        public String getRemark() { return remark; }
+        public void setRemark(String remark) { this.remark = remark; }
+    }
+
+    /** merge 入参：被合并（迁空后删除）的源计划ID集合 */
+    class MergeRequest
+    {
+        private List<Long> sourcePlanIds;
+
+        public List<Long> getSourcePlanIds() { return sourcePlanIds; }
+        public void setSourcePlanIds(List<Long> sourcePlanIds) { this.sourcePlanIds = sourcePlanIds; }
+    }
 }

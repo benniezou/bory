@@ -58,7 +58,8 @@ public class PmcMpsPlan extends BaseEntity
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate horizonEnd;
 
-    /** 计划状态：字典 erp_pmc_mps_plan_status（DRAFT/APPROVED/RELEASED/CLOSED/CANCELLED） */
+    /** 计划状态：字典 erp_pmc_mps_plan_status（DRAFT/APPROVED/RELEASED/CLOSED/CANCELLED）；
+     * 流转 DRAFT→APPROVED→RELEASED→CLOSED，DRAFT/APPROVED/RELEASED 可 CANCELLED */
     private String status;
 
     /** 审核人 */
@@ -67,6 +68,30 @@ public class PmcMpsPlan extends BaseEntity
     /** 审核时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime approvedTime;
+
+    /** 下达（RELEASED）操作人 */
+    private String releasedBy;
+
+    /** 下达（RELEASED）时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime releasedTime;
+
+    /** 关闭（CLOSED）操作人 */
+    private String closedBy;
+
+    /** 关闭（CLOSED）时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime closedTime;
+
+    /** 取消（CANCELLED）操作人 */
+    private String cancelledBy;
+
+    /** 取消（CANCELLED）时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime cancelledTime;
+
+    /** 取消原因 */
+    private String cancelReason;
 
     /** 删除标志（0存在 2删除） */
     @TableLogic
@@ -98,6 +123,27 @@ public class PmcMpsPlan extends BaseEntity
 
     public LocalDateTime getApprovedTime() { return approvedTime; }
     public void setApprovedTime(LocalDateTime approvedTime) { this.approvedTime = approvedTime; }
+
+    public String getReleasedBy() { return releasedBy; }
+    public void setReleasedBy(String releasedBy) { this.releasedBy = releasedBy; }
+
+    public LocalDateTime getReleasedTime() { return releasedTime; }
+    public void setReleasedTime(LocalDateTime releasedTime) { this.releasedTime = releasedTime; }
+
+    public String getClosedBy() { return closedBy; }
+    public void setClosedBy(String closedBy) { this.closedBy = closedBy; }
+
+    public LocalDateTime getClosedTime() { return closedTime; }
+    public void setClosedTime(LocalDateTime closedTime) { this.closedTime = closedTime; }
+
+    public String getCancelledBy() { return cancelledBy; }
+    public void setCancelledBy(String cancelledBy) { this.cancelledBy = cancelledBy; }
+
+    public LocalDateTime getCancelledTime() { return cancelledTime; }
+    public void setCancelledTime(LocalDateTime cancelledTime) { this.cancelledTime = cancelledTime; }
+
+    public String getCancelReason() { return cancelReason; }
+    public void setCancelReason(String cancelReason) { this.cancelReason = cancelReason; }
 
     public String getDelFlag() { return delFlag; }
     public void setDelFlag(String delFlag) { this.delFlag = delFlag; }

@@ -44,6 +44,12 @@ public interface PmcScheduleTaskMapper extends BaseMapper<PmcScheduleTask>
     List<Long> selectOccupiedMpsLineIds(@Param("planId") Long planId);
 
     /**
+     * 统计某组 MPS 行上「未建单且未取消」的排程任务数（production_order_id 为空且状态非 CANCELLED）。
+     * MPS 计划关闭/取消前的下游事实校验（Q093），调用方保证单批 ≤ 500。
+     */
+    long countUnorderedTasksByMpsLineIds(@Param("mpsLineIds") List<Long> mpsLineIds);
+
+    /**
      * 删除任务前清理同键（plan_id + line_no）的历史逻辑删除行，避免 uk_pmc_schedule_task 冲突
      */
     int purgeDeletedTaskKeys(@Param("taskIds") List<Long> taskIds);
