@@ -21,7 +21,6 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
-import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.print.domain.PrintJob;
 import com.bory.print.domain.dto.PrintReportRequest;
@@ -44,7 +43,7 @@ public class PrintJobController extends BaseController
     private IPrintRenderService printRenderService;
 
     /**
-     * 查询打印任务列表（分页）
+     * 查询打印任务列表（分页；服务层按归属收敛，非管理员仅本人任务）
      */
     @PreAuthorize("@ss.hasPermi('print:job:list')")
     @GetMapping("/list")
@@ -54,13 +53,13 @@ public class PrintJobController extends BaseController
     }
 
     /**
-     * 打印任务详情
+     * 打印任务详情（仅本人或管理员，BORY-12-0326）
      */
     @PreAuthorize("@ss.hasPermi('print:job:query')")
     @GetMapping("/{id}")
     public AjaxResult getInfo(@PathVariable Long id)
     {
-        return success(printJobService.selectJobById(id));
+        return success(printJobService.selectAccessibleJobById(id));
     }
 
     /**
@@ -76,7 +75,7 @@ public class PrintJobController extends BaseController
     }
 
     /**
-     * 取消任务（仅待打印）
+     * 取消任务（仅待打印；仅本人或管理员，BORY-12-0326）
      */
     @PreAuthorize("@ss.hasPermi('print:job:cancel')")
     @Log(title = "打印任务取消", businessType = BusinessType.UPDATE)
@@ -87,7 +86,7 @@ public class PrintJobController extends BaseController
     }
 
     /**
-     * 上报打印结果（成功/失败）
+     * 上报打印结果（成功/失败；仅本人或管理员，BORY-12-0326）
      */
     @PreAuthorize("@ss.hasPermi('print:job:report')")
     @Log(title = "打印结果上报", businessType = BusinessType.UPDATE)
@@ -98,7 +97,7 @@ public class PrintJobController extends BaseController
     }
 
     /**
-     * 重打（生成新任务并回指原任务）
+     * 重打（生成新任务并回指原任务；仅本人或管理员，BORY-12-0326）
      */
     @PreAuthorize("@ss.hasPermi('print:job:reprint')")
     @Log(title = "打印任务重打", businessType = BusinessType.INSERT)
@@ -121,17 +120,13 @@ public class PrintJobController extends BaseController
     }
 
     /**
-     * 下载任务 PDF（归档缺失时按需渲染）
+     * 下载任务 PDF（归档缺失时按需渲染；仅本人或管理员，BORY-12-0326）
      */
     @PreAuthorize("@ss.hasPermi('print:job:download')")
     @GetMapping("/pdf/{id}")
     public ResponseEntity<byte[]> pdf(@PathVariable Long id)
     {
-        PrintJob job = printJobService.selectJobById(id);
-        if (job == null)
-        {
-            throw new ServiceException("打印任务不存在或已删除");
-        }
+        PrintJob job = printJobService.selectAccessibleJobById(id);
         byte[] pdf = printRenderService.loadPdf(id, SecurityUtils.getUsername());
         return pdfResponse(job.getJobNo(), pdf);
     }
