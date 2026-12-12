@@ -32,8 +32,12 @@ if [[ "${SKIP_HYGIENE:-0}" != "1" ]]; then
   "$GATE_DIR/check-source-hygiene.sh" || { echo "门禁未通过，未启动构建"; exit 1; }
 fi
 
-# 构建串行守卫：Maven 的 JVM 主类与 surefire 引导进程
-busy="$(ps -eo pid,command | awk '/classworlds\.classworlds|surefirebooter/ {print $1}' || true)"
+# 构建串行守卫：Maven 的 JVM 主类与 surefire 引导进程。
+# 模式用字符类打断自身匹配，并排除本进程与其父进程——否则 `ps | awk` 这条检测管道
+# 自身的 argv 会命中关键字，把「没有构建」误判成「有构建在跑」（干净克隆复测时实测到）。
+pattern='classwor[l]ds|surefireboot[e]r'
+busy="$(ps -eo pid,command | awk -v re="$pattern" -v self="$$" -v parent="$PPID" \
+  '{ p = $1; $1 = ""; if (p != self && p != parent && $0 ~ re) print p }' || true)"
 if [ -n "$busy" ] && [[ "${ALLOW_CONCURRENT_BUILD:-0}" != "1" ]]; then
   echo "检出其它 Maven/surefire 进程在跑：$(echo "$busy" | tr '\n' ' ')" >&2
   echo "本仓库口径为构建串行（同一时间只允许一个 Maven/前端构建）；等其结束后复跑，" >&2
