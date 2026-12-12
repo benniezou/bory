@@ -19,8 +19,8 @@ if [[ "${SKIP_HYGIENE:-0}" == "1" ]]; then
   exit 0
 fi
 
-echo "pre-push: 源码卫生门禁（G1）"
-"$GATES/check-source-hygiene.sh" || {
+echo "pre-push: 源码卫生门禁（G1，target/ 已 gitignore 故其副本不拦）"
+"$GATES/check-source-hygiene.sh" --allow-build-copies || {
   echo "pre-push: 门禁未通过，推送已阻断。确需绕过请显式使用 --no-verify（CI 仍会拦截）。" >&2
   exit 1
 }

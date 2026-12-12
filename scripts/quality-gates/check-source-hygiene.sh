@@ -14,6 +14,8 @@
 #   ./scripts/quality-gates/check-source-hygiene.sh              # 校验当前仓库
 #   ./scripts/quality-gates/check-source-hygiene.sh --root DIR   # 演练/隔离副本树校验
 #   ./scripts/quality-gates/check-source-hygiene.sh --java-only  # 只跑检查 B
+#   ./scripts/quality-gates/check-source-hygiene.sh --allow-build-copies
+#       # target 内副本降级为提示（仅限随后必定执行 mvn clean 的入口，如 build-verify.sh）
 # 退出码：0 通过 / 1 违规 / 2 环境或参数错误
 set -euo pipefail
 
@@ -25,10 +27,12 @@ fi
 
 ROOT="$REPO_ROOT"
 JAVA_ONLY=0
+ALLOW_BUILD_COPIES=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) ROOT="$2"; shift 2 ;;
     --java-only) JAVA_ONLY=1; shift ;;
+    --allow-build-copies) ALLOW_BUILD_COPIES=1; shift ;;
     -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     *) echo "未知参数：$1" >&2; exit 2 ;;
   esac
@@ -66,6 +70,14 @@ else
   : > "$tmp/untracked"
 fi
 
+SRC_BLOCKING="$SRC_N"
+if [ "$ALLOW_BUILD_COPIES" = "1" ] && [ "$SRC_N" = "0" ]; then
+  if [ "$BUILD_N" -gt 0 ]; then
+    echo "[NOTICE] 仅构建产物内存在副本命名文件（$BUILD_N 个），本次调用允许（随后 mvn clean 会消解）："
+    head -5 "$tmp/copies" | grep -E '(^|/)target/' | sed 's/^/  - /'
+    [ "$BUILD_N" -gt 5 ] && echo "  …（共 $BUILD_N 个，仅列 5 个）"
+  fi
+else
 if [ "$COPIES" -gt 0 ] && [ "$JAVA_ONLY" != "1" ]; then
   echo "[VIOLATION] 副本命名文件（$COPIES 个，形如 \"<原名> <数字>.<扩展名>\"）："
   while IFS= read -r f; do
@@ -80,6 +92,7 @@ if [ "$COPIES" -gt 0 ] && [ "$JAVA_ONLY" != "1" ]; then
   fail
   [ "$SRC_N" -gt 0 ] && echo "  ↑ 源树内副本使 clean/全量编译必失败：先经用户确认隔离或删除"
   [ "$BUILD_N" -gt 0 ] && echo "  ↑ 构建产物副本随 mvn clean 消解；不带 clean 的 package 会把它打进 jar"
+fi
 fi
 
 # ---- 检查 B：公有类型名与文件名一致性 ----
@@ -138,7 +151,11 @@ else
 fi
 
 if [ "$rc" -eq 0 ]; then
-  echo "通过：无副本命名残留、公有类型名与文件名一致（0 违规）"
+  if [ "$ALLOW_BUILD_COPIES" = "1" ] && [ "$BUILD_N" -gt 0 ] && [ "$JAVA_ONLY" != "1" ]; then
+    echo "通过：源树无副本、公有类型名与文件名一致（构建产物副本 $BUILD_N 个已按 --allow-build-copies 降级）"
+  else
+    echo "通过：无副本命名残留、公有类型名与文件名一致（0 违规）"
+  fi
 else
   echo "结果：违规 $viol 类（退出码 1）"
 fi

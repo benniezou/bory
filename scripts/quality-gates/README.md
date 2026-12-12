@@ -7,7 +7,7 @@
 
 | 编号 | 脚本 | 检查内容 | 退出码 |
 |---|---|---|---|
-| G1 | `check-source-hygiene.sh` | A) 副本命名残留（`"<原名> <数字>.<扩展名>"`）；B) 顶层公有类型名与文件名一致性 | 0 通过 / 1 违规 / 2 环境或参数错误 |
+| G1 | `check-source-hygiene.sh` | A) 副本命名残留（`"<原名> <数字>.<扩展名>"`）；B) 顶层公有类型名与文件名一致性。`--allow-build-copies`：`target/` 内副本降级为提示（仅用于必定 `mvn clean` 的入口与 git hook，源树副本仍硬拦） | 0 通过 / 1 违规 / 2 环境或参数错误 |
 | G2 | `build-verify.sh` | G1 → Maven 构建串行守卫 → `mvn clean verify`（参数可透传） | 0 通过 / 1 门禁或构建失败 / 2 环境错误（含检出并发构建） |
 
 依据：0186/0193 两轮均为「未跟踪副本源文件让 clean 构建必失败、增量构建按 stale 子集跳过」。
@@ -32,6 +32,7 @@ G1 把 `javac` 的报错前置，G2 把「必须带 clean」固化进唯一入�
 - 仓库根由 `git rev-parse --show-toplevel` 推导，无 git 时按 `<root>/scripts/quality-gates/` 反推；脚本内不出现任何机器绝对路径。
 - JDK：优先沿用调用方 `JAVA_HOME`；macOS 上无 `JAVA_HOME` 时按 `java.version=25` 选择；其它平台交给 `mvn` 自行解析。
 - 默认 `MVN_FLAGS=-o`（本机仓库已有离线依赖缓存）；CI 与首次拉取依赖的环境置 `MVN_FLAGS=''`。
+- G2 的串行守卫分两级：命令行 `mvn`/surefire 判为冲突并拒绝（exit 2）；IDE 常驻 Maven Server（argv 含 `-Didea.version=`）只提示不阻断，否则开着 IDE 就永远无法构建。需要一并硬拦时设 `STRICT_SERIAL=1`。
 - 脚本不读密钥、不连数据库、不引用 `deploy/` 下的任何材料；输出只有文件名与计数，不含内容片段。
 
 ## 未纳入版本库的检查

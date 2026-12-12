@@ -16,8 +16,8 @@ if [[ "${SKIP_HYGIENE:-0}" == "1" ]]; then
   exit 0
 fi
 
-echo "pre-commit: 源码卫生门禁（G1）"
-"$GATE" || {
+echo "pre-commit: 源码卫生门禁（G1，target/ 已 gitignore 故其副本不拦）"
+"$GATE" --allow-build-copies || {
   echo "pre-commit: 门禁未通过，提交已阻断。修复副本/类型名后重试；" >&2
   echo "            确需绕过请显式使用 --no-verify（CI 仍会拦截）。" >&2
   exit 1
