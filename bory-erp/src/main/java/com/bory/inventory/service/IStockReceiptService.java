@@ -65,7 +65,15 @@ public interface IStockReceiptService
     int postReceipt(Long id, ReceiptPostRequest postRequest, String operator);
 
     /**
-     * 作废：非已过账单据可作废；已过账需走冲销
+     * 作废：非已过账单据可作废；已过账需走红冲
      */
     int cancelReceipt(Long id, String operator);
+
+    /**
+     * 红冲：POSTED → REVERSED。按 (STOCK_RECEIPT, id) 定位原始入库流水写红字 OUT 回退库存，
+     * 仅已过账单据可红冲；已红冲幂等返回 0。
+     *
+     * @return 实际写入的红字流水条数
+     */
+    int reverseReceipt(Long id, String operator);
 }

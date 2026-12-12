@@ -403,6 +403,9 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
             inboundLine.setQty(line.qualified());
             inboundLine.setZoneSiteId(zoneId);
             inboundLine.setLocationSiteId(item.getLocationId());
+            // 入库成本随单价传递（BORY-12-0117）：此前过账行不带单价，RECEIPT 流水全 0、
+            // 余额移动加权永远拿不到采购成本；取价口径见 resolveInboundUnitCost
+            inboundLine.setUnitCost(resolveInboundUnitCost(receipt.getReceiptNo(), item));
             // 批次管控以物料主档 is_batch 为准，与出库同口径；不管控物料批次号清空，保证余额维度一致
             if (material != null && "1".equals(material.getIsBatch()))
             {
@@ -418,6 +421,29 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
         {
             inventoryPostingService.postInbound(command);
         }
+    }
+
+    /**
+     * 收货入库成本单价（BORY-12-0117）：优先订单单价 poPrice，缺失或 ≤0 回退实收单价 price；
+     * 两者皆不可用按 0 过账并 warn 留痕——绝不静默伪造成本、也不拿余额移动均价兜底。
+     * 传 0 时由库存引擎 resolveInboundCost 沿用余额现有成本（不把成本冲成 0），流水与告警均可溯源。
+     * 单价精度沿用引擎口径（6 位），此处不再舍入；包内可见仅为单测锁定取价优先级。
+     */
+    BigDecimal resolveInboundUnitCost(String receiptNo, PurchaseReceiptItem item)
+    {
+        BigDecimal poPrice = item.getPoPrice();
+        if (poPrice != null && poPrice.signum() > 0)
+        {
+            return poPrice;
+        }
+        BigDecimal price = item.getPrice();
+        if (price != null && price.signum() > 0)
+        {
+            return price;
+        }
+        log.warn("收货单[{}]行号 {} 订单单价与实收单价均缺失或非正，入库过账按 0 传价并由引擎沿用余额成本，"
+                + "请核对采购订单行价格维护（BORY-12-0117）", receiptNo, item.getLineNo());
+        return BigDecimal.ZERO;
     }
 
     /**

@@ -391,6 +391,10 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
             line.setZoneSiteId(zoneSiteId);
             line.setLocationSiteId(detail.getLocationSiteId());
             line.setLotNo(normalizeLotNo(detail.getLotNo()));
+            // TODO(BORY-12-0117) 委外入库成本口径待业务裁定：订单行已有 untaxed_unit_price（加工费）、
+            // 发料行 os_order_material 已有 unit_cost（材料），「材料 + 加工费」如何构成入库成本
+            // 需业务确认后再接入（可参照 OutsideCostCalculator.movingAverage 的委外域先例）。
+            // 裁定前保留传 0：引擎 resolveInboundCost 沿用余额成本，不自造口径。
             line.setUnitCost(ZERO);
             lines.add(line);
         }

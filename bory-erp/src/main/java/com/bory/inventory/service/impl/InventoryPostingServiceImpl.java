@@ -126,6 +126,16 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
     /** 单据类型：采购收货单（冲销按原流水定位） */
     private static final String DOC_PURCHASE_RECEIPT = "PURCHASE_RECEIPT";
 
+    /** 单据类型：仓库入库单（生产/退料/其他入库，红冲与采购收货共用入库冲销通道，0161） */
+    private static final String DOC_STOCK_RECEIPT = "STOCK_RECEIPT";
+
+    /**
+     * 入库红冲支持的单据类型白名单（0161 泛化）：只有采购收货与仓库入库存在
+     * 「先入库、后红字 OUT 冲回」的正向链路。红冲必须精确绑定 (docType, docId)，
+     * 任何跨类型匹配都可能把另一张同 ID 单据的流水冲掉，属严重风险，一律拒绝。
+     */
+    private static final Set<String> REVERSIBLE_INBOUND_DOC_TYPES = Set.of(DOC_PURCHASE_RECEIPT, DOC_STOCK_RECEIPT);
+
     /** 单据类型：QC 检验批（判定后的状态转换） */
     private static final String DOC_QC_INSP_LOT = "QC_INSP_LOT";
 
@@ -632,19 +642,35 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
     @Transactional(rollbackFor = Exception.class)
     public int reverseInbound(Long docId, String operator)
     {
+        // 既有调用方（采购收货作废）语义逐字不变：固定按 PURCHASE_RECEIPT 定位原始入库流水
+        return reverseInbound(DOC_PURCHASE_RECEIPT, docId, operator);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int reverseInbound(String docType, Long docId, String operator)
+    {
         if (docId == null)
         {
             throw new ServiceException("冲销来源单据不能为空");
         }
+        if (!StringUtils.hasText(docType) || !REVERSIBLE_INBOUND_DOC_TYPES.contains(docType))
+        {
+            // 白名单外一律拒绝：宁可报错也不猜类型，防止同 docId 跨单据冲错账（0161）
+            throw new ServiceException("入库红冲仅支持单据类型["
+                    + String.join("/", new TreeSet<>(REVERSIBLE_INBOUND_DOC_TYPES)) + "]，当前传入["
+                    + text(docType) + "]");
+        }
         List<InventoryTransaction> original = transactionMapper.selectList(
                 new LambdaQueryWrapper<InventoryTransaction>()
-                        .eq(InventoryTransaction::getDocType, DOC_PURCHASE_RECEIPT)
+                        .eq(InventoryTransaction::getDocType, docType)
                         .eq(InventoryTransaction::getDocId, docId)
                         .eq(InventoryTransaction::getDirection, DIR_IN)
                         .ne(InventoryTransaction::getBizType, BIZ_REVERSAL));
         if (original.isEmpty())
         {
-            // 旧收货单未接入仓储信息时没有入库流水，作废时无库存可冲，直接放行
+            // 旧收货单未接入仓储信息时没有入库流水，作废时无库存可冲，直接放行；
+            // 仓库入库单过账必有流水，返回 0 只可能是引擎幂等重放后的兜底路径
             return 0;
         }
 

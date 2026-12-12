@@ -914,6 +914,13 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             throw new ServiceException("产出物料【" + product.getMaterialCode() + "】启用批次管理，请填写批次号");
         }
 
+        // TODO(BORY-12-0117) 完工入库成本本批未落：裁定口径为「该工单 inv_transaction
+        // （biz_type=ISSUE、direction=OUT）change_amount 汇总 ÷ 累计完工数量」，
+        // 该口径仅为材料成本近似（不含人工与制造费用）。未落地原因：bory-mes 无 inv_transaction
+        // 读取路径（类注释禁止直连库存表），需库存域新增按来源工单聚合出库成本的查询
+        // （出库单→工单 association 为 inventory_issue.source_doc_id，仅有草稿态现成读法），
+        // 属新查询 + 跨模块 mapper 工作；production_order 亦无任何成本列，material_cost 表为
+        // 零引用死档案，严禁自造接入。落库前行单价留空，引擎按余额口径过账。
         StockReceiptItem item = new StockReceiptItem();
         item.setMaterialId(product.getId());
         item.setInputQty(qualified);

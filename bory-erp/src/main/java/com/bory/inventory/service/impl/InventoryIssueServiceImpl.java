@@ -14,11 +14,13 @@ import com.bory.inventory.mapper.InventoryIssueMapper;
 import com.bory.inventory.mapper.InventoryTransactionMapper;
 import com.bory.inventory.service.IInventoryIssueService;
 import com.bory.inventory.service.IInventoryPostingService;
+import com.bory.inventory.spi.InventoryIssueReverseHandler;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +57,16 @@ public class InventoryIssueServiceImpl implements IInventoryIssueService
 
     private static final String ISSUE_TYPE_REPAIR_PART = "REPAIR_PART";
 
+    /**
+     * 来源单据自有红冲编排的出库类型（BORY-12-0178 端点暴露后新增守卫）：
+     * 销售出库单是发货单过账的产物，sales_delivery.delivery_status 与
+     * sales_order_line 已发量都是落库列而非派生读，从库存侧直接红冲会留下
+     * 「库存已回补、发货单仍为已出库」的半态，必须由 /sales/delivery/{id}/reverse 编排。
+     * 维修备件出库不在此列：其备件成本按 inv_issue.doc_status='POSTED' 派生读
+     * （AssetRepairPartMapper.xml:15/23），置 REVERSED 即自动出账。
+     */
+    private static final String ISSUE_TYPE_SALES_OUT = "SALES_OUT";
+
     private static final String DOC_DRAFT = "DRAFT";
 
     private static final String DOC_POSTED = "POSTED";
@@ -89,6 +101,10 @@ public class InventoryIssueServiceImpl implements IInventoryIssueService
 
     @Autowired
     private IInventoryPostingService postingService;
+
+    /** 红冲后置扩展点：来源域（生产工单用料台账等）自行回退台账数量，无实现即零行为变化 */
+    @Autowired
+    private ObjectProvider<InventoryIssueReverseHandler> reverseHandlers;
 
     @Override
     public IPage<InventoryIssue> selectIssuePage(Page<InventoryIssue> page, InventoryIssue query)
@@ -339,6 +355,27 @@ public class InventoryIssueServiceImpl implements IInventoryIssueService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public int reverseIssueFromInventory(Long id, String operator)
+    {
+        if (id == null)
+        {
+            throw new ServiceException("出库单ID不能为空");
+        }
+        InventoryIssue issue = issueMapper.selectById(id);
+        if (issue == null)
+        {
+            throw new ServiceException("出库单不存在或已删除");
+        }
+        if (ISSUE_TYPE_SALES_OUT.equals(issue.getIssueType()))
+        {
+            throw new ServiceException("销售出库单请经发货单红冲流程（销售管理-发货单）回退，"
+                    + "不支持从库存侧直接红冲：发货单状态与订单已发量不会随之回退");
+        }
+        return reverseIssue(id, operator);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public int reverseIssue(Long id, String operator)
     {
         InventoryIssue issue = lockIssue(id);
@@ -366,6 +403,16 @@ public class InventoryIssueServiceImpl implements IInventoryIssueService
         update.setDocStatus(DOC_REVERSED);
         update.setUpdateBy(operator);
         issueMapper.updateById(update);
+        // 库存已红冲，来源域台账必须同步回退（BORY-12-0178）：同事务回调，
+        // 回写失败整笔红冲回滚，不允许「库存已红冲、工单仍记已领料」的半态。
+        // 仅在实际写入红字流水时回写：与库存口径一致，已红冲重放（短路返回 0）
+        // 或流水已被冲平的场景都不会二次扣减台账。
+        if (written > 0)
+        {
+            reverseHandlers.stream()
+                    .filter(handler -> handler.supports(issue))
+                    .forEach(handler -> handler.onIssueReversed(issue, items, operator));
+        }
         return written;
     }
 

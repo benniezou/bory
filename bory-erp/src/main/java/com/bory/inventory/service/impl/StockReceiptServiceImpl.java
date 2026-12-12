@@ -48,6 +48,9 @@ public class StockReceiptServiceImpl implements IStockReceiptService
     /** 编码规则：仓库入库单 */
     private static final String RULE_STOCK_RECEIPT = "STOCK_RECEIPT";
 
+    /** 台账单据类型：仓库入库单（流水定位与红冲共用同一类型串） */
+    private static final String DOC_TYPE_STOCK_RECEIPT = "STOCK_RECEIPT";
+
     /** 入库类型：生产入库 / 退料入库 / 其他入库（采购入库不在本单据范围） */
     private static final Set<String> ALLOWED_RECEIPT_TYPES = Set.of("PRODUCTION", "RETURN", "OTHER");
 
@@ -61,6 +64,9 @@ public class StockReceiptServiceImpl implements IStockReceiptService
     private static final String DOC_POSTED = "POSTED";
 
     private static final String DOC_CANCELLED = "CANCELLED";
+
+    /** 单据状态：已红冲（仅 POSTED 可达；红字流水由台账引擎按 (STOCK_RECEIPT, id) 定位回退，0161） */
+    private static final String DOC_REVERSED = "REVERSED";
 
     /** 地点状态：启用 */
     private static final String SITE_ENABLED = "ENABLED";
@@ -330,7 +336,7 @@ public class StockReceiptServiceImpl implements IStockReceiptService
         StockReceipt receipt = lockReceipt(id);
         if (DOC_POSTED.equals(receipt.getDocStatus()))
         {
-            throw new ServiceException("已过账入库单不允许直接作废，请走冲销流程");
+            throw new ServiceException("已过账入库单不允许直接作废，请走红冲流程回退库存");
         }
         if (DOC_CANCELLED.equals(receipt.getDocStatus()))
         {
@@ -342,6 +348,53 @@ public class StockReceiptServiceImpl implements IStockReceiptService
         update.setUpdateBy(operator);
         receiptMapper.updateById(update);
         return 1;
+    }
+
+    /**
+     * 红冲已过账入库单（0161）：按 (STOCK_RECEIPT, id) 定位原始入库流水写红字 OUT，
+     * 余额与可用量逐行回退，主档置 REVERSED。
+     * <p>
+     * 状态机：仅 POSTED 允许红冲；已 REVERSED 幂等返回 0（不重复调引擎，引擎侧
+     * REVERSE:原流水号 幂等键是第二道防线）；DRAFT/PENDING_AUDIT/AUDITED/CANCELLED
+     * 未产生库存影响，走各自的作废语义，不与红冲混用。守卫（状态白名单、冻结拦截、
+     * 可用量口径）与红字成本口径（沿用原始入库流水单价）全部收敛在台账引擎，
+     * 本方法只负责锁单、状态判定与主档留痕。
+     * </p>
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int reverseReceipt(Long id, String operator)
+    {
+        StockReceipt receipt = lockReceipt(id);
+        if (DOC_REVERSED.equals(receipt.getDocStatus()))
+        {
+            return 0;
+        }
+        if (!DOC_POSTED.equals(receipt.getDocStatus()))
+        {
+            throw new ServiceException("仅已过账入库单允许红冲，当前状态：" + receipt.getDocStatus()
+                    + "；未过账单据请走作废流程");
+        }
+
+        // 引擎失败（结存不足/状态隔离/冻结命中）直接抛出，主档不落 REVERSED
+        int written = postingService.reverseInbound(DOC_TYPE_STOCK_RECEIPT, id, operator);
+
+        StockReceipt update = new StockReceipt();
+        update.setId(id);
+        update.setDocStatus(DOC_REVERSED);
+        update.setUpdateBy(operator);
+        update.setRemark(appendReverseTrail(receipt.getRemark(), operator, written));
+        receiptMapper.updateById(update);
+        return written;
+    }
+
+    /** 红冲审计留痕写入既有 remark 列（不新增列）：保留原备注，超长截断到列宽 500 */
+    private String appendReverseTrail(String originalRemark, String operator, int written)
+    {
+        String trail = "已过账红冲：" + operator + " " + LocalDateTime.now()
+                .withNano(0) + "，红字流水 " + written + " 条";
+        String merged = StringUtils.hasText(originalRemark) ? originalRemark + "；" + trail : trail;
+        return merged.length() > 500 ? merged.substring(merged.length() - 500) : merged;
     }
 
     /**
@@ -499,7 +552,7 @@ public class StockReceiptServiceImpl implements IStockReceiptService
     private InboundCommand buildCommand(StockReceipt receipt, String operator)
     {
         InboundCommand command = new InboundCommand();
-        command.setDocType("STOCK_RECEIPT");
+        command.setDocType(DOC_TYPE_STOCK_RECEIPT);
         command.setDocId(receipt.getId());
         command.setDocNo(receipt.getReceiptNo());
         command.setBizType("RECEIPT");

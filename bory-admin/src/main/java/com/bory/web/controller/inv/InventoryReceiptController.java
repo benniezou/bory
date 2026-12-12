@@ -129,7 +129,7 @@ public class InventoryReceiptController extends BaseController
     }
 
     /**
-     * 作废入库单（已过账拒绝，需走冲销）
+     * 作废入库单（已过账拒绝，需走红冲）
      */
     @PreAuthorize("@ss.hasPermi('inventory:receipt:cancel')")
     @Log(title = "仓库入库", businessType = BusinessType.UPDATE)
@@ -137,5 +137,18 @@ public class InventoryReceiptController extends BaseController
     public AjaxResult cancel(@PathVariable Long id)
     {
         return toAjax(stockReceiptService.cancelReceipt(id, getUsername()));
+    }
+
+    /**
+     * 红冲已过账入库单：按原入库流水写红字 OUT 回退库存，主档置 REVERSED；
+     * 引擎幂等键保证重放不产生第二笔红字。权限复用作废权限域，不新增菜单/权限
+     */
+    @PreAuthorize("@ss.hasPermi('inventory:receipt:cancel')")
+    @Log(title = "仓库入库", businessType = BusinessType.UPDATE)
+    @PostMapping("/{id}/reverse")
+    public AjaxResult reverse(@PathVariable Long id)
+    {
+        int written = stockReceiptService.reverseReceipt(id, getUsername());
+        return AjaxResult.success("红冲成功", written);
     }
 }

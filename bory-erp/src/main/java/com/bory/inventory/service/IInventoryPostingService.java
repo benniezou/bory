@@ -60,12 +60,30 @@ public interface IInventoryPostingService
 
     /**
      * 按原入库流水逐行写红字 OUT，完成采购收货作废的库存冲销。
+     * <p>等价于 {@code reverseInbound("PURCHASE_RECEIPT", docId, operator)}，行为固定不变。</p>
      *
      * @param docId    原采购收货单ID（inv_transaction.doc_id）
      * @param operator 操作人
      * @return 实际写入的红字流水条数；已冲销的行自动跳过
      */
     int reverseInbound(Long docId, String operator);
+
+    /**
+     * 按单据类型 + 单据ID定位原入库流水逐行写红字 OUT（0161 泛化）。
+     * <p>
+     * docType 只接受存在正向入库链路的单据类型（PURCHASE_RECEIPT / STOCK_RECEIPT），
+     * 查询谓词强制绑定 (docType, docId) 双条件：不同单据类型共用数字ID，
+     * 缺 docType 过滤会把另一类型的入库流水冲掉，属严重风险。
+     * 守卫沿用入库红冲状态白名单 + 冻结拦截，红字成本按原始入库流水单价记账，
+     * 幂等键 REVERSE:原流水号 保证重放不产生第二笔红字。
+     * </p>
+     *
+     * @param docType  原单据类型（PURCHASE_RECEIPT/STOCK_RECEIPT）
+     * @param docId    原单据ID（inv_transaction.doc_id）
+     * @param operator 操作人
+     * @return 实际写入的红字流水条数；已冲销的行自动跳过
+     */
+    int reverseInbound(String docType, Long docId, String operator);
 
     /**
      * 按原出库流水逐行写红字 IN，完成销售发货红冲的库存冲销。

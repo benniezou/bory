@@ -17,6 +17,8 @@ import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +28,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
  * 库存盘点单服务实现
@@ -42,6 +47,8 @@ import java.util.Set;
 @Service
 public class InventoryCountServiceImpl implements IInventoryCountService
 {
+    private static final Logger log = LoggerFactory.getLogger(InventoryCountServiceImpl.class);
+
     /** 编码规则：盘点单 */
     private static final String RULE_CODE = "STOCK_COUNT";
 
@@ -58,6 +65,19 @@ public class InventoryCountServiceImpl implements IInventoryCountService
     private static final String STATUS_CANCELLED = "CANCELLED";
 
     private static final String SITE_ENABLED = "ENABLED";
+
+    /**
+     * 库存状态：合格可用。盘点快照的可盘状态与过账端盘亏核销白名单同源
+     * （InventoryPostingServiceImpl.postCountAdjust 调 assertDisposalAllowed(Set.of("AVAILABLE"))），
+     * 非该状态行纳入快照只会生成"录了也过不了账"的明细，故排除并留痕，不静默丢行。
+     */
+    private static final String STOCK_STATUS_AVAILABLE = "AVAILABLE";
+
+    /** 列宽守卫：inv_count.remark 为 varchar(500)，库端开启 STRICT_TRANS_TABLES，超长直接报错 */
+    private static final int REMARK_MAX_LENGTH = 500;
+
+    /** 用户备注与系统提示的分隔符 */
+    private static final String REMARK_HINT_SEPARATOR = " | ";
 
     @Autowired
     private InventoryCountMapper countMapper;
@@ -152,27 +172,78 @@ public class InventoryCountServiceImpl implements IInventoryCountService
         count.setPostRequestId(null);
         count.setCreateBy(operator);
         count.setUpdateBy(operator);
+        List<InventoryBalance> balances = queryScopeBalances(count);
+        appendExcludedHint(count, balances);
         countMapper.insert(count);
 
-        snapshotBalances(count, operator);
+        snapshotBalances(count, operator, balances);
         return count.getId();
     }
 
     /**
-     * 按范围快照账面余额生成明细：只取在库量大于 0 的余额行。
+     * 按范围（仓库/库区）取快照范围内全部余额行：不再按在库量过滤，
+     * 零库存与（逻辑上可能存在的）负库存行必须进入结果以便暴露与录入。
      */
-    private void snapshotBalances(InventoryCount count, String operator)
+    private List<InventoryBalance> queryScopeBalances(InventoryCount count)
     {
-        List<InventoryBalance> balances = balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
+        return balanceMapper.selectList(new LambdaQueryWrapper<InventoryBalance>()
                 .eq(InventoryBalance::getWarehouseSiteId, count.getWarehouseSiteId())
                 .eq(count.getZoneSiteId() != null, InventoryBalance::getZoneSiteId, count.getZoneSiteId())
-                .gt(InventoryBalance::getOnHandQty, BigDecimal.ZERO)
                 .orderByAsc(InventoryBalance::getMaterialCode)
                 .orderByAsc(InventoryBalance::getLocationCode)
                 .orderByAsc(InventoryBalance::getLotNo));
+    }
+
+    /**
+     * 非可盘状态行不静默丢行：log.warn 汇总（按状态分列），并把可读提示追加到
+     * 盘点单 remark（既有列，不新增 DDL/DML），供创建后在单据上直接看到口径差异。
+     * <p>
+     * remark 列宽 varchar(500) 且库端开启 STRICT_TRANS_TABLES，因此提示只在剩余空间内落盘：
+     * 用户原文优先，放不下时截断提示，空间耗尽则仅保留 log.warn，
+     * 避免把"口径提示"变成盘点单创建失败。
+     */
+    private void appendExcludedHint(InventoryCount count, List<InventoryBalance> balances)
+    {
+        Map<String, Integer> excludedByStatus = countExcludedByStatus(balances);
+        if (excludedByStatus.isEmpty())
+        {
+            return;
+        }
+        int total = excludedByStatus.values().stream().mapToInt(Integer::intValue).sum();
+        String detail = excludedByStatus.entrySet().stream()
+                .map(e -> e.getKey() + " " + e.getValue() + " 行")
+                .collect(Collectors.joining("、"));
+        log.warn("盘点范围[仓库={}, 库区={}]内 {} 行非可用状态库存（{}）未纳入本次盘点快照",
+                count.getWarehouseSiteId(), count.getZoneSiteId(), total, detail);
+        String original = count.getRemark();
+        String prefix = StringUtils.hasText(original) ? original + REMARK_HINT_SEPARATOR : "";
+        int room = REMARK_MAX_LENGTH - prefix.length();
+        if (room <= 0)
+        {
+            return;
+        }
+        String tip = "系统提示：本范围内 " + total + " 行非可用状态库存（" + detail
+                + "）按过账口径不参与盘点，请经处置单据消化";
+        if (tip.length() > room)
+        {
+            tip = tip.substring(0, room);
+        }
+        count.setRemark(prefix + tip);
+    }
+
+    /**
+     * 按范围快照账面余额生成明细：纳入全部在库量（含 0 与负数）的可盘状态余额行；
+     * 非可盘状态行已在 appendExcludedHint 中留痕，不生成明细。
+     */
+    private void snapshotBalances(InventoryCount count, String operator, List<InventoryBalance> balances)
+    {
         int lineNo = 1;
         for (InventoryBalance balance : balances)
         {
+            if (!STOCK_STATUS_AVAILABLE.equals(balance.getStockStatus()))
+            {
+                continue;
+            }
             InventoryCountItem item = new InventoryCountItem();
             item.setCountId(count.getId());
             item.setLineNo(lineNo++);
@@ -196,6 +267,21 @@ public class InventoryCountServiceImpl implements IInventoryCountService
             item.setUpdateBy(operator);
             itemMapper.insert(item);
         }
+    }
+
+    /** 统计范围内非可盘状态余额行的数量分布（按状态分列，空状态以"未标记"归组）。 */
+    private Map<String, Integer> countExcludedByStatus(List<InventoryBalance> balances)
+    {
+        Map<String, Integer> excludedByStatus = new TreeMap<>();
+        for (InventoryBalance balance : balances)
+        {
+            String status = balance.getStockStatus();
+            if (!STOCK_STATUS_AVAILABLE.equals(status))
+            {
+                excludedByStatus.merge(StringUtils.hasText(status) ? status : "未标记", 1, Integer::sum);
+            }
+        }
+        return excludedByStatus;
     }
 
     @Override

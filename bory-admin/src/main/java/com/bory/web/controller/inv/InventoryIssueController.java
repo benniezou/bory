@@ -92,6 +92,20 @@ public class InventoryIssueController extends BaseController
     }
 
     /**
+     * 红冲已过账出库单：库存红字回补、回补已核销预占、来源单据台账回写（BORY-12-0178）。
+     * <p>复用作废权限 inventory:issue:cancel（同为单据撤销类写操作），不新增菜单/权限。</p>
+     * <p>销售出库单不在此入口红冲：其发货单状态与订单已发量需由发货单红冲流程一并回退。</p>
+     */
+    @PreAuthorize("@ss.hasPermi('inventory:issue:cancel')")
+    @Log(title = "仓库出库", businessType = BusinessType.UPDATE)
+    @PostMapping("/{id}/reverse")
+    public AjaxResult reverse(@PathVariable Long id)
+    {
+        int written = inventoryIssueService.reverseIssueFromInventory(id, getUsername());
+        return AjaxResult.success("红冲成功", written);
+    }
+
+    /**
      * 作废出库单（仅草稿可作废）
      */
     @PreAuthorize("@ss.hasPermi('inventory:issue:cancel')")

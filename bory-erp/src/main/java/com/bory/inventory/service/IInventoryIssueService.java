@@ -62,10 +62,24 @@ public interface IInventoryIssueService
 
     /**
      * 红冲已过账出库单：按原出库流水写红字 IN、回补已核销预占，单据置 REVERSED。
+     * <p>
+     * 置状态后同事务回调 {@code com.bory.inventory.spi.InventoryIssueReverseHandler}，
+     * 由来源域回写自己的单据台账（如生产领料回退工单用料已领量，BORY-12-0178）；
+     * 已 REVERSED 的重放短路返回 0 且不回调，台账不会被二次扣减。
      *
      * @return 实际写入的红字流水条数；已红冲重试返回 0
      */
     int reverseIssue(Long id, String operator);
+
+    /**
+     * 库存侧红冲入口（/inv/issue/{id}/reverse）：来源单据自有红冲编排的类型拒绝，
+     * 其余委托 {@link #reverseIssue(Long, String)}。
+     * <p>销售出库单被 reverseIssue 直接红冲只会回补库存与预占，
+     * sales_delivery 状态与 sales_order_line 已发量不会随之回退，故必须走发货单红冲流程。</p>
+     *
+     * @return 实际写入的红字流水条数；已红冲重试返回 0
+     */
+    int reverseIssueFromInventory(Long id, String operator);
 
     /**
      * 按来源单据查最新一张草稿出库单（维修备件草稿复用）
