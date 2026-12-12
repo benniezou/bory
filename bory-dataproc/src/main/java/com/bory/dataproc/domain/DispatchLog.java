@@ -20,6 +20,18 @@ public class DispatchLog extends BaseEntity
 {
     private static final long serialVersionUID = 1L;
 
+    /** 触发来源：界面手工执行 */
+    public static final String TRIGGER_MANUAL = "MANUAL";
+
+    /** 触发来源：Quartz 定时任务 */
+    public static final String TRIGGER_JOB = "JOB";
+
+    /** 触发来源：开放接口调用 */
+    public static final String TRIGGER_API = "API";
+
+    /** 触发来源：失败批次重跑（人工补偿，见 Q073/BORY-12-0148） */
+    public static final String TRIGGER_REPLAY = "REPLAY";
+
     /** 日志ID(雪花ID) */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     

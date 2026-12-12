@@ -1102,7 +1102,13 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
     @Override
     public TransformResult executeFieldMapping(Long id)
     {
-        return doExecute(id, false, null, currentUsername());
+        return executeFieldMapping(id, null);
+    }
+
+    @Override
+    public TransformResult executeFieldMapping(Long id, String triggerSource)
+    {
+        return doExecute(id, false, null, currentUsername(), triggerSource);
     }
 
     /**
@@ -1136,7 +1142,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             diExecutor().submit(() -> {
                 try
                 {
-                    doExecute(id, forceFull, state, operator);
+                    doExecute(id, forceFull, state, operator, null);
                 }
                 catch (Throwable t)
                 {
@@ -1439,6 +1445,19 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         return mapping.getCreateBy();
     }
 
+    /**
+     * Q073/BORY-12-0148 运行日志触发来源口径：显式覆盖只接受白名单值(REPLAY/API)，
+     * 未知值回落登录态推断，避免借覆盖入口伪造审计；无覆盖时与旧口径逐字一致。
+     */
+    static String resolveTriggerSource(String operator, String triggerSource)
+    {
+        if (DispatchLog.TRIGGER_REPLAY.equals(triggerSource) || DispatchLog.TRIGGER_API.equals(triggerSource))
+        {
+            return triggerSource;
+        }
+        return operator != null ? DispatchLog.TRIGGER_MANUAL : DispatchLog.TRIGGER_JOB;
+    }
+
     private DispatchRunProgress newRun(Long runId, DispatchInfo mapping, boolean forceFull)
     {
         DispatchRunProgress p = new DispatchRunProgress();
@@ -1571,8 +1590,9 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
      * @param forceFull 强制全量重跑
      * @param state     内存进度对象；同步入口传 null 时内部自建并注册，便于运行日志页也能取消
      * @param operator  操作人登录账号；null 时回落到配置创建人
+     * @param triggerSource 触发来源覆盖（REPLAY/API）；null 时按登录态推断 MANUAL/JOB
      */
-    private TransformResult doExecute(Long id, boolean forceFull, DispatchRunProgress state, String operator)
+    private TransformResult doExecute(Long id, boolean forceFull, DispatchRunProgress state, String operator, String triggerSource)
     {
         DispatchInfo mapping = selectDispatchInfoById(id);
         if (mapping == null)
@@ -1624,8 +1644,9 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         execLog.setTotalCount(0);
         execLog.setRowsRead(0);
         execLog.setBatchCount(0);
-        // operator 为空 = 没有登录态 = Quartz 线程（见 currentUsername 的 catch 返回 null）
-        execLog.setTriggerSource(operator != null ? "MANUAL" : "JOB");
+        // operator 为空 = 没有登录态 = Quartz 线程（见 currentUsername 的 catch 返回 null）；
+        // Q073：失败批次重跑等显式来源优先，补偿审计不再混入日常手工执行
+        execLog.setTriggerSource(resolveTriggerSource(operator, triggerSource));
         execLog.setSyncMode(forceFull ? "FULL" : mapping.getSyncMode());
         execLog.setConfigVersion(mapping.getConfigVersion());
 
