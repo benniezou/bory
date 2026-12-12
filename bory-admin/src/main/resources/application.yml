@@ -25,6 +25,18 @@ bory:
     # 覆盖 dispatch_source.password / auth_info.app_secret / weaver_api_token.refresh_token。
     # 留空不阻断启动，真正加密时才报错；换密钥会导致历史密文无法解密，不可随意更换
     credential-key: ${BORY_DATAPROC_CREDENTIAL_KEY:}
+    # 数据源 JDBC 安全护栏（Q114/BORY-12-0329）。危险参数黑名单（autoDeserialize/
+    # allowLoadLocalInfile/queryInterceptors/socketFactory 等）在代码内无条件拒绝，不在此配置。
+    jdbc:
+      # 允许的 JDBC 协议（本仓已带驱动）；登记的外部 jdbcUrl 协议须在此清单内且与 dbType 一致
+      allowed-schemes: mysql,sqlserver,oracle,postgresql,dm
+      # 主机精确放行清单（逗号分隔）。allowed-hosts 与 allowed-cidrs 全为空 = 保守默认：
+      # 仅放行环回与内网网段(site-local)，公网与 169.254 元数据段一律拒绝；
+      # 任一非空即切换为"默认拒绝+显式放行"，公网/名单外主机必须登记，否则测试连接与同步建连会被拒
+      allowed-hosts: ${BORY_DATAPROC_JDBC_ALLOWED_HOSTS:}
+      allowed-cidrs: ${BORY_DATAPROC_JDBC_ALLOWED_CIDRS:}
+      # testConnection 每用户每分钟限流次数
+      test-rate-per-minute: ${BORY_DATAPROC_JDBC_TEST_RATE:10}
   # MRP 灰度开关
   mrp:
     # false=只读观察（查询/批次/对比/溯源开放，计划运算与建议写操作关闭）
