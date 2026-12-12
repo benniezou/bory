@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import jakarta.validation.Valid;
 
 /**
  * SQL视图Controller
@@ -54,7 +55,7 @@ public class DispatchSqlViewController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:sqldev:add')")
     @Log(title = "数据开发-视图", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody DispatchSqlView sysSqlView)
+    public AjaxResult add(@Valid @RequestBody DispatchSqlView sysSqlView)
     {
         return toAjax(sysSqlViewService.insertDispatchSqlView(sysSqlView));
     }
@@ -65,7 +66,7 @@ public class DispatchSqlViewController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:sqldev:edit')")
     @Log(title = "数据开发-视图", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody DispatchSqlView sysSqlView)
+    public AjaxResult edit(@Valid @RequestBody DispatchSqlView sysSqlView)
     {
         return toAjax(sysSqlViewService.updateDispatchSqlView(sysSqlView));
     }

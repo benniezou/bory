@@ -8,6 +8,8 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.*;
 import com.bory.common.annotation.Excel;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 /**
  * SQL模板对象 dispatch_sql_template
@@ -26,6 +28,8 @@ public class DispatchSqlTemplate extends BaseEntity
     private Long id;
 
     @Excel(name = "模板名称")
+    @NotBlank(message = "模板名称不能为空")
+    @Size(max = 100, message = "模板名称不能超过100个字符")
     private String name;
 
     @Excel(name = "分类")
@@ -38,6 +42,8 @@ public class DispatchSqlTemplate extends BaseEntity
     private String databaseName;
 
     @Excel(name = "SQL语句")
+    @NotBlank(message = "SQL语句不能为空")
+    @Size(max = 20000, message = "SQL语句不能超过20000个字符")
     private String sqlContent;
 
     @Excel(name = "模板描述")

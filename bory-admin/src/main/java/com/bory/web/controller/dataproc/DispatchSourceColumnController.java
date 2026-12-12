@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.validation.Valid;
 
 /**
  * 列转换信息 Controller
@@ -77,7 +78,7 @@ public class DispatchSourceColumnController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:standard:add')")
     @Log(title = "数据标准-字段", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody DispatchSourceColumn sysSourceColumn)
+    public AjaxResult add(@Valid @RequestBody DispatchSourceColumn sysSourceColumn)
     {
         return toAjax(sysSourceColumnService.insertDispatchSourceColumn(sysSourceColumn));
     }
@@ -88,7 +89,7 @@ public class DispatchSourceColumnController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:standard:edit')")
     @Log(title = "数据标准-字段", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody DispatchSourceColumn sysSourceColumn)
+    public AjaxResult edit(@Valid @RequestBody DispatchSourceColumn sysSourceColumn)
     {
         return toAjax(sysSourceColumnService.updateDispatchSourceColumn(sysSourceColumn));
     }

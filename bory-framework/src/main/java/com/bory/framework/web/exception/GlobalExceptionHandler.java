@@ -1,6 +1,8 @@
 package com.bory.framework.web.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import java.util.Date;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import com.bory.common.constant.HttpStatus;
@@ -175,7 +178,7 @@ public class GlobalExceptionHandler
     {
         log.error(e.getMessage(), e);
         String message = e.getAllErrors().get(0).getDefaultMessage();
-        return AjaxResult.error(message);
+        return AjaxResult.error(HttpStatus.BAD_REQUEST, message);
     }
 
     /**
@@ -186,7 +189,37 @@ public class GlobalExceptionHandler
     {
         log.error(e.getMessage(), e);
         String message = e.getBindingResult().getFieldError().getDefaultMessage();
-        return AjaxResult.error(message);
+        return AjaxResult.error(HttpStatus.BAD_REQUEST, message);
+    }
+
+    /**
+     * 方法参数级校验失败（@Validated 标注在类上时对 @RequestParam/@PathVariable 生效）。
+     * Q126：补 dataproc 域写接口的入参校验映射，违规信息只回显第一条提示，不外泄结构。
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public AjaxResult handleConstraintViolationException(ConstraintViolationException e)
+    {
+        log.error(e.getMessage(), e);
+        String message = e.getConstraintViolations().stream()
+                .findFirst()
+                .map(ConstraintViolation::getMessage)
+                .orElse("请求参数校验失败");
+        return AjaxResult.error(HttpStatus.BAD_REQUEST, message);
+    }
+
+    /**
+     * Spring 6.1+ 内建方法校验（无 @Validated 时的参数级约束走此异常），同样映射为 400 业务码。
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public AjaxResult handleHandlerMethodValidationException(HandlerMethodValidationException e)
+    {
+        log.error(e.getMessage(), e);
+        String message = e.getParameterValidationResults().stream()
+                .flatMap(r -> r.getResolvableErrors().stream())
+                .map(error -> error.getDefaultMessage() != null ? error.getDefaultMessage() : "请求参数校验失败")
+                .findFirst()
+                .orElse("请求参数校验失败");
+        return AjaxResult.error(HttpStatus.BAD_REQUEST, message);
     }
 
     /**

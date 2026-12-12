@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.validation.Valid;
 
 /**
  * 接口定义Controller
@@ -79,7 +80,7 @@ public class AuthDefinitionController extends BaseController
     @PreAuthorize("@ss.hasPermi('auth:definition:add')")
     @Log(title = "接口定义", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody AuthDefinition definition)
+    public AjaxResult add(@Valid @RequestBody AuthDefinition definition)
     {
         return toAjax(definitionService.insertDefinition(definition));
     }
@@ -90,7 +91,7 @@ public class AuthDefinitionController extends BaseController
     @PreAuthorize("@ss.hasPermi('auth:definition:edit')")
     @Log(title = "接口定义", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody AuthDefinition definition)
+    public AjaxResult edit(@Valid @RequestBody AuthDefinition definition)
     {
         return toAjax(definitionService.updateDefinition(definition));
     }

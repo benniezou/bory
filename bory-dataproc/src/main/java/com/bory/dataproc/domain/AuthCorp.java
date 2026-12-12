@@ -12,6 +12,8 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import com.bory.common.annotation.Excel;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -42,14 +44,19 @@ public class AuthCorp implements Serializable
 
     /** 公司名称 */
     @Excel(name = "公司名称")
+    @NotBlank(message = "公司名称不能为空")
+    @Size(max = 100, message = "公司名称不能超过100个字符")
     private String corpName;
 
     /** 三方平台企业标识，用于在第三方平台中唯一标识该企业 */
     @Excel(name = "三方平台企业标识")
+    @NotBlank(message = "三方平台企业标识不能为空")
+    @Size(max = 100, message = "三方平台企业标识不能超过100个字符")
     private String corpId;
 
     /** API基础地址，调用接口时拼接的 baseURL */
     @Excel(name = "API基础地址")
+    @Size(max = 255, message = "API基础地址不能超过255个字符")
     private String baseUrl;
 
     /** 接口类型，区分不同三方平台的接口分类 */

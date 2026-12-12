@@ -9,6 +9,8 @@ import com.bory.common.annotation.Excel;
 import com.bory.common.core.domain.BaseEntity;
 
 import java.util.List;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 /**
  * 数据标准-查询表对象 dispatch_data_standard（三级树第二级）
@@ -33,6 +35,8 @@ public class DispatchStandard extends BaseEntity
 
     /** 标准项名称（树节点显示文本） */
     @Excel(name = "标准项名称")
+    @NotBlank(message = "标准项名称不能为空")
+    @Size(max = 100, message = "标准项名称不能超过100个字符")
     private String name;
 
     /** 关联数据源ID(dispatch_source.id) */

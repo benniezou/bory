@@ -30,14 +30,19 @@ public class DispatchSourceColumn extends BaseEntity
 
     /** 数据源表ID */
     @Excel(name = "数据源表ID")
+    @jakarta.validation.constraints.NotNull(message = "数据源表不能为空")
     private Long tableId;
 
     /** 源列名 */
     @Excel(name = "源列名")
+    @jakarta.validation.constraints.NotBlank(message = "源列名不能为空")
+    @jakarta.validation.constraints.Size(max = 128, message = "源列名不能超过128个字符")
     private String code;
 
     /** 列显示名称 */
     @Excel(name = "列显示名称")
+    @jakarta.validation.constraints.NotBlank(message = "列显示名称不能为空")
+    @jakarta.validation.constraints.Size(max = 100, message = "列显示名称不能超过100个字符")
     private String name;
 
     /** 源数据类型 */
