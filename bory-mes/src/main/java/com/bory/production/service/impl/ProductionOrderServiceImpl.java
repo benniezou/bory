@@ -19,6 +19,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.InventoryIssue;
@@ -40,6 +41,7 @@ import com.bory.material.service.IMaterialBomService;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.production.domain.MrpProductionSuggestion;
 import com.bory.production.domain.MrpPurchaseSuggestion;
+import com.bory.production.domain.ProdEmployee;
 import com.bory.production.domain.ProductionOrder;
 import com.bory.production.domain.ProductionOrderMaterial;
 import com.bory.production.domain.ProductionOrderMrpRel;
@@ -51,6 +53,7 @@ import com.bory.production.domain.vo.MoReleaseResultVO;
 import com.bory.production.domain.vo.WorkshopLoadVO;
 import com.bory.production.mapper.MrpProductionSuggestionMapper;
 import com.bory.production.mapper.MrpPurchaseSuggestionMapper;
+import com.bory.production.mapper.ProdEmployeeMapper;
 import com.bory.production.mapper.ProductionOrderMaterialMapper;
 import com.bory.production.mapper.ProductionOrderMapper;
 import com.bory.production.mapper.ProductionOrderMrpRelMapper;
@@ -61,6 +64,7 @@ import com.bory.production.service.MrpLinkedRecalcService;
 import com.bory.production.service.ProductionOrderStateLogWriter;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
+import com.bory.system.mapper.SysUserMapper;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -151,6 +155,12 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     /** 工作中心启用态（Q089，与 site 主档口径一致） */
     private static final String WORK_CENTER_ENABLED = "ENABLED";
 
+    /** sys_user 账号正常态（0正常 1停用，Q090 报工人员校验用） */
+    private static final String USER_STATUS_NORMAL = "0";
+
+    /** 生产人员档案启用态（Q090，与 work_center 主档口径一致） */
+    private static final String EMPLOYEE_ENABLED = "ENABLED";
+
     private static final String MATERIAL_NORMAL = "0";
 
     private static final String DEL_EXIST = "0";
@@ -183,6 +193,13 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     @Autowired
     private WorkCenterMapper workCenterMapper;
+
+    /** Q090 报工人员事实源：sys_user 存在性校验 + 生产人员档案停用守卫 */
+    @Autowired
+    private SysUserMapper sysUserMapper;
+
+    @Autowired
+    private ProdEmployeeMapper prodEmployeeMapper;
 
     @Autowired
     private MrpPurchaseSuggestionMapper suggestionMapper;
@@ -869,6 +886,27 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
                 throw new ServiceException("工作中心【" + workCenter.getWcName() + "】已停用，不能报工");
             }
             report.setWorkCenterName(workCenter.getWcName());
+        }
+        // Q090 报工人员落 operator_id + 姓名快照：只接受存在且未停用的 sys_user，
+        // 生产人员档案（prod_employee）存在但停用即拒报；未传 ID 沿用自由文本口径
+        if (report.getOperatorId() != null)
+        {
+            SysUser user = sysUserMapper.selectById(report.getOperatorId());
+            if (user == null)
+            {
+                throw new ServiceException("报工人员对应的系统用户不存在或已删除");
+            }
+            if (!USER_STATUS_NORMAL.equals(user.getStatus()))
+            {
+                throw new ServiceException("报工人员【" + user.getUserName() + "】已停用，不能报工");
+            }
+            ProdEmployee employee = prodEmployeeMapper.selectByUserId(report.getOperatorId());
+            if (employee != null && !EMPLOYEE_ENABLED.equals(employee.getStatus()))
+            {
+                throw new ServiceException("生产人员【" + employee.getEmpName() + "】档案已停用，不能报工");
+            }
+            report.setOperatorName(StringUtils.hasText(user.getCnName())
+                    ? user.getCnName() : user.getUserName());
         }
         if (!StringUtils.hasText(report.getOperatorName()))
         {

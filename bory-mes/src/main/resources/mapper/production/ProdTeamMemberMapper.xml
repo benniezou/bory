@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.production.mapper.ProdTeamMemberMapper">
+
+    <!-- 同班组同员工的当前在组记录（leave_time 为空即在组），重复入组守卫 -->
+    <select id="selectActiveMember" resultType="ProdTeamMember">
+        select id, team_id, employee_id, emp_name, job_type, join_time, leave_time,
+               create_by, create_time, update_by, update_time, remark
+        from prod_team_member
+        where del_flag = '0'
+          and leave_time is null
+          and team_id = #{teamId}
+          and employee_id = #{employeeId}
+        limit 1
+    </select>
+
+    <!-- 班组下的在组人员档案ID（删除守卫） -->
+    <select id="selectActiveEmployeeIds" resultType="java.lang.Long">
+        select employee_id
+        from prod_team_member
+        where del_flag = '0'
+          and leave_time is null
+          and team_id = #{teamId}
+    </select>
+
+    <!-- 被任意班组当前在组占用的人员档案ID（人员删除守卫：在组人员档案不可删） -->
+    <select id="selectActiveTeamRefEmployeeIds" resultType="java.lang.Long">
+        select distinct employee_id
+        from prod_team_member
+        where del_flag = '0'
+          and leave_time is null
+          and employee_id in
+        <foreach collection="employeeIds" item="employeeId" open="(" separator="," close=")">#{employeeId}</foreach>
+    </select>
+
+</mapper>
