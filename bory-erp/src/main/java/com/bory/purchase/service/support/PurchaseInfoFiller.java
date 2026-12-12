@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
@@ -29,7 +30,8 @@ import org.springframework.stereotype.Component;
  * 采购六张表只落物料ID、单位ID、供应商ID，页面需要料号/品名/规格/单位名/供应商名称。
  * 物料与单位统一委托 bory-md 的 {@link MaterialInfoFiller}（一次批量查询），
  * 供应商同样按去重后的 ID 集合一次批量取主档（IN 查询），列表页不再逐行回查。
- * 本类只负责「补展示字段」，不发起任何写操作。
+ * fill* 只负责「补展示字段」；snapshot* 是写侧快照固化，主档取不到时显式报错拒绝落库
+ * （BORY-12-0139 防 NULL 快照绕过），两者都不发起数据库写操作。
  * </p>
  *
  * @author bory
@@ -160,7 +162,12 @@ public class PurchaseInfoFiller
     }
 
     /**
-     * 写单时固化订单供应商快照：始终以主档覆盖入参，客户端伪造无效
+     * 写单时固化订单供应商快照：始终以主档覆盖入参，客户端伪造无效。
+     * <p>
+     * BORY-12-0139（8.3-03/0141 口径）防 NULL 快照绕过：主档查不到或主档编码/名称为空时
+     * 显式报错拒绝落库，不允许「快照 NULL → MyBatis-Plus 跳过该列 → 校验被绕过后成功建单」。
+     * 正常入口已由 {@code PurchaseOrderServiceImpl.assertSupplierPurchasable} 前置拦截，此处为写侧兜底。
+     * </p>
      */
     public void snapshotOrder(PurchaseOrder order)
     {
@@ -169,15 +176,19 @@ public class PurchaseInfoFiller
             return;
         }
         Supplier supplier = loadSuppliers(Collections.singletonList(order.getSupplierId())).get(order.getSupplierId());
-        if (supplier != null)
+        if (supplier == null)
         {
-            order.setSupplierCode(supplier.getSupplierCode());
-            order.setSupplierName(supplier.getSupplierName());
+            throw new ServiceException(String.format("供应商（id=%d）不存在或已删除，无法固化供应商快照，禁止落库",
+                    order.getSupplierId()));
         }
+        order.setSupplierCode(supplier.getSupplierCode());
+        order.setSupplierName(supplier.getSupplierName());
+        assertSupplierSnapshot(order.getSupplierCode(), order.getSupplierName());
     }
 
     /**
-     * 写单时固化订单行物料快照：始终以主档覆盖入参，客户端伪造无效
+     * 写单时固化订单行物料快照：始终以主档覆盖入参，客户端伪造无效；
+     * 主档查不到时显式报错，防 NULL 快照落库绕过校验（BORY-12-0139）。
      */
     public void snapshotOrderItems(List<PurchaseOrderItem> items)
     {
@@ -186,19 +197,23 @@ public class PurchaseInfoFiller
             return;
         }
         Map<Long, Material> materials = materialInfoFiller.loadMaterials(collect(items, PurchaseOrderItem::getMaterialId));
-        for (PurchaseOrderItem item : items)
+        for (int i = 0; i < items.size(); i++)
         {
+            PurchaseOrderItem item = items.get(i);
             Material material = materials.get(item.getMaterialId());
-            if (material != null)
+            if (material == null)
             {
-                item.setMaterialCode(material.getMaterialCode());
-                item.setMaterialName(material.getMaterialName());
+                throw new ServiceException(String.format("第 %d 行物料不存在或已删除，无法固化物料快照，禁止落库", i + 1));
             }
+            item.setMaterialCode(material.getMaterialCode());
+            item.setMaterialName(material.getMaterialName());
+            assertMaterialSnapshot(item.getMaterialCode(), item.getMaterialName(), "第 " + (i + 1) + " 行物料");
         }
     }
 
     /**
-     * 收货单供应商快照：优先继承订单快照，缺失时用当前主档兜底
+     * 收货单供应商快照：优先继承订单快照，缺失时用当前主档兜底；
+     * 两个来源都取不到时显式报错，防 NULL 快照收货落库绕过校验（BORY-12-0139）。
      */
     public void snapshotReceipt(PurchaseReceipt receipt, PurchaseOrder order)
     {
@@ -211,28 +226,28 @@ public class PurchaseInfoFiller
             receipt.setSupplierCode(order.getSupplierCode());
             receipt.setSupplierName(order.getSupplierName());
         }
-        if (receipt.getSupplierId() == null
-                || (StringUtils.isNotEmpty(receipt.getSupplierCode()) && StringUtils.isNotEmpty(receipt.getSupplierName())))
+        if (receipt.getSupplierId() != null
+                && (StringUtils.isEmpty(receipt.getSupplierCode()) || StringUtils.isEmpty(receipt.getSupplierName())))
         {
-            return;
+            Supplier supplier = loadSuppliers(Collections.singletonList(receipt.getSupplierId())).get(receipt.getSupplierId());
+            if (supplier != null)
+            {
+                if (StringUtils.isEmpty(receipt.getSupplierCode()))
+                {
+                    receipt.setSupplierCode(supplier.getSupplierCode());
+                }
+                if (StringUtils.isEmpty(receipt.getSupplierName()))
+                {
+                    receipt.setSupplierName(supplier.getSupplierName());
+                }
+            }
         }
-        Supplier supplier = loadSuppliers(Collections.singletonList(receipt.getSupplierId())).get(receipt.getSupplierId());
-        if (supplier == null)
-        {
-            return;
-        }
-        if (StringUtils.isEmpty(receipt.getSupplierCode()))
-        {
-            receipt.setSupplierCode(supplier.getSupplierCode());
-        }
-        if (StringUtils.isEmpty(receipt.getSupplierName()))
-        {
-            receipt.setSupplierName(supplier.getSupplierName());
-        }
+        assertSupplierSnapshot(receipt.getSupplierCode(), receipt.getSupplierName());
     }
 
     /**
-     * 收货明细物料快照：优先继承订单行快照，缺失时用当前物料主档兜底
+     * 收货明细物料快照：优先继承订单行快照，缺失时用当前物料主档兜底；
+     * 两个来源都取不到时显式报错，防 NULL 快照落库绕过校验（BORY-12-0139）。
      */
     public void snapshotReceiptItems(List<PurchaseReceiptItem> items, Map<Long, PurchaseOrderItem> orderItems)
     {
@@ -241,8 +256,9 @@ public class PurchaseInfoFiller
             return;
         }
         Map<Long, Material> materials = materialInfoFiller.loadMaterials(collect(items, PurchaseReceiptItem::getMaterialId));
-        for (PurchaseReceiptItem item : items)
+        for (int i = 0; i < items.size(); i++)
         {
+            PurchaseReceiptItem item = items.get(i);
             PurchaseOrderItem orderItem = orderItems == null || item.getPoItemId() == null
                     ? null : orderItems.get(item.getPoItemId());
             if (orderItem != null)
@@ -255,6 +271,7 @@ public class PurchaseInfoFiller
             {
                 fillMaterialSnapshot(item, material);
             }
+            assertMaterialSnapshot(item.getMaterialCode(), item.getMaterialName(), rowLabel(item.getLineNo(), i));
         }
     }
 
@@ -336,6 +353,31 @@ public class PurchaseInfoFiller
         {
             item.setMaterialName(material.getMaterialName());
         }
+    }
+
+    /** 供应商快照写侧兜底：编码/名称任一为空即拒绝落库（BORY-12-0139，防 NULL 快照绕过校验） */
+    private void assertSupplierSnapshot(String supplierCode, String supplierName)
+    {
+        if (StringUtils.isEmpty(supplierCode) || StringUtils.isEmpty(supplierName))
+        {
+            throw new ServiceException("供应商编码/名称快照无法固化（供应商主档不存在或关键字段为空），禁止落库");
+        }
+    }
+
+    /** 物料快照写侧兜底：编码/名称任一为空即拒绝落库（BORY-12-0139，防 NULL 快照绕过校验） */
+    private void assertMaterialSnapshot(String materialCode, String materialName, String rowLabel)
+    {
+        if (StringUtils.isEmpty(materialCode) || StringUtils.isEmpty(materialName))
+        {
+            throw new ServiceException(String.format("%s编码/名称快照无法固化（物料主档不存在或关键字段为空），禁止落库",
+                    rowLabel));
+        }
+    }
+
+    /** 报错定位：有行号用行号，没有按列表序号 */
+    private String rowLabel(Integer lineNo, int index)
+    {
+        return lineNo == null ? "第 " + (index + 1) + " 行" : "行号 " + lineNo;
     }
 
     private <T> Set<Long> collect(List<T> rows, java.util.function.Function<T, Long> getter)

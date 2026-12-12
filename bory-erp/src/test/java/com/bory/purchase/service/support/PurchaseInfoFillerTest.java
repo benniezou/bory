@@ -1,6 +1,8 @@
 package com.bory.purchase.service.support;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -9,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Map;
 
+import com.bory.common.exception.ServiceException;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.purchase.domain.PurchaseOrder;
@@ -146,6 +149,84 @@ class PurchaseInfoFillerTest
         assertEquals("订单物料", fromOrder.getMaterialName());
         assertEquals("M-3", noOrderSnapshot.getMaterialCode());
         assertEquals("物料三", noOrderSnapshot.getMaterialName());
+    }
+
+    @Test
+    void snapshotOrderRejectsWhenSupplierMasterMissing()
+    {
+        PurchaseOrder order = new PurchaseOrder();
+        order.setSupplierId(1L);
+        when(supplierService.selectSupplierByIds(any())).thenReturn(List.of());
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> filler.snapshotOrder(order));
+        assertTrue(ex.getMessage().contains("禁止落库"), ex.getMessage());
+    }
+
+    @Test
+    void snapshotOrderRejectsWhenMasterCodeBlank()
+    {
+        PurchaseOrder order = new PurchaseOrder();
+        order.setSupplierId(1L);
+        when(supplierService.selectSupplierByIds(any())).thenReturn(List.of(supplier(1L, null, "供应商一")));
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> filler.snapshotOrder(order));
+        assertTrue(ex.getMessage().contains("禁止落库"), ex.getMessage());
+    }
+
+    @Test
+    void snapshotOrderItemsRejectsWhenMaterialMasterMissing()
+    {
+        PurchaseOrderItem item = new PurchaseOrderItem();
+        item.setMaterialId(2L);
+        when(materialInfoFiller.loadMaterials(any())).thenReturn(Map.of());
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> filler.snapshotOrderItems(List.of(item)));
+        assertTrue(ex.getMessage().contains("第 1 行物料不存在或已删除"), ex.getMessage());
+    }
+
+    @Test
+    void snapshotReceiptRejectsWhenNeitherOrderSnapshotNorMaster()
+    {
+        PurchaseReceipt receipt = new PurchaseReceipt();
+        receipt.setSupplierId(1L);
+        when(supplierService.selectSupplierByIds(any())).thenReturn(List.of());
+
+        // 订单快照为 NULL（迁移前历史单）且供应商主档物理缺失：拒绝 NULL 快照收货落库
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> filler.snapshotReceipt(receipt, new PurchaseOrder()));
+        assertTrue(ex.getMessage().contains("供应商编码/名称快照无法固化"), ex.getMessage());
+    }
+
+    @Test
+    void snapshotReceiptFallsBackToMasterWhenOrderSnapshotNull()
+    {
+        PurchaseOrder order = new PurchaseOrder();
+        order.setSupplierId(1L);
+        PurchaseReceipt receipt = new PurchaseReceipt();
+        receipt.setSupplierId(1L);
+        when(supplierService.selectSupplierByIds(any())).thenReturn(List.of(supplier(1L, "SUP-1", "供应商一")));
+
+        filler.snapshotReceipt(receipt, order);
+
+        assertEquals("SUP-1", receipt.getSupplierCode());
+        assertEquals("供应商一", receipt.getSupplierName());
+    }
+
+    @Test
+    void snapshotReceiptItemsRejectsWhenBothSourcesMissing()
+    {
+        PurchaseReceiptItem item = new PurchaseReceiptItem();
+        item.setPoItemId(11L);
+        item.setMaterialId(3L);
+        item.setLineNo(20);
+        PurchaseOrderItem orderItem = new PurchaseOrderItem();
+        orderItem.setId(11L);
+        orderItem.setMaterialId(3L);
+        when(materialInfoFiller.loadMaterials(any())).thenReturn(Map.of());
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> filler.snapshotReceiptItems(List.of(item), Map.of(11L, orderItem)));
+        assertTrue(ex.getMessage().contains("行号 20"), ex.getMessage());
     }
 
     private Supplier supplier(Long id, String code, String name)
