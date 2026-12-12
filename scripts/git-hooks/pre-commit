@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# bory quality-gate hook (辅助门禁)
+# 提交前跑 G1 源码卫生检查，命中即阻断提交。
+# 安装：./scripts/git-hooks/install-hooks.sh
+# 注意：hook 属**辅助**机制——`git commit --no-verify` 可跳过，也不会自动装到别人的机器。
+#      真正的强制门禁是 CI（.github/workflows/quality-gates.yml）在干净检出上执行。
+# 跳过单个场景：SKIP_HYGIENE=1 git commit …（仅演练用）
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+GATE="$ROOT/scripts/quality-gates/check-source-hygiene.sh"
+[ -x "$GATE" ] || [ -f "$GATE" ] || { echo "pre-commit: 未找到门禁脚本 $GATE" >&2; exit 2; }
+
+if [[ "${SKIP_HYGIENE:-0}" == "1" ]]; then
+  echo "pre-commit: SKIP_HYGIENE=1，已跳过源码卫生门禁（辅助检查，CI 仍会执行）" >&2
+  exit 0
+fi
+
+echo "pre-commit: 源码卫生门禁（G1）"
+"$GATE" || {
+  echo "pre-commit: 门禁未通过，提交已阻断。修复副本/类型名后重试；" >&2
+  echo "            确需绕过请显式使用 --no-verify（CI 仍会拦截）。" >&2
+  exit 1
+}
