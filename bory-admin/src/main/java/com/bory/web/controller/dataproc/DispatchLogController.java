@@ -68,12 +68,15 @@ public class DispatchLogController extends BaseController
 
     /**
      * 失败批次一键重跑（触发对应数据调度立即执行一次）
+     *
+     * <p>Q073/BORY-12-0148：以 REPLAY 触发来源落 dat_run_log，
+     * 人工补偿与日常手工执行在审计上可分辨。</p>
      */
     @PreAuthorize("@ss.hasPermi('dispatch:runlog:rerun')")
     @Log(title = "运行日志-失败重跑", businessType = BusinessType.OTHER)
     @PostMapping("/rerun/{dispatchId}")
     public AjaxResult rerun(@PathVariable("dispatchId") Long dispatchId)
     {
-        return success(dispatchService.executeFieldMapping(dispatchId));
+        return success(dispatchService.executeFieldMapping(dispatchId, DispatchLog.TRIGGER_REPLAY));
     }
 }

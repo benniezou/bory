@@ -72,6 +72,20 @@ public interface IDispatchInfoService
     TransformResult executeFieldMapping(Long id);
 
     /**
+     * 执行字段映射并显式标注触发来源（写入 dat_run_log.trigger_source）。
+     *
+     * <p>失败批次重跑（人工补偿）必须走本入口并传
+     * {@link com.bory.dataproc.domain.DispatchLog#TRIGGER_REPLAY}，
+     * 否则补偿执行与日常手工执行在日志里不可分辨（Q073/BORY-12-0148）。
+     * 仅接受白名单来源(REPLAY/API)，未知值回落到登录态推断。</p>
+     *
+     * @param id            字段映射配置ID
+     * @param triggerSource 触发来源覆盖值；null 时按登录态推断 MANUAL/JOB
+     * @return 执行结果
+     */
+    TransformResult executeFieldMapping(Long id, String triggerSource);
+
+    /**
      * 异步执行字段映射：立即返回批次ID(dat_run_log.id)，由独立线程池推进，
      * 前端凭批次ID轮询进度、必要时取消。
      *
