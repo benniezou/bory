@@ -150,10 +150,11 @@ public class ProductionOrderController extends BaseController
     }
 
     /**
-     * 工序报工：追加报工记录并把已下达工单推进为生产中
+     * 工序报工：追加报工记录并把已下达工单推进为生产中；同工序累计（合格+报废）不得超过计划数量
      */
     @PreAuthorize("@ss.hasPermi('production:order:report')")
     @Log(title = "工序报工", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "报工正在提交，请勿重复提交")
     @PostMapping("/report")
     public AjaxResult report(@Valid @RequestBody ProductionWorkReport report)
     {
@@ -161,10 +162,11 @@ public class ProductionOrderController extends BaseController
     }
 
     /**
-     * 完工入库：生成 PRODUCTION 入库单并走完提交→审核→过账，返回入库单ID
+     * 完工入库：生成 PRODUCTION 入库单并走完提交→审核→过账，返回入库单ID；已完工工单不可重复入库
      */
     @PreAuthorize("@ss.hasPermi('production:order:complete')")
     @Log(title = "生产完工入库", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "工单完工正在提交，请勿重复提交")
     @PostMapping("/complete")
     public AjaxResult complete(@RequestBody @Valid MoCompleteRequest request)
     {

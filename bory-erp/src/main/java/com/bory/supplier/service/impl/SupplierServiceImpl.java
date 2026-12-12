@@ -43,6 +43,7 @@ import com.bory.system.service.ISysDeleteLogService;
  * 创建人/更新人的 ID 与姓名快照在写入时由当前登录用户填充，审计时间列由库端维护。
  * 删除是逻辑删除，并在同一事务内级联软删联系人、银行账户；删除前校验业务引用
  * （未完结采购订单、未终止采购协议、供货关系/价格），有引用一律阻断，可改用停用。
+ * 新增/改名时校验供应商全称不与其他有效供应商重复，存量重名数据不做清洗（BORY-12-0153）。
  * </p>
  *
  * @author bory
@@ -189,6 +190,7 @@ public class SupplierServiceImpl implements ISupplierService
         normalizeBaseFields(supplier);
         applyCreateDefaults(supplier);
         checkCreditCodeUnique(supplier.getCreditCode(), null);
+        checkSupplierNameUnique(supplier.getSupplierName(), null);
         supplier.setSupplierCode(businessCodeService.generate(RULE_SUPPLIER));
         fillCreateAudit(supplier);
         try
@@ -233,6 +235,11 @@ public class SupplierServiceImpl implements ISupplierService
         supplier.setCreateBy(null);
         supplier.setDeleted(null);
         checkCreditCodeUnique(supplier.getCreditCode(), supplier.getId());
+        // 仅名称实际变更才查重：存量重名记录改其他字段时，不被同组另一条误拦（BORY-12-0153）
+        if (supplier.getSupplierName() != null && !supplier.getSupplierName().equals(existing.getSupplierName()))
+        {
+            checkSupplierNameUnique(supplier.getSupplierName(), supplier.getId());
+        }
         fillUpdateAudit(supplier);
         try
         {
@@ -386,6 +393,32 @@ public class SupplierServiceImpl implements ISupplierService
         if (count != null && count > 0)
         {
             throw new ServiceException(String.format("统一社会信用代码【%s】已被其他供应商使用", creditCode));
+        }
+    }
+
+    /**
+     * 有效行供应商全称重复检测（BORY-12-0153，防新增/改名再造重名）：名称 trim 后精确匹配，
+     * 大小写归一由库列排序规则（*_ci）承担；改名时排除自身 id。无唯一键，仅服务层校验，
+     * 并发窗口内仍可能落重名，严格唯一需未来加函数索引/唯一约束。
+     */
+    private void checkSupplierNameUnique(String supplierName, Long excludeId)
+    {
+        if (StringUtils.isEmpty(supplierName))
+        {
+            return;
+        }
+        // 存量已存在同名组，selectOne 必须 LIMIT 1，避免 TooManyResultsException
+        Supplier duplicate = supplierMapper.selectOne(new LambdaQueryWrapper<Supplier>()
+                .select(Supplier::getId, Supplier::getSupplierCode, Supplier::getSupplierName)
+                .eq(Supplier::getSupplierName, supplierName)
+                .ne(excludeId != null, Supplier::getId, excludeId)
+                .last("LIMIT 1"));
+        if (duplicate != null)
+        {
+            throw new ServiceException(String.format(
+                    "供应商名称【%s】已存在（编号 %s），请使用现有供应商，或先停用/更名历史记录后再保存；"
+                            + "如确认是两个不同主体，请在名称中加区分后缀",
+                    supplierName, duplicate.getSupplierCode()));
         }
     }
 

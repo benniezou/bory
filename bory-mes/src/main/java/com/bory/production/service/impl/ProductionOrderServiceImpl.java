@@ -811,15 +811,16 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         {
             throw new ServiceException("本次合格数量与报废数量不能同时为 0");
         }
+        if (report.getOperationSeq() == null || report.getOperationSeq() <= 0)
+        {
+            report.setOperationSeq(10);
+        }
+        assertReportWithinPlan(mo, report.getOperationSeq(), qualified.add(scrap));
 
         // 主键由服务端预生成（忽略前端入参）：编码日志可用 business_id 反查报工单
         report.setId(IdWorker.getId());
         report.setReportNo(businessNumberService.generate(BUSINESS_TYPE_REPORT, new HashMap<>(2), report.getId()));
         report.setMoNo(mo.getMoNo());
-        if (report.getOperationSeq() == null || report.getOperationSeq() <= 0)
-        {
-            report.setOperationSeq(10);
-        }
         if (report.getWorkstationSiteId() != null)
         {
             report.setWorkstationSiteName(requireSite(report.getWorkstationSiteId(), "工位/产线").getSiteName());
@@ -1581,6 +1582,35 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             }
         }
         throw new ServiceException(String.format("工单【%s】当前状态不允许%s", mo.getMoNo(), action));
+    }
+
+    /**
+     * 超计划报工守卫：同工单同工序累计（合格+报废）不得超过计划数量。
+     * <p>
+     * 报工表无工序级计划量，mes_work_order_operation 也未建实体，故按工单 plan_qty 封顶，
+     * 且没有可靠的损耗容差来源，不放大上限。
+     * </p>
+     */
+    private void assertReportWithinPlan(ProductionOrder mo, Integer operationSeq, BigDecimal thisQty)
+    {
+        BigDecimal reported = ZERO_QTY;
+        List<ProductionWorkReport> rows = reportMapper.selectList(new LambdaQueryWrapper<ProductionWorkReport>()
+                .eq(ProductionWorkReport::getMoId, mo.getId())
+                .eq(ProductionWorkReport::getOperationSeq, operationSeq));
+        if (rows != null)
+        {
+            for (ProductionWorkReport row : rows)
+            {
+                reported = reported.add(nvl(row.getQualifiedQty())).add(nvl(row.getScrapQty()));
+            }
+        }
+        BigDecimal planQty = nvl(mo.getPlanQty());
+        BigDecimal total = reported.add(thisQty);
+        if (total.compareTo(planQty) > 0)
+        {
+            throw new ServiceException(String.format("工序 %s 累计报工 %s 超计划数量 %s（已报 %s，本次 %s）",
+                    operationSeq, plain(total), plain(planQty), plain(reported), plain(thisQty)));
+        }
     }
 
     private void assertPlanDates(ProductionOrder mo)

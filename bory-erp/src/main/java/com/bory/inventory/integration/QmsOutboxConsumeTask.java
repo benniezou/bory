@@ -25,7 +25,8 @@ import org.springframework.stereotype.Component;
  * QMS 质量冻结发件箱消费者（ERP 库存侧）
  * <p>
  * 把 QUALITY_HOLD / QUALITY_RELEASE 事件转换为余额状态搬运：HOLD 从 AVAILABLE
- * （或 IQC_PENDING）转入 HOLD，RELEASE 从 HOLD 转回 AVAILABLE；过账幂等键复用
+ * （或 IQC_PENDING）转入 HOLD，RELEASE 从 HOLD 转回 AVAILABLE（应用前须通过
+ * “已冻结量”校验，见 assertReleaseWithinHeldQty）；过账幂等键复用
  * QC_INSP 机制，消费状态回写 qm_integration_outbox。
  * </p>
  *
@@ -159,6 +160,7 @@ public class QmsOutboxConsumeTask
         }
         else
         {
+            assertReleaseWithinHeldQty(holdId, holdNo, qty);
             candidates = listCandidates(materialId, batchNo, warehouseId, locationId, STATUS_HOLD);
             if (candidates.isEmpty())
             {
@@ -203,6 +205,58 @@ public class QmsOutboxConsumeTask
             return;
         }
         postingService.postQcStatusTransition(command);
+    }
+
+    /**
+     * 释放前校验已冻结量：只允许释放同冻结单成功 HOLD 累计冻结、且尚未成功释放的数量，
+     * 防止 RELEASE 作用于未成功冻结（如 HOLD 库存不足 FAILED）或已超额释放的冻结单。
+     */
+    private void assertReleaseWithinHeldQty(Long holdId, String holdNo, BigDecimal releaseQty)
+    {
+        BigDecimal heldQty = BigDecimal.ZERO;
+        BigDecimal releasedQty = BigDecimal.ZERO;
+        boolean hasHeldEvent = false;
+        for (QmsOutboxEvent applied : outboxMapper.selectSuccessByHoldId(holdId))
+        {
+            if (EVENT_HOLD.equals(applied.getEventType()))
+            {
+                hasHeldEvent = true;
+                heldQty = heldQty.add(appliedEventQty(applied));
+            }
+            else if (EVENT_RELEASE.equals(applied.getEventType()))
+            {
+                releasedQty = releasedQty.add(appliedEventQty(applied));
+            }
+        }
+        if (!hasHeldEvent)
+        {
+            throw new ServiceException("冻结单无成功冻结记录，不允许释放：冻结单号[" + holdNo + "]");
+        }
+        BigDecimal releasable = heldQty.subtract(releasedQty);
+        if (releaseQty.compareTo(releasable) > 0)
+        {
+            throw new ServiceException("释放数量超已冻结量：冻结单号[" + holdNo + "]已冻结 "
+                    + heldQty.toPlainString() + "，已释放 " + releasedQty.toPlainString()
+                    + "，本次释放 " + releaseQty.toPlainString());
+        }
+    }
+
+    /**
+     * 已消费事件的数量：与 sync 相同口径取 payload.qty；缺失或无法解析按 0 计入——
+     * 此类事件消费时未搬运库存，跳过计数只会收紧、不会放宽释放守卫。
+     */
+    private BigDecimal appliedEventQty(QmsOutboxEvent applied)
+    {
+        try
+        {
+            JSONObject appliedPayload = JSONObject.parseObject(applied.getPayloadJson());
+            return appliedPayload == null ? BigDecimal.ZERO : decimalValue(appliedPayload.getString("qty"));
+        }
+        catch (RuntimeException e)
+        {
+            log.warn("QMS 已消费事件数量解析失败，按 0 计入：outbox={} error={}", applied.getId(), e.getMessage());
+            return BigDecimal.ZERO;
+        }
     }
 
     private List<InventoryBalance> listCandidates(Long materialId, String batchNo, Long warehouseId,

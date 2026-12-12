@@ -81,7 +81,8 @@ public interface IProductionOrderService
     List<String> pickMaterials(MoPickRequest request, String operator);
 
     /**
-     * 工序报工：追加一条报工记录，并把已下达工单推进为生产中。
+     * 工序报工：追加一条报工记录，并把已下达工单推进为生产中；
+     * 同工单同工序累计（合格+报废）不得超过工单计划数量，超报直接拒绝。
      *
      * @return 落库后的报工记录
      */
@@ -89,7 +90,8 @@ public interface IProductionOrderService
 
     /**
      * 完工入库：生成 PRODUCTION 入库单并走完「提交 → 审核 → 过账」，回写完工数量与工单状态；
-     * 整单完工时释放剩余预占。
+     * 整单完工时释放剩余预占。已完工（COMPLETED）工单再次提交由状态校验拒绝，
+     * 累计完工数量不得超过计划数量。
      *
      * @return 入库单ID
      */

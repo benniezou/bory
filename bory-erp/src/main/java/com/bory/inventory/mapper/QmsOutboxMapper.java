@@ -66,6 +66,18 @@ public interface QmsOutboxMapper
             @Param("nextRetryAt") Date nextRetryAt);
 
     @Select("""
+            SELECT id, event_key AS eventKey, event_type AS eventType, aggregate_id AS aggregateId,
+                   payload_json AS payloadJson, publish_status AS publishStatus, retry_count AS retryCount
+              FROM qm_integration_outbox
+             WHERE target_system = 'ERP'
+               AND event_type IN ('QUALITY_HOLD', 'QUALITY_RELEASE')
+               AND aggregate_id = #{holdId}
+               AND publish_status = 'SUCCESS'
+             ORDER BY id
+            """)
+    List<QmsOutboxEvent> selectSuccessByHoldId(@Param("holdId") Long holdId);
+
+    @Select("""
             SELECT COUNT(*)
               FROM inv_transaction
              WHERE doc_type = 'QC_INSP_LOT'

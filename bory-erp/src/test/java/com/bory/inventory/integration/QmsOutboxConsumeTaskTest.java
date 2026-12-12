@@ -92,6 +92,8 @@ class QmsOutboxConsumeTaskTest
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
         when(outboxMapper.claim(eq(3L), any(Date.class))).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), anyString(), eq("3"))).thenReturn(0L);
+        when(outboxMapper.selectSuccessByHoldId(eq(10L)))
+                .thenReturn(List.of(event(13L, "QUALITY_HOLD", payload("30"))));
         when(balanceMapper.selectList(any())).thenReturn(List.of());
 
         task.consume();
