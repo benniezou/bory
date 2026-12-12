@@ -64,6 +64,8 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
 
     private static final String STATUS_TERMINATED = "TERMINATED";
 
+    private static final String STATUS_EXPIRED = "EXPIRED";
+
     private static final String DEFAULT_TYPE = "FRAMEWORK";
 
     private static final String DEFAULT_CURRENCY = "CNY";
@@ -224,10 +226,53 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
                     : requireState(from, STATUS_APPROVED, "只有已批准合约可以生效", STATUS_ACTIVE);
             case "pause" -> requireState(from, STATUS_ACTIVE, "只有生效中合约可以暂停", STATUS_PAUSED);
             case "resume" -> requireState(from, STATUS_PAUSED, "只有已暂停合约可以恢复", STATUS_ACTIVE);
-            case "terminate" -> STATUS_TERMINATED.equals(from) ? throwTerminated()
-                    : STATUS_TERMINATED;
+            case "terminate" -> requireTerminable(from);
             default -> throw new ServiceException("不支持的状态操作：" + action);
         };
+    }
+
+    /**
+     * 终止仅适用于已批准/生效中/已暂停的合约：
+     * 草稿应直接删除，待审核应先驳回，已过期/已终止不得再终止。
+     */
+    private String requireTerminable(String from)
+    {
+        if (STATUS_TERMINATED.equals(from))
+        {
+            throw new ServiceException("合约已终止，不能重复终止");
+        }
+        if (STATUS_EXPIRED.equals(from))
+        {
+            throw new ServiceException("合约已过期，不能终止");
+        }
+        if (!STATUS_APPROVED.equals(from) && !STATUS_ACTIVE.equals(from) && !STATUS_PAUSED.equals(from))
+        {
+            throw new ServiceException("仅已批准/生效中/已暂停的合约允许终止，草稿请删除、待审核请驳回");
+        }
+        return STATUS_TERMINATED;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int expireOverdueAgreements()
+    {
+        LocalDate today = LocalDate.now();
+        List<Agreement> overdue = agreementMapper.selectList(new LambdaQueryWrapper<Agreement>()
+                .in(Agreement::getStatus, STATUS_ACTIVE, STATUS_PAUSED)
+                .lt(Agreement::getExpiryDate, today));
+        int count = 0;
+        for (Agreement agreement : overdue)
+        {
+            String from = agreement.getStatus();
+            Agreement update = new Agreement();
+            update.setId(agreement.getId());
+            update.setStatus(STATUS_EXPIRED);
+            agreementMapper.updateById(update);
+            writeChange(agreement, "expire", from, STATUS_EXPIRED,
+                    "系统自动过期：合约有效期至 " + agreement.getExpiryDate(), 0L);
+            count++;
+        }
+        return count;
     }
 
     private String requireState(String from, String expected, String message, String to)
@@ -237,11 +282,6 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
             throw new ServiceException(message);
         }
         return to;
-    }
-
-    private String throwTerminated()
-    {
-        throw new ServiceException("合约已终止，不能重复终止");
     }
 
     /**
@@ -268,6 +308,12 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
      */
     private void writeChange(Agreement agreement, String action, String from, String to, String reason)
     {
+        writeChange(agreement, action, from, to, reason, SecurityUtils.getUserId());
+    }
+
+    private void writeChange(Agreement agreement, String action, String from, String to, String reason,
+            Long operatorId)
+    {
         AgreementChange change = new AgreementChange();
         change.setChangeNo(businessCodeService.generate(RULE_CHANGE));
         change.setAgreementId(agreement.getId());
@@ -278,12 +324,12 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
         change.setStatus("APPROVED");
         if ("approve".equals(action))
         {
-            change.setApproveBy(SecurityUtils.getUserId());
+            change.setApproveBy(operatorId);
             change.setApproveTime(new Date());
         }
         else
         {
-            change.setApplyBy(SecurityUtils.getUserId());
+            change.setApplyBy(operatorId);
             change.setApplyTime(new Date());
         }
         agreementChangeMapper.insert(change);
@@ -294,6 +340,10 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
         if ("terminate".equals(action))
         {
             return "TERMINATE";
+        }
+        if ("expire".equals(action))
+        {
+            return "VALIDITY";
         }
         return "TERMS";
     }
@@ -309,6 +359,7 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
             case "pause" -> "暂停";
             case "resume" -> "恢复";
             case "terminate" -> "终止";
+            case "expire" -> "自动过期";
             default -> action;
         };
     }

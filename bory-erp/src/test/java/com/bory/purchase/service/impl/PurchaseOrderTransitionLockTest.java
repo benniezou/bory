@@ -21,6 +21,8 @@ import com.bory.purchase.mapper.PurchaseOrderItemMapper;
 import com.bory.purchase.mapper.PurchaseOrderMapper;
 import com.bory.purchase.mapper.PurchaseReceiptMapper;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
+import com.bory.supplier.domain.Supplier;
+import com.bory.supplier.mapper.SupplierMapper;
 import com.bory.system.number.service.BusinessNumberService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
@@ -62,6 +64,9 @@ class PurchaseOrderTransitionLockTest
     @Mock
     private PurchaseInfoFiller infoFiller;
 
+    @Mock
+    private SupplierMapper supplierMapper;
+
     @InjectMocks
     private PurchaseOrderServiceImpl orderService;
 
@@ -89,8 +94,13 @@ class PurchaseOrderTransitionLockTest
     {
         PurchaseOrder draft = new PurchaseOrder();
         draft.setId(7L);
+        draft.setSupplierId(3L);
         draft.setAuditStatus("0");
         draft.setPoStatus("0");
+        Supplier supplier = new Supplier();
+        supplier.setId(3L);
+        supplier.setStatus("0");
+        when(supplierMapper.selectById(3L)).thenReturn(supplier);
         when(purchaseOrderMapper.selectByIdForUpdate(7L)).thenReturn(draft);
         when(purchaseOrderItemMapper.selectList(any())).thenReturn(List.of(new PurchaseOrderItem()));
         when(purchaseOrderMapper.updateById(any(PurchaseOrder.class))).thenReturn(1);

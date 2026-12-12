@@ -420,8 +420,10 @@ public class PurchaseSourcingServiceImpl implements IPurchaseSourcingService
         // 固定比例模式：同组比例合计必须 100%
         BigDecimal rateSum = BigDecimal.ZERO;
         Set<Long> supplyIds = new HashSet<>();
+        int rowIndex = 0;
         for (SupplierSourceRule rule : rows)
         {
+            rowIndex++;
             if (rule.getSupplierMaterialId() == null || !supplyIds.add(rule.getSupplierMaterialId()))
             {
                 throw new ServiceException("同一供应商在策略组内只能出现一次");
@@ -430,6 +432,13 @@ public class PurchaseSourcingServiceImpl implements IPurchaseSourcingService
             if (supply == null || !materialId.equals(supply.getMaterialId()))
             {
                 throw new ServiceException("供货关系与物料不匹配：" + rule.getSupplierMaterialId());
+            }
+            LocalDate effective = rule.getEffectiveDate() != null ? rule.getEffectiveDate() : LocalDate.now();
+            LocalDate expiry = rule.getExpiryDate() != null ? rule.getExpiryDate() : LocalDate.now().plusYears(1);
+            if (expiry.isBefore(effective))
+            {
+                throw new ServiceException(String.format("第 %d 行结束日期 %s 早于生效日期 %s",
+                        rowIndex, expiry, effective));
             }
             if (StringUtils.isEmpty(rule.getAllocationMode()))
             {

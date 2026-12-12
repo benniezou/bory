@@ -331,6 +331,8 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         {
             throw new ServiceException("采购订单没有明细，不能审批生效");
         }
+        // 审批时复核供应商有效性：草稿期间供应商可能被停用，停用后不得再进入执行
+        assertSupplierPurchasable(order);
         PurchaseOrder update = new PurchaseOrder();
         update.setId(id);
         update.setAuditStatus(AUDIT_APPROVED);

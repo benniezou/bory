@@ -46,6 +46,13 @@ public interface IPurchaseAgreementService
     void changeAgreementStatus(Long id, String action, String reason);
 
     /**
+     * 过期自动处理：生效中/已暂停且有效期已过的合约置为 EXPIRED（定时任务调用）
+     *
+     * @return 本次过期的合约数量
+     */
+    int expireOverdueAgreements();
+
+    /**
      * 查询某合约的变更记录
      */
     List<AgreementChange> selectChanges(Long agreementId);

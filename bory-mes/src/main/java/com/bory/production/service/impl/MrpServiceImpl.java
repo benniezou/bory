@@ -107,6 +107,11 @@ public class MrpServiceImpl implements IMrpService
     @Transactional(rollbackFor = Exception.class)
     public MrpRunResultVO runGlobalMrp(String operator, Long planRunId)
     {
+        // 建议必须可追溯到计算批次：引擎路径不允许无批次生成（BORY-12-0086）
+        if (planRunId == null)
+        {
+            throw new ServiceException("MRP 运算批次不能为空，采购建议必须关联计算批次");
+        }
         long begin = System.currentTimeMillis();
         List<MrpRequirementVO> requirementLines = moMaterialMapper.selectOpenRequirementLines();
 
@@ -289,6 +294,12 @@ public class MrpServiceImpl implements IMrpService
             if (!MRP_OPEN.equals(suggestion.getStatus()))
             {
                 throw new ServiceException("建议【" + suggestion.getSuggestionNo() + "】当前状态不允许转采购");
+            }
+            // 软校验：建议至少具备计算批次或工单来源之一，否则无法回溯（BORY-12-0086）
+            if (suggestion.getPlanRunId() == null && suggestion.getSourceMoId() == null)
+            {
+                throw new ServiceException("建议【" + suggestion.getSuggestionNo()
+                        + "】缺少计算批次与工单来源，无法回溯，须先完成数据治理再转采购");
             }
             suggestions.add(suggestion);
         }
