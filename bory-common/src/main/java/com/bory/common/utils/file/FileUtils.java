@@ -105,6 +105,35 @@ public class FileUtils
     }
 
     /**
+     * 校验目标路径经规范化（canonical，含符号链接解析）后是否严格位于基目录内。
+     * <p>
+     * BORY-12-0066 下载端点收敛：字符串级 {@code ".."} 检查可被绝对路径拼接、
+     * 多层编码等写法绕过语义歧义，这里以文件系统解析结果为唯一判定口径。
+     * </p>
+     *
+     * @param baseDir 基目录（服务端规范目录，如上传/下载目录）
+     * @param targetPath 待校验的文件绝对路径
+     * @return true 位于基目录内 false 越界或无法解析
+     */
+    public static boolean isPathWithinDirectory(String baseDir, String targetPath)
+    {
+        if (StringUtils.isEmpty(baseDir) || StringUtils.isEmpty(targetPath))
+        {
+            return false;
+        }
+        try
+        {
+            String base = new File(baseDir).getCanonicalPath();
+            String target = new File(targetPath).getCanonicalPath();
+            return target.startsWith(base + File.separator);
+        }
+        catch (IOException e)
+        {
+            return false;
+        }
+    }
+
+    /**
      * 移除路径中的请求前缀片段
      * 
      * @param filePath 文件路径
