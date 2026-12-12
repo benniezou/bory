@@ -39,18 +39,30 @@ fail() { rc=1; viol=$((viol + 1)); }
 # ---- 检查 A：application*.yml 的 secret 行形态 ----
 # 只取「token:」顶层段内的 secret 行：从 token: 行起，取后续 10 行窗口内首个
 # 两空格缩进的 secret: 行（各模块 yml 中 token 段均为文件顶层、紧随 header 之后）。
+# 扫描面限定为 git 跟踪的 yml（仓外审计归档如 deploy/ 下 CRLF 副本不属版本库配置，
+# 排除误报）；无 git 环境回退整树 find，但容忍 CRLF（比较前剥 \r）。
 YML_HITS=0
 BAD_YML=""
-while IFS= read -r f; do
-  line="$(grep -nE '^  secret:[[:space:]]' "$f" | head -1 | sed 's/^[0-9]*://' || :)"
+yml_files() {
+  if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+    (cd "$ROOT" && git ls-files -z '*.yml') \
+      | while IFS= read -r -d '' rel; do printf '%s/%s\0' "$ROOT" "$rel"; done
+  else
+    find "$ROOT" \( -name node_modules -o -name .git -o -name target \) -prune -o \
+      -type f -name 'application*.yml' -print0 2>/dev/null
+  fi
+}
+while IFS= read -r -d '' f; do
+  case "$(basename "$f")" in application*.yml) ;; *) continue ;; esac
+  [ -f "$f" ] || continue
+  line="$(grep -nE '^  secret:[[:space:]]' "$f" | head -1 | sed 's/^[0-9]*://' | tr -d '\r' || :)"
   [ -n "$line" ] || continue
   YML_HITS=$((YML_HITS + 1))
   case "$line" in
     '  secret: ${TOKEN_SECRET}') ;;   # 合规：无默认值占位符
     *) BAD_YML="$BAD_YML  - ${f#$ROOT/}" ;;
   esac
-done < <(find "$ROOT" \( -name node_modules -o -name .git -o -name target \) -prune -o \
-          -type f -name 'application*.yml' -print 2>/dev/null)
+done < <(yml_files)
 
 if [ "$YML_HITS" -eq 0 ]; then
   echo "[VIOLATION] 未在任何 application*.yml 中找到 token.secret 配置行（配置丢失？）："
