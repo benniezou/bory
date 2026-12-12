@@ -12,6 +12,7 @@ import com.bory.exchange.service.IExchangeRateService;
 import com.bory.pm.constant.PmConstants;
 import com.bory.pm.domain.PmProject;
 import com.bory.pm.domain.PmProjectCostRecord;
+import com.bory.pm.domain.vo.PmBudgetUsageVO;
 import com.bory.pm.mapper.PmProjectCostRecordMapper;
 import com.bory.pm.service.IPmCostService;
 import com.bory.pm.service.IPmProjectService;
@@ -54,16 +55,19 @@ public class PmCostServiceImpl implements IPmCostService
     private final IPmProjectService projectService;
     private final IExchangeRateService exchangeRateService;
     private final BusinessNumberService businessNumberService;
+    private final PmBudgetUsageSupport budgetUsageSupport;
 
     public PmCostServiceImpl(PmProjectCostRecordMapper costRecordMapper,
                              IPmProjectService projectService,
                              IExchangeRateService exchangeRateService,
-                             BusinessNumberService businessNumberService)
+                             BusinessNumberService businessNumberService,
+                             PmBudgetUsageSupport budgetUsageSupport)
     {
         this.costRecordMapper = costRecordMapper;
         this.projectService = projectService;
         this.exchangeRateService = exchangeRateService;
         this.businessNumberService = businessNumberService;
+        this.budgetUsageSupport = budgetUsageSupport;
     }
 
     @Override
@@ -311,6 +315,18 @@ public class PmCostServiceImpl implements IPmCostService
             costRecordMapper.deleteById(id);
         }
         return true;
+    }
+
+    @Override
+    public PmBudgetUsageVO budgetUsage(Long projectId)
+    {
+        if (projectId == null)
+        {
+            throw new ServiceException("项目ID不能为空");
+        }
+        projectService.requireProjectReadAccess(projectId);
+        // getProjectById 内部已做存在性校验（缺失即抛 ServiceException）
+        return budgetUsageSupport.evaluateForProject(projectService.getProjectById(projectId));
     }
 
     /* ================= 内部方法 ================= */

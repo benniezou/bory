@@ -17,18 +17,22 @@ import com.bory.pm.domain.PmProjectClosure;
 import com.bory.pm.domain.PmProjectCostRecord;
 import com.bory.pm.domain.PmProjectDeliverable;
 import com.bory.pm.domain.PmProjectIssue;
+import com.bory.pm.domain.PmProjectPhase;
 import com.bory.pm.domain.PmProjectStatusLog;
+import com.bory.pm.domain.PmProjectTask;
 import com.bory.pm.domain.dto.PmClosureSaveDTO;
+import com.bory.pm.domain.vo.PmBudgetUsageVO;
 import com.bory.pm.domain.vo.PmClosureCheckVO;
 import com.bory.pm.mapper.PmProjectBomLinkMapper;
 import com.bory.pm.mapper.PmProjectBudgetItemMapper;
-import com.bory.pm.mapper.PmProjectBudgetMapper;
 import com.bory.pm.mapper.PmProjectClosureMapper;
 import com.bory.pm.mapper.PmProjectCostRecordMapper;
 import com.bory.pm.mapper.PmProjectDeliverableMapper;
 import com.bory.pm.mapper.PmProjectIssueMapper;
 import com.bory.pm.mapper.PmProjectMapper;
+import com.bory.pm.mapper.PmProjectPhaseMapper;
 import com.bory.pm.mapper.PmProjectStatusLogMapper;
+import com.bory.pm.mapper.PmProjectTaskMapper;
 import com.bory.pm.service.IPmClosureService;
 import com.bory.pm.service.IPmProjectService;
 import com.bory.system.number.service.BusinessNumberService;
@@ -61,9 +65,11 @@ public class PmClosureServiceImpl implements IPmClosureService
     private final PmProjectDeliverableMapper deliverableMapper;
     private final PmProjectIssueMapper issueMapper;
     private final PmProjectCostRecordMapper costRecordMapper;
-    private final PmProjectBudgetMapper budgetMapper;
     private final PmProjectBudgetItemMapper budgetItemMapper;
     private final PmProjectBomLinkMapper bomLinkMapper;
+    private final PmProjectPhaseMapper phaseMapper;
+    private final PmProjectTaskMapper taskMapper;
+    private final PmBudgetUsageSupport budgetUsageSupport;
     private final IPmProjectService projectService;
     private final BusinessNumberService businessNumberService;
     private final ObjectMapper objectMapper;
@@ -74,9 +80,11 @@ public class PmClosureServiceImpl implements IPmClosureService
                                 PmProjectDeliverableMapper deliverableMapper,
                                 PmProjectIssueMapper issueMapper,
                                 PmProjectCostRecordMapper costRecordMapper,
-                                PmProjectBudgetMapper budgetMapper,
                                 PmProjectBudgetItemMapper budgetItemMapper,
                                 PmProjectBomLinkMapper bomLinkMapper,
+                                PmProjectPhaseMapper phaseMapper,
+                                PmProjectTaskMapper taskMapper,
+                                PmBudgetUsageSupport budgetUsageSupport,
                                 IPmProjectService projectService,
                                 BusinessNumberService businessNumberService,
                                 ObjectMapper objectMapper)
@@ -87,9 +95,11 @@ public class PmClosureServiceImpl implements IPmClosureService
         this.deliverableMapper = deliverableMapper;
         this.issueMapper = issueMapper;
         this.costRecordMapper = costRecordMapper;
-        this.budgetMapper = budgetMapper;
         this.budgetItemMapper = budgetItemMapper;
         this.bomLinkMapper = bomLinkMapper;
+        this.phaseMapper = phaseMapper;
+        this.taskMapper = taskMapper;
+        this.budgetUsageSupport = budgetUsageSupport;
         this.projectService = projectService;
         this.businessNumberService = businessNumberService;
         this.objectMapper = objectMapper;
@@ -283,22 +293,15 @@ public class PmClosureServiceImpl implements IPmClosureService
                         : "仍有 " + unconfirmedCosts + " 条草稿成本未确认"));
 
         // 4. 预算平衡：存在生效预算且明细金额之和等于预算总额
-        LambdaQueryWrapper<PmProjectBudget> budgetWrapper = Wrappers.lambdaQuery();
-        budgetWrapper.eq(PmProjectBudget::getProjectId, projectId)
-                .in(PmProjectBudget::getStatus, PmConstants.BUDGET_ACTIVE,
-                        PmConstants.BUDGET_FROZEN, PmConstants.BUDGET_CLOSED)
-                .orderByDesc(PmProjectBudget::getBudgetVersion)
-                .last("LIMIT 1");
-        List<PmProjectBudget> budgets = budgetMapper.selectList(budgetWrapper);
+        PmProjectBudget budget = budgetUsageSupport.latestEffectiveBudget(projectId);
         boolean budgetReconciled = false;
         String budgetDetail;
-        if (budgets.isEmpty())
+        if (budget == null)
         {
             budgetDetail = "项目没有生效预算";
         }
         else
         {
-            PmProjectBudget budget = budgets.get(0);
             QueryWrapper<PmProjectBudgetItem> itemQuery = new QueryWrapper<>();
             itemQuery.select("COALESCE(SUM(budget_amount), 0) AS total")
                     .eq("budget_id", budget.getId())
@@ -325,6 +328,46 @@ public class PmClosureServiceImpl implements IPmClosureService
         items.add(new PmClosureCheckVO.Item("BOM_CONSISTENT", "BOM 关联一致",
                 bomConsistent ? "PASS" : "FAIL",
                 activeBomLinks == 1 ? "已关联唯一有效 BOM" : "有效 BOM 关联数量为 " + activeBomLinks));
+
+        // 6. Q117：阶段/任务全部完成（阶段完成判据复用 Q116 门禁评审：
+        //    pm_project_phase.status=COMPLETED 只能经 completePhase 评审守卫写入）
+        LambdaQueryWrapper<PmProjectPhase> phaseWrapper = Wrappers.lambdaQuery();
+        phaseWrapper.eq(PmProjectPhase::getProjectId, projectId);
+        List<PmProjectPhase> phases = phaseMapper.selectList(phaseWrapper);
+        long openPhases = phases.stream()
+                .filter(p -> !PmConstants.PHASE_COMPLETED.equals(p.getStatus())
+                        && !PmConstants.PHASE_CANCELLED.equals(p.getStatus()))
+                .count();
+        LambdaQueryWrapper<PmProjectTask> taskWrapper = Wrappers.lambdaQuery();
+        taskWrapper.eq(PmProjectTask::getProjectId, projectId)
+                .notIn(PmProjectTask::getStatus, PmConstants.TASK_COMPLETED, PmConstants.TASK_CANCELLED);
+        long openTasks = taskMapper.selectCount(taskWrapper);
+        boolean executionComplete = !phases.isEmpty() && openPhases == 0 && openTasks == 0;
+        String executionDetail;
+        if (phases.isEmpty())
+        {
+            executionDetail = "项目没有阶段记录";
+        }
+        else if (openPhases > 0 || openTasks > 0)
+        {
+            executionDetail = "共 " + phases.size() + " 个阶段，未完成 " + openPhases + " 个"
+                    + (openTasks > 0 ? "；未完成任务 " + openTasks + " 项" : "");
+        }
+        else
+        {
+            executionDetail = "全部 " + phases.size() + " 个阶段已完成/取消，无未完成任务";
+        }
+        items.add(new PmClosureCheckVO.Item("PHASES_TASKS_COMPLETE", "阶段与任务全部完成",
+                executionComplete ? "PASS" : "FAIL", executionDetail));
+
+        // 7. Q117：累计确认成本 ≤ 生效预算（超支硬拦截；达预警阈值输出软提示，
+        //    阈值走 sys_config 参数 erp.pm.cost.budgetWarnRatio，缺省 90%）
+        PmBudgetUsageVO usage = budgetUsageSupport.evaluate(project, budget,
+                budgetUsageSupport.sumConfirmedBaseAmount(projectId));
+        boolean costWithinBudget = PmConstants.BUDGET_USAGE_NORMAL.equals(usage.getLevel())
+                || PmConstants.BUDGET_USAGE_WARN.equals(usage.getLevel());
+        items.add(new PmClosureCheckVO.Item("COST_WITHIN_BUDGET", "累计确认成本不超预算",
+                costWithinBudget ? "PASS" : "FAIL", usage.getMessage()));
 
         vo.setItems(items);
         vo.setPassed(items.stream().allMatch(item -> "PASS".equals(item.getResult())));

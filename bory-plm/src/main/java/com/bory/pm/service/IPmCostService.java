@@ -3,6 +3,7 @@ package com.bory.pm.service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.pm.domain.PmProjectCostRecord;
+import com.bory.pm.domain.vo.PmBudgetUsageVO;
 
 /**
  * 项目成本服务（汇率快照 / 确认 / 作废）
@@ -32,4 +33,10 @@ public interface IPmCostService
 
     /** 删除：仅 DRAFT */
     boolean deleteCosts(Long[] ids);
+
+    /**
+     * Q117 预算用量比对（成本录入侧软阈值提示）：累计确认成本 vs 生效预算，
+     * 返回 NORMAL/WARN/OVER/UNKNOWN；本方法只读不拦截，拦截在结项检查侧执行。
+     */
+    PmBudgetUsageVO budgetUsage(Long projectId);
 }
