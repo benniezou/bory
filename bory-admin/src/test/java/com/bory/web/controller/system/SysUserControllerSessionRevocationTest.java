@@ -20,6 +20,7 @@ import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.enums.UserStatus;
 import com.bory.framework.web.service.TokenService;
+import com.bory.system.service.ISysConfigService;
 import com.bory.system.service.ISysDeptService;
 import com.bory.system.service.ISysRoleService;
 import com.bory.system.service.ISysUserService;
@@ -43,9 +44,12 @@ class SysUserControllerSessionRevocationTest
     {
         userService = mock(ISysUserService.class);
         tokenService = mock(TokenService.class);
+        ISysConfigService configService = mock(ISysConfigService.class);
+        when(configService.selectPasswordComplexityEnabled()).thenReturn(true);
         controller = new SysUserController();
         ReflectionTestUtils.setField(controller, "userService", userService);
         ReflectionTestUtils.setField(controller, "tokenService", tokenService);
+        ReflectionTestUtils.setField(controller, "configService", configService);
         ReflectionTestUtils.setField(controller, "deptService", mock(ISysDeptService.class));
         ReflectionTestUtils.setField(controller, "roleService", mock(ISysRoleService.class));
         loginAs(99L);

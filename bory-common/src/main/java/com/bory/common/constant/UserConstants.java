@@ -74,7 +74,12 @@ public class UserConstants
     public static final int USERNAME_MAX_LENGTH = 20;
 
     /**
-     * 密码长度限制
+     * 密码长度限制（仅用于登录前置校验，BORY-12-0070）
+     * <p>
+     * 故意低于设置侧口径（{@code PasswordPolicy} 最短 8 位）：存量短密码账号
+     * 必须仍可登录（登录后经自助改密/管理员重置收紧），否则升级即锁死老账号。
+     * 新建/重置/改密入口一律走 PasswordPolicy，不使用本常量。
+     * </p>
      */
     public static final int PASSWORD_MIN_LENGTH = 5;
     public static final int PASSWORD_MAX_LENGTH = 20;

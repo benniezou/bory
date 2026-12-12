@@ -52,4 +52,21 @@ class PasswordPolicyTest
         assertNull(PasswordPolicy.check("abc-defg"));
         assertNull(PasswordPolicy.check("Ab1!xyz9"));
     }
+
+    @Test
+    void complexitySwitchOffKeepsLengthFloorOnly()
+    {
+        // 开关关闭：单类字符/弱口令黑名单均放行，但长度 8 下限不回落
+        assertNull(PasswordPolicy.check("abcdefgh", false));
+        assertNull(PasswordPolicy.check("12345678", false));
+        assertTrue(PasswordPolicy.check("12345", false).contains("8-32"));
+        assertEquals("密码不能为空", PasswordPolicy.check(null, false));
+    }
+
+    @Test
+    void complexitySwitchOnMatchesDefaultOverload()
+    {
+        assertTrue(PasswordPolicy.check("abcdefgh", true).contains("两类"));
+        assertTrue(PasswordPolicy.check("12345678", true).contains("过于简单"));
+    }
 }

@@ -25,6 +25,7 @@ import com.bory.common.utils.file.FileUploadUtils;
 import com.bory.common.utils.file.FileUtils;
 import com.bory.common.utils.file.MimeTypeUtils;
 import com.bory.framework.web.service.TokenService;
+import com.bory.system.service.ISysConfigService;
 import com.bory.system.service.ISysUserService;
 
 /**
@@ -38,6 +39,9 @@ public class SysProfileController extends BaseController
 {
     @Autowired
     private ISysUserService userService;
+
+    @Autowired
+    private ISysConfigService configService;
 
     @Autowired
     private TokenService tokenService;
@@ -107,15 +111,23 @@ public class SysProfileController extends BaseController
         {
             return error("新密码不能与旧密码相同");
         }
-        String policyError = PasswordPolicy.check(newPassword);
+        String policyError = PasswordPolicy.check(newPassword, configService.selectPasswordComplexityEnabled());
         if (policyError != null)
         {
             return error(policyError);
+        }
+        // 历史 N 次重复校验须在吊销会话之前（BORY-12-0070）
+        String historyError = userService.checkPasswordHistory(userId, newPassword);
+        if (historyError != null)
+        {
+            return error(historyError);
         }
         newPassword = SecurityUtils.encryptPassword(newPassword);
         tokenService.delLoginUserByUserId(userId, loginUser.getToken());
         if (userService.resetUserPwd(userId, newPassword) > 0)
         {
+            // 记录历史密码散列，供后续改密比对（历史校验关闭时空操作）
+            userService.recordPasswordHistory(userId, newPassword);
             // 更新缓存用户的密码最后更新时间
             loginUser.getUser().setPwdUpdateDate(DateUtils.getNowDate());
             tokenService.setLoginUser(loginUser);
