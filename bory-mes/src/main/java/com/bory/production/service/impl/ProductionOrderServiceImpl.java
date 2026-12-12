@@ -894,6 +894,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             throw new ServiceException(String.format("累计完工数量 %s 超过计划数量 %s",
                     plain(completed.add(qualified)), plain(planQty)));
         }
+        assertCompleteWithinReports(mo, completed.add(qualified));
 
         Long warehouseSiteId = request.getWarehouseSiteId() != null
                 ? request.getWarehouseSiteId() : mo.getTargetWarehouseSiteId();
@@ -1617,6 +1618,37 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         {
             throw new ServiceException(String.format("工序 %s 累计报工 %s 超计划数量 %s（已报 %s，本次 %s）",
                     operationSeq, plain(total), plain(planQty), plain(reported), plain(thisQty)));
+        }
+    }
+
+    /**
+     * 完工≤合格报工守卫（BORY-12-0082）：工单已存在有效报工时，累计完工数量
+     * 不得超过累计合格报工量（qualified_qty 汇总）。
+     * <p>
+     * 完工数量直接驱动成品入库过账，超出报工实际合格产出会造成虚增库存与成本。
+     * 口径说明：只汇总合格量，报工报废不计入完工额度；无任何有效报工时放行，
+     * 维持「未报工直接完工」既有流程（报工不是完工的前置条件）。校验放在完工动作
+     * 而非报工动作：completed_qty 唯一写入点是 completeMo，报工只会抬高上限无从拦截。
+     * 逻辑删除由 {@code @TableLogic} 过滤，仅统计存续报工。
+     * </p>
+     */
+    private void assertCompleteWithinReports(ProductionOrder mo, BigDecimal thisCompleted)
+    {
+        List<ProductionWorkReport> rows = reportMapper.selectList(new LambdaQueryWrapper<ProductionWorkReport>()
+                .eq(ProductionWorkReport::getMoId, mo.getId()));
+        if (rows == null || rows.isEmpty())
+        {
+            return;
+        }
+        BigDecimal qualifiedReported = ZERO_QTY;
+        for (ProductionWorkReport row : rows)
+        {
+            qualifiedReported = qualifiedReported.add(nvl(row.getQualifiedQty()));
+        }
+        if (thisCompleted.compareTo(qualifiedReported) > 0)
+        {
+            throw new ServiceException(String.format("累计完工数量 %s 超过累计合格报工 %s，请先补报工或核减完工数量",
+                    plain(thisCompleted), plain(qualifiedReported)));
         }
     }
 
