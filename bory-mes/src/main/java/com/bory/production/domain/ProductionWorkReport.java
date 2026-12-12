@@ -24,6 +24,11 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
  * 工序报工可挂工作中心主档（work_center.id，Q089）：报工时校验存在且启用并落名称快照。
  * 报工可落报工人 operator_id（sys_user.user_id，Q090）：校验用户存在且未停用、
  * 生产人员档案停用拒报，姓名按用户落 operator_name 快照；未传 ID 沿用自由文本口径。
+ * Q091 设备/模具接线：传 equipment_code 时校验存在于 md_equipment 且状态可用
+ * （REPAIRING/MAINTENANCE/SCRAPPED 拒报），设备名称按主档落快照；传 mold_id 时
+ * 校验模具启用未报废，并接续该模具进行中的模具使用记录（mold_usage，USING）——
+ * 同工单直接挂用，AVAILABLE 未上模则按 PRODUCTION 自动上模，异工单占用即拒报，
+ * mold_usage_id 落库后下模结算/寿命按报工事实归集。
  * </p>
  *
  * @author bory
@@ -70,8 +75,25 @@ public class ProductionWorkReport extends BaseEntity
     /** 工作中心名称快照 */
     private String workCenterName;
 
-    /** 设备编码（CNERP 设备台账口径，可空） */
+    /** 设备编码（CNERP 设备台账口径，可空；Q091 起报工校验存在于 md_equipment 且可用） */
     private String equipmentCode;
+
+    /** 设备名称快照（Q091 报工接线：传 equipmentCode 时按 md_equipment 主档覆盖写入） */
+    private String equipmentName;
+
+    /** 模具ID（mold.id，Q091 报工接 AMS 模具使用记录，可空） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long moldId;
+
+    /** 模具编码快照（报工时按 mold 主档写入） */
+    private String moldCode;
+
+    /** 模具名称快照（报工时按 mold 主档写入） */
+    private String moldName;
+
+    /** 关联的模具使用记录ID（mold_usage.id，Q091：报工接续既有 USING 记录或自动上模后落库） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long moldUsageId;
 
     /** 报工人用户ID（sys_user.user_id，Q090 落人员事实源，可空 = 历史/自由文本报工） */
     @JsonSerialize(using = ToStringSerializer.class)
@@ -131,6 +153,21 @@ public class ProductionWorkReport extends BaseEntity
 
     public String getEquipmentCode() { return equipmentCode; }
     public void setEquipmentCode(String equipmentCode) { this.equipmentCode = equipmentCode; }
+
+    public String getEquipmentName() { return equipmentName; }
+    public void setEquipmentName(String equipmentName) { this.equipmentName = equipmentName; }
+
+    public Long getMoldId() { return moldId; }
+    public void setMoldId(Long moldId) { this.moldId = moldId; }
+
+    public String getMoldCode() { return moldCode; }
+    public void setMoldCode(String moldCode) { this.moldCode = moldCode; }
+
+    public String getMoldName() { return moldName; }
+    public void setMoldName(String moldName) { this.moldName = moldName; }
+
+    public Long getMoldUsageId() { return moldUsageId; }
+    public void setMoldUsageId(Long moldUsageId) { this.moldUsageId = moldUsageId; }
 
     public Long getOperatorId() { return operatorId; }
     public void setOperatorId(Long operatorId) { this.operatorId = operatorId; }

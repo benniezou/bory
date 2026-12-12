@@ -198,6 +198,21 @@ public class MoldUsageServiceImpl implements IMoldUsageService
         return vo;
     }
 
+    @Override
+    public MoldUsage selectOpenUsageByMold(Long moldId)
+    {
+        if (moldId == null)
+        {
+            return null;
+        }
+        // uk_mold_active 保证 USING 至多一条；只读不锁，占用串行化仍由上模入口负责
+        return moldUsageMapper.selectOne(new LambdaQueryWrapper<MoldUsage>()
+                .eq(MoldUsage::getMoldId, moldId)
+                .eq(MoldUsage::getStatus, UsageStatusEnum.USING.name())
+                .orderByDesc(MoldUsage::getId)
+                .last("limit 1"));
+    }
+
     /** 使用记录转 VO：行内补模具/物料/工单快照，前端不渲染雪花 ID */
     private static MoldUsageVO toUsageVo(MoldUsage usage, Map<Long, Mold> molds,
             Map<Long, Material> materials, Map<Long, String> orderNos)

@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -34,6 +35,13 @@ import com.bory.inventory.service.IInventoryIssueService;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.inventory.service.IInventoryReservationService;
 import com.bory.inventory.service.IStockReceiptService;
+import com.bory.eam.domain.EamEquipment;
+import com.bory.eam.mapper.EamEquipmentMapper;
+import com.bory.mold.domain.Mold;
+import com.bory.mold.domain.MoldUsage;
+import com.bory.mold.domain.dto.StartUsageDTO;
+import com.bory.mold.mapper.MoldMapper;
+import com.bory.mold.service.IMoldUsageService;
 import com.bory.material.domain.Material;
 import com.bory.material.domain.MaterialBom;
 import com.bory.material.domain.MaterialBomItem;
@@ -161,6 +169,16 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     /** 生产人员档案启用态（Q090，与 work_center 主档口径一致） */
     private static final String EMPLOYEE_ENABLED = "ENABLED";
 
+    /** 设备台账不可报工状态（字典 erp_equipment_status，Q091：故障维修/计划保养/已报废拒报） */
+    private static final Set<String> EQUIPMENT_REPORT_BLOCKED =
+            Set.of("REPAIRING", "MAINTENANCE", "SCRAPPED");
+
+    /** 可自动上模的模具状态（Q091，与 AMS startUsage 口径一致） */
+    private static final String MOLD_AVAILABLE = "AVAILABLE";
+
+    /** 模具使用类型：生产（字典 erp_mold_usage_type） */
+    private static final String USAGE_TYPE_PRODUCTION = "PRODUCTION";
+
     private static final String MATERIAL_NORMAL = "0";
 
     private static final String DEL_EXIST = "0";
@@ -193,6 +211,18 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     @Autowired
     private WorkCenterMapper workCenterMapper;
+
+    /** 设备台账只读校验（Q091：报工 equipment_code 接 md_equipment） */
+    @Autowired
+    private EamEquipmentMapper eamEquipmentMapper;
+
+    /** 模具主档只读校验（Q091：报工接 AMS 模具使用记录） */
+    @Autowired
+    private MoldMapper moldMapper;
+
+    /** 模具使用服务（Q091：报工接续 USING 记录 / 自动上模走 AMS 唯一入口） */
+    @Autowired
+    private IMoldUsageService moldUsageService;
 
     /** Q090 报工人员事实源：sys_user 存在性校验 + 生产人员档案停用守卫 */
     @Autowired
@@ -911,6 +941,71 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         if (!StringUtils.hasText(report.getOperatorName()))
         {
             report.setOperatorName(operator);
+        }
+        // Q091 设备台账接线：传 equipment_code 即要求存在于 md_equipment 且可用，名称落主档快照
+        if (StringUtils.hasText(report.getEquipmentCode()))
+        {
+            EamEquipment equipment = eamEquipmentMapper.selectOne(new LambdaQueryWrapper<EamEquipment>()
+                    .eq(EamEquipment::getEquipCode, report.getEquipmentCode().trim())
+                    .last("limit 1"));
+            if (equipment == null)
+            {
+                throw new ServiceException("设备【" + report.getEquipmentCode().trim()
+                        + "】不存在于设备台账（md_equipment），不能报工");
+            }
+            if (EQUIPMENT_REPORT_BLOCKED.contains(
+                    equipment.getStatus() == null ? "" : equipment.getStatus().toUpperCase()))
+            {
+                throw new ServiceException("设备【" + equipment.getAssetName() + "】当前状态为 "
+                        + equipment.getStatus() + "（维修/保养/报废中），不能报工");
+            }
+            report.setEquipmentCode(equipment.getEquipCode());
+            report.setEquipmentName(equipment.getAssetName());
+        }
+        // Q091 模具使用记录接报工：接续该模具进行中的 USING 记录（同工单），AVAILABLE 未上模
+        // 则走 AMS 唯一上模入口自动登记 PRODUCTION 使用；异工单占用/停用/报废/非可用状态拒报
+        if (report.getMoldId() != null)
+        {
+            Mold mold = moldMapper.selectById(report.getMoldId());
+            if (mold == null)
+            {
+                throw new ServiceException("模具不存在或已删除：" + report.getMoldId());
+            }
+            if (mold.getEnabled() == null || mold.getEnabled() != 1)
+            {
+                throw new ServiceException("模具【" + mold.getMoldName() + "】已停用，不能报工");
+            }
+            MoldUsage openUsage = moldUsageService.selectOpenUsageByMold(mold.getId());
+            if (openUsage != null)
+            {
+                if (!Objects.equals(openUsage.getProductionOrderId(), mo.getId()))
+                {
+                    throw new ServiceException("模具【" + mold.getMoldName()
+                            + "】已被其他工单上模占用，请先下模再报工");
+                }
+                report.setMoldUsageId(openUsage.getId());
+            }
+            else if (MOLD_AVAILABLE.equals(mold.getStatus()))
+            {
+                StartUsageDTO startUsage = new StartUsageDTO();
+                startUsage.setMoldId(mold.getId());
+                startUsage.setUsageType(USAGE_TYPE_PRODUCTION);
+                startUsage.setMaterialId(mo.getProductId());
+                startUsage.setBomId(mo.getBomId());
+                startUsage.setProductionOrderId(mo.getId());
+                startUsage.setOperationSeq(report.getOperationSeq());
+                startUsage.setEquipmentCode(report.getEquipmentCode());
+                startUsage.setEquipmentName(report.getEquipmentName());
+                startUsage.setRemark("MES 报工自动上模（Q091）");
+                report.setMoldUsageId(moldUsageService.startUsage(startUsage, operator));
+            }
+            else
+            {
+                throw new ServiceException("模具【" + mold.getMoldName() + "】当前状态为 "
+                        + mold.getStatus() + "，无进行中上模记录，不能报工");
+            }
+            report.setMoldCode(mold.getMoldCode());
+            report.setMoldName(mold.getMoldName());
         }
         report.setQualifiedQty(qualified);
         report.setScrapQty(scrap);

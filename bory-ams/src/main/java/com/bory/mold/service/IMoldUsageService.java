@@ -36,6 +36,15 @@ public interface IMoldUsageService
     MoldUsageVO selectUsageById(Long id);
 
     /**
+     * 查询某模具当前唯一进行中（USING）的使用记录，无则返回 null（Q091 报工接线只读入口）。
+     * <p>
+     * 「同一模具仅一条 USING」由 uk_mold_active 在库端保证；本方法只读不锁，
+     * 供 MES 报工判断模具占用归属（同工单接续 / 异工单拒绝），不承载业务规则。
+     * </p>
+     */
+    MoldUsage selectOpenUsageByMold(Long moldId);
+
+    /**
      * 上模登记。事务内固定顺序（design §5.1）：
      * <ol>
      *   <li>锁模具行（selectByIdForUpdate）</li>
