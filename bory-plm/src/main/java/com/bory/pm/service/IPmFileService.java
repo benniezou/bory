@@ -48,7 +48,11 @@ public interface IPmFileService
     /** 上传新版本：version_no = max+1，文件对象切到新版本并回到待扫描 */
     PmFileVersion uploadVersion(Long fileId, String remark, MultipartFile file);
 
-    /** 回写安全扫描结果（CLEAN/INFECTED/ERROR/SKIPPED），同步当前版本 */
+    /**
+     * 回写安全扫描结果（CLEAN/INFECTED/ERROR/SKIPPED），同步当前版本。
+     * Q119：入口权限为独立码 pm:file:scan（扫描器专用账号），与上传解耦；
+     * 服务层拒绝上传人本人回写，成功回写落 pm_file_access_log(SCAN) 审计。
+     */
     PmFileObject updateScanResult(Long fileId, PmFileScanResultDTO dto);
 
     /** 下载准备：扫描未通过禁止下载；无论成功失败都写访问审计 */
@@ -65,10 +69,10 @@ public interface IPmFileService
 
     /* ---------------- 权限 ---------------- */
 
-    /** 授权：targetType USER/DEPT/ROLE，resourceType FILE/FOLDER，permissionCode VIEW/DOWNLOAD/EDIT/MANAGE */
+    /** 授权：targetType USER/DEPT/ROLE，resourceType FILE/FOLDER，permissionCode VIEW/DOWNLOAD/EDIT/MANAGE；Q119 要求调用方为目标项目成员/负责人/管理员 */
     PmFilePermission grantPermission(PmFilePermissionDTO dto);
 
-    /** 撤销授权（逻辑删除） */
+    /** 撤销授权（逻辑删除）：Q119 要求同 grant 的项目归属守卫，并回填 revoked_by/revoked_at 留审计 */
     boolean revokePermission(Long id);
 
     /** 项目下的授权列表 */

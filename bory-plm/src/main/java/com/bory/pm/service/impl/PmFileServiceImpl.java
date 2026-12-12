@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.constant.HttpStatus;
 import com.bory.common.utils.SecurityUtils;
+import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.common.utils.ip.IpUtils;
 import com.bory.pm.constant.PmConstants;
 import com.bory.pm.domain.PmFileAccessLog;
@@ -97,6 +98,9 @@ public class PmFileServiceImpl implements IPmFileService
 
     /** 访问动作：下载（字典 erp_pm_file_access_action） */
     private static final String ACCESS_ACTION_DOWNLOAD = "DOWNLOAD";
+
+    /** 访问动作：扫描结果回写（Q119，字典 erp_pm_file_access_action 需补种子） */
+    private static final String ACCESS_ACTION_SCAN = "SCAN";
 
     /** 访问结果（字典 erp_pm_file_access_result） */
     private static final String ACCESS_RESULT_SUCCESS = "SUCCESS";
@@ -386,8 +390,19 @@ public class PmFileServiceImpl implements IPmFileService
             throw new ServiceException("不支持的扫描状态：" + scanStatus);
         }
         PmFileObject object = requireObject(fileId);
-        // 扫描回写属于系统回调，不按项目可编辑性拦截（结项项目也需完成在途扫描）
+        // 扫描回写属于扫描器专用通道（Q119：接口权限已解耦为 pm:file:scan），
+        // 不按项目可编辑性拦截（结项项目也需完成在途扫描），但要求项目存在
         projectService.getProjectById(object.getProjectId());
+        // Q119/BORY-12-0335：职责分离守卫——上传人不得自行回写扫描状态（含 CLEAN 绕过下载封锁），
+        // 即使其账号被误授 pm:file:scan；拒绝尝试经 sys_oper_log 留痕
+        Long operator = SecurityUtils.getUserId();
+        if (Objects.equals(operator, object.getUploadedBy()))
+        {
+            // 本方法带事务，拒绝若落 pm_file_access_log 会随回滚消失；
+            // 拒绝尝试由 Controller @Log 的 sys_oper_log（含异常信息）留痕
+            throw new ServiceException("扫描结果须由扫描专用账号回写，文件上传人不能自行回写扫描状态",
+                    HttpStatus.FORBIDDEN);
+        }
 
         LambdaUpdateWrapper<PmFileObject> objectUpdate = Wrappers.lambdaUpdate();
         objectUpdate.set(PmFileObject::getScanStatus, scanStatus)
@@ -406,6 +421,9 @@ public class PmFileServiceImpl implements IPmFileService
                     .eq(PmFileVersion::getId, object.getCurrentVersionId());
             versionMapper.update(null, versionUpdate);
         }
+        // Q119：回写留审计——操作人、时间、来源IP 与回写后状态
+        writeAccessLog(object.getProjectId(), object.getId(), object.getCurrentVersionId(),
+                ACCESS_ACTION_SCAN, ACCESS_RESULT_SUCCESS);
         object.setScanStatus(scanStatus);
         return object;
     }
@@ -425,13 +443,15 @@ public class PmFileServiceImpl implements IPmFileService
 
         if (!canAccessFile(object, "DOWNLOAD"))
         {
-            writeAccessLog(object.getProjectId(), object.getId(), versionId, ACCESS_RESULT_DENIED);
+            writeAccessLog(object.getProjectId(), object.getId(), versionId,
+                    ACCESS_ACTION_DOWNLOAD, ACCESS_RESULT_DENIED);
             throw new ServiceException("无权下载该文件", HttpStatus.FORBIDDEN);
         }
 
         if (!PmConstants.FILE_SCAN_CLEAN.equals(object.getScanStatus()))
         {
-            writeAccessLog(object.getProjectId(), object.getId(), versionId, ACCESS_RESULT_DENIED);
+            writeAccessLog(object.getProjectId(), object.getId(), versionId,
+                    ACCESS_ACTION_DOWNLOAD, ACCESS_RESULT_DENIED);
             throw new ServiceException("文件未通过安全扫描，禁止下载");
         }
 
@@ -449,10 +469,12 @@ public class PmFileServiceImpl implements IPmFileService
         }
         catch (RuntimeException e)
         {
-            writeAccessLog(object.getProjectId(), object.getId(), versionId, ACCESS_RESULT_NOT_FOUND);
+            writeAccessLog(object.getProjectId(), object.getId(), versionId,
+                    ACCESS_ACTION_DOWNLOAD, ACCESS_RESULT_NOT_FOUND);
             throw e;
         }
-        writeAccessLog(object.getProjectId(), object.getId(), versionId, ACCESS_RESULT_SUCCESS);
+        writeAccessLog(object.getProjectId(), object.getId(), versionId,
+                ACCESS_ACTION_DOWNLOAD, ACCESS_RESULT_SUCCESS);
         return vo;
     }
 
@@ -552,7 +574,10 @@ public class PmFileServiceImpl implements IPmFileService
         {
             throw new ServiceException("项目ID不能为空");
         }
+        // Q119/BORY-12-0335：授权必须先过项目归属守卫（管理员/负责人/在项成员），
+        // 堵住"持有 pm:file:permission 即可为任意项目授权"
         projectService.getProjectById(dto.getProjectId());
+        projectService.requireProjectWriteAccess(dto.getProjectId());
         if (!TARGET_TYPES.contains(dto.getTargetType()))
         {
             throw new ServiceException("不支持的授权对象类型：" + dto.getTargetType());
@@ -617,6 +642,17 @@ public class PmFileServiceImpl implements IPmFileService
         {
             throw new ServiceException("授权记录不存在或已撤销");
         }
+        // Q119/BORY-12-0335：撤销同样接入项目成员/管理员校验，不得按 id 直删任意项目授权
+        projectService.requireProjectWriteAccess(permission.getProjectId());
+        // 撤销留审计：先落撤销人/撤销时间（update_by/update_by_name 由填充器补充），
+        // 再逻辑删除（is_deleted=2，行保留可追溯）
+        PmFilePermission audit = new PmFilePermission();
+        audit.setId(permission.getId());
+        audit.setVersion(permission.getVersion());
+        audit.setRevokedBy(SecurityUtils.getUserId());
+        audit.setRevokedAt(LocalDateTime.now());
+        int rows = permissionMapper.updateById(audit);
+        OptimisticLockUtils.checkUpdated(rows, "文件授权撤销");
         permissionMapper.deleteById(id);
         return true;
     }
@@ -1030,16 +1066,17 @@ public class PmFileServiceImpl implements IPmFileService
     }
 
     /**
-     * 写访问审计：下载成功与失败都必须留痕。
-     * prepareDownload 不带事务，异常抛出不会回滚这里的 insert。
+     * 写访问审计：动作维度可扩展（DOWNLOAD/SCAN），成功与失败都必须留痕。
+     * 调用方不带事务或事务回滚时异常路径不落库的场景由调用点自行保证。
      */
-    private void writeAccessLog(Long projectId, Long fileId, Long versionId, String resultCode)
+    private void writeAccessLog(Long projectId, Long fileId, Long versionId,
+                                String actionCode, String resultCode)
     {
         PmFileAccessLog accessLog = new PmFileAccessLog();
         accessLog.setProjectId(projectId);
         accessLog.setFileId(fileId);
         accessLog.setFileVersionId(versionId);
-        accessLog.setActionCode(ACCESS_ACTION_DOWNLOAD);
+        accessLog.setActionCode(actionCode);
         accessLog.setOperatorUserId(SecurityUtils.getUserId());
         accessLog.setOperatedAt(LocalDateTime.now());
         accessLog.setResultCode(resultCode);
