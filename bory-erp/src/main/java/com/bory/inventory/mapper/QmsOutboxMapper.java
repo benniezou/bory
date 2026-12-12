@@ -32,7 +32,7 @@ public interface QmsOutboxMapper
                AND (
                      (publish_status IN ('PENDING', 'FAILED')
                       AND retry_count < #{maxRetry}
-                      AND (next_retry_at IS NULL OR next_retry_at <= NOW()))
+                      AND (next_retry_at IS NULL OR next_retry_at <= sysdate()))
                   OR (publish_status = 'PROCESSING' AND updated_at < #{staleBefore})
                    )
              ORDER BY id
@@ -43,7 +43,7 @@ public interface QmsOutboxMapper
 
     @Update("""
             UPDATE qm_integration_outbox
-               SET publish_status = 'PROCESSING', updated_at = NOW()
+               SET publish_status = 'PROCESSING', updated_at = sysdate()
              WHERE id = #{id}
                AND (publish_status IN ('PENDING', 'FAILED')
                     OR (publish_status = 'PROCESSING' AND updated_at < #{staleBefore}))
@@ -52,7 +52,7 @@ public interface QmsOutboxMapper
 
     @Update("""
             UPDATE qm_integration_outbox
-               SET publish_status = 'SUCCESS', published_at = NOW(), last_error = NULL, updated_at = NOW()
+               SET publish_status = 'SUCCESS', published_at = sysdate(), last_error = NULL, updated_at = sysdate()
              WHERE id = #{id}
             """)
     int markSuccess(@Param("id") Long id);
@@ -60,7 +60,7 @@ public interface QmsOutboxMapper
     @Update("""
             UPDATE qm_integration_outbox
                SET publish_status = 'FAILED', retry_count = retry_count + 1,
-                   last_error = #{error}, next_retry_at = #{nextRetryAt}, updated_at = NOW()
+                   last_error = #{error}, next_retry_at = #{nextRetryAt}, updated_at = sysdate()
              WHERE id = #{id}
             """)
     int markFailed(@Param("id") Long id, @Param("error") String error,

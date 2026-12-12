@@ -460,7 +460,11 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         switch (source.getDbType())
         {
             case "MYSQL":
-                return "jdbc:mysql://" + host + ":" + port + "?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai";
+                // 时区(Q039)：弃用 serverTimezone 旧别名，统一 connectionTimeZone+强制会话 +08:00，
+                // 与主库(application-druid.yml)和数仓搬运链路同口径；用数字偏移避免源库 tz 表缺失问题。
+                return "jdbc:mysql://" + host + ":" + port
+                        + "?useUnicode=true&characterEncoding=utf8&useSSL=false"
+                        + "&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true";
             case "SQLSERVER":
                 return "jdbc:sqlserver://" + host + ":" + port + ";encrypt=false;trustServerCertificate=true";
             case "ORACLE":

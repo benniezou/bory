@@ -87,7 +87,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <update id="disableOtherVersions">
         update sys_number_rule
         set status = 2,
-            update_time = now()
+            update_time = sysdate()
         where rule_code = #{ruleCode}
           and id != #{exceptId}
           and status = 1

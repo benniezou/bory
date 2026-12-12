@@ -3201,8 +3201,13 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                 // cachePrepStmts 复用语句解析，配合本轮"同一 SQL 成批提交"进一步降低往返开销。
                 // connectTimeout：不配时源库失联要等操作系统级的 TCP 超时(分钟级)才报错，
                 // 调度线程会被占住；只约束建连，不约束传输(全量搬运本就慢)。
+                // 时区(Q039)：统一为「会话 +08:00」口径，对齐主库数据源的 connectionTimeZone+
+                // forceConnectionTimeZoneToSession；这里用数字偏移 +08:00(URL 编码 %2B08:00)而不是
+                // 地理名 Asia/Shanghai，因为源库可能是第三方实例、其 time_zone 系统表未必灌过 tz 数据，
+                // 地理名在 force 模式下会直接建连失败；偏移形式无此依赖，也让源端 NOW()/会话时间戳可读。
                 return "jdbc:mysql://" + si.host + ":" + si.port
-                        + "?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai"
+                        + "?useUnicode=true&characterEncoding=utf8&useSSL=false"
+                        + "&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true"
                         + "&connectTimeout=10000"
                         + "&rewriteBatchedStatements=true&cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048";
             case "SQLSERVER":
