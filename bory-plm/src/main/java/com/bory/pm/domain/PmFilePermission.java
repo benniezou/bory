@@ -52,6 +52,13 @@ public class PmFilePermission extends BaseEntity {
     @TableField("expires_at")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime expiresAt;
+    /** 撤销人(Q119 撤销留审计，逻辑删除时回填) */
+    @TableField("revoked_by")
+    private Long revokedBy;
+    /** 撤销时间(Q119 撤销留审计，逻辑删除时回填) */
+    @TableField("revoked_at")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime revokedAt;
     /** 更新者姓名 */
     @TableField(value = "update_by_name", fill = FieldFill.INSERT_UPDATE)
     private String updateByName;
@@ -84,6 +91,10 @@ public class PmFilePermission extends BaseEntity {
     public void setGrantedAt(LocalDateTime grantedAt) { this.grantedAt = grantedAt; }
     public LocalDateTime getExpiresAt() { return expiresAt; }
     public void setExpiresAt(LocalDateTime expiresAt) { this.expiresAt = expiresAt; }
+    public Long getRevokedBy() { return revokedBy; }
+    public void setRevokedBy(Long revokedBy) { this.revokedBy = revokedBy; }
+    public LocalDateTime getRevokedAt() { return revokedAt; }
+    public void setRevokedAt(LocalDateTime revokedAt) { this.revokedAt = revokedAt; }
     public String getUpdateByName() { return updateByName; }
     public void setUpdateByName(String updateByName) { this.updateByName = updateByName; }
     public Integer getVersion() { return version; }

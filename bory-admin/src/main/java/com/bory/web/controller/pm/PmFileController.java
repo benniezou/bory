@@ -36,7 +36,8 @@ import java.nio.file.Files;
  * <p>
  * 提供目录维护、文件上传/追加版本/扫描回写/下载与预览元信息、逻辑删除，
  * 以及文件授权、业务关联、访问审计查询。下载在业务层强制扫描通过（CLEAN），
- * 每次下载成功或失败都写 pm_file_access_log。
+ * 每次下载成功或失败都写 pm_file_access_log。扫描结果回写走独立权限码
+ * pm:file:scan（Q119，扫描器专用账号），与上传权限解耦。
  * </p>
  *
  * @author bory
@@ -123,7 +124,12 @@ public class PmFileController extends BaseController
         return success(fileService.uploadVersion(id, remark, file));
     }
 
-    @PreAuthorize("@ss.hasPermi('pm:file:upload')")
+    /**
+     * 扫描结果回写（Q119/BORY-12-0335）：独立权限码 pm:file:scan，与 pm:file:upload 解耦。
+     * 仅供扫描器专用账号（内部服务账号）调用；上传人即使持有上传权限也无法回写，
+     * 服务层再做"回写人 ≠ 上传人"守卫并落 pm_file_access_log 审计。
+     */
+    @PreAuthorize("@ss.hasPermi('pm:file:scan')")
     @Log(title = "项目文件扫描", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/scan-result")
     public AjaxResult scanResult(@PathVariable Long id, @Valid @RequestBody PmFileScanResultDTO dto)
