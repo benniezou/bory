@@ -48,6 +48,18 @@ public interface BusinessNumberService
     String preview(String ruleCode, Map<String, Object> context);
 
     /**
+     * 抬升指定业务类型的流水下界（存量单号高于序列时的自愈，不分配流水、不写生成日志）。
+     * <p>
+     * 仅当当前周期/流水范围的行值小于 minimumValue 时更新；行不存在时以 minimumValue 建行。
+     * 与 {@link #generate} 同事务，随后分配的第一个流水为 minimumValue + step。
+     *
+     * @param businessType 业务类型
+     * @param context      业务上下文（流水范围与业务日期口径同 generate）
+     * @param minimumValue 已使用的最大流水值
+     */
+    void ensureMinimum(String businessType, Map<String, Object> context, long minimumValue);
+
+    /**
      * 预览设计器中的规则（未保存的 rule + segments 也可预览，不消耗流水）
      *
      * @param rule     规则头（id 可空）

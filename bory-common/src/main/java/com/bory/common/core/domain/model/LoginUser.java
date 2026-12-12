@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -16,7 +17,7 @@ import com.bory.common.core.domain.entity.SysUser;
  * 
  * @author bory
  */
-public class LoginUser implements UserDetails
+public class LoginUser implements UserDetails, CredentialsContainer
 {
     private static final long serialVersionUID = 1L;
 
@@ -128,6 +129,15 @@ public class LoginUser implements UserDetails
     public String getPassword()
     {
         return user.getPassword();
+    }
+
+    @Override
+    public void eraseCredentials()
+    {
+        if (user != null)
+        {
+            user.setPassword(null);
+        }
     }
 
     @Override

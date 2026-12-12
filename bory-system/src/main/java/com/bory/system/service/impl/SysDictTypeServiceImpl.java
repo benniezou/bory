@@ -13,6 +13,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.bory.common.constant.UserConstants;
 import com.bory.common.core.domain.entity.SysDictData;
 import com.bory.common.core.domain.entity.SysDictType;
+import com.bory.common.core.service.DictDataReadThrough;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.DictUtils;
 import com.bory.common.utils.StringUtils;
@@ -26,7 +27,7 @@ import com.bory.system.service.ISysDictTypeService;
  * @author bory
  */
 @Service
-public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDictType> implements ISysDictTypeService
+public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDictType> implements ISysDictTypeService, DictDataReadThrough
 {
     @Autowired
     private SysDictTypeMapper dictTypeMapper;

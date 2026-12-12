@@ -28,6 +28,11 @@ public interface ProductionOrderMapper extends BaseMapper<ProductionOrder>
     ProductionOrder selectByIdForUpdate(@Param("id") Long id);
 
     /**
+     * 当前单号前缀下已使用的最大流水（含逻辑删除行，用于发号序列自愈）。
+     */
+    Long selectMaxMoSerial(@Param("prefix") String prefix);
+
+    /**
      * 删除前清理同工单号的历史逻辑删除行，避免 uk_mo_no 二次软删 1062。
      */
     int purgeDeletedOrderKeys(@Param("ids") List<Long> ids);

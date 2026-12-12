@@ -1215,7 +1215,7 @@ public class ExcelUtil<T>
             {
                 if (!sysDictMap.containsKey("combo_" + attr.dictType()))
                 {
-                    String labels = DictUtils.getDictLabels(attr.dictType());
+                    String labels = DictUtils.getDictLabels(attr.dictType(), true);
                     sysDictMap.put("combo_" + attr.dictType(), labels);
                 }
                 String val = sysDictMap.get("combo_" + attr.dictType());
@@ -1519,7 +1519,8 @@ public class ExcelUtil<T>
      */
     public static String convertDictByExp(String dictValue, String dictType, String separator)
     {
-        return DictUtils.getDictLabel(dictType, dictValue, separator);
+        // 缓存未命中时回源，避免字典缓存 TTL 过期后导出列静默为空
+        return DictUtils.getDictLabel(dictType, dictValue, separator, true);
     }
 
     /**
@@ -1532,7 +1533,8 @@ public class ExcelUtil<T>
      */
     public static String reverseDictByExp(String dictLabel, String dictType, String separator)
     {
-        return DictUtils.getDictValue(dictType, dictLabel, separator);
+        // 缓存未命中时回源，避免字典缓存 TTL 过期后导入标签转换静默为空
+        return DictUtils.getDictValue(dictType, dictLabel, separator, true);
     }
 
     /**

@@ -61,6 +61,25 @@ public class NumberSequenceAllocator
     }
 
     /**
+     * 抬升流水下界：存量单号由迁移/手工导入产生、序列落后时，先对齐再分配，
+     * 避免生成已存在的业务编码。仅抬升不降低；不分配流水、不写生成日志。
+     */
+    public void ensureMinimum(SysNumberRule rule, Map<String, Object> context, LocalDate businessDate,
+            long minimumValue)
+    {
+        if (minimumValue < 1)
+        {
+            return;
+        }
+        NumberResetType resetType = requireResetType(rule);
+        String periodKey = resetType.periodKey(businessDate);
+        String sequenceKey = resolveSequenceKey(rule, context);
+        long startValue = requireStartValue(rule);
+        long target = Math.max(startValue, minimumValue);
+        sequenceMapper.raiseToAtLeast(IdWorker.getId(), rule.getId(), sequenceKey, periodKey, target);
+    }
+
+    /**
      * 预览下一个流水值（不锁行、不递增）；
      * 预览对缺失的范围字段宽容处理为 [field] 占位符，因此取不到历史行，回落起始值
      */

@@ -46,7 +46,7 @@ public class FmVoucherController extends BaseController
     @PreAuthorize("@ss.hasPermi('fms:voucher:generate')")
     @Log(title = "会计凭证自动生成", businessType = BusinessType.INSERT)
     @PostMapping("/generate")
-    public AjaxResult generate(@RequestBody VoucherGenerateCommand command)
+    public AjaxResult generate(@Valid @RequestBody VoucherGenerateCommand command)
     {
         return success(voucherGenerateService.generate(command));
     }

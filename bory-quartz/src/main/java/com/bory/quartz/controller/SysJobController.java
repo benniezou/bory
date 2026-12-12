@@ -2,6 +2,7 @@ package com.bory.quartz.controller;
 
 import java.util.List;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import org.quartz.SchedulerException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -82,7 +83,7 @@ public class SysJobController extends BaseController
     @Log(title = "定时任务", businessType = BusinessType.INSERT)
     @RepeatSubmit(interval = 5000, message = "定时任务正在保存，请勿重复提交")
     @PostMapping
-    public AjaxResult add(@RequestBody SysJob job) throws SchedulerException, TaskException
+    public AjaxResult add(@Valid @RequestBody SysJob job) throws SchedulerException, TaskException
     {
         if (!CronUtils.isValid(job.getCronExpression()))
         {
@@ -119,7 +120,7 @@ public class SysJobController extends BaseController
     @Log(title = "定时任务", businessType = BusinessType.UPDATE)
     @RepeatSubmit(interval = 5000, message = "定时任务正在保存，请勿重复提交")
     @PutMapping
-    public AjaxResult edit(@RequestBody SysJob job) throws SchedulerException, TaskException
+    public AjaxResult edit(@Valid @RequestBody SysJob job) throws SchedulerException, TaskException
     {
         if (!CronUtils.isValid(job.getCronExpression()))
         {
@@ -158,7 +159,15 @@ public class SysJobController extends BaseController
     @PutMapping("/changeStatus")
     public AjaxResult changeStatus(@RequestBody SysJob job) throws SchedulerException
     {
+        if (job.getJobId() == null || StringUtils.isEmpty(job.getStatus()))
+        {
+            return error("任务ID和状态不能为空");
+        }
         SysJob newJob = jobService.selectJobById(job.getJobId());
+        if (newJob == null)
+        {
+            return error("任务不存在或已过期！");
+        }
         newJob.setStatus(job.getStatus());
         return toAjax(jobService.changeStatus(newJob));
     }
@@ -172,6 +181,10 @@ public class SysJobController extends BaseController
     @PutMapping("/run")
     public AjaxResult run(@RequestBody SysJob job) throws SchedulerException
     {
+        if (job.getJobId() == null)
+        {
+            return error("任务ID不能为空");
+        }
         boolean result = jobService.run(job);
         return result ? success() : error("任务不存在或已过期！");
     }

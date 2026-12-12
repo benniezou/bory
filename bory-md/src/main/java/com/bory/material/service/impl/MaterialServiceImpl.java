@@ -1,9 +1,12 @@
 package com.bory.material.service.impl;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -33,6 +36,7 @@ import com.bory.material.mapper.MaterialDrawingMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.IMaterialService;
 import com.bory.material.service.MaterialInfoFiller;
+import com.bory.material.service.MaterialReferenceGuard;
 import com.bory.system.mapper.SysDictDataMapper;
 import com.bory.system.service.IBusinessCodeService;
 import com.bory.system.service.ISysDeleteLogService;
@@ -42,8 +46,10 @@ import com.bory.system.service.ISysDeleteLogService;
  * <p>
  * 物料编码由编码中心按 MATERIAL 规则发号（取号即占号，保存失败也不回退），
  * 前端传入的编码一律忽略；分类取字典 erp_material_category 的 dict_code，未填时落 0 表示未分类，
- * 非 0 分类保存前校验必须是字典中启用中的项。
- * 被 BOM 引用的物料禁止删除：成品、子件、替代料任一引用即拦截，避免 BOM 悬挂。
+ * 非 0 分类保存前校验必须是字典中启用中的项；基本单位同理校验字典 erp_material_unit。
+ * 被 BOM 引用的物料禁止删除：成品、子件、替代料任一引用即拦截，避免 BOM 悬挂；
+ * 业务引用（库存余额、未完结单据）经 {@link MaterialReferenceGuard} 注册表检查，
+ * 存在引用时删除与基本单位变更一并拦截。
  * </p>
  *
  * @author bory
@@ -57,6 +63,9 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
 
     /** 物料分类字典（material.category_id 存其 dict_code） */
     private static final String DICT_MATERIAL_CATEGORY = "erp_material_category";
+
+    /** 物料单位字典（material.base_unit_id 存其 dict_code） */
+    private static final String DICT_MATERIAL_UNIT = "erp_material_unit";
 
     /** 字典状态：正常 */
     private static final String DICT_STATUS_NORMAL = "0";
@@ -108,6 +117,10 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
 
     @Autowired
     private ISysDeleteLogService deleteLogService;
+
+    /** 业务引用守卫（库存/采购/销售/生产模块实现，注册表化） */
+    @Autowired(required = false)
+    private List<MaterialReferenceGuard> materialReferenceGuards = Collections.emptyList();
 
     @Override
     public Material selectMaterialById(Long id)
@@ -257,9 +270,14 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             throw new ServiceException("物料状态只能是0（正常）、1（停用）或2（淘汰）");
         }
-        if (material.getBaseUnitId() != null && material.getBaseUnitId() <= 0)
+        if (material.getBaseUnitId() != null)
         {
-            throw new ServiceException("基本计量单位不合法");
+            assertBaseUnitValid(material.getBaseUnitId());
+            if (!Objects.equals(material.getBaseUnitId(), existing.getBaseUnitId()))
+            {
+                // 单位变更会扭曲库存/单据的计量口径，存在业务引用即拒绝
+                assertNoBusinessReference(List.of(material.getId()), "变更基本单位");
+            }
         }
         // 分类为部分更新：未提交（null）保持原值，提交 0 视为清空为未分类
         assertCategoryValid(material.getCategoryId());
@@ -306,6 +324,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             throw new ServiceException("物料已被BOM作为替代料引用，禁止删除，请先调整替代料设置");
         }
+        assertNoBusinessReference(idList, "删除");
         for (Material material : materialMapper.selectBatchIds(idList))
         {
             Map<String, Object> snapshot = new LinkedHashMap<>();
@@ -367,6 +386,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             throw new ServiceException("基本计量单位不能为空");
         }
+        assertBaseUnitValid(material.getBaseUnitId());
         if (!isValidMaterialType(material.getMaterialType()))
         {
             throw new ServiceException("物料属性只能是1（原材料）、2（半成品）、3（产成品）或4（辅料）");
@@ -390,6 +410,40 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
      * 分类校验：0 表示未分类；其余必须是字典 erp_material_category 下启用中的 dict_code，
      * 避免前端或直连接口写入字典外的分类ID
      */
+    /**
+     * 业务引用守卫：逐模块询问（库存余额、未完结采购/销售/生产单据），任一命中即阻断
+     */
+    private void assertNoBusinessReference(Collection<Long> materialIds, String action)
+    {
+        for (MaterialReferenceGuard guard : materialReferenceGuards)
+        {
+            String reason = guard.blockingReason(materialIds);
+            if (StringUtils.isNotEmpty(reason))
+            {
+                throw new ServiceException(String.format("物料存在业务引用（%s），禁止%s，请先处理相关单据或库存",
+                        reason, action));
+            }
+        }
+    }
+
+    /**
+     * 基本单位校验：必须是字典 erp_material_unit 下启用中的 dict_code，
+     * 避免前端或直连接口写入字典外的单位ID
+     */
+    private void assertBaseUnitValid(Long unitId)
+    {
+        if (unitId == null || unitId <= 0)
+        {
+            throw new ServiceException("基本计量单位不合法");
+        }
+        SysDictData dictData = dictDataMapper.selectDictDataById(unitId);
+        if (dictData == null || !DICT_MATERIAL_UNIT.equals(dictData.getDictType())
+                || !DICT_STATUS_NORMAL.equals(dictData.getStatus()))
+        {
+            throw new ServiceException("基本计量单位不合法，请从单位下拉中选择");
+        }
+    }
+
     private void assertCategoryValid(Long categoryId)
     {
         if (categoryId == null || UNCATEGORIZED.equals(categoryId))

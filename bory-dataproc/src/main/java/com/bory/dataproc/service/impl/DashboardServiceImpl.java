@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.dataproc.mapper.DashboardMapper;
@@ -94,6 +95,10 @@ public class DashboardServiceImpl implements IDashboardService
     @Override
     public int changeStatus(Dashboard dashboard)
     {
+        if (dashboard.getId() == null || StringUtils.isEmpty(dashboard.getStatus()))
+        {
+            throw new ServiceException("看板ID和状态不能为空");
+        }
         Dashboard update = new Dashboard();
         update.setId(dashboard.getId());
         update.setStatus(dashboard.getStatus());

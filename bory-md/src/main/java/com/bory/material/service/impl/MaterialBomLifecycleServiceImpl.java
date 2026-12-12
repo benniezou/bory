@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
+import com.bory.material.domain.Material;
 import com.bory.material.domain.MaterialBom;
 import com.bory.material.domain.MaterialBomEcnLog;
 import com.bory.material.domain.MaterialBomItem;
@@ -35,6 +36,7 @@ import com.bory.material.mapper.MaterialBomMapper;
 import com.bory.material.mapper.MaterialBomSubstituteMapper;
 import com.bory.material.service.IMaterialBomEngineService;
 import com.bory.material.service.IMaterialBomLifecycleService;
+import com.bory.material.service.MaterialInfoFiller;
 import com.bory.system.service.IBusinessCodeService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -78,6 +80,9 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
     /** 是否标志：否 */
     private static final String NO = "0";
 
+    /** 物料状态：正常 */
+    private static final String MATERIAL_STATUS_NORMAL = "0";
+
     /** 供应方式：正常领料 */
     private static final String SUPPLY_TYPE_NORMAL = "1";
 
@@ -117,6 +122,10 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
     @Autowired
     private ObjectMapper objectMapper;
 
+    /** 物料/单位字典读取（子件与替代料保存前校验存在性、状态与单位） */
+    @Autowired
+    private MaterialInfoFiller materialInfoFiller;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void saveBomItemsControlled(Long bomId, List<MaterialBomItem> itemList, String operator)
@@ -131,6 +140,8 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
             throw new ServiceException("当前BOM非草稿状态，禁止修改明细，请先执行复制升版操作");
         }
         bomEngineService.validateNoCircularReference(bomId, itemList);
+        // 子件/替代料物料校验必须在清旧行之前，失败时不发生任何破坏性操作
+        assertItemMaterialsValid(itemList);
 
         // 整表替换：先把旧子件的替代料物理清掉，再清子件，避免孤儿行
         List<MaterialBomItem> oldItems = listItemsByBomId(bomId);
@@ -397,6 +408,101 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
     }
 
     /** 子件缺省值：配比 1/1、损耗 0、正常领料，与库端 default 保持一致 */
+    /**
+     * 子件与替代料的物料校验：存在性、正常态、子件基本单位与发料计量单位均在
+     * 字典 erp_material_unit 中启用。避免保存出挂空的 BOM 明细。
+     */
+    private void assertItemMaterialsValid(List<MaterialBomItem> itemList)
+    {
+        if (itemList == null || itemList.isEmpty())
+        {
+            return;
+        }
+        List<Long> materialIds = new ArrayList<>();
+        List<Long> unitIds = new ArrayList<>();
+        for (MaterialBomItem item : itemList)
+        {
+            if (item == null)
+            {
+                continue;
+            }
+            materialIds.add(item.getChildMaterialId());
+            unitIds.add(item.getUnitId());
+            if (item.getSubstitutes() != null)
+            {
+                for (MaterialBomSubstitute substitute : item.getSubstitutes())
+                {
+                    if (substitute != null)
+                    {
+                        materialIds.add(substitute.getSubMaterialId());
+                    }
+                }
+            }
+        }
+        Map<Long, Material> materials = materialInfoFiller.loadMaterials(
+                materialIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList()));
+        unitIds.addAll(materials.values().stream()
+                .map(Material::getBaseUnitId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList()));
+        Map<Long, String> unitNames = materialInfoFiller.loadUnitNames(
+                unitIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList()));
+
+        int rowNo = 0;
+        for (MaterialBomItem item : itemList)
+        {
+            rowNo++;
+            if (item == null)
+            {
+                continue;
+            }
+            if (item.getChildMaterialId() == null)
+            {
+                throw new ServiceException("第 " + rowNo + " 行子件物料ID不能为空");
+            }
+            assertSubMaterialUsable("第 " + rowNo + " 行子件", materials.get(item.getChildMaterialId()), unitNames);
+            if (item.getUnitId() == null)
+            {
+                throw new ServiceException("第 " + rowNo + " 行发料计量单位ID不能为空");
+            }
+            if (unitNames.get(item.getUnitId()) == null)
+            {
+                throw new ServiceException("第 " + rowNo + " 行发料计量单位无效，请从单位下拉中选择");
+            }
+            if (item.getSubstitutes() != null)
+            {
+                for (MaterialBomSubstitute substitute : item.getSubstitutes())
+                {
+                    if (substitute == null)
+                    {
+                        continue;
+                    }
+                    Material subMaterial = substitute.getSubMaterialId() == null
+                            ? null : materials.get(substitute.getSubMaterialId());
+                    assertSubMaterialUsable("第 " + rowNo + " 行替代料", subMaterial, unitNames);
+                }
+            }
+        }
+    }
+
+    private void assertSubMaterialUsable(String label, Material material, Map<Long, String> unitNames)
+    {
+        if (material == null)
+        {
+            throw new ServiceException(label + "物料不存在或已删除");
+        }
+        if (!MATERIAL_STATUS_NORMAL.equals(material.getStatus()))
+        {
+            throw new ServiceException(String.format("%s物料【%s】已停用或淘汰，不允许加入BOM", label,
+                    material.getMaterialCode()));
+        }
+        if (material.getBaseUnitId() == null || unitNames.get(material.getBaseUnitId()) == null)
+        {
+            throw new ServiceException(String.format("%s物料【%s】计量单位缺失或已停用，请先维护物料单位", label,
+                    material.getMaterialCode()));
+        }
+    }
+
     private void applyItemDefaults(MaterialBomItem item)
     {
         if (item.getChildMaterialId() == null)

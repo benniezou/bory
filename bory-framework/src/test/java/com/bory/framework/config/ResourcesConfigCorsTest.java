@@ -1,12 +1,15 @@
 package com.bory.framework.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -88,6 +91,18 @@ class ResourcesConfigCorsTest
 
         assertTrue(!deniedChain.get());
         assertEquals(HttpStatus.FORBIDDEN.value(), deniedResponse.getStatus());
+    }
+
+    @Test
+    void containerRegistrationOfCorsFilterIsDisabled()
+    {
+        ResourcesConfig config = new ResourcesConfig();
+        CorsFilter filter = config.corsFilter();
+
+        FilterRegistrationBean<CorsFilter> registration = config.corsFilterRegistration(filter);
+
+        assertFalse(registration.isEnabled(), "容器层重复注册会让同一实例在链尾再执行一次");
+        assertSame(filter, registration.getFilter());
     }
 
     /** 构造与后端 Host 不同的跨域请求（模拟 vite/nginx 代理后的 Origin 与 Host 不一致） */

@@ -569,6 +569,11 @@ public class SalesDeliveryServiceImpl implements ISalesDeliveryService
             }
             line.setStockStatus(StringUtils.hasText(line.getStockStatus())
                     ? line.getStockStatus().trim() : STOCK_AVAILABLE);
+            if (!STOCK_AVAILABLE.equals(line.getStockStatus()))
+            {
+                throw new ServiceException(String.format("第 %d 行库存状态【%s】不允许发货，仅可用(AVAILABLE)状态可发货",
+                        index, line.getStockStatus()));
+            }
 
             InventoryReservation reservation = resolveReservation(orderId, line);
             if (reservation == null)

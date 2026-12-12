@@ -475,6 +475,11 @@ public class InventoryIssueServiceImpl implements IInventoryIssueService
             }
             item.setStockStatus(StringUtils.hasText(item.getStockStatus())
                     ? item.getStockStatus().trim() : STOCK_AVAILABLE);
+            if (!STOCK_AVAILABLE.equals(item.getStockStatus()))
+            {
+                throw new ServiceException(String.format("第 %d 行库存状态【%s】不允许出库，仅可用(AVAILABLE)状态可出库",
+                        index, item.getStockStatus()));
+            }
 
             if (item.getZoneSiteId() == null)
             {

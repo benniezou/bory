@@ -31,8 +31,9 @@ public class ResourcesConfig implements WebMvcConfigurer
      * 跨域允许来源（BORY-12-0068）
      * <p>
      * 逗号分隔，支持 Spring 的 origin pattern 通配（如 http://localhost:[*]）。
-     * 默认空 = 不返回任何 CORS 头（仅同源访问）；跨域部署必须显式配置，
-     * 不能再以任意 Origin 反射放行。
+     * 属性缺省（数组为空）时不返回任何 CORS 头，仅同源访问；application.yml 给出
+     * 本机开发默认值，跨域部署用 BORY_CORS_ALLOWED_ORIGIN_PATTERNS 显式覆盖，
+     * 不能以任意 Origin 反射放行。
      * </p>
      */
     @Value("${bory.cors.allowed-origin-patterns:}")

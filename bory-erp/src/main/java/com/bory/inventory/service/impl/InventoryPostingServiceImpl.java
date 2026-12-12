@@ -33,6 +33,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * 库存台账过账实现
@@ -253,6 +255,8 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
 
             String lotNo = normalizeLotNo(line.getLotNo());
             String stockStatus = statusOrDefault(line.getStockStatus());
+            requireIssuableStatus(stockStatus, command.getAllowedStockStatuses(), "出库", lineNo,
+                    line.getMaterialCode());
             BigDecimal qty = scale6(line.getQty());
 
             InventoryBalance balance = balanceMapper.selectForUpdate(line.getMaterialId(), warehouse.getId(),
@@ -261,11 +265,8 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             {
                 throw new ServiceException(sizeError("出库", lineNo, line.getMaterialCode(), lotNo));
             }
-            if (STATUS_AVAILABLE.equals(stockStatus))
-            {
-                freezeGuard.assertNotHeld(line.getMaterialId(), line.getMaterialCode(), lotNo,
-                        warehouse.getId(), location.getId());
-            }
+            freezeGuard.assertNotHeld(line.getMaterialId(), line.getMaterialCode(), lotNo,
+                    warehouse.getId(), location.getId());
             BigDecimal onHand = nvl(balance.getOnHandQty());
             BigDecimal reserved = nvl(balance.getReservedQty());
             BigDecimal settleQty = BigDecimal.ZERO;
@@ -349,6 +350,7 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
 
             String lotNo = normalizeLotNo(line.getLotNo());
             String stockStatus = statusOrDefault(line.getStockStatus());
+            requireIssuableStatus(stockStatus, null, "调拨", lineNo, line.getMaterialCode());
             BigDecimal qty = scale6(line.getQty());
 
             InventoryBalance fromBalance = balanceMapper.selectForUpdate(line.getMaterialId(), fromWarehouse.getId(),
@@ -357,11 +359,8 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             {
                 throw new ServiceException(sizeError("调出", lineNo, line.getMaterialCode(), lotNo));
             }
-            if (STATUS_AVAILABLE.equals(stockStatus))
-            {
-                freezeGuard.assertNotHeld(line.getMaterialId(), line.getMaterialCode(), lotNo,
-                        fromWarehouse.getId(), fromLocation.getId());
-            }
+            freezeGuard.assertNotHeld(line.getMaterialId(), line.getMaterialCode(), lotNo,
+                    fromWarehouse.getId(), fromLocation.getId());
             if (effectiveAvailable(fromBalance).compareTo(qty) < 0)
             {
                 throw new ServiceException("调出可用量不足：第 " + lineNo + " 行物料[" + text(line.getMaterialCode())
@@ -1395,6 +1394,24 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
     private String statusOrDefault(String stockStatus)
     {
         return StringUtils.hasText(stockStatus) ? stockStatus : STATUS_AVAILABLE;
+    }
+
+    /**
+     * 出库/调拨默认仅允许可用(AVAILABLE)状态记账；专用业务可经
+     * {@link OutboundCommand#getAllowedStockStatuses()} 显式追加允许状态（如委外不良退修 HOLD 出库）。
+     * HOLD/REJECTED/SCRAP 等状态的处置必须走专用单据与审批，状态间搬运仅允许
+     * 内部 {@link #postQcStatusTransition} 转换。
+     */
+    private void requireIssuableStatus(String stockStatus, Set<String> allowedStatuses, String action,
+            int lineNo, String materialCode)
+    {
+        Set<String> allowed = allowedStatuses == null || allowedStatuses.isEmpty()
+                ? Set.of(STATUS_AVAILABLE) : new TreeSet<>(allowedStatuses);
+        if (!allowed.contains(stockStatus))
+        {
+            throw new ServiceException(String.format("%s第 %d 行物料[%s]库存状态[%s]不允许%s，仅允许[%s]状态可%s",
+                    action, lineNo, text(materialCode), stockStatus, action, String.join("/", allowed), action));
+        }
     }
 
     private String text(String value)

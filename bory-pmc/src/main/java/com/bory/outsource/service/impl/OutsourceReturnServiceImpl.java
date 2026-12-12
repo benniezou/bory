@@ -522,6 +522,8 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
             outboundLines.add(line);
             receivedReductionByDetail.merge(orderDetailId, qty, BigDecimal::add);
         }
+        // 不良品在本厂仓以 HOLD 状态存放，退修确认按 HOLD 出库是既定业务路径，须显式放行该状态
+        outbound.setAllowedStockStatuses(Set.of(STOCK_AVAILABLE, STOCK_HOLD));
         outbound.setLines(outboundLines);
         int written = postingService.postOutbound(outbound);
         checkPostingResult(written, outboundLines.size(), "出库");

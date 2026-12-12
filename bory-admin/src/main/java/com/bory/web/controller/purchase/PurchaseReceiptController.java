@@ -1,6 +1,7 @@
 package com.bory.web.controller.purchase;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
@@ -56,10 +57,12 @@ public class PurchaseReceiptController extends BaseController
     }
 
     /**
-     * 收货确认：单号由编码中心发号，供应商取自订单，数量回写订单行
+     * 收货确认：单号由编码中心发号，供应商取自订单，数量回写订单行。
+     * 新增即确认入库，重复提交会生成双单，因此挂 @RepeatSubmit 拦截窗口内相同请求。
      */
     @PreAuthorize("@ss.hasPermi('purchase:receipt:add')")
     @Log(title = "采购收货", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "采购收货正在提交，请勿重复提交")
     @PostMapping
     public AjaxResult add(@Valid @RequestBody PurchaseReceipt receipt)
     {

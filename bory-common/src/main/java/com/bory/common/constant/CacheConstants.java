@@ -28,6 +28,11 @@ public class CacheConstants
     public static final String SYS_DICT_KEY = "sys_dict:";
 
     /**
+     * 参数/字典缓存兜底过期时间（小时）：变更时主动清缓存，TTL 仅防清理遗漏长期驻留
+     */
+    public static final int CACHE_FALLBACK_TTL_HOURS = 24;
+
+    /**
      * 防重提交 redis key
      */
     public static final String REPEAT_SUBMIT_KEY = "repeat_submit:";

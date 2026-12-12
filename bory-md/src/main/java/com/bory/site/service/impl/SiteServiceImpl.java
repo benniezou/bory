@@ -41,6 +41,7 @@ import com.bory.site.mapper.SiteChangeLogMapper;
 import com.bory.site.mapper.SiteMapper;
 import com.bory.site.mapper.SiteUsageMapper;
 import com.bory.site.service.ISiteService;
+import com.bory.site.service.SiteReferenceGuard;
 
 /**
  * 公司地点库Service业务层处理
@@ -49,6 +50,7 @@ import com.bory.site.service.ISiteService;
  * 当前节点与全部子孙的路径和层级；新增节点先插入拿自增 ID，再回填完整路径。
  * 每次写操作都追加一条 site_change_log（只增不改），快照为业务字段的 JSON。
  * 主要用途的变更会同步 site_usage 的 primary_guard 守卫，保证库层唯一性。
+ * 删除与停用前经 {@link SiteReferenceGuard} 注册表检查业务引用（库存余额、生产单据），命中即阻断。
  * Excel 导入以地点编码为业务键：新增走 insertSite，覆盖更新走 updateSite + moveSiteNode，
  * 每一行单独开事务，单行失败只记录不阻断其余行。
  * </p>
@@ -127,6 +129,10 @@ public class SiteServiceImpl implements ISiteService
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    /** 业务引用守卫（库存/生产模块实现，注册表化） */
+    @Autowired(required = false)
+    private List<SiteReferenceGuard> siteReferenceGuards = Collections.emptyList();
 
     @Override
     public List<SiteTreeVO> selectSiteTree(String keyword, String usageCode, String status)
@@ -428,6 +434,10 @@ public class SiteServiceImpl implements ISiteService
         {
             return;
         }
+        if (STATUS_DISABLED.equals(status))
+        {
+            assertNoBusinessReference(id, "停用");
+        }
 
         String operator = currentOperator();
         String beforeJson = toJson(siteSnapshot(site));
@@ -447,6 +457,7 @@ public class SiteServiceImpl implements ISiteService
         {
             throw new ServiceException("当前地点下存在下级地点，禁止直接删除");
         }
+        assertNoBusinessReference(id, "删除");
 
         String operator = currentOperator();
         String beforeJson = toJson(siteSnapshot(site));
@@ -996,6 +1007,22 @@ public class SiteServiceImpl implements ISiteService
             return "";
         }
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    /**
+     * 业务引用守卫：逐模块询问（库存余额、生产单据），任一命中即阻断
+     */
+    private void assertNoBusinessReference(Long siteId, String action)
+    {
+        for (SiteReferenceGuard guard : siteReferenceGuards)
+        {
+            String reason = guard.blockingReason(siteId);
+            if (StringUtils.isNotEmpty(reason))
+            {
+                throw new ServiceException(String.format("地点存在业务引用（%s），禁止%s，请先处理相关单据或库存",
+                        reason, action));
+            }
+        }
     }
 
     private Site requireSite(Long id)

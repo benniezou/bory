@@ -312,6 +312,11 @@ public class InventoryTransferServiceImpl implements IInventoryTransferService
             }
             item.setStockStatus(StringUtils.hasText(item.getStockStatus())
                     ? item.getStockStatus().trim() : STOCK_AVAILABLE);
+            if (!STOCK_AVAILABLE.equals(item.getStockStatus()))
+            {
+                throw new ServiceException(String.format("第 %d 行库存状态【%s】不允许调拨，仅可用(AVAILABLE)状态可调拨",
+                        index, item.getStockStatus()));
+            }
 
             if (item.getFromZoneSiteId() == null)
             {

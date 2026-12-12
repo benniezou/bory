@@ -3,6 +3,7 @@ package com.bory.inventory.domain.dto;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 出库过账命令：生产领料/销售出库/其他出库及采购收货冲销共用
@@ -40,6 +41,12 @@ public class OutboundCommand
     /** 过账操作人 */
     private String operator;
 
+    /**
+     * 允许出库的库存状态集合；为空时仅 AVAILABLE。
+     * 专用业务路径（如委外不良退修按 HOLD 出库）须显式追加允许状态，默认不放开。
+     */
+    private Set<String> allowedStockStatuses;
+
     /** 出库明细行 */
     private List<OutboundLine> lines = new ArrayList<>();
 
@@ -66,6 +73,9 @@ public class OutboundCommand
 
     public String getOperator() { return operator; }
     public void setOperator(String operator) { this.operator = operator; }
+
+    public Set<String> getAllowedStockStatuses() { return allowedStockStatuses; }
+    public void setAllowedStockStatuses(Set<String> allowedStockStatuses) { this.allowedStockStatuses = allowedStockStatuses; }
 
     public List<OutboundLine> getLines() { return lines; }
     public void setLines(List<OutboundLine> lines) { this.lines = lines; }

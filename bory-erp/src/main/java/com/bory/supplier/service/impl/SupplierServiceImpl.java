@@ -1,5 +1,6 @@
 package com.bory.supplier.service.impl;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,6 +19,12 @@ import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.UpdateFieldUtils;
+import com.bory.purchase.domain.Agreement;
+import com.bory.purchase.domain.PurchaseOrder;
+import com.bory.purchase.domain.SupplierMaterial;
+import com.bory.purchase.mapper.AgreementMapper;
+import com.bory.purchase.mapper.PurchaseOrderMapper;
+import com.bory.purchase.mapper.SupplierMaterialMapper;
 import com.bory.supplier.domain.Supplier;
 import com.bory.supplier.domain.SupplierBankAccount;
 import com.bory.supplier.domain.SupplierContact;
@@ -34,7 +41,8 @@ import com.bory.system.service.ISysDeleteLogService;
  * 单表 CRUD 全走 MyBatis-Plus BaseMapper。供应商编码由编码中心按 SUPPLIER 规则发号
  * （取号即占号，保存失败也不回退，见 IBusinessCodeService 约定），前端传入的编码一律忽略；
  * 创建人/更新人的 ID 与姓名快照在写入时由当前登录用户填充，审计时间列由库端维护。
- * 删除是逻辑删除，并在同一事务内级联软删联系人、银行账户。
+ * 删除是逻辑删除，并在同一事务内级联软删联系人、银行账户；删除前校验业务引用
+ * （未完结采购订单、未终止采购协议、供货关系/价格），有引用一律阻断，可改用停用。
  * </p>
  *
  * @author bory
@@ -61,6 +69,16 @@ public class SupplierServiceImpl implements ISupplierService
     /** 企业登记状态默认值（字典 supplier_company_status） */
     private static final String DEFAULT_COMPANY_STATUS = "营业中";
 
+    /** 采购订单执行状态：待执行/部分到货（未完结） */
+    private static final String PO_STATUS_WAITING = "0";
+
+    private static final String PO_STATUS_PARTIAL = "1";
+
+    /** 协议状态：已过期/已终止视为历史协议，不阻断删除 */
+    private static final String AGREEMENT_STATUS_EXPIRED = "EXPIRED";
+
+    private static final String AGREEMENT_STATUS_TERMINATED = "TERMINATED";
+
     @Autowired
     private SupplierMapper supplierMapper;
 
@@ -75,6 +93,15 @@ public class SupplierServiceImpl implements ISupplierService
 
     @Autowired
     private ISysDeleteLogService deleteLogService;
+
+    @Autowired
+    private PurchaseOrderMapper purchaseOrderMapper;
+
+    @Autowired
+    private AgreementMapper agreementMapper;
+
+    @Autowired
+    private SupplierMaterialMapper supplierMaterialMapper;
 
     @Override
     public Supplier selectSupplierById(Long id)
@@ -236,6 +263,7 @@ public class SupplierServiceImpl implements ISupplierService
             return 0;
         }
         List<Long> idList = List.of(ids);
+        assertNoBusinessReference(idList);
         for (Supplier supplier : supplierMapper.selectBatchIds(idList))
         {
             Map<String, Object> snapshot = new LinkedHashMap<>();
@@ -252,6 +280,40 @@ public class SupplierServiceImpl implements ISupplierService
         bankAccountMapper.delete(new LambdaQueryWrapper<SupplierBankAccount>()
                 .in(SupplierBankAccount::getSupplierId, idList));
         return supplierMapper.deleteByIds(idList);
+    }
+
+    /**
+     * 删除前业务引用守卫（BORY-12-0140）：未完结订单、在途协议、供货关系（含价格）
+     * 任一命中即整体阻断；历史已完成订单与已过期/已终止协议不锁定供应商。
+     */
+    private void assertNoBusinessReference(List<Long> idList)
+    {
+        List<String> reasons = new ArrayList<>(3);
+        Long unfinishedOrders = purchaseOrderMapper.selectCount(new LambdaQueryWrapper<PurchaseOrder>()
+                .in(PurchaseOrder::getSupplierId, idList)
+                .in(PurchaseOrder::getPoStatus, PO_STATUS_WAITING, PO_STATUS_PARTIAL));
+        if (unfinishedOrders != null && unfinishedOrders > 0)
+        {
+            reasons.add(String.format("未完结采购订单 %d 张", unfinishedOrders));
+        }
+        Long inFlightAgreements = agreementMapper.selectCount(new LambdaQueryWrapper<Agreement>()
+                .in(Agreement::getSupplierId, idList)
+                .notIn(Agreement::getStatus, AGREEMENT_STATUS_EXPIRED, AGREEMENT_STATUS_TERMINATED));
+        if (inFlightAgreements != null && inFlightAgreements > 0)
+        {
+            reasons.add(String.format("未终止采购协议 %d 份", inFlightAgreements));
+        }
+        Long capabilities = supplierMaterialMapper.selectCount(new LambdaQueryWrapper<SupplierMaterial>()
+                .in(SupplierMaterial::getSupplierId, idList));
+        if (capabilities != null && capabilities > 0)
+        {
+            reasons.add(String.format("供货关系/价格 %d 条", capabilities));
+        }
+        if (!reasons.isEmpty())
+        {
+            throw new ServiceException(String.format("供应商存在业务引用（%s），禁止删除，请先处理相关单据或改用停用",
+                    String.join("；", reasons)));
+        }
     }
 
     @Override

@@ -28,6 +28,17 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             version = version + 1
     </insert>
 
+    <!-- 抬升流水下界：version 先于 current_value 赋值，MySQL 按从左到右求值，条件用的是旧值 -->
+    <insert id="raiseToAtLeast">
+        insert into sys_number_sequence
+            (id, rule_id, sequence_key, period_key, current_value, version)
+        values
+            (#{id}, #{ruleId}, #{sequenceKey}, #{periodKey}, #{minimumValue}, 0)
+        on duplicate key update
+            version = version + if(current_value &lt; #{minimumValue}, 1, 0),
+            current_value = greatest(current_value, #{minimumValue})
+    </insert>
+
     <!-- 回读本次分配值：本事务的 UPSERT 已持有该行排他锁，SELECT ... FOR UPDATE 读到递增后的值 -->
     <select id="selectForUpdate" resultMap="SysNumberSequenceResult">
         select id, rule_id, sequence_key, period_key, current_value, version, create_time, update_time

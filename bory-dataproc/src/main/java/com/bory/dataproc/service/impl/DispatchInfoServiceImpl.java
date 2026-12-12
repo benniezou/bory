@@ -2635,7 +2635,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
                         return str.substring(start, Math.min(start + length, str.length()));
                     }
                 }
-                catch (NumberFormatException e) { /* ignore */ }
+                catch (NumberFormatException e) { /* SUBSTR 参数非法：按原值透传 */ }
             }
             return value;
         }

@@ -118,6 +118,23 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
      * {@inheritDoc}
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void ensureMinimum(String businessType, Map<String, Object> context, long minimumValue)
+    {
+        if (minimumValue <= 0)
+        {
+            return;
+        }
+        Map<String, Object> safeContext = context == null ? new HashMap<>() : context;
+        ResolvedNumberRule resolved = ruleResolver.resolve(businessType, safeContext);
+        sequenceAllocator.ensureMinimum(resolved.getRule(), safeContext,
+                resolveBusinessDate(safeContext), minimumValue);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public String preview(String ruleCode, Map<String, Object> context)
     {
         return doPreview(ruleResolver.resolveForPreview(ruleCode), context);

@@ -326,7 +326,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         mo.setId(IdWorker.getId());
         mo.setDelFlag(DEL_EXIST);
         // 取号：与本次保存同事务（REQUIRED），工单插入失败时流水一并回滚；紧贴 insert 缩短行锁持有
-        mo.setMoNo(businessNumberService.generate(BUSINESS_TYPE_MO, buildMoNumberContext(mo), mo.getId()));
+        Map<String, Object> numberContext = buildMoNumberContext(mo);
+        alignMoSequenceWithExisting(numberContext);
+        mo.setMoNo(businessNumberService.generate(BUSINESS_TYPE_MO, numberContext, mo.getId()));
         mo.setCreateBy(operator);
         mo.setUpdateBy(operator);
         moMapper.insert(mo);
@@ -353,6 +355,25 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         Map<String, Object> context = new HashMap<>(4);
         context.put("sourceType", mo.getSourceType());
         return context;
+    }
+
+    /**
+     * 发号序列自愈：迁移或手工导入的存量工单号可能已超过序列当前值，直接取号会撞 uk_mo_no。
+     * 先按预览编码解析出当前周期前缀，查出存量最大流水并抬升序列；无存量时不做任何更新。
+     */
+    private void alignMoSequenceWithExisting(Map<String, Object> numberContext)
+    {
+        String preview = businessNumberService.preview(BUSINESS_TYPE_MO, numberContext);
+        int serialSeparator = preview.lastIndexOf('-');
+        if (serialSeparator < 0 || serialSeparator == preview.length() - 1)
+        {
+            return;
+        }
+        Long maxSerial = moMapper.selectMaxMoSerial(preview.substring(0, serialSeparator + 1));
+        if (maxSerial != null && maxSerial > 0)
+        {
+            businessNumberService.ensureMinimum(BUSINESS_TYPE_MO, numberContext, maxSerial);
+        }
     }
 
     @Override

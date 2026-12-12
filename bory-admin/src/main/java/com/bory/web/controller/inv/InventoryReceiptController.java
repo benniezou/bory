@@ -82,6 +82,8 @@ public class InventoryReceiptController extends BaseController
 
     /**
      * 保存前校验：返回 errors/warnings，不落库
+     * <p>预检接口不挂 bean {@code @Valid}：缺字段时仍由服务层聚合返回全部 errors/warnings，
+     * 挂 bean 校验会在进入服务前短路成单条消息、丢失结构化结果。</p>
      */
     @PreAuthorize("@ss.hasPermi('inventory:receipt:list')")
     @PostMapping("/validate")

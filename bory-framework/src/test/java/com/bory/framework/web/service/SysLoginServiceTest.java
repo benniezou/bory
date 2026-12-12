@@ -1,14 +1,17 @@
 package com.bory.framework.web.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
@@ -18,14 +21,23 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.model.LoginUser;
+import com.bory.common.core.redis.RedisCache;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.spring.SpringUtils;
 import com.bory.system.domain.SysLogininfor;
+import com.bory.system.service.ISysConfigService;
 import com.bory.system.service.ISysLogininforService;
+import com.bory.system.service.ISysUserService;
 
 /**
  * 登录前置校验：口令/用户名长度超限须返回明确范围文案，不得与“用户不存在/密码错误”混淆。
@@ -83,6 +95,107 @@ class SysLoginServiceTest
         String text = new String(Files.readAllBytes(prod), StandardCharsets.ISO_8859_1);
         assertTrue(text.contains("user.password.length.invalid="), "生产 messages.properties 缺少 user.password.length.invalid");
         assertTrue(text.contains("user.username.length.invalid="), "生产 messages.properties 缺少 user.username.length.invalid");
+    }
+
+    @Test
+    void successfulLoginErasesPasswordBeforeTokenCreation()
+    {
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setUserName("tester");
+        user.setPassword("$2a$10$abcdefghijklmnopqrstuv");
+
+        LoginUser loginUser = new LoginUser(2L, 100L, user, Set.of());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(loginUser, null, loginUser.getAuthorities());
+        CapturingTokenService tokenService = new CapturingTokenService();
+
+        SysLoginService service = new SysLoginService();
+        ReflectionTestUtils.setField(service, "tokenService", tokenService);
+        ReflectionTestUtils.setField(service, "authenticationManager", (AuthenticationManager) token -> authentication);
+        ReflectionTestUtils.setField(service, "redisCache", new RedisCache());
+        ReflectionTestUtils.setField(service, "userService", stub(ISysUserService.class));
+        ReflectionTestUtils.setField(service, "configService", configServiceWithoutCaptcha());
+
+        service.login("tester", "valid1", null, null);
+
+        assertNull(tokenService.captured.getUser().getPassword(), "认证成功后应在写入令牌缓存前清除密码散列");
+        assertEquals(2L, tokenService.captured.getUserId());
+    }
+
+    private static ISysConfigService configServiceWithoutCaptcha()
+    {
+        return (ISysConfigService) Proxy.newProxyInstance(
+                ISysConfigService.class.getClassLoader(),
+                new Class<?>[] { ISysConfigService.class },
+                (proxy, method, args) -> {
+                    if ("selectCaptchaEnabled".equals(method.getName()))
+                    {
+                        return false;
+                    }
+                    if ("selectConfigByKey".equals(method.getName()))
+                    {
+                        return "";
+                    }
+                    return defaultReturnValue(method.getReturnType());
+                });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T stub(Class<T> type)
+    {
+        return (T) Proxy.newProxyInstance(
+                type.getClassLoader(),
+                new Class<?>[] { type },
+                (proxy, method, args) -> defaultReturnValue(method.getReturnType()));
+    }
+
+    private static Object defaultReturnValue(Class<?> returnType)
+    {
+        if (returnType == boolean.class)
+        {
+            return false;
+        }
+        if (returnType == int.class)
+        {
+            return 0;
+        }
+        if (returnType == long.class)
+        {
+            return 0L;
+        }
+        if (returnType == double.class)
+        {
+            return 0D;
+        }
+        if (returnType == float.class)
+        {
+            return 0F;
+        }
+        if (returnType == short.class)
+        {
+            return (short) 0;
+        }
+        if (returnType == byte.class)
+        {
+            return (byte) 0;
+        }
+        if (returnType == char.class)
+        {
+            return (char) 0;
+        }
+        return null;
+    }
+
+    private static class CapturingTokenService extends TokenService
+    {
+        private LoginUser captured;
+
+        @Override
+        public String createToken(LoginUser loginUser)
+        {
+            this.captured = loginUser;
+            return "token";
+        }
     }
 
     private static class NoopLogininforService implements ISysLogininforService

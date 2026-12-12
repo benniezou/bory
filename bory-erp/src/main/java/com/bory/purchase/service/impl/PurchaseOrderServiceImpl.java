@@ -20,6 +20,8 @@ import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
+import com.bory.material.domain.Material;
+import com.bory.material.service.MaterialInfoFiller;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseOrderItem;
 import com.bory.purchase.domain.PurchaseReceipt;
@@ -29,6 +31,8 @@ import com.bory.purchase.mapper.PurchaseOrderMapper;
 import com.bory.purchase.mapper.PurchaseReceiptMapper;
 import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
+import com.bory.supplier.domain.Supplier;
+import com.bory.supplier.mapper.SupplierMapper;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,6 +81,12 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
 
     private static final String PO_CLOSED = "3";
 
+    /** 物料状态：正常（停用/淘汰物料不允许采购） */
+    private static final String MATERIAL_NORMAL = "0";
+
+    /** 供应商状态：启用（停用供应商不允许采购） */
+    private static final String SUPPLIER_ENABLED = "0";
+
     /** 行状态：待到货 / 部分到货 / 已完成 / 已关闭 */
     private static final String LINE_WAITING = "0";
 
@@ -104,6 +114,12 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
 
     @Autowired
     private PurchaseInfoFiller infoFiller;
+
+    @Autowired
+    private MaterialInfoFiller materialInfoFiller;
+
+    @Autowired
+    private SupplierMapper supplierMapper;
 
     @Autowired
     private ISysDeleteLogService deleteLogService;
@@ -403,6 +419,8 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         {
             throw new ServiceException("采购订单至少需要一条明细");
         }
+        assertSupplierPurchasable(order);
+        assertMaterialsPurchasable(items);
         if (StringUtils.isEmpty(order.getCurrency()))
         {
             order.setCurrency(DEFAULT_CURRENCY);
@@ -471,6 +489,62 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         order.setUntaxedAmount(untaxedSum.setScale(2, RoundingMode.HALF_UP));
         order.setTaxAmount(taxSum.setScale(2, RoundingMode.HALF_UP));
         return items;
+    }
+
+    /**
+     * 供应商可采购校验：存在且为启用态，与物料校验同口径，建单/改单共用。
+     * 在快照前加载主档拦截，避免供应商缺失时快照为 NULL 反而绕过校验落库。
+     */
+    private void assertSupplierPurchasable(PurchaseOrder order)
+    {
+        if (order.getSupplierId() == null)
+        {
+            throw new ServiceException("供应商不能为空");
+        }
+        Supplier supplier = supplierMapper.selectById(order.getSupplierId());
+        if (supplier == null)
+        {
+            throw new ServiceException("供应商不存在或已删除");
+        }
+        if (!SUPPLIER_ENABLED.equals(supplier.getStatus()))
+        {
+            throw new ServiceException(String.format("供应商【%s】已停用，不允许采购", supplier.getSupplierName()));
+        }
+    }
+
+    /**
+     * 物料可采购校验：存在且为正常态，与销售/库存模块同口径。
+     * 逐行报错定位到具体行号，空物料行留给 normalize 主循环统一报错。
+     */
+    private void assertMaterialsPurchasable(List<PurchaseOrderItem> items)
+    {
+        List<Long> materialIds = new ArrayList<>();
+        for (PurchaseOrderItem item : items)
+        {
+            if (item != null && item.getMaterialId() != null && !materialIds.contains(item.getMaterialId()))
+            {
+                materialIds.add(item.getMaterialId());
+            }
+        }
+        Map<Long, Material> materials = materialInfoFiller.loadMaterials(materialIds);
+        for (int i = 0; i < items.size(); i++)
+        {
+            PurchaseOrderItem item = items.get(i);
+            if (item == null || item.getMaterialId() == null)
+            {
+                continue;
+            }
+            Material material = materials.get(item.getMaterialId());
+            if (material == null)
+            {
+                throw new ServiceException(String.format("第 %d 行物料不存在或已删除", i + 1));
+            }
+            if (!MATERIAL_NORMAL.equals(material.getStatus()))
+            {
+                throw new ServiceException(String.format("第 %d 行物料【%s】已停用或淘汰，不允许采购", i + 1,
+                        material.getMaterialCode()));
+            }
+        }
     }
 
     /**

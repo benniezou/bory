@@ -114,8 +114,8 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
         }
         try
         {
-            // 批次/明细/汇率/状态一次提交，且提交先于释放 Redis 锁，避免下一实例读到未收敛的中间状态
-            return new TransactionTemplate(transactionManager).execute(status -> doSync(triggerType));
+            // 锁覆盖整个同步过程：外部拉取与落库都在锁内，每次落库即时提交，锁释放时状态已收敛
+            return doSync(triggerType);
         }
         finally
         {
@@ -160,7 +160,9 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
         batch.setSuccessCount(0);
         batch.setFailureCount(0);
         batch.setSyncStatus(ExchangeRateConstants.SYNC_RUNNING);
-        syncMapper.insert(batch);
+        // RUNNING 批次单独提交：拉取报价期间其他实例与状态查询都能看到「同步中」，
+        // 进程中断留下的残留批次由 closeStaleRunningBatch 按阈值关闭
+        inTransaction(() -> syncMapper.insert(batch));
 
         log.info("汇率同步开始：batchNo={}, trigger={}, provider={}, currencyCount={}",
                 batch.getBatchNo(), triggerType, providerConfig.getProviderCode(), currencies.size());
@@ -168,26 +170,30 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
         ExchangeRateApiResult apiResult;
         try
         {
+            // 外部 HTTP 调用必须留在事务外：它耗时长，占着事务会拖住连接池
             apiResult = adapter.fetchLatest(providerConfig, requestCurrencies);
         }
         catch (Exception e)
         {
             String message = errorMessage(e);
-            for (MdCurrency currency : currencies)
-            {
-                store.insertDetail(buildDetail(batch.getId(), currency.getCurrencyCode(),
-                        ExchangeRateConstants.RESULT_FAILED, null, null, null, "数据源调用失败：" + message));
-            }
-            batch.setFailureCount(currencies.size());
-            batch.setSyncStatus(ExchangeRateConstants.SYNC_FAILED);
-            batch.setErrorMessage("数据源调用失败：" + message);
-            batch.setEndTime(new Date());
-            syncMapper.updateById(batch);
+            inTransaction(() -> {
+                for (MdCurrency currency : currencies)
+                {
+                    store.insertDetail(buildDetail(batch.getId(), currency.getCurrencyCode(),
+                            ExchangeRateConstants.RESULT_FAILED, null, null, null, "数据源调用失败：" + message));
+                }
+                batch.setFailureCount(currencies.size());
+                batch.setSyncStatus(ExchangeRateConstants.SYNC_FAILED);
+                batch.setErrorMessage("数据源调用失败：" + message);
+                batch.setEndTime(new Date());
+                syncMapper.updateById(batch);
+            });
             log.error("汇率同步失败：batchNo={}, provider={}", batch.getBatchNo(),
                     providerConfig.getProviderCode(), e);
             return batch;
         }
 
+        // 逐币种写入由 ExchangeRateStore 自带事务完成，单个币种失败不会拖垮整批
         int success = 0;
         int failure = 0;
         int skipped = 0;
@@ -273,7 +279,7 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
             batch.setErrorMessage("部分币种处理失败：" + String.join("；", failureSummary));
         }
         batch.setEndTime(new Date());
-        syncMapper.updateById(batch);
+        inTransaction(() -> syncMapper.updateById(batch));
 
         if (success > 0 || skipped > 0)
         {
@@ -446,6 +452,14 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
         {
             log.warn("释放汇率同步锁失败（将由 TTL 兜底过期）", e);
         }
+    }
+
+    private void inTransaction(Runnable action)
+    {
+        new TransactionTemplate(transactionManager).execute(status -> {
+            action.run();
+            return null;
+        });
     }
 
     private String errorMessage(Exception e)

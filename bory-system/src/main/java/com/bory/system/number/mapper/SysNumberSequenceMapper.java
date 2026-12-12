@@ -31,6 +31,14 @@ public interface SysNumberSequenceMapper extends BaseMapper<SysNumberSequence>
             @Param("startValue") Long startValue, @Param("step") Integer step);
 
     /**
+     * 抬升流水下界：行不存在时以 minimumValue 插入，存在时取当前值与 minimumValue 的较大者。
+     * 用于存量单号高于序列时的自愈，不会降低已分配流水。
+     */
+    int raiseToAtLeast(@Param("id") Long id, @Param("ruleId") Long ruleId,
+            @Param("sequenceKey") String sequenceKey, @Param("periodKey") String periodKey,
+            @Param("minimumValue") Long minimumValue);
+
+    /**
      * 锁定读取当前流水行（本事务已分配后回读本次值；行锁持有到事务提交）
      */
     SysNumberSequence selectForUpdate(@Param("ruleId") Long ruleId,
