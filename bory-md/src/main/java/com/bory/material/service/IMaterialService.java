@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.material.domain.Material;
 import com.bory.material.domain.vo.MaterialCategoryOptionVO;
+import com.bory.material.domain.vo.MaterialExcelVO;
 
 /**
  * 物料主档Service接口
@@ -91,4 +92,17 @@ public interface IMaterialService
      * @return 受影响的行数
      */
     int changeStatus(Material material);
+
+    /**
+     * Excel 导入物料主档（复用地点档案的 Excel 组件惯例，以物料编码为业务键，逐行事务）
+     * <p>
+     * 编码留空视为新增，物料编码仍由编码中心发号；编码已存在且 updateSupport 为 true 时
+     * 覆盖更新（空列保持原值），编码不存在或重复行计入失败明细。
+     * </p>
+     *
+     * @param list          Excel 解析出的导入行
+     * @param updateSupport 是否允许覆盖更新已存在的物料
+     * @return 新增/更新/失败条数与失败明细的汇总文案
+     */
+    String importMaterial(List<MaterialExcelVO> list, boolean updateSupport);
 }
