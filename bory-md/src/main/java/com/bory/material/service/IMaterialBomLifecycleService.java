@@ -47,6 +47,24 @@ public interface IMaterialBomLifecycleService
     void publishBom(Long bomId, String operator);
 
     /**
+     * BOM 归档（BORY-12-0132）：仅允许「已发布 -> 已归档」，归档同时取消默认版本标志，
+     * 引擎侧（只认已发布+默认）自然不再展开该版本，并写一条 ECN 留痕。
+     *
+     * @param bomId    BOM主键ID
+     * @param operator 操作人账号
+     */
+    void archiveBom(Long bomId, String operator);
+
+    /**
+     * BOM 取消归档：仅允许「已归档 -> 已发布」恢复为默认生效版本；
+     * 同一成品同类型下已存在其它已发布版本时拒绝，避免破坏「唯一生效版本」不变式。
+     *
+     * @param bomId    BOM主键ID
+     * @param operator 操作人账号
+     */
+    void unarchiveBom(Long bomId, String operator);
+
+    /**
      * 查询成品物料对应的 ECN 工程变更记录
      *
      * @param parentMaterialId 成品物料ID

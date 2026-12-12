@@ -68,6 +68,40 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
     /** 库存状态：合格可用 */
     private static final String STATUS_AVAILABLE = "AVAILABLE";
 
+    /** 库存状态：质量冻结 */
+    private static final String STATUS_HOLD = "HOLD";
+
+    /** 库存状态：检验不合格 */
+    private static final String STATUS_REJECTED = "REJECTED";
+
+    /** 库存状态：报废 */
+    private static final String STATUS_SCRAP = "SCRAP";
+
+    /**
+     * QC 状态搬运合法矩阵（0157 唯一出口收口，BORY-12-0190）。
+     * 原则：搬运只能沿"收紧"方向走，或沿有单据背书的"受控放宽"方向走——
+     * IQC_PENDING → AVAILABLE / REJECTED 是检验判定的正常结论；
+     * IQC_PENDING → SCRAP 是外协检验直接报废（既有调用方 SubcontractPassProcessorImpl），
+     * 方向收紧、不构成洗白；AVAILABLE / IQC_PENDING ↔ HOLD 是质量冻结单的联动；
+     * REJECTED → SCRAP / HOLD 是 NCR 处置。
+     * REJECTED → AVAILABLE 刻意不放开：该边必须以让步接收（特采）单据为依据，
+     * 而特采流程尚未在 ERP 落地（消费方对 CONCESSION 一律抛错留痕），一旦放开等于
+     * 允许一次搬运把不合格隔离库存洗白回可用。特采单据落地后须与矩阵同步重开此边。
+     * SCRAP 为终态，任何状态都不允许从 SCRAP 搬出。
+     */
+    private static final Map<String, Set<String>> QC_STATUS_TRANSITIONS = Map.of(
+            STATUS_IQC_PENDING, Set.of(STATUS_AVAILABLE, STATUS_REJECTED, STATUS_HOLD, STATUS_SCRAP),
+            STATUS_AVAILABLE, Set.of(STATUS_HOLD),
+            STATUS_HOLD, Set.of(STATUS_AVAILABLE, STATUS_IQC_PENDING),
+            STATUS_REJECTED, Set.of(STATUS_SCRAP, STATUS_HOLD),
+            STATUS_SCRAP, Set.of());
+
+    /** 入库红冲放行状态：采购入库的两种正常落位（0189 收口，其余状态说明货已被质量处置搬走） */
+    private static final Set<String> REVERSE_INBOUND_STATUSES = Set.of(STATUS_AVAILABLE, STATUS_IQC_PENDING);
+
+    /** 出库红冲回补放行状态：出库通道合法状态 = AVAILABLE + 命令级白名单的 HOLD（委外不良退修） */
+    private static final Set<String> REVERSE_OUTBOUND_STATUSES = Set.of(STATUS_AVAILABLE, STATUS_HOLD);
+
     /** 地点状态：启用 */
     private static final String SITE_ENABLED = "ENABLED";
 
@@ -471,6 +505,8 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             }
             else
             {
+                // 盘亏是核销动作：非 AVAILABLE 行多为质量隔离库存，放行等于绕开处置审批（0189）
+                assertDisposalAllowed(balance, Set.of(STATUS_AVAILABLE), "盘亏核销");
                 if (effectiveAvailable(balance).compareTo(qty) < 0)
                 {
                     throw new ServiceException("盘亏数量超过可用量：第 " + lineNo + " 行可选 " 
@@ -544,14 +580,30 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             }
             BigDecimal qty = scale6(line.getQty());
             BigDecimal sourceBefore = nvl(source.getOnHandQty());
-            if (sourceBefore.compareTo(qty) < 0)
+            // 搬运上限取可用量口径（BORY-12-0191）：reserved/frozen 是出库与冻结侧的承诺，
+            // 不能跟着在库量一起被搬走。AVAILABLE 行即 on_hand - reserved - frozen；
+            // 其余状态行台账应无预占/冻结，此处扣减是台账失真时的兜底。
+            // 请求量含已预占/冻结部分时整行明确拒绝并给出释放指引，绝不静默部分搬运。
+            BigDecimal encumbered = nvl(source.getReservedQty()).max(BigDecimal.ZERO)
+                    .add(nvl(source.getFrozenQty()).max(BigDecimal.ZERO));
+            BigDecimal movable = sourceBefore.subtract(encumbered);
+            if (movable.compareTo(qty) < 0)
             {
+                if (encumbered.signum() > 0 && sourceBefore.compareTo(qty) >= 0)
+                {
+                    throw new ServiceException("QC 过账搬运量含已预占/冻结部分：第 " + lineNo + " 行物料["
+                            + text(source.getMaterialCode()) + "]在库 " + plain(sourceBefore)
+                            + "，其中预占/冻结 " + plain(encumbered) + "，可搬运 " + plain(movable)
+                            + "，本次搬运 " + plain(qty)
+                            + "（请先释放对应预占，或改走预占核销出库后再搬运剩余量）");
+                }
                 throw new ServiceException("QC 过账在库量不足：第 " + lineNo + " 行物料[" + text(source.getMaterialCode())
                         + "]在库 " + plain(sourceBefore) + "，本次转换 " + plain(qty));
             }
             BigDecimal sourceAfter = sourceBefore.subtract(qty);
             source.setOnHandQty(sourceAfter);
             refreshAvailable(source);
+            assertAvailableNonNegative(source, lineNo);
             touchBalance(source, DOC_QC_INSP_LOT, command.getInspNo(), command.getOperator());
             balanceMapper.updateById(source);
             transactionMapper.insert(newTransaction(keyBase + ":OUT", BIZ_QC, DOC_QC_INSP_LOT,
@@ -565,6 +617,7 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             target.setOnHandQty(targetAfter);
             target.setUnitCost(weightedUnitCost(targetBefore, nvl(target.getUnitCost()), qty, nvl(source.getUnitCost())));
             refreshAvailable(target);
+            assertAvailableNonNegative(target, lineNo);
             touchBalance(target, DOC_QC_INSP_LOT, command.getInspNo(), command.getOperator());
             balanceMapper.updateById(target);
             transactionMapper.insert(newTransaction(keyBase + ":IN", BIZ_QC, DOC_QC_INSP_LOT,
@@ -616,6 +669,9 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             {
                 continue;
             }
+            // 入库红冲只允许核销采购入库的正常落位行（AVAILABLE/IQC_PENDING）；
+            // 其余状态说明该批已被质量搬运隔离，须走处置单据（0189）
+            assertDisposalAllowed(balance, REVERSE_INBOUND_STATUSES, "入库红冲");
             if (effectiveAvailable(balance).compareTo(qty) < 0)
             {
                 throw new ServiceException("结存不足无法冲销：物料[" + text(source.getMaterialCode())
@@ -686,6 +742,9 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             {
                 continue;
             }
+            // 出库红冲回补仅限出库通道合法状态的原行（AVAILABLE + 命令级白名单 HOLD）；
+            // 冻结命中一律拒绝，防止红冲给被冻结批次凭空回补可用量（0189）
+            assertDisposalAllowed(balance, REVERSE_OUTBOUND_STATUSES, "出库红冲");
             // 红字回补按原出库成本入账，移动加权后成本与出库前保持一致
             BigDecimal unitCost = nvl(source.getUnitCost());
             BigDecimal beforeQty = nvl(balance.getOnHandQty());
@@ -1000,9 +1059,26 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             {
                 throw new ServiceException(String.format("第 %d 行转出/转入状态不能为空", i + 1));
             }
-            if (line.getFromStatus().equals(line.getToStatus()))
+            String from = line.getFromStatus();
+            String to = line.getToStatus();
+            if (!QC_STATUS_TRANSITIONS.containsKey(from) || !QC_STATUS_TRANSITIONS.containsKey(to))
             {
-                throw new ServiceException(String.format("第 %d 行转出状态与转入状态不能相同", i + 1));
+                throw new ServiceException(String.format("第 %d 行库存状态取值非法：转出[%s]、转入[%s]，仅允许[%s]",
+                        i + 1, from, to, String.join("/", new TreeSet<>(QC_STATUS_TRANSITIONS.keySet()))));
+            }
+            if (STATUS_REJECTED.equals(from) && STATUS_AVAILABLE.equals(to))
+            {
+                // 不走通用矩阵文案：这条边被拒是设计决定，必须给可执行的下一步
+                throw new ServiceException(String.format(
+                        "第 %d 行拒绝 REJECTED→AVAILABLE：不合格转可用必须以让步接收（特采）单据为依据，"
+                        + "本通道不承载特采判定，请通过让步接收单据流程处理后再搬运库存", i + 1));
+            }
+            Set<String> targets = QC_STATUS_TRANSITIONS.get(from);
+            if (!targets.contains(to))
+            {
+                throw new ServiceException(String.format("第 %d 行状态转换 %s→%s 不在合法矩阵内，%s 仅允许转入[%s]",
+                        i + 1, from, to, from,
+                        targets.isEmpty() ? "无（终态不可搬出）" : String.join("/", new TreeSet<>(targets))));
             }
         }
     }
@@ -1126,6 +1202,7 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
 
     /**
      * QC 状态转换的目标余额：按源行六维 + 目标状态加锁，不存在则复制源行维度新建。
+     * toStatus 已在 {@code validateQcTransition} 过取值枚举 + 搬运矩阵，这里不会落非法状态行。
      */
     private InventoryBalance lockOrCreateTransitionBalance(InventoryBalance source, String toStatus,
                                                            String docNo, String operator)
@@ -1325,6 +1402,42 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             return nvl(balance.getAvailableQty());
         }
         return nvl(balance.getOnHandQty());
+    }
+
+    /**
+     * 断言式守卫（BORY-12-0191）：搬运落库后任何状态行的 available_qty 都不允许为负。
+     * 为负说明该行的预占/冻结台账与在库量已经脱钩，此时继续记账会把失真扩散到流水，
+     * 直接抛错回滚整单，转人工核对 inv_balance。
+     */
+    private void assertAvailableNonNegative(InventoryBalance balance, int lineNo)
+    {
+        BigDecimal available = balance.getAvailableQty();
+        if (available != null && available.signum() < 0)
+        {
+            throw new ServiceException("QC 过账可用量将为负：第 " + lineNo + " 行物料["
+                    + text(balance.getMaterialCode()) + "]状态[" + text(balance.getStockStatus())
+                    + "]可用 " + plain(available) + "，预占/冻结台账与在库量不一致，请人工核对库存余额后重试");
+        }
+    }
+
+    /**
+     * 核销/红冲通道共用守卫（BORY-12-0189，与 QC 搬运矩阵同源）：先查活动冻结单拦截，
+     * 再要求余额行状态在本入口命令级白名单内。HOLD/REJECTED/SCRAP 等隔离状态只能由
+     * 专用处置单据（QC 状态搬运、NCR 处置）消化——否则一次盘亏或红冲就能把质量隔离
+     * 库存无审批核销干净，冻结与处置审批双双失效。
+     */
+    private void assertDisposalAllowed(InventoryBalance balance, Set<String> allowedStatuses, String action)
+    {
+        freezeGuard.assertNotHeld(balance.getMaterialId(), balance.getMaterialCode(), balance.getLotNo(),
+                balance.getWarehouseSiteId(), balance.getLocationSiteId());
+        String status = balance.getStockStatus();
+        if (!allowedStatuses.contains(status))
+        {
+            throw new ServiceException("物料[" + text(balance.getMaterialCode()) + "]批次["
+                    + text(balance.getLotNo()) + "]库存状态[" + text(status) + "]不允许" + action
+                    + "，仅允许[" + String.join("/", new TreeSet<>(allowedStatuses)) + "]"
+                    + "；隔离状态库存请经专用处置单据（QC 状态搬运/NCR 处置）消化");
+        }
     }
 
     private void refreshAvailable(InventoryBalance balance)

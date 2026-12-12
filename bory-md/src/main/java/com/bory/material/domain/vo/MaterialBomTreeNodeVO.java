@@ -70,6 +70,12 @@ public class MaterialBomTreeNodeVO
     /** 子节点 */
     private List<MaterialBomTreeNodeVO> children = new ArrayList<>();
 
+    /**
+     * 该子件行的替代组（BORY-12-0131 附加输出）：仅在存在有效期内且比例合法的替代料时填充，
+     * 无替代料时为 null，不影响既有节点的层级、用量与汇总口径。
+     */
+    private List<MaterialBomSubstituteGroupVO> substituteGroups;
+
     public Integer getLevel() { return level; }
     public void setLevel(Integer level) { this.level = level; }
 
@@ -121,6 +127,9 @@ public class MaterialBomTreeNodeVO
     public List<MaterialBomTreeNodeVO> getChildren() { return children; }
     public void setChildren(List<MaterialBomTreeNodeVO> children) { this.children = children; }
 
+    public List<MaterialBomSubstituteGroupVO> getSubstituteGroups() { return substituteGroups; }
+    public void setSubstituteGroups(List<MaterialBomSubstituteGroupVO> substituteGroups) { this.substituteGroups = substituteGroups; }
+
     @Override
     public String toString()
     {
@@ -141,6 +150,7 @@ public class MaterialBomTreeNodeVO
                 .append("unitUsagePerParent", getUnitUsagePerParent())
                 .append("totalGrossQty", getTotalGrossQty())
                 .append("hasSubBom", isHasSubBom())
+                .append("substituteGroups", getSubstituteGroups())
                 .append("children", getChildren())
                 .toString();
     }

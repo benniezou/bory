@@ -73,6 +73,30 @@ public class MaterialBomLifecycleController extends BaseController
     }
 
     /**
+     * 归档：仅已发布状态可归档（bom_status -> 3），同时取消默认版本标志
+     */
+    @PreAuthorize("@ss.hasPermi('material:bom:edit')")
+    @Log(title = "BOM管理", businessType = BusinessType.UPDATE)
+    @PostMapping("/archive/{bomId}")
+    public AjaxResult archive(@PathVariable Long bomId)
+    {
+        bomLifecycleService.archiveBom(bomId, getUsername());
+        return success();
+    }
+
+    /**
+     * 取消归档：仅已归档状态且同成品同类型无其它已发布版本时可恢复
+     */
+    @PreAuthorize("@ss.hasPermi('material:bom:edit')")
+    @Log(title = "BOM管理", businessType = BusinessType.UPDATE)
+    @PostMapping("/unarchive/{bomId}")
+    public AjaxResult unarchive(@PathVariable Long bomId)
+    {
+        bomLifecycleService.unarchiveBom(bomId, getUsername());
+        return success();
+    }
+
+    /**
      * 查询成品物料的 ECN 工程变更历史
      */
     @PreAuthorize("@ss.hasPermi('material:bom:query')")

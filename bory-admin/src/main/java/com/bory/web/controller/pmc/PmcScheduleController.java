@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 
 import java.util.List;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -11,6 +12,8 @@ import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
 import com.bory.pmc.domain.PmcSchedulePlan;
 import com.bory.pmc.domain.PmcScheduleTask;
+import com.bory.pmc.domain.vo.PmcScheduleExecVO;
+import com.bory.pmc.service.IPmcScheduleExecService;
 import com.bory.pmc.service.IPmcScheduleService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -41,6 +44,9 @@ public class PmcScheduleController extends BaseController
 {
     @Autowired
     private IPmcScheduleService scheduleService;
+
+    @Autowired
+    private IPmcScheduleExecService scheduleExecService;
 
     /**
      * 计划分页列表（计划号/名称模糊，状态/来源MPS精确），带任务计数
@@ -164,5 +170,29 @@ public class PmcScheduleController extends BaseController
     public AjaxResult createOrder(@PathVariable Long id, @RequestBody(required = false) List<Long> taskIds)
     {
         return success(scheduleService.createOrders(id, taskIds, getUsername()));
+    }
+
+    /**
+     * 排程执行看板（BORY-12-0173，只读聚合）：任务行 + 工单/报工/领料事实 + 派生执行状态与进度。
+     * 派生口径见 PmcScheduleExecRules；存量 task_status 原样返回仅作对照，不参与派生、不被回写。
+     */
+    @PreAuthorize("@ss.hasPermi('pmc:schedule:list')")
+    @GetMapping("/exec/list")
+    public TableDataInfo execList(@RequestParam(required = false) Long planId,
+            @RequestParam(required = false) Long workshopSiteId,
+            @RequestParam(required = false) String keyword)
+    {
+        Page<PmcScheduleExecVO> page = startPage();
+        return getDataTable(scheduleExecService.selectExecPage(page, planId, workshopSiteId, keyword));
+    }
+
+    /**
+     * 派生执行状态漏斗（含 LINK_MISSING/UNKNOWN 独立桶），与监控总览取数同源。
+     */
+    @PreAuthorize("@ss.hasPermi('pmc:monitor:list')")
+    @GetMapping("/exec/funnel")
+    public AjaxResult execFunnel()
+    {
+        return success(scheduleExecService.execFunnelStats());
     }
 }

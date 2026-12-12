@@ -93,7 +93,9 @@ public class PmcMonitorOverviewVO
     }
 
     /**
-     * 任务状态漏斗行（GROUP BY task_status 的直接载体）。
+     * 任务状态漏斗行。取数已改为排程执行派生聚合（BORY-12-0173，见 IPmcScheduleExecService）：
+     * taskStatus 除字典 erp_pmc_schedule_task_status 六值外，另有两个独立桶——
+     * LINK_MISSING（建单关联丢失）、null（工单状态为字典外值，未知）。
      */
     public static class FunnelStat
     {

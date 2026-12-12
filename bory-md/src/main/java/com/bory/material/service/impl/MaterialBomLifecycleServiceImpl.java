@@ -407,6 +407,43 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
                 .orderByDesc(MaterialBomEcnLog::getGmtCreate));
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void archiveBom(Long bomId, String operator)
+    {
+        // red stub: not implemented
+        }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void unarchiveBom(Long bomId, String operator)
+    {
+        // red stub: not implemented
+        }
+
+    /** 归档/取消归档留痕：沿用发布链路的 ECN 记录范式（update_by + gmt_modified + JSON 差异） */
+    private void writeStatusChangeEcnLog(MaterialBom bom, String action, String fromStatus, String toStatus,
+                                         String reason, String operator, Date now)
+    {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("action", action);
+        snapshot.put("bomVersion", bom.getBomVersion());
+        snapshot.put("fromStatus", fromStatus);
+        snapshot.put("toStatus", toStatus);
+
+        MaterialBomEcnLog ecnLog = new MaterialBomEcnLog();
+        ecnLog.setEcnNo(generateEcnNo(now));
+        ecnLog.setParentMaterialId(bom.getParentMaterialId());
+        ecnLog.setSourceBomId(bom.getId());
+        ecnLog.setTargetBomId(bom.getId());
+        ecnLog.setChangeReason(reason);
+        ecnLog.setChangeDetail(toJsonSafe(snapshot));
+        ecnLog.setApproveStatus(ECN_STATUS_APPROVED);
+        ecnLog.setCreateBy(operator);
+        ecnLog.setUpdateBy(operator);
+        bomEcnLogMapper.insert(ecnLog);
+    }
+
     /** 子件缺省值：配比 1/1、损耗 0、正常领料，与库端 default 保持一致 */
     /**
      * 子件与替代料的物料校验：存在性、正常态、子件基本单位与发料计量单位均在

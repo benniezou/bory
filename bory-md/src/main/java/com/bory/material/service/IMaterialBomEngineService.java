@@ -1,6 +1,7 @@
 package com.bory.material.service;
 
 import java.math.BigDecimal;
+import java.util.Date;
 import java.util.List;
 
 import com.bory.material.domain.MaterialBomItem;
@@ -37,6 +38,21 @@ public interface IMaterialBomEngineService
      * @return 根节点（level = 0），无已发布 BOM 时返回仅含根物料信息的节点
      */
     MaterialBomTreeNodeVO expandBomTree(Long rootMaterialId, String bomType, BigDecimal targetQty);
+
+    /**
+     * 多级 BOM 树形递归展开（带业务日期口径，BORY-12-0131）
+     * <p>
+     * 在三参版本基础上附加替代组输出：替代料按 material_bom_substitute 关联，
+     * 以 bizDate 为业务日期做有效期过滤。主料节点的层级与用量口径与三参版本完全一致。
+     * </p>
+     *
+     * @param rootMaterialId 根成品物料ID
+     * @param bomType        BOM类型
+     * @param targetQty      计划生产数量
+     * @param bizDate        替代料有效期过滤的业务日期，为空按当天
+     * @return 根节点（level = 0）
+     */
+    MaterialBomTreeNodeVO expandBomTree(Long rootMaterialId, String bomType, BigDecimal targetQty, Date bizDate);
 
     /**
      * 毛需求汇总计算（按子件物料ID累加，支持虚拟件穿透）

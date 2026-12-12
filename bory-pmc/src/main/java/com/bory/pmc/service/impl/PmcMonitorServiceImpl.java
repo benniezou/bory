@@ -24,6 +24,7 @@ import com.bory.pmc.mapper.PmcMonitorMapper;
 import com.bory.pmc.mapper.PmcMonitorSourceMapper;
 import com.bory.pmc.mapper.PmcMrpReadMapper;
 import com.bory.pmc.service.IPmcMonitorService;
+import com.bory.pmc.service.IPmcScheduleExecService;
 import com.bory.production.domain.MrpPlan;
 import com.bory.production.domain.MrpPlanRun;
 import com.bory.system.service.IBusinessCodeService;
@@ -131,6 +132,9 @@ public class PmcMonitorServiceImpl implements IPmcMonitorService
 
     @Autowired
     private PmcMonitorSourceMapper sourceMapper;
+
+    @Autowired
+    private IPmcScheduleExecService scheduleExecService;
 
     @Autowired
     private PmcMrpReadMapper mrpReadMapper;
@@ -259,7 +263,9 @@ public class PmcMonitorServiceImpl implements IPmcMonitorService
         }
         vo.setOpenAlertTotal(openTotal);
 
-        vo.setTaskFunnel(sourceMapper.selectTaskStatusFunnel());
+        // 漏斗改走派生聚合（BORY-12-0173）：原 selectTaskStatusFunnel 依赖回写型 task_status，
+        // 工单下达/开工/完工不回写导致 RELEASED 及以后各档结构性恒 0；派生口径见 PmcScheduleExecRules。
+        vo.setTaskFunnel(scheduleExecService.execFunnelStats());
 
         MrpPlan activePlan = mrpReadMapper.selectActivePlan();
         if (activePlan != null)
