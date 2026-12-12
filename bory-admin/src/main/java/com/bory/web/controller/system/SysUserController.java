@@ -189,6 +189,11 @@ public class SysUserController extends BaseController
             return error("修改用户'" + user.getUserName() + "'失败，用户工号已存在");
         }
         user.setUpdateBy(getUsername());
+        // 修改接口同样可写入停用状态（updateUser 动态 SQL 含 status），停用须吊销会话，避免绕过 changeStatus 的吊销路径
+        if (UserStatus.DISABLE.getCode().equals(user.getStatus()))
+        {
+            tokenService.delLoginUserByUserId(user.getUserId());
+        }
         return toAjax(userService.updateUser(user));
     }
 
