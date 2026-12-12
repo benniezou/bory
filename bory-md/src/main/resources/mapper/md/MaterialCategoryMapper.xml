@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.material.mapper.MaterialCategoryMapper">
+
+    <!-- 节点移动后子孙物化路径与层级一次重算（路径段为 dict_code），对齐 SiteMapper.updateDescendantPaths 惯例；
+         被移动节点自身已由 updateById 落库，这里排除，避免重复改写 -->
+    <update id="updateDescendantPaths">
+        UPDATE material_category
+        SET node_path = CONCAT(#{newPrefix}, SUBSTRING(node_path, LENGTH(#{oldPrefix}) + 1)),
+            node_level = node_level + #{levelDelta},
+            update_time = sysdate()
+        WHERE del_flag = '0'
+          AND dict_code != #{excludeDictCode}
+          AND node_path LIKE CONCAT(#{oldPrefix}, '%')
+    </update>
+
+</mapper>
