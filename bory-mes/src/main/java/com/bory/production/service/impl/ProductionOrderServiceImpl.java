@@ -21,6 +21,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.event.ProductionOrderStatusEvent;
 import com.bory.common.exception.ServiceException;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.InventoryIssue;
@@ -76,6 +77,7 @@ import com.bory.system.mapper.SysUserMapper;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -276,6 +278,10 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     @Autowired
     private MrpProductionSuggestionMapper productionSuggestionMapper;
+
+    /** 状态变更事件发布器（Q094：联动 PMC 排程任务状态回写；裸构造的单测环境可为空） */
+    @Autowired(required = false)
+    private ApplicationEventPublisher eventPublisher;
 
     @Override
     public IPage<ProductionOrder> selectMoPage(Page<ProductionOrder> page, ProductionOrder query)
@@ -557,8 +563,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MoReleaseResultVO releaseMo(Long moId, Long warehouseSiteId, String operator)
-    {
+    public MoReleaseResultVO releaseMo(Long moId, Long warehouseSiteId, String operator)    {
         ProductionOrder mo = lockMo(moId);
         assertStatusIn(mo, "下达", MO_DRAFT, MO_RELEASED, MO_IN_PROGRESS, MO_PARTIAL);
         List<ProductionOrderMaterial> lines = loadLines(moId);
@@ -712,6 +717,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             // 草稿转已下达：本工单用料进入 MRP 需求池、产出进入供应池，需补算一轮
             linkedRecalcService.triggerAfterCommit(MrpLinkedRecalcService.TRIGGER_MO_RELEASE,
                     mo.getMoNo(), affectedItemsOf(mo, lines));
+            // Q094：下达是真实状态变更（DRAFT→RELEASED），同事务联动 PMC 排程任务回写
+            publishMoStatusEvent(mo.getId(), mo.getMoNo(), ProductionOrderStatusEvent.EVENT_RELEASE,
+                    fromMoStatus, toMoStatus, operator);
         }
 
         MoReleaseResultVO vo = new MoReleaseResultVO();
@@ -1035,6 +1043,12 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
                 reportStarted ? MO_IN_PROGRESS : mo.getMoStatus(), mo.getMaterialReserveStatus(),
                 mo.getMaterialReserveStatus(), null, mo.getMrpBatchNo(),
                 "{\"reportNo\":\"" + report.getReportNo() + "\"}", operator);
+        if (reportStarted)
+        {
+            // Q094：首次报工（RELEASED→IN_PROGRESS）才发事件，后续报工状态无变更不发
+            publishMoStatusEvent(mo.getId(), mo.getMoNo(), ProductionOrderStatusEvent.EVENT_REPORT,
+                    MO_RELEASED, MO_IN_PROGRESS, operator);
+        }
         return report;
     }
 
@@ -1168,6 +1182,13 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_COMPLETE, mo.getMoStatus(), toMoStatus,
                 mo.getMaterialReserveStatus(), toKitStatus, allDone ? 1 : 0, mo.getMrpBatchNo(),
                 "{\"receiptId\":\"" + receiptId + "\"}", operator);
+        if (!toMoStatus.equals(mo.getMoStatus()))
+        {
+            // Q094：完工入库带来真实状态变更（→PARTIAL_COMPLETED/COMPLETED）才发事件；
+            // 部分完工的 PARTIAL→PARTIAL 复算不发，PMC 侧映射后与现值相同，无回写价值
+            publishMoStatusEvent(mo.getId(), mo.getMoNo(), ProductionOrderStatusEvent.EVENT_COMPLETE,
+                    mo.getMoStatus(), toMoStatus, operator);
+        }
         if (allDone)
         {
             // 整单完工：产出从「工单剩余产出」转为库存供应，需补算一轮让供给归位
@@ -1238,6 +1259,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
         stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_VOID, mo.getMoStatus(), MO_CANCELLED,
                 mo.getMaterialReserveStatus(), KIT_RELEASED, 1, mo.getMrpBatchNo(), null, operator);
+        // Q094：作废（DRAFT/RELEASED→CANCELLED）是真实状态变更，联动 PMC 排程任务回写
+        publishMoStatusEvent(mo.getId(), mo.getMoNo(), ProductionOrderStatusEvent.EVENT_VOID,
+                mo.getMoStatus(), MO_CANCELLED, operator);
         // 作废释放了预占/需求，且下推建议已回滚，需补算一轮让供需重新平衡
         linkedRecalcService.triggerAfterCommit(MrpLinkedRecalcService.TRIGGER_MO_VOID,
                 mo.getMoNo(), affectedItemsOf(mo, lines));
@@ -1746,6 +1770,24 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             throw new ServiceException(label + "不存在或已删除");
         }
         return material;
+    }
+
+    /**
+     * 发布工单状态变更事件（Q094，BORY-12-0173）：与状态日志同事务同步发布，
+     * 供 PMC 回写排程任务状态（{@code ProductionOrderTaskStatusListener}）。
+     * 仅在状态真实变更处调用；裸 new 构造的测试环境无发布器时静默跳过，
+     * Spring 容器内 {@code ApplicationEventPublisher} 必然存在。
+     */
+    private void publishMoStatusEvent(Long moId, String moNo, String eventCode,
+            String fromMoStatus, String toMoStatus, String operator)
+    {
+        if (eventPublisher == null || moId == null || !StringUtils.hasText(toMoStatus)
+                || toMoStatus.equals(fromMoStatus))
+        {
+            return;
+        }
+        eventPublisher.publishEvent(new ProductionOrderStatusEvent(moId, moNo, eventCode,
+                fromMoStatus, toMoStatus, operator));
     }
 
     private ProductionOrder lockMo(Long moId)
