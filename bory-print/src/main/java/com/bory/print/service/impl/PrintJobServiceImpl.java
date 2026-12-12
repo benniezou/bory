@@ -1,5 +1,6 @@
 package com.bory.print.service.impl;
 
+import java.security.SecureRandom;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -35,6 +36,11 @@ public class PrintJobServiceImpl implements IPrintJobService
     /** 打印任务号规则（sys_code_rule.rule_code） */
     private static final String RULE_PRINT_JOB = "PRINT_JOB";
 
+    /** jobNo 随机段字符集（去混淆集：无 I/O/0/1，BORY-12-0326 防日内序号枚举） */
+    private static final char[] JOB_NO_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
+
+    private static final SecureRandom JOB_NO_RANDOM = new SecureRandom();
+
     @Autowired
     private PrintJobMapper printJobMapper;
 
@@ -57,6 +63,11 @@ public class PrintJobServiceImpl implements IPrintJobService
         wrapper.eq(StringUtils.isNotEmpty(query.getPrinterCode()), PrintJob::getPrinterCode, query.getPrinterCode());
         wrapper.eq(StringUtils.isNotEmpty(query.getBizType()), PrintJob::getBizType, query.getBizType());
         wrapper.eq(StringUtils.isNotEmpty(query.getStatus()), PrintJob::getStatus, query.getStatus());
+        // 归属收敛（BORY-12-0326）：非管理员仅可见本人发起的任务，客户端传入 printBy 不放大可见面
+        if (!SecurityUtils.isAdmin())
+        {
+            wrapper.eq(PrintJob::getPrintBy, SecurityUtils.getUserId());
+        }
         wrapper.orderByDesc(PrintJob::getGmtCreate);
         return printJobMapper.selectPage(page, wrapper);
     }
@@ -65,6 +76,14 @@ public class PrintJobServiceImpl implements IPrintJobService
     public PrintJob selectJobById(Long id)
     {
         return printJobMapper.selectById(id);
+    }
+
+    @Override
+    public PrintJob selectAccessibleJobById(Long id)
+    {
+        PrintJob job = requireJob(id);
+        requireAccessible(job);
+        return job;
     }
 
     @Override
@@ -85,7 +104,7 @@ public class PrintJobServiceImpl implements IPrintJobService
             }
         }
         job.setId(null);
-        job.setJobNo(businessCodeService.generate(RULE_PRINT_JOB));
+        job.setJobNo(nextJobNo());
         job.setTemplateId(template.getId());
         job.setTemplateCode(template.getTemplateCode());
         job.setTemplateVersion(template.getVersion());
@@ -110,6 +129,7 @@ public class PrintJobServiceImpl implements IPrintJobService
     public int cancelJob(Long id, String reason)
     {
         PrintJob job = requireJob(id);
+        requireAccessible(job);
         if (!PrintJob.STAT_QUEUED.equals(job.getStatus()))
         {
             throw new ServiceException("仅待打印任务可取消");
@@ -127,6 +147,8 @@ public class PrintJobServiceImpl implements IPrintJobService
     @Transactional(rollbackFor = Exception.class)
     public int reportResult(Long id, PrintReportRequest request)
     {
+        // 归属收敛（BORY-12-0326）：登录用户端仅本人（或管理员）可上报；代理通道走三参重载不受此限
+        requireAccessible(requireJob(id));
         return reportResult(id, request, SecurityUtils.getUsername());
     }
 
@@ -230,12 +252,13 @@ public class PrintJobServiceImpl implements IPrintJobService
     public PrintJob reprint(Long id)
     {
         PrintJob origin = requireJob(id);
+        requireAccessible(origin);
         if (PrintJob.STAT_QUEUED.equals(origin.getStatus()) || PrintJob.STAT_SENT.equals(origin.getStatus()))
         {
             throw new ServiceException("任务尚未结束，不能重打");
         }
         PrintJob job = new PrintJob();
-        job.setJobNo(businessCodeService.generate(RULE_PRINT_JOB));
+        job.setJobNo(nextJobNo());
         job.setTemplateId(origin.getTemplateId());
         job.setTemplateCode(origin.getTemplateCode());
         job.setTemplateVersion(origin.getTemplateVersion());
@@ -293,6 +316,45 @@ public class PrintJobServiceImpl implements IPrintJobService
             throw new ServiceException("打印任务不存在或已删除");
         }
         return job;
+    }
+
+    /**
+     * 归属守卫（BORY-12-0326）：仅管理员或任务发起人本人可访问；
+     * 他人任务与不存在任务共用「不存在或已删除」口径，不回显存在性差异。
+     * 可见性口径按仓内惯例取「本人 + 管理员」（对齐 SysUploadFileServiceImpl.allowsDownload），
+     * 未引入部门维度：print_job 无 dept_id 列，且跨部门可见性无既有产品口径支撑。
+     */
+    private void requireAccessible(PrintJob job)
+    {
+        if (SecurityUtils.isAdmin())
+        {
+            return;
+        }
+        Long userId = SecurityUtils.getUserId();
+        if (userId == null || !userId.equals(job.getPrintBy()))
+        {
+            throw new ServiceException("打印任务不存在或已删除");
+        }
+    }
+
+    /**
+     * 任务号 = 编码中心日内序号 + 「-」+ 6 位随机段（BORY-12-0326）：
+     * 日内序号可枚举，随机段使 jobNo 不可预测；list 的 like 查询与归档路径
+     * （yyyyMMdd/&lt;jobNo&gt;.pdf）均以整串为准，前缀检索与代理取单链路不受影响。
+     */
+    private String nextJobNo()
+    {
+        return businessCodeService.generate(RULE_PRINT_JOB) + "-" + randomSuffix();
+    }
+
+    private static String randomSuffix()
+    {
+        StringBuilder sb = new StringBuilder(6);
+        for (int i = 0; i < 6; i++)
+        {
+            sb.append(JOB_NO_ALPHABET[JOB_NO_RANDOM.nextInt(JOB_NO_ALPHABET.length)]);
+        }
+        return sb.toString();
     }
 
     private void touch(PrintJob job, String operator)
