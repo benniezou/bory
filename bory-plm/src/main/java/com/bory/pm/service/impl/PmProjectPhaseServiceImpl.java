@@ -74,6 +74,25 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
                     .like(StringUtils.hasText(query.getPhaseCode()), PmProjectPhase::getPhaseCode, query.getPhaseCode())
                     .like(StringUtils.hasText(query.getPhaseName()), PmProjectPhase::getPhaseName, query.getPhaseName());
         }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectPhase::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectPhase::getProjectId, readableProjectIds);
+                }
+            }
+        }
         wrapper.orderByAsc(PmProjectPhase::getPhaseOrder);
         return phaseMapper.selectPage(page, wrapper);
     }
@@ -87,6 +106,7 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
     @Override
     public List<PmProjectPhase> listProjectPhases(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectPhase> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectPhase::getProjectId, projectId)
                 .orderByAsc(PmProjectPhase::getPhaseOrder);

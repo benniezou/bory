@@ -54,6 +54,7 @@ public class PmQaLinkServiceImpl implements IPmQaLinkService
         {
             throw new ServiceException("项目ID不能为空");
         }
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectQaLink> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectQaLink::getProjectId, projectId)
                 .eq(prototypeId != null, PmProjectQaLink::getPrototypeId, prototypeId)

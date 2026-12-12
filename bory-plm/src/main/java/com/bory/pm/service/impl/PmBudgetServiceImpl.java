@@ -107,6 +107,25 @@ public class PmBudgetServiceImpl implements IPmBudgetService
                     .eq(StringUtils.hasText(query.getStatus()), PmProjectBudget::getStatus, query.getStatus())
                     .eq(StringUtils.hasText(query.getCurrency()), PmProjectBudget::getCurrency, query.getCurrency());
         }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectBudget::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectBudget::getProjectId, readableProjectIds);
+                }
+            }
+        }
         wrapper.orderByDesc(PmProjectBudget::getGmtCreate);
         return budgetMapper.selectPage(page, wrapper);
     }
@@ -387,6 +406,25 @@ public class PmBudgetServiceImpl implements IPmBudgetService
                     .like(StringUtils.hasText(query.getChangeNo()), PmProjectBudgetChange::getChangeNo, query.getChangeNo())
                     .eq(StringUtils.hasText(query.getApprovalStatus()),
                             PmProjectBudgetChange::getApprovalStatus, query.getApprovalStatus());
+        }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectBudgetChange::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectBudgetChange::getProjectId, readableProjectIds);
+                }
+            }
         }
         wrapper.orderByDesc(PmProjectBudgetChange::getGmtCreate);
         return budgetChangeMapper.selectPage(page, wrapper);

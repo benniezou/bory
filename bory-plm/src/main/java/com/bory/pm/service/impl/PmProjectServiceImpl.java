@@ -169,15 +169,23 @@ public class PmProjectServiceImpl implements IPmProjectService
         {
             return false;
         }
-        if (Objects.equals(project.getOwnerUserId(), userId))
+        return hasProjectAccess(project, userId);
+    }
+
+    @Override
+    public boolean canWriteProject(Long projectId)
+    {
+        // BORY-12-0331：写侧与读侧同口径（管理员/全量数据权限、负责人、ACTIVE 成员）
+        return canReadProject(projectId);
+    }
+
+    @Override
+    public void requireProjectWriteAccess(Long projectId)
+    {
+        if (!canWriteProject(projectId))
         {
-            return true;
+            throw new ServiceException("无权操作该项目", HttpStatus.FORBIDDEN);
         }
-        LambdaQueryWrapper<PmProjectMember> wrapper = Wrappers.lambdaQuery();
-        wrapper.eq(PmProjectMember::getProjectId, projectId)
-                .eq(PmProjectMember::getUserId, userId)
-                .eq(PmProjectMember::getMemberStatus, PmConstants.MEMBER_ACTIVE);
-        return memberMapper.selectCount(wrapper) > 0;
     }
 
     @Override
@@ -186,6 +194,30 @@ public class PmProjectServiceImpl implements IPmProjectService
         if (!canReadProject(projectId))
         {
             throw new ServiceException("无权访问该项目", HttpStatus.FORBIDDEN);
+        }
+    }
+
+    /** 负责人或 ACTIVE 成员（不含管理员/全量数据权限判定，由调用方处理） */
+    private boolean hasProjectAccess(PmProject project, Long userId)
+    {
+        if (Objects.equals(project.getOwnerUserId(), userId))
+        {
+            return true;
+        }
+        LambdaQueryWrapper<PmProjectMember> wrapper = Wrappers.lambdaQuery();
+        wrapper.eq(PmProjectMember::getProjectId, project.getId())
+                .eq(PmProjectMember::getUserId, userId)
+                .eq(PmProjectMember::getMemberStatus, PmConstants.MEMBER_ACTIVE);
+        return memberMapper.selectCount(wrapper) > 0;
+    }
+
+    /** 写侧归属守卫：非管理员/全量数据权限时，要求负责人或 ACTIVE 成员，否则抛 403 */
+    private void requireProjectParticipant(PmProject project)
+    {
+        Long userId = SecurityUtils.getUserId();
+        if (!hasAllProjectDataScope(userId) && !hasProjectAccess(project, userId))
+        {
+            throw new ServiceException("无权操作该项目：「" + project.getProjectName() + "」", HttpStatus.FORBIDDEN);
         }
     }
 
@@ -344,6 +376,7 @@ public class PmProjectServiceImpl implements IPmProjectService
         }
         OptimisticLockUtils.requireVersion(project.getVersion(), "项目");
         PmProject existing = getProjectById(project.getId());
+        requireProjectParticipant(existing);
         if (PmConstants.PROJECT_CLOSED.equals(existing.getStatus())
                 || PmConstants.PROJECT_CANCELLED.equals(existing.getStatus()))
         {
@@ -445,6 +478,7 @@ public class PmProjectServiceImpl implements IPmProjectService
         for (Long id : ids)
         {
             PmProject existing = getProjectById(id);
+            requireProjectParticipant(existing);
             if (!PmConstants.PROJECT_DRAFT.equals(existing.getStatus()))
             {
                 throw new ServiceException("仅草稿状态的项目允许删除：「" + existing.getProjectName() + "」");
@@ -466,6 +500,7 @@ public class PmProjectServiceImpl implements IPmProjectService
             throw new ServiceException("状态动作不能为空");
         }
         PmProject existing = getProjectById(id);
+        requireProjectParticipant(existing);
         String from = existing.getStatus();
         String to;
         String action = dto.getAction();
@@ -532,6 +567,7 @@ public class PmProjectServiceImpl implements IPmProjectService
     @Override
     public List<PmProjectStatusLog> listStatusLog(Long projectId)
     {
+        requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectStatusLog> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectStatusLog::getProjectId, projectId)
                 .orderByDesc(PmProjectStatusLog::getOperatedAt);
@@ -541,6 +577,7 @@ public class PmProjectServiceImpl implements IPmProjectService
     @Override
     public PmProjectOverviewVO getOverview(Long projectId)
     {
+        requireProjectReadAccess(projectId);
         PmProject project = getProjectById(projectId);
         PmProjectOverviewVO vo = new PmProjectOverviewVO();
 
@@ -601,6 +638,8 @@ public class PmProjectServiceImpl implements IPmProjectService
     public PmProject requireEditableProject(Long projectId)
     {
         PmProject project = getProjectById(projectId);
+        // BORY-12-0331：写侧统一接入归属校验，任务/预算/成本/阶段/变更/研发等域经此收敛
+        requireProjectParticipant(project);
         if (PmConstants.PROJECT_CLOSED.equals(project.getStatus()))
         {
             throw new ServiceException("项目已结项，数据只读");

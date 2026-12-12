@@ -70,6 +70,25 @@ public class PmProjectWorklogServiceImpl implements IPmProjectWorklogService
         {
             wrapper.le(PmProjectWorklog::getWorkDate, parseDate(endDate, "结束日期"));
         }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectWorklog::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectWorklog::getProjectId, readableProjectIds);
+                }
+            }
+        }
         wrapper.orderByDesc(PmProjectWorklog::getWorkDate).orderByDesc(PmProjectWorklog::getGmtCreate);
         return worklogMapper.selectPage(page, wrapper);
     }

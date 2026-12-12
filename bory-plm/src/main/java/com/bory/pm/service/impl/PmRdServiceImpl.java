@@ -67,6 +67,25 @@ public class PmRdServiceImpl implements IPmRdService
                     .like(StringUtils.hasText(query.getTargetProductModel()),
                             PmProjectRdProfile::getTargetProductModel, query.getTargetProductModel());
         }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectRdProfile::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectRdProfile::getProjectId, readableProjectIds);
+                }
+            }
+        }
         wrapper.orderByDesc(PmProjectRdProfile::getGmtCreate);
         return rdProfileMapper.selectPage(page, wrapper);
     }
@@ -78,6 +97,7 @@ public class PmRdServiceImpl implements IPmRdService
         {
             throw new ServiceException("项目ID不能为空");
         }
+        projectService.requireProjectReadAccess(projectId);
         PmRdDetailVO vo = new PmRdDetailVO();
         vo.setProfile(getProfileByProject(projectId));
         vo.setBomLink(getActiveBomLink(projectId));
@@ -297,6 +317,7 @@ public class PmRdServiceImpl implements IPmRdService
     @Override
     public List<PmProjectBomHistory> listBomHistories(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectBomHistory> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectBomHistory::getProjectId, projectId)
                 .orderByDesc(PmProjectBomHistory::getChangedAt);

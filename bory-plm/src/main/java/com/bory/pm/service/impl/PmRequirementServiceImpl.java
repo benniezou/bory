@@ -19,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
+
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -80,6 +82,25 @@ public class PmRequirementServiceImpl implements IPmRequirementService
                             PmProjectRequirement::getRequirementNo, query.getRequirementNo())
                     .like(StringUtils.hasText(query.getRequirementName()),
                             PmProjectRequirement::getRequirementName, query.getRequirementName());
+        }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectRequirement::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectRequirement::getProjectId, readableProjectIds);
+                }
+            }
         }
         wrapper.orderByAsc(PmProjectRequirement::getRequirementNo)
                 .orderByDesc(PmProjectRequirement::getVersionNo);

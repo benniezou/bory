@@ -89,6 +89,25 @@ public class PmProjectMilestoneServiceImpl implements IPmProjectMilestoneService
                     .like(StringUtils.hasText(query.getMilestoneName()),
                             PmProjectMilestone::getMilestoneName, query.getMilestoneName());
         }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectMilestone::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectMilestone::getProjectId, readableProjectIds);
+                }
+            }
+        }
         wrapper.orderByAsc(PmProjectMilestone::getPlannedDate).orderByDesc(PmProjectMilestone::getGmtCreate);
         return milestoneMapper.selectPage(page, wrapper);
     }
@@ -102,6 +121,7 @@ public class PmProjectMilestoneServiceImpl implements IPmProjectMilestoneService
     @Override
     public List<PmProjectMilestone> listProjectMilestones(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectMilestone> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectMilestone::getProjectId, projectId)
                 .orderByAsc(PmProjectMilestone::getPlannedDate);
