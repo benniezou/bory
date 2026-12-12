@@ -39,7 +39,7 @@
 --   （例：UPDATE sys_number_sequence s JOIN sys_number_rule r ON r.id=s.rule_id
 --     AND r.rule_code='PRODUCTION_ORDER' AND s.sequence_key='GLOBAL' AND s.period_key='202612'
 --     SET s.current_value=31;）。回填只升不降，回滚仅在确认无新单占用抬升后流水时执行。
--- 验证：文末 SELECT 应输出 0 行落后（verdict=OK）。
+-- 验证：文末只读 SELECT 输出 0 行即回填到位；有行即对应规则仍落后，排查后重跑对应段落。
 
 -- ============================================================
 -- 1) PRODUCTION_ORDER <- production_order.mo_no
