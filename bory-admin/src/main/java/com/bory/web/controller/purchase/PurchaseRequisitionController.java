@@ -6,6 +6,7 @@ import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
 import com.bory.purchase.domain.PurchaseRequisition;
+import com.bory.purchase.domain.dto.PurchaseApprovalDTO;
 import com.bory.purchase.domain.dto.PurchaseConvertDTO;
 import com.bory.purchase.service.IPurchaseRequisitionService;
 import jakarta.validation.Valid;
@@ -90,14 +91,61 @@ public class PurchaseRequisitionController extends BaseController
     }
 
     /**
-     * 审批通过（通过后才允许转采购订单）
+     * 审批通过（通过后才允许转采购订单），意见可选，落审批人/时间并写留痕
      */
     @PreAuthorize("@ss.hasPermi('purchase:requisition:approve')")
     @Log(title = "采购申请", businessType = BusinessType.UPDATE)
     @PutMapping("/approve/{id}")
-    public AjaxResult approve(@PathVariable Long id)
+    public AjaxResult approve(@PathVariable Long id,
+            @RequestBody(required = false) @Valid PurchaseApprovalDTO dto)
     {
-        return toAjax(purchaseRequisitionService.approveRequisition(id));
+        return toAjax(purchaseRequisitionService.approveRequisition(id, opinionOf(dto), getUsername()));
+    }
+
+    /**
+     * 审批驳回（仅草稿/审批中；意见必填）
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:requisition:reject')")
+    @Log(title = "采购申请", businessType = BusinessType.UPDATE)
+    @PutMapping("/reject/{id}")
+    public AjaxResult reject(@PathVariable Long id,
+            @RequestBody(required = false) @Valid PurchaseApprovalDTO dto)
+    {
+        return toAjax(purchaseRequisitionService.rejectRequisition(id, opinionOf(dto), getUsername()));
+    }
+
+    /**
+     * 撤销审批（仅已通过且未发生转单：把申请拉回草稿重审，历史动作留在流水表）
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:requisition:withdraw')")
+    @Log(title = "采购申请", businessType = BusinessType.UPDATE)
+    @PutMapping("/withdraw/{id}")
+    public AjaxResult withdraw(@PathVariable Long id,
+            @RequestBody(required = false) @Valid PurchaseApprovalDTO dto)
+    {
+        return toAjax(purchaseRequisitionService.withdrawRequisition(id, opinionOf(dto), getUsername()));
+    }
+
+    /**
+     * 关闭申请（仅已通过且未转完：终止剩余需求，关闭后不可再转单）
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:requisition:close')")
+    @Log(title = "采购申请", businessType = BusinessType.UPDATE)
+    @PutMapping("/close/{id}")
+    public AjaxResult close(@PathVariable Long id,
+            @RequestBody(required = false) @Valid PurchaseApprovalDTO dto)
+    {
+        return toAjax(purchaseRequisitionService.closeRequisition(id, opinionOf(dto), getUsername()));
+    }
+
+    /**
+     * 审批留痕流水（倒序）：每次通过/驳回/撤销/关闭的操作人与意见
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:requisition:query')")
+    @GetMapping("/approval-records/{id}")
+    public AjaxResult approvalRecords(@PathVariable Long id)
+    {
+        return success(purchaseRequisitionService.selectApprovalRecords(id));
     }
 
     /**
@@ -109,5 +157,11 @@ public class PurchaseRequisitionController extends BaseController
     public AjaxResult convert(@Valid @RequestBody PurchaseConvertDTO dto)
     {
         return success(purchaseRequisitionService.convertToOrder(dto));
+    }
+
+    /** body 允许整体缺省：approve/withdraw/close 不填意见时按 null 传入，由服务端补默认文案 */
+    private static String opinionOf(PurchaseApprovalDTO dto)
+    {
+        return dto == null ? null : dto.getOpinion();
     }
 }

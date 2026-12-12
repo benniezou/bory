@@ -2,6 +2,7 @@ package com.bory.purchase.domain;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -112,6 +113,19 @@ public class PurchaseOrder extends BaseEntity
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String supplierName;
 
+    /** 审批人用户名：审批生效时服务端写入，撤销回草稿时清空；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String approvedBy;
+
+    /** 最近一次审批生效时间：服务端写入，入参只读 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime approvedTime;
+
+    /** 最近一次审批动作的意见（驳回必填原因；通过/撤销为空时服务端补默认文案）；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String auditOpinion;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -169,6 +183,15 @@ public class PurchaseOrder extends BaseEntity
     public String getSupplierName() { return supplierName; }
     public void setSupplierName(String supplierName) { this.supplierName = supplierName; }
 
+    public String getApprovedBy() { return approvedBy; }
+    public void setApprovedBy(String approvedBy) { this.approvedBy = approvedBy; }
+
+    public LocalDateTime getApprovedTime() { return approvedTime; }
+    public void setApprovedTime(LocalDateTime approvedTime) { this.approvedTime = approvedTime; }
+
+    public String getAuditOpinion() { return auditOpinion; }
+    public void setAuditOpinion(String auditOpinion) { this.auditOpinion = auditOpinion; }
+
     @Override
     public String toString()
     {
@@ -191,6 +214,9 @@ public class PurchaseOrder extends BaseEntity
                 .append("version", getVersion())
                 .append("supplierCode", getSupplierCode())
                 .append("supplierName", getSupplierName())
+                .append("approvedBy", getApprovedBy())
+                .append("approvedTime", getApprovedTime())
+                .append("auditOpinion", getAuditOpinion())
                 .append("createBy", getCreateBy())
                 .append("gmtCreate", getGmtCreate())
                 .append("updateBy", getUpdateBy())

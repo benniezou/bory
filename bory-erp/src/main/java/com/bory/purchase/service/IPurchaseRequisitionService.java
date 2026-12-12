@@ -2,6 +2,7 @@ package com.bory.purchase.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.purchase.domain.PurchaseApprovalRecord;
 import com.bory.purchase.domain.PurchaseRequisition;
 import com.bory.purchase.domain.dto.PurchaseConvertDTO;
 
@@ -69,12 +70,47 @@ public interface IPurchaseRequisitionService
     int deleteRequisitionByIds(Long[] ids);
 
     /**
-     * 审批通过：audit_status 置为 2（本模块不接多级审批流，通过即可转单）
+     * 审批通过：audit_status 置为 2（本模块不接多级审批流，通过即可转单）；
+     * 落审批人/时间/意见并写流水
      *
-     * @param id 申请ID
+     * @param id       申请ID
+     * @param opinion  审批意见，可空（空时服务端补默认文案）
+     * @param operator 审批人用户名（控制器取登录名）
      * @return 受影响行数
      */
-    int approveRequisition(Long id);
+    int approveRequisition(Long id, String opinion, String operator);
+
+    /**
+     * 审批驳回：仅草稿/审批中允许，audit_status 置为 3；意见必填，写流水
+     *
+     * @param id       申请ID
+     * @param opinion  驳回原因，必填
+     * @param operator 驳回操作人用户名
+     * @return 受影响行数
+     */
+    int rejectRequisition(Long id, String opinion, String operator);
+
+    /**
+     * 撤销审批：已通过的申请在「未发生任何转单」时可撤回到草稿（audit_status 置 0），
+     * 清空审批人/时间快照，历史动作仍可在流水表追溯
+     *
+     * @param id       申请ID
+     * @param opinion  撤销原因，可空
+     * @param operator 撤销操作人用户名
+     * @return 受影响行数
+     */
+    int withdrawRequisition(Long id, String opinion, String operator);
+
+    /**
+     * 关闭申请：pr_status 置为 3（已关闭），关闭后不再允许转单；
+     * 仅已审批且未转完（待处理/部分转单）允许，草稿/已驳回请修改或删除
+     *
+     * @param id       申请ID
+     * @param reason   关闭原因，可空
+     * @param operator 关闭操作人用户名
+     * @return 受影响行数
+     */
+    int closeRequisition(Long id, String reason, String operator);
 
     /**
      * 转采购订单：按剩余可转量生成草稿订单，并回写申请明细的已转数量与单据状态
@@ -83,4 +119,12 @@ public interface IPurchaseRequisitionService
      * @return 新订单ID
      */
     Long convertToOrder(PurchaseConvertDTO dto);
+
+    /**
+     * 审批留痕流水（倒序）：追溯每次通过/驳回/撤销/关闭的操作人与意见
+     *
+     * @param prId 申请ID
+     * @return 流水集合
+     */
+    List<PurchaseApprovalRecord> selectApprovalRecords(Long prId);
 }

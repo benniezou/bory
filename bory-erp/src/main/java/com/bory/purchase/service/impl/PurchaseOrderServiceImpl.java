@@ -3,6 +3,7 @@ package com.bory.purchase.service.impl;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,10 +23,12 @@ import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
+import com.bory.purchase.domain.PurchaseApprovalRecord;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseOrderItem;
 import com.bory.purchase.domain.PurchaseReceipt;
 import com.bory.purchase.domain.vo.PurchaseOrderOptionVO;
+import com.bory.purchase.mapper.PurchaseApprovalRecordMapper;
 import com.bory.purchase.mapper.PurchaseOrderItemMapper;
 import com.bory.purchase.mapper.PurchaseOrderMapper;
 import com.bory.purchase.mapper.PurchaseReceiptMapper;
@@ -68,9 +71,25 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     /** 审批状态：草稿 / 审批中 / 已生效 / 已驳回 */
     private static final String AUDIT_DRAFT = "0";
 
+    private static final String AUDIT_APPROVING = "1";
+
     private static final String AUDIT_APPROVED = "2";
 
     private static final String AUDIT_REJECTED = "3";
+
+    /** 审批留痕：单据类型与动作（字典 erp_purchase_approval_action） */
+    private static final String DOC_TYPE_PO = "PO";
+
+    private static final String ACTION_APPROVE = "APPROVE";
+
+    private static final String ACTION_REJECT = "REJECT";
+
+    private static final String ACTION_WITHDRAW = "WITHDRAW";
+
+    private static final String ACTION_CLOSE = "CLOSE";
+
+    /** 审批意见列宽（purchase_approval_record.opinion / *.audit_opinion 均为 varchar(500)） */
+    private static final int OPINION_MAX_LEN = 500;
 
     /** 执行状态：待执行 / 部分到货 / 已完成 / 已关闭 */
     private static final String PO_WAITING = "0";
@@ -107,6 +126,10 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
 
     @Autowired
     private PurchaseReceiptMapper purchaseReceiptMapper;
+
+    /** 审批留痕流水（只追加）：approve/reject/withdraw/close 每动作一条 */
+    @Autowired
+    private PurchaseApprovalRecordMapper approvalRecordMapper;
 
     /** 统一业务编码引擎（替代旧编码中心 IBusinessCodeService） */
     @Autowired
@@ -244,10 +267,14 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         infoFiller.snapshotOrder(order);
         infoFiller.snapshotOrderItems(items);
 
-        // 单号与两个状态位不接受前端改写：单号已打印进采购合同，状态由审批/收货推进
+        // 单号与两个状态位不接受前端改写：单号已打印进采购合同，状态由审批/收货推进；
+        // 审批快照三字段同样以库内为准，防止表单回填伪造审批人
         order.setPoNo(existing.getPoNo());
         order.setAuditStatus(existing.getAuditStatus());
         order.setPoStatus(existing.getPoStatus());
+        order.setApprovedBy(existing.getApprovedBy());
+        order.setApprovedTime(existing.getApprovedTime());
+        order.setAuditOpinion(existing.getAuditOpinion());
         if (order.getBuyerUserId() == null)
         {
             order.setBuyerUserId(existing.getBuyerUserId());
@@ -306,7 +333,7 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int approveOrder(Long id)
+    public int approveOrder(Long id, String opinion, String operator)
     {
         // 状态迁移先锁单再判状态（当前读）：并发审批/关闭串行，
         // 否则「读到草稿→并发关闭→再把已关闭订单审批生效」会留下矛盾状态
@@ -336,7 +363,92 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         PurchaseOrder update = new PurchaseOrder();
         update.setId(id);
         update.setAuditStatus(AUDIT_APPROVED);
-        return purchaseOrderMapper.updateById(update);
+        // 审批人/时间/意见与状态同一条 UPDATE 落库，避免出现「生效了但查不到谁批的」
+        update.setApprovedBy(operator);
+        update.setApprovedTime(LocalDateTime.now());
+        update.setAuditOpinion(truncateOpinion(
+                StringUtils.isNotEmpty(opinion) ? opinion : "审批通过，订单生效"));
+        int rows = purchaseOrderMapper.updateById(update);
+        writeRecord(order, ACTION_APPROVE, order.getAuditStatus(), AUDIT_APPROVED, operator,
+                update.getAuditOpinion());
+        return rows;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int rejectOrder(Long id, String opinion, String operator)
+    {
+        // 与审批共用同一把行锁：驳回与并发生效互斥，状态判定始终基于锁后当前读
+        PurchaseOrder order = purchaseOrderMapper.selectByIdForUpdate(id);
+        if (order == null)
+        {
+            throw new ServiceException("采购订单不存在或已删除");
+        }
+        if (AUDIT_REJECTED.equals(order.getAuditStatus()))
+        {
+            return 1;
+        }
+        if (!AUDIT_DRAFT.equals(order.getAuditStatus()) && !AUDIT_APPROVING.equals(order.getAuditStatus()))
+        {
+            throw new ServiceException("仅草稿/审批中状态的采购订单允许驳回，已生效请先撤销审批");
+        }
+        // 「已驳回」必须能回答为什么被驳回：意见为空直接拒绝，不补默认文案
+        if (StringUtils.isEmpty(opinion))
+        {
+            throw new ServiceException("驳回采购订单必须填写审批意见");
+        }
+        PurchaseOrder update = new PurchaseOrder();
+        update.setId(id);
+        update.setAuditStatus(AUDIT_REJECTED);
+        update.setAuditOpinion(truncateOpinion(opinion));
+        int rows = purchaseOrderMapper.updateById(update);
+        writeRecord(order, ACTION_REJECT, order.getAuditStatus(), AUDIT_REJECTED, operator,
+                update.getAuditOpinion());
+        return rows;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int withdrawOrder(Long id, String opinion, String operator)
+    {
+        PurchaseOrder order = purchaseOrderMapper.selectByIdForUpdate(id);
+        if (order == null)
+        {
+            throw new ServiceException("采购订单不存在或已删除");
+        }
+        if (AUDIT_DRAFT.equals(order.getAuditStatus()))
+        {
+            return 1;
+        }
+        if (!AUDIT_APPROVED.equals(order.getAuditStatus()))
+        {
+            throw new ServiceException("仅已生效的采购订单允许撤销审批");
+        }
+        if (PO_CLOSED.equals(order.getPoStatus()))
+        {
+            throw new ServiceException("采购订单已关闭，不允许撤销审批，请保持现状留痕");
+        }
+        // 撤销 = 把订单拉回草稿重审：一旦有收货（含已作废的保守口径，与删除守卫同源），
+        // 数量/金额已产生业务后果，不允许无痕撤回
+        Long receiptCount = purchaseReceiptMapper.selectCount(
+                new LambdaQueryWrapper<PurchaseReceipt>().eq(PurchaseReceipt::getPoId, id));
+        if (receiptCount != null && receiptCount.longValue() > 0L)
+        {
+            throw new ServiceException(String.format("采购订单【%s】已存在收货单，不允许撤销审批", order.getPoNo()));
+        }
+        // 撤销要清空审批人/时间快照，updateById 不写 null，这里按列显式置空；
+        // 全程持行锁（当前读后更新），与 close/approve 同一把锁，不依赖 @Version 条件更新
+        purchaseOrderMapper.update(null, new LambdaUpdateWrapper<PurchaseOrder>()
+                .eq(PurchaseOrder::getId, id)
+                .set(PurchaseOrder::getAuditStatus, AUDIT_DRAFT)
+                .set(PurchaseOrder::getApprovedBy, null)
+                .set(PurchaseOrder::getApprovedTime, null)
+                .set(PurchaseOrder::getAuditOpinion, truncateOpinion(
+                        StringUtils.isNotEmpty(opinion) ? opinion : "撤销审批，订单回到草稿"))
+                .set(PurchaseOrder::getUpdateBy, operator));
+        writeRecord(order, ACTION_WITHDRAW, AUDIT_APPROVED, AUDIT_DRAFT, operator,
+                StringUtils.isNotEmpty(opinion) ? opinion : "撤销审批，订单回到草稿");
+        return 1;
     }
 
     @Override
@@ -364,7 +476,20 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         PurchaseOrder update = new PurchaseOrder();
         update.setId(id);
         update.setPoStatus(PO_CLOSED);
-        return purchaseOrderMapper.updateById(update);
+        int rows = purchaseOrderMapper.updateById(update);
+        // 关闭同为状态迁移：留痕记执行状态维度（from po_status → 3），与审批流水同表可查
+        writeRecord(order, ACTION_CLOSE, order.getPoStatus(), PO_CLOSED, null, "关闭采购订单");
+        return rows;
+    }
+
+    @Override
+    public List<PurchaseApprovalRecord> selectApprovalRecords(Long poId)
+    {
+        return approvalRecordMapper.selectList(new LambdaQueryWrapper<PurchaseApprovalRecord>()
+                .eq(PurchaseApprovalRecord::getDocType, DOC_TYPE_PO)
+                .eq(PurchaseApprovalRecord::getDocId, poId)
+                .orderByDesc(PurchaseApprovalRecord::getActionTime)
+                .orderByDesc(PurchaseApprovalRecord::getId));
     }
 
     @Override
@@ -633,6 +758,35 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
                 .eq(PurchaseOrderItem::getPoId, poId)
                 .orderByAsc(PurchaseOrderItem::getLineNo)
                 .orderByAsc(PurchaseOrderItem::getId));
+    }
+
+    /**
+     * 写一条审批留痕（惯例对齐合约变更流水 AgreementChange：只追加、不改写）
+     */
+    private void writeRecord(PurchaseOrder order, String action, String from, String to,
+            String operator, String opinion)
+    {
+        PurchaseApprovalRecord record = new PurchaseApprovalRecord();
+        record.setDocType(DOC_TYPE_PO);
+        record.setDocId(order.getId());
+        record.setDocNo(order.getPoNo());
+        record.setAction(action);
+        record.setFromStatus(from);
+        record.setToStatus(to);
+        record.setOperatorName(operator);
+        record.setOpinion(truncateOpinion(opinion));
+        record.setActionTime(LocalDateTime.now());
+        approvalRecordMapper.insert(record);
+    }
+
+    /** 意见按列宽截断：留痕不能因超长意见把状态迁移事务带崩 */
+    private String truncateOpinion(String opinion)
+    {
+        if (opinion == null || opinion.length() <= OPINION_MAX_LEN)
+        {
+            return opinion;
+        }
+        return opinion.substring(0, OPINION_MAX_LEN);
     }
 
     private BigDecimal nvl(BigDecimal value)

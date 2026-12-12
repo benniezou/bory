@@ -16,6 +16,7 @@ import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseRequisition;
 import com.bory.purchase.domain.PurchaseRequisitionItem;
 import com.bory.purchase.domain.dto.PurchaseConvertDTO;
+import com.bory.purchase.mapper.PurchaseApprovalRecordMapper;
 import com.bory.purchase.mapper.PurchaseRequisitionItemMapper;
 import com.bory.purchase.mapper.PurchaseRequisitionMapper;
 import com.bory.purchase.service.IPurchaseOrderService;
@@ -50,6 +51,9 @@ class PurchaseRequisitionTransitionLockTest
     private PurchaseRequisitionItemMapper itemMapper;
 
     @Mock
+    private PurchaseApprovalRecordMapper approvalRecordMapper;
+
+    @Mock
     private IPurchaseOrderService purchaseOrderService;
 
     @InjectMocks
@@ -61,7 +65,7 @@ class PurchaseRequisitionTransitionLockTest
         when(requisitionMapper.selectByIdForUpdate(10L)).thenReturn(requisition(10L, "PR-10", "0"));
         when(itemMapper.selectList(any())).thenReturn(List.of(item(101L, "5")));
 
-        requisitionService.approveRequisition(10L);
+        requisitionService.approveRequisition(10L, null, "tester");
 
         verify(requisitionMapper).selectByIdForUpdate(10L);
         verify(requisitionMapper, never()).selectById(any());

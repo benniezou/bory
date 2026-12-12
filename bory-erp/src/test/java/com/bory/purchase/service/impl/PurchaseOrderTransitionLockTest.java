@@ -1,6 +1,7 @@
 package com.bory.purchase.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,10 +14,12 @@ import java.util.List;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.exception.ServiceException;
+import com.bory.purchase.domain.PurchaseApprovalRecord;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseOrderItem;
 import com.bory.purchase.domain.PurchaseReceipt;
 import com.bory.purchase.domain.PurchaseReceiptItem;
+import com.bory.purchase.mapper.PurchaseApprovalRecordMapper;
 import com.bory.purchase.mapper.PurchaseOrderItemMapper;
 import com.bory.purchase.mapper.PurchaseOrderMapper;
 import com.bory.purchase.mapper.PurchaseReceiptMapper;
@@ -59,6 +62,9 @@ class PurchaseOrderTransitionLockTest
     private PurchaseReceiptMapper purchaseReceiptMapper;
 
     @Mock
+    private PurchaseApprovalRecordMapper approvalRecordMapper;
+
+    @Mock
     private BusinessNumberService businessNumberService;
 
     @Mock
@@ -83,7 +89,7 @@ class PurchaseOrderTransitionLockTest
         closed.setPoStatus("3");
         when(purchaseOrderMapper.selectByIdForUpdate(9L)).thenReturn(closed);
 
-        ServiceException ex = assertThrows(ServiceException.class, () -> orderService.approveOrder(9L));
+        ServiceException ex = assertThrows(ServiceException.class, () -> orderService.approveOrder(9L, null, "tester"));
         assertTrue(ex.getMessage().contains("已关闭"), "已关闭订单审批必须被拒绝: " + ex.getMessage());
         verify(purchaseOrderMapper).selectByIdForUpdate(9L);
         verify(purchaseOrderMapper, never()).updateById(any(PurchaseOrder.class));
@@ -105,12 +111,22 @@ class PurchaseOrderTransitionLockTest
         when(purchaseOrderItemMapper.selectList(any())).thenReturn(List.of(new PurchaseOrderItem()));
         when(purchaseOrderMapper.updateById(any(PurchaseOrder.class))).thenReturn(1);
 
-        assertEquals(1, orderService.approveOrder(7L));
+        assertEquals(1, orderService.approveOrder(7L, "价格复核无误", "tester"));
         verify(purchaseOrderMapper).selectByIdForUpdate(7L);
         verify(purchaseOrderMapper, never()).selectById(7L);
         ArgumentCaptor<PurchaseOrder> captor = ArgumentCaptor.forClass(PurchaseOrder.class);
         verify(purchaseOrderMapper).updateById(captor.capture());
         assertEquals("2", captor.getValue().getAuditStatus());
+        // 审批人/时间/意见必须与状态同条 UPDATE 落库（Q067）
+        assertEquals("tester", captor.getValue().getApprovedBy());
+        assertEquals("价格复核无误", captor.getValue().getAuditOpinion());
+        assertNotNull(captor.getValue().getApprovedTime());
+        // 每次成功的状态迁移都追加一条留痕
+        ArgumentCaptor<PurchaseApprovalRecord> record = ArgumentCaptor.forClass(PurchaseApprovalRecord.class);
+        verify(approvalRecordMapper).insert(record.capture());
+        assertEquals("APPROVE", record.getValue().getAction());
+        assertEquals("0", record.getValue().getFromStatus());
+        assertEquals("2", record.getValue().getToStatus());
     }
 
     @Test
