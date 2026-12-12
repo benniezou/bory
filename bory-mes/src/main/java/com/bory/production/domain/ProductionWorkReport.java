@@ -22,6 +22,8 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
  * 但对 RELEASED 工单的首次报工视为开工，会补写 actual_start_time 并把状态推到 IN_PROGRESS。
  * 工位引用 site 地点树，设备只存 CNERP 口径的设备编码，避免为设备台账再建一张表。
  * 工序报工可挂工作中心主档（work_center.id，Q089）：报工时校验存在且启用并落名称快照。
+ * 报工可落报工人 operator_id（sys_user.user_id，Q090）：校验用户存在且未停用、
+ * 生产人员档案停用拒报，姓名按用户落 operator_name 快照；未传 ID 沿用自由文本口径。
  * </p>
  *
  * @author bory
@@ -71,7 +73,11 @@ public class ProductionWorkReport extends BaseEntity
     /** 设备编码（CNERP 设备台账口径，可空） */
     private String equipmentCode;
 
-    /** 报工人 */
+    /** 报工人用户ID（sys_user.user_id，Q090 落人员事实源，可空 = 历史/自由文本报工） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long operatorId;
+
+    /** 报工人姓名快照（传 operatorId 时按 sys_user 写入；未传保留自由文本口径） */
     private String operatorName;
 
     /** 本次合格数量 */
@@ -125,6 +131,9 @@ public class ProductionWorkReport extends BaseEntity
 
     public String getEquipmentCode() { return equipmentCode; }
     public void setEquipmentCode(String equipmentCode) { this.equipmentCode = equipmentCode; }
+
+    public Long getOperatorId() { return operatorId; }
+    public void setOperatorId(Long operatorId) { this.operatorId = operatorId; }
 
     public String getOperatorName() { return operatorName; }
     public void setOperatorName(String operatorName) { this.operatorName = operatorName; }

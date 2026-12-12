@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.production.mapper.ProdEmployeeMapper">
+
+    <!-- 当前编码前缀下已使用的最大流水（含历史逻辑删除行：逻辑删除不释放唯一键），
+         取号前抬升序列下界（Q090，口径同 work_center.selectMaxWcSerial） -->
+    <select id="selectMaxEmpSerial" resultType="java.lang.Long">
+        select max(cast(substring_index(emp_code, '-', -1) as unsigned))
+        from prod_employee
+        where left(emp_code, char_length(#{prefix})) = #{prefix}
+    </select>
+
+    <!-- 按 sys_user.user_id 取有效人员档案（报工接线与建档唯一性守卫） -->
+    <select id="selectByUserId" resultType="ProdEmployee">
+        select id, emp_code, user_id, emp_name, job_type, status,
+               create_by, create_time, update_by, update_time, remark
+        from prod_employee
+        where del_flag = '0'
+          and user_id = #{userId}
+        limit 1
+    </select>
+
+    <!-- 报工落过 operator_id 的用户（删除守卫：过程事实不随档案删除漂移） -->
+    <select id="selectReportReferencedUserIds" resultType="java.lang.Long">
+        select distinct r.operator_id
+        from production_work_report r
+        where r.del_flag = '0'
+          and r.operator_id is not null
+          and r.operator_id in
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">#{userId}</foreach>
+    </select>
+
+</mapper>
