@@ -22,6 +22,12 @@ bory:
     bank-account-key: ${BORY_SUPPLIER_BANK_KEY}
 
 spring:
+  # BORY-12-0071：生产 Redis 口令必填。无默认值占位符——REDIS_PASSWORD 未注入即占位符
+  # 解析失败、启动报错；注入空串由 framework 的 RedisPasswordGuard 拦截。
+  # 本机开发不受影响（application.yml 保留 ${REDIS_PASSWORD:} 空默认）。
+  data:
+    redis:
+      password: ${REDIS_PASSWORD}
   # 生产禁用 devtools 热部署（依赖本身已在 bory-admin/pom.xml 标 optional，不会传递）
   devtools:
     restart:
