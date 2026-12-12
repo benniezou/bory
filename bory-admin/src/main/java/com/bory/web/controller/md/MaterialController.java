@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -40,6 +41,11 @@ import org.springframework.web.multipart.MultipartFile;
  *   以物料编码为业务键：留空新增（编码由系统发号），已存在编码在 updateSupport 下覆盖更新）
  * - 选择器（GET /material/info/options，供 BOM 成品/子件下拉使用）
  * - 分类选择器（GET /material/info/categoryOptions，value=dict_code）
+ * - 重复物料检测报告（GET /material/info/duplicates，只读分页，perms material:info:duplicate）
+ * </p>
+ * <p>
+ * 写侧纠重（Q053）：新增与三要素（名称+规格+基本单位）变更在服务层拦截疑似重复，
+ * 导入行同规则计入失败明细；存量重复以检测报告输出，由主数据逐组裁定后走停用/删除收敛。
  * </p>
  *
  * @author bory
@@ -172,5 +178,17 @@ public class MaterialController extends BaseController
     public AjaxResult categoryOptions()
     {
         return success(materialService.selectCategoryOptions());
+    }
+
+    /**
+     * 重复物料检测报告（Q053 / BORY-12-0126，只读分页）：
+     * 按 名称+规格+基本单位 聚合有效物料，仅列组内条数大于 1 的疑似重复组及成员明细；
+     * keyword 为物料名称模糊过滤。存量重复的合并由主数据治理逐组裁定，系统不提供自动合并。
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:duplicate')")
+    @GetMapping("/duplicates")
+    public TableDataInfo duplicates(@RequestParam(required = false) String keyword)
+    {
+        return getDataTable(materialService.selectDuplicateGroups(startPage(), keyword));
     }
 }

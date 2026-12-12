@@ -33,6 +33,7 @@ import com.bory.material.domain.MaterialBomItem;
 import com.bory.material.domain.MaterialBomSubstitute;
 import com.bory.material.domain.MaterialDrawing;
 import com.bory.material.domain.vo.MaterialCategoryOptionVO;
+import com.bory.material.domain.vo.MaterialDuplicateGroupVO;
 import com.bory.material.domain.vo.MaterialExcelVO;
 import com.bory.material.mapper.MaterialBomItemMapper;
 import com.bory.material.mapper.MaterialBomMapper;
@@ -57,6 +58,10 @@ import com.bory.system.service.ISysDeleteLogService;
  * 存在引用时删除与基本单位变更一并拦截。
  * Excel 导入复用地点档案的组件惯例：物料编码为业务键，留空新增（编码仍由编码中心发号）、
  * 已存在编码在 updateSupport 下逐行事务覆盖更新，分类/单位按字典名称或 dict_code 解析。
+ * 重复纠重（Q053/BORY-12-0126）：名称+规格+基本单位三要素相同的有效物料视为疑似重复，
+ * 新增与三要素变更在写侧拦截（口径对齐供应商名称查重 BORY-12-0153），导入逐行同规则失败；
+ * 存量重复组由 {@link #selectDuplicateGroups} 出检测报告，治理逐组裁定后经
+ * changeStatus（淘汰）/deleteMaterialByIds（引用守卫兜底）收敛，系统不做自动合并。
  * </p>
  *
  * @author bory
@@ -239,6 +244,8 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         material.setMaterialCode(null);
         normalizeBaseFields(material);
         applyCreateDefaults(material);
+        assertNoDuplicateMaterial(material.getMaterialName(), material.getSpecModel(),
+                material.getBaseUnitId(), null);
         material.setMaterialCode(businessCodeService.generate(RULE_MATERIAL));
         fillAudit(material, true);
         try
@@ -292,6 +299,21 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         }
         // 分类为部分更新：未提交（null）保持原值，提交 0 视为清空为未分类
         assertCategoryValid(material.getCategoryId());
+        // 三要素（名称+规格+单位）实际变更才查重：存量重复组改其他字段不被同组误拦（Q053）
+        String effectiveName = material.getMaterialName() != null
+                ? material.getMaterialName() : existing.getMaterialName();
+        String effectiveSpec = material.getSpecModel() != null
+                ? material.getSpecModel() : existing.getSpecModel();
+        Long effectiveUnit = material.getBaseUnitId() != null
+                ? material.getBaseUnitId() : existing.getBaseUnitId();
+        boolean tripleChanged = !StringUtils.equals(effectiveName, existing.getMaterialName())
+                || !StringUtils.equals(StringUtils.trimToEmpty(effectiveSpec),
+                        StringUtils.trimToEmpty(existing.getSpecModel()))
+                || !Objects.equals(effectiveUnit, existing.getBaseUnitId());
+        if (tripleChanged)
+        {
+            assertNoDuplicateMaterial(effectiveName, effectiveSpec, effectiveUnit, material.getId());
+        }
         // 编码永久唯一且不可变更；删除标志不允许被回写
         material.setMaterialCode(null);
         material.setDelFlag(null);
@@ -436,6 +458,83 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             }
         }
     }
+
+    /**
+     * 重复纠重守卫（Q053 / BORY-12-0126）：名称 trim 精确匹配 + 规格（空/NULL 归一）+ 基本单位
+     * 三要素完全相同的有效物料即判疑似重复；大小写归一由库列排序规则（*_ci）承担，修改时排除自身 id。
+     * 口径对齐供应商名称查重（BORY-12-0153）：无库端唯一键、仅服务层校验，并发窗口内仍可能落重组，
+     * 严格唯一需待存量重复清完后另加函数唯一索引。调用方保证仅新增或三要素实际变更时进入本方法，
+     * 存量重复组改其他字段不被同组误拦。
+     */
+    private void assertNoDuplicateMaterial(String materialName, String specModel, Long baseUnitId, Long excludeId)
+    {
+        if (StringUtils.isEmpty(materialName) || baseUnitId == null)
+        {
+            return;
+        }
+        LambdaQueryWrapper<Material> wrapper = new LambdaQueryWrapper<Material>()
+                .select(Material::getId, Material::getMaterialCode, Material::getMaterialName)
+                .eq(Material::getMaterialName, materialName)
+                .eq(Material::getBaseUnitId, baseUnitId)
+                .ne(excludeId != null, Material::getId, excludeId);
+        String spec = StringUtils.trimToNull(specModel);
+        if (spec == null)
+        {
+            wrapper.and(w -> w.isNull(Material::getSpecModel).or().eq(Material::getSpecModel, ""));
+        }
+        else
+        {
+            wrapper.eq(Material::getSpecModel, spec);
+        }
+        // 存量已存在重复组，selectOne 必须 LIMIT 1，避免 TooManyResultsException
+        Material duplicate = materialMapper.selectOne(wrapper.last("LIMIT 1"));
+        if (duplicate != null)
+        {
+            throw new ServiceException(String.format(
+                    "已存在名称、规格型号、基本单位完全相同的物料（编码 %s），疑似重复建档："
+                            + "请改用现有物料；如确为不同物料，请补充或修正规格型号加以区分；"
+                            + "存量重复的合并请通过物料重复检测报告由主数据治理逐组裁定",
+                    duplicate.getMaterialCode()));
+        }
+    }
+
+    @Override
+    public IPage<MaterialDuplicateGroupVO> selectDuplicateGroups(Page<MaterialDuplicateGroupVO> page, String keyword)
+    {
+        List<MaterialDuplicateGroupVO> groups = materialMapper.selectDuplicateGroupPage(page,
+                StringUtils.trimToNull(keyword));
+        page.setRecords(groups);
+        if (groups.isEmpty())
+        {
+            return page;
+        }
+        List<String> names = groups.stream().map(MaterialDuplicateGroupVO::getMaterialName)
+                .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        // 名称 IN 粗筛后由服务层按组键二次过滤，单位名沿用列表填充口径
+        List<Material> members = materialMapper.selectDuplicateMembers(names);
+        fillBaseUnitNames(members);
+        Map<Long, String> groupUnitNames = materialInfoFiller.loadUnitNames(groups.stream()
+                .map(MaterialDuplicateGroupVO::getBaseUnitId).collect(Collectors.toList()));
+        Map<String, List<Material>> membersByKey = members.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.groupingBy(m -> duplicateGroupKey(
+                        m.getMaterialName(), m.getSpecModel(), m.getBaseUnitId())));
+        for (MaterialDuplicateGroupVO group : groups)
+        {
+            group.setBaseUnitName(groupUnitNames.get(group.getBaseUnitId()));
+            group.setMaterials(membersByKey.getOrDefault(duplicateGroupKey(
+                    group.getMaterialName(), group.getSpecModel(), group.getBaseUnitId()),
+                    new ArrayList<>()));
+        }
+        return page;
+    }
+
+    /** 重复分组组键：名称原文 + 规格（trim、空归一空串，与报告 SQL 的 IFNULL 口径一致）+ 单位ID */
+    private String duplicateGroupKey(String name, String specModel, Long baseUnitId)
+    {
+        return name + '#' + StringUtils.trimToEmpty(specModel) + '#' + baseUnitId;
+    }
+
 
     /**
      * 基本单位校验：必须是字典 erp_material_unit 下启用中的 dict_code，

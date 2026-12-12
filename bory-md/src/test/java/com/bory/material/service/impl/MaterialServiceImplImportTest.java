@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.core.domain.entity.SysDictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
@@ -31,6 +33,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -65,6 +68,9 @@ class MaterialServiceImplImportTest
     @BeforeEach
     void setUp()
     {
+        // Q053 起 insertMaterial 走 LambdaQueryWrapper 查重，需先注册实体表元数据
+        TableInfoHelper.initTableInfo(
+                new MapperBuilderAssistant(new MybatisConfiguration(), ""), Material.class);
         materialMapper = mock(MaterialMapper.class);
         businessCodeService = mock(IBusinessCodeService.class);
         dictDataMapper = mock(SysDictDataMapper.class);
