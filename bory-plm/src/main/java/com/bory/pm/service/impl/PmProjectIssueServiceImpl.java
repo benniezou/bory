@@ -89,6 +89,25 @@ public class PmProjectIssueServiceImpl implements IPmProjectIssueService
                     .like(StringUtils.hasText(query.getIssueNo()), PmProjectIssue::getIssueNo, query.getIssueNo())
                     .like(StringUtils.hasText(query.getTitle()), PmProjectIssue::getTitle, query.getTitle());
         }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectIssue::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectIssue::getProjectId, readableProjectIds);
+                }
+            }
+        }
         wrapper.orderByDesc(PmProjectIssue::getGmtCreate);
         return issueMapper.selectPage(page, wrapper);
     }
@@ -102,6 +121,7 @@ public class PmProjectIssueServiceImpl implements IPmProjectIssueService
     @Override
     public List<PmProjectIssue> listProjectIssues(Long projectId, String status)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectIssue> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectIssue::getProjectId, projectId)
                 .eq(StringUtils.hasText(status), PmProjectIssue::getStatus, status)

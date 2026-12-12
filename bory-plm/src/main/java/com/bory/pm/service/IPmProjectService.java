@@ -52,6 +52,12 @@ public interface IPmProjectService
     /** 断言当前用户可读取项目，否则抛 403 */
     void requireProjectReadAccess(Long projectId);
 
+    /** 当前用户是否可修改项目：与读侧同口径（管理员/全量数据权限、负责人、在项成员） */
+    boolean canWriteProject(Long projectId);
+
+    /** 断言当前用户可修改项目，否则抛 403 */
+    void requireProjectWriteAccess(Long projectId);
+
     /** 当前用户可读取的项目ID；管理员/全量数据权限返回 null，表示不受限 */
     List<Long> listReadableProjectIds();
 }

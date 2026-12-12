@@ -65,6 +65,7 @@ public class PmProjectMemberServiceImpl implements IPmProjectMemberService
     @Override
     public List<PmProjectMember> listProjectMembers(Long projectId, String memberStatus)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectMember> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectMember::getProjectId, projectId)
                 .eq(StringUtils.hasText(memberStatus), PmProjectMember::getMemberStatus, memberStatus)

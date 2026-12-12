@@ -20,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -89,6 +91,25 @@ public class PmCostServiceImpl implements IPmCostService
         if (StringUtils.hasText(endDate))
         {
             wrapper.le(PmProjectCostRecord::getCostDate, parseDate(endDate, "结束日期"));
+        }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectCostRecord::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectCostRecord::getProjectId, readableProjectIds);
+                }
+            }
         }
         wrapper.orderByDesc(PmProjectCostRecord::getCostDate)
                 .orderByDesc(PmProjectCostRecord::getGmtCreate);

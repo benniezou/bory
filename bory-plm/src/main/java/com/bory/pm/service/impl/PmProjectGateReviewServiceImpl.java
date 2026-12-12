@@ -89,6 +89,25 @@ public class PmProjectGateReviewServiceImpl implements IPmProjectGateReviewServi
                     .like(StringUtils.hasText(query.getReviewNo()),
                             PmProjectGateReview::getReviewNo, query.getReviewNo());
         }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectGateReview::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectGateReview::getProjectId, readableProjectIds);
+                }
+            }
+        }
         wrapper.orderByDesc(PmProjectGateReview::getReviewedAt);
         return gateReviewMapper.selectPage(page, wrapper);
     }
@@ -107,6 +126,7 @@ public class PmProjectGateReviewServiceImpl implements IPmProjectGateReviewServi
     @Override
     public List<PmProjectGateReview> listProjectReviews(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectGateReview> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectGateReview::getProjectId, projectId)
                 .orderByDesc(PmProjectGateReview::getReviewedAt);

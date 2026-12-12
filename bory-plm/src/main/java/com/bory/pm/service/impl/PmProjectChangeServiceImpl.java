@@ -96,6 +96,25 @@ public class PmProjectChangeServiceImpl implements IPmProjectChangeService
                     .like(StringUtils.hasText(query.getChangeNo()),
                             PmProjectChange::getChangeNo, query.getChangeNo());
         }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectChange::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectChange::getProjectId, readableProjectIds);
+                }
+            }
+        }
         wrapper.orderByDesc(PmProjectChange::getGmtCreate);
         return changeMapper.selectPage(page, wrapper);
     }
@@ -109,6 +128,7 @@ public class PmProjectChangeServiceImpl implements IPmProjectChangeService
     @Override
     public List<PmProjectChange> listProjectChanges(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectChange> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectChange::getProjectId, projectId)
                 .orderByDesc(PmProjectChange::getGmtCreate);

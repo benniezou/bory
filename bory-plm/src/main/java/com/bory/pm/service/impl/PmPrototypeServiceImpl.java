@@ -78,6 +78,25 @@ public class PmPrototypeServiceImpl implements IPmPrototypeService
                     .like(StringUtils.hasText(query.getPrototypeNo()),
                             PmProjectPrototype::getPrototypeNo, query.getPrototypeNo());
         }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectPrototype::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectPrototype::getProjectId, readableProjectIds);
+                }
+            }
+        }
         wrapper.orderByAsc(PmProjectPrototype::getPrototypeRound);
         return prototypeMapper.selectPage(page, wrapper);
     }
@@ -91,6 +110,7 @@ public class PmPrototypeServiceImpl implements IPmPrototypeService
     @Override
     public List<PmProjectPrototype> listProjectPrototypes(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectPrototype> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectPrototype::getProjectId, projectId)
                 .orderByAsc(PmProjectPrototype::getPrototypeRound);

@@ -15,6 +15,8 @@ import com.bory.pm.domain.dto.PmDeliverableSaveDTO;
 import com.bory.pm.mapper.PmProjectDeliverableMapper;
 import com.bory.pm.mapper.PmProjectPhaseMapper;
 import com.bory.pm.service.IPmDeliverableService;
+
+import java.util.List;
 import com.bory.pm.service.IPmProjectService;
 import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.stereotype.Service;
@@ -81,6 +83,25 @@ public class PmDeliverableServiceImpl implements IPmDeliverableService
                             PmProjectDeliverable::getDeliverableCode, query.getDeliverableCode())
                     .like(StringUtils.hasText(query.getDeliverableName()),
                             PmProjectDeliverable::getDeliverableName, query.getDeliverableName());
+        }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    wrapper.eq(PmProjectDeliverable::getProjectId, -1L);
+                }
+                else
+                {
+                    wrapper.in(PmProjectDeliverable::getProjectId, readableProjectIds);
+                }
+            }
         }
         wrapper.orderByAsc(PmProjectDeliverable::getDeliverableCode);
         return deliverableMapper.selectPage(page, wrapper);
