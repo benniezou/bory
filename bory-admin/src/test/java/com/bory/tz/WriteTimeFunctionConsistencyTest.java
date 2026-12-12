@@ -126,10 +126,19 @@ class WriteTimeFunctionConsistencyTest
         source.setHost("10.0.0.1");
         source.setPort(3306);
 
+        com.bory.dataproc.service.impl.DispatchSourceServiceImpl svc =
+                new com.bory.dataproc.service.impl.DispatchSourceServiceImpl();
+        // Q114 后 buildJdbcUrl 依赖注入的 JdbcUrlGuard；单测按默认配置（空清单=仅内网/环回放行）装配
+        java.lang.reflect.Field guardField = com.bory.dataproc.service.impl.DispatchSourceServiceImpl.class
+                .getDeclaredField("jdbcUrlGuard");
+        guardField.setAccessible(true);
+        guardField.set(svc, new com.bory.dataproc.support.JdbcUrlGuard(
+                new com.bory.dataproc.config.JdbcGuardProperties()));
+
         Method build = com.bory.dataproc.service.impl.DispatchSourceServiceImpl.class
                 .getDeclaredMethod("buildJdbcUrl", DispatchSource.class);
         build.setAccessible(true);
-        String url = (String) build.invoke(new com.bory.dataproc.service.impl.DispatchSourceServiceImpl(), source);
+        String url = (String) build.invoke(svc, source);
 
         assertTrue(url.contains("connectionTimeZone=%2B08:00"),
                 "调度源库 URL 应显式 connectionTimeZone=+08:00（数字偏移，避免源库 tz 表缺失）: " + url);
