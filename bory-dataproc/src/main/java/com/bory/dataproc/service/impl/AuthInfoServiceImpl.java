@@ -5,6 +5,8 @@ import java.util.stream.Collectors;
 import com.bory.common.utils.spring.SpringUtils;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.SecurityUtils;
+import com.bory.common.utils.StringUtils;
+import com.bory.common.utils.security.CredentialCipher;
 import com.bory.dataproc.domain.AuthDefinition;
 import com.bory.dataproc.mapper.AuthCorpMapper;
 import com.bory.dataproc.mapper.AuthDefinitionMapper;
@@ -52,6 +54,19 @@ public class AuthInfoServiceImpl implements IAuthInfoService
     @Autowired
     private UserInfoHelper userInfoHelper;
 
+    /** appSecret AES-256-GCM 加解密与掩码（Q032/BORY-12-0074） */
+    @Autowired
+    private CredentialCipher credentialCipher;
+
+    /** 查询出参统一掩码：凭据只进不出，界面/导出都不回明文 */
+    private void maskSecret(AuthInfo app)
+    {
+        if (app != null)
+        {
+            app.setAppSecret(credentialCipher.mask(app.getAppSecret()));
+        }
+    }
+
     /**
      * 根据ID查询应用信息，同时填充关联的公司信息
      *
@@ -66,6 +81,7 @@ public class AuthInfoServiceImpl implements IAuthInfoService
         {
             app.setCorp(apiCorpMapper.selectById(app.getCorpId()));
         }
+        maskSecret(app);
         return app;
     }
     /**
@@ -78,7 +94,7 @@ public class AuthInfoServiceImpl implements IAuthInfoService
     public List<AuthInfo> selectApiAppByIds(List<Long> ids)
     {
         List<AuthInfo> apps = apiAppMapper.selectByIds(ids);
-
+        apps.forEach(this::maskSecret);
         return apps;
     }
 
@@ -100,6 +116,7 @@ public class AuthInfoServiceImpl implements IAuthInfoService
         fillCorpInfo(list);
         // 填充创建人/更新人信息
         userInfoHelper.resolve(list);
+        list.forEach(this::maskSecret);
         return list;
     }
 
@@ -125,6 +142,8 @@ public class AuthInfoServiceImpl implements IAuthInfoService
         fillCorpInfo(list);
         // 填充创建人/更新人信息
         userInfoHelper.resolve(list);
+        // 列表与导出共用本方法：掩码后导出文件里也不会有明文
+        list.forEach(this::maskSecret);
         return result;
     }
 
@@ -149,6 +168,8 @@ public class AuthInfoServiceImpl implements IAuthInfoService
         apps.setGmtCreate(DateUtils.getNowDate());
         apps.setUpdateBy(SecurityUtils.getUsername());
         apps.setGmtModified(DateUtils.getNowDate());
+        // Secret 密文落库（ENC: 前缀），存量明文行由 decryptCompat 过渡
+        apps.setAppSecret(credentialCipher.encrypt(apps.getAppSecret()));
         return apiAppMapper.insert(apps);
     }
 
@@ -163,6 +184,16 @@ public class AuthInfoServiceImpl implements IAuthInfoService
     {
         apps.setUpdateBy(SecurityUtils.getUsername());
         apps.setGmtModified(DateUtils.getNowDate());
+        // Secret 只进不出：未提交或提交的是掩码值视为「不修改」，置 null 让 NOT_NULL 策略跳过该列；
+        // 提交新值才加密落库（encrypt 对已带 ENC: 前缀的值幂等）
+        if (StringUtils.isEmpty(apps.getAppSecret()) || credentialCipher.isMasked(apps.getAppSecret()))
+        {
+            apps.setAppSecret(null);
+        }
+        else
+        {
+            apps.setAppSecret(credentialCipher.encrypt(apps.getAppSecret()));
+        }
         return apiAppMapper.updateById(apps);
     }
 

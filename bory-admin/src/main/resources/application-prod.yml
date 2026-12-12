@@ -20,6 +20,9 @@ bory:
   supplier:
     # 无默认值：缺失即启动失败。该密钥与历史密文绑定，不可随意更换
     bank-account-key: ${BORY_SUPPLIER_BANK_KEY}
+  dataproc:
+    # 无默认值：缺失即启动失败。外部集成凭据密文（ENC: 前缀）与历史密文同钥绑定（Q032/BORY-12-0074）
+    credential-key: ${BORY_DATAPROC_CREDENTIAL_KEY}
 
 spring:
   # BORY-12-0071：生产 Redis 口令必填。无默认值占位符——REDIS_PASSWORD 未注入即占位符

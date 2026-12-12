@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.spring.SpringUtils;
+import com.bory.common.utils.security.CredentialCipher;
 import com.bory.dataproc.config.DispatchSyncSettings;
 import com.bory.dataproc.domain.dto.DataMappingRequest;
 import com.bory.dataproc.domain.dto.MappingProgressInfo;
@@ -44,6 +45,10 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
     /** DI 运行参数(元数据缓存开关/TTL、默认批大小)，未注入时回落安全默认值 */
     @Autowired(required = false)
     private DispatchSyncSettings settings;
+
+    /** dispatch_source.password 的 AES-256-GCM 双读解密（Q032/BORY-12-0074） */
+    @Autowired
+    private CredentialCipher credentialCipher;
 
     private static final DispatchSyncSettings DEFAULT_SETTINGS = new DispatchSyncSettings();
 
@@ -3174,7 +3179,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                     int p = rs.getInt("port");
                     si.port = rs.wasNull() ? null : p;
                     si.userName = rs.getString("user_name");
-                    si.password = rs.getString("password");
+                    // 密码列已改 AES-256-GCM 密文：解析时即还原，缓存(SourceInfo)里不落库值
+                    si.password = credentialCipher.decryptCompat(rs.getString("password"));
                     si.jdbcUrl = rs.getString("jdbc_url");
                     si.dbLinkName = rs.getString("db_link_name");
                     return si;

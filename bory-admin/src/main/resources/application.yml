@@ -19,6 +19,12 @@ bory:
     # 已从仓库外置为环境变量（本项目历史密文由此密钥加密，换密钥会导致历史密文无法解密）。
     # 本机写在项目根 .env，生产由部署侧注入；变量清单见 .env.example。
     bank-account-key: ${BORY_SUPPLIER_BANK_KEY}
+  # 数据处理（外部集成）配置
+  dataproc:
+    # 外部集成凭据加密密钥（AES-256-GCM，Base64 编码的 32 字节），
+    # 覆盖 dispatch_source.password / auth_info.app_secret / weaver_api_token.refresh_token。
+    # 留空不阻断启动，真正加密时才报错；换密钥会导致历史密文无法解密，不可随意更换
+    credential-key: ${BORY_DATAPROC_CREDENTIAL_KEY:}
   # MRP 灰度开关
   mrp:
     # false=只读观察（查询/批次/对比/溯源开放，计划运算与建议写操作关闭）
