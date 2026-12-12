@@ -3,10 +3,12 @@ package com.bory.material.service.impl;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -17,6 +19,8 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import com.bory.common.core.domain.entity.SysDictData;
 import com.bory.common.exception.ServiceException;
@@ -29,6 +33,7 @@ import com.bory.material.domain.MaterialBomItem;
 import com.bory.material.domain.MaterialBomSubstitute;
 import com.bory.material.domain.MaterialDrawing;
 import com.bory.material.domain.vo.MaterialCategoryOptionVO;
+import com.bory.material.domain.vo.MaterialExcelVO;
 import com.bory.material.mapper.MaterialBomItemMapper;
 import com.bory.material.mapper.MaterialBomMapper;
 import com.bory.material.mapper.MaterialBomSubstituteMapper;
@@ -50,6 +55,8 @@ import com.bory.system.service.ISysDeleteLogService;
  * 被 BOM 引用的物料禁止删除：成品、子件、替代料任一引用即拦截，避免 BOM 悬挂；
  * 业务引用（库存余额、未完结单据）经 {@link MaterialReferenceGuard} 注册表检查，
  * 存在引用时删除与基本单位变更一并拦截。
+ * Excel 导入复用地点档案的组件惯例：物料编码为业务键，留空新增（编码仍由编码中心发号）、
+ * 已存在编码在 updateSupport 下逐行事务覆盖更新，分类/单位按字典名称或 dict_code 解析。
  * </p>
  *
  * @author bory
@@ -117,6 +124,10 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
 
     @Autowired
     private ISysDeleteLogService deleteLogService;
+
+    /** 导入逐行事务用（与地点档案导入同一套 TransactionTemplate 惯例） */
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     /** 业务引用守卫（库存/采购/销售/生产模块实现，注册表化） */
     @Autowired(required = false)
@@ -477,5 +488,275 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             material.setCreateBy(operator);
         }
+    }
+
+    @Override
+    public String importMaterial(List<MaterialExcelVO> list, boolean updateSupport)
+    {
+        if (list == null || list.isEmpty())
+        {
+            throw new ServiceException("导入数据为空，请填写 Excel 后重试");
+        }
+        for (MaterialExcelVO row : list)
+        {
+            if (row == null)
+            {
+                throw new ServiceException("Excel 表头与导入模板不一致，请下载最新模板后重新填写");
+            }
+        }
+
+        // 预载存量物料按编码建索引（大小写不敏感，与 uk_material_code 的库端排序规则一致）
+        Map<String, Material> materialByCode = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (Material material : materialMapper.selectList(new LambdaQueryWrapper<Material>()))
+        {
+            materialByCode.put(material.getMaterialCode(), material);
+        }
+        Map<String, Long> categoryByName = loadDictNameToCodeMap(DICT_MATERIAL_CATEGORY);
+        Map<String, Long> unitByName = loadDictNameToCodeMap(DICT_MATERIAL_UNIT);
+
+        // counters[0] 新增，counters[1] 更新
+        int[] counters = new int[2];
+        List<String> failures = new ArrayList<>();
+        Map<String, Integer> firstRowByCode = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        for (int i = 0; i < list.size(); i++)
+        {
+            MaterialExcelVO data = list.get(i);
+            int rowNo = i + 2;
+            String code = StringUtils.trimToNull(data.getMaterialCode());
+            if (code != null)
+            {
+                Integer firstRow = firstRowByCode.putIfAbsent(code, rowNo);
+                if (firstRow != null)
+                {
+                    failures.add("第" + rowNo + "行[" + code + "]：与第" + firstRow + "行物料编码重复");
+                    continue;
+                }
+            }
+            try
+            {
+                transactionTemplate.executeWithoutResult(status ->
+                        importRow(data, code, updateSupport, materialByCode, categoryByName, unitByName, counters));
+            }
+            catch (Exception e)
+            {
+                failures.add("第" + rowNo + "行" + (code == null ? "" : "[" + code + "]")
+                        + "：" + importErrorMessage(e));
+            }
+        }
+        return buildImportMessage(counters, failures);
+    }
+
+    /**
+     * 处理单行导入：编码留空走新增（编码仍由编码中心发号）；编码已存在且允许覆盖时走
+     * updateMaterial 的部分更新语义（空列保持原值）；编码存在但库内无此码判为失败行。
+     * 由 TransactionTemplate 包裹，单行内多次写操作要么全生效要么全回滚。
+     */
+    private void importRow(MaterialExcelVO data, String code, boolean updateSupport,
+                           Map<String, Material> materialByCode, Map<String, Long> categoryByName,
+                           Map<String, Long> unitByName, int[] counters)
+    {
+        String name = StringUtils.trimToNull(data.getMaterialName());
+        String specModel = StringUtils.trimToNull(data.getSpecModel());
+        if (specModel != null && specModel.length() > 255)
+        {
+            throw new ServiceException("规格型号长度不能超过255个字符");
+        }
+        String remark = StringUtils.trimToNull(data.getRemark());
+        if (remark != null && remark.length() > 500)
+        {
+            throw new ServiceException("备注长度不能超过500个字符");
+        }
+        Long categoryId = resolveDictId(categoryByName, data.getCategory(), "物料分类");
+        Long baseUnitId = resolveDictId(unitByName, data.getUnit(), "基本计量单位");
+        String materialType = normalizeType(data.getMaterialType());
+        String status = normalizeImportStatus(data.getStatus());
+        String isBatch = normalizeFlag(data.getIsBatch(), "批次管理");
+        String isSerial = normalizeFlag(data.getIsSerial(), "序列号管理");
+
+        Material existing = code == null ? null : materialByCode.get(code);
+        Material form = new Material();
+        form.setMaterialName(name);
+        form.setSpecModel(specModel);
+        form.setCategoryId(categoryId);
+        form.setMaterialType(materialType);
+        form.setBaseUnitId(baseUnitId);
+        form.setIsBatch(isBatch);
+        form.setIsSerial(isSerial);
+        form.setStatus(status);
+        form.setRemark(remark);
+        if (existing == null)
+        {
+            if (code != null)
+            {
+                throw new ServiceException("物料编码不存在；物料编码由系统发号，新增请留空该列");
+            }
+            if (name == null)
+            {
+                throw new ServiceException("物料名称不能为空");
+            }
+            insertMaterial(form);
+            counters[0]++;
+            return;
+        }
+        if (!updateSupport)
+        {
+            throw new ServiceException("物料编码已存在（如需覆盖更新请勾选对应选项）");
+        }
+        // 编码不可变更、空列保持原值：均由 updateMaterial 的部分更新语义兜住
+        form.setId(existing.getId());
+        updateMaterial(form);
+        counters[1]++;
+    }
+
+    /** 字典名称/dict_code → dict_code：导入兼容中文名称与编码，字典外或停用值直接报错 */
+    private Long resolveDictId(Map<String, Long> dictMap, String raw, String label)
+    {
+        String value = StringUtils.trimToNull(raw);
+        if (value == null)
+        {
+            return null;
+        }
+        Long dictCode = dictMap.get(value);
+        if (dictCode == null)
+        {
+            throw new ServiceException(label + "不存在或已停用：" + value + "，请填写模板下拉中的有效值");
+        }
+        return dictCode;
+    }
+
+    /** 装载字典「名称/dict_code → dict_code」映射（仅启用中的项） */
+    private Map<String, Long> loadDictNameToCodeMap(String dictType)
+    {
+        Map<String, Long> map = new HashMap<>();
+        List<SysDictData> dictData = dictDataMapper.selectDictDataByType(dictType);
+        if (dictData == null)
+        {
+            return map;
+        }
+        for (SysDictData data : dictData)
+        {
+            if (data.getDictCode() == null || !DICT_STATUS_NORMAL.equals(data.getStatus()))
+            {
+                continue;
+            }
+            map.put(String.valueOf(data.getDictCode()), data.getDictCode());
+            String label = StringUtils.trimToNull(data.getDictLabel());
+            if (label != null)
+            {
+                map.put(label, data.getDictCode());
+            }
+        }
+        return map;
+    }
+
+    /** 导入时物料属性兼容业务码与中文名称；留空返回 null 表示不指定 */
+    private String normalizeType(String raw)
+    {
+        String value = StringUtils.trimToNull(raw);
+        if (value == null)
+        {
+            return null;
+        }
+        switch (value)
+        {
+            case "1":
+            case "原材料":
+                return TYPE_RAW;
+            case "2":
+            case "半成品":
+                return "2";
+            case "3":
+            case "产成品":
+                return "3";
+            case "4":
+            case "辅料":
+                return "4";
+            default:
+                throw new ServiceException("物料属性只能是 原材料/半成品/产成品/辅料（或编码1/2/3/4）：" + value);
+        }
+    }
+
+    /** 导入时物料状态兼容业务码与中文名称；留空返回 null 表示不指定 */
+    private String normalizeImportStatus(String raw)
+    {
+        String value = StringUtils.trimToNull(raw);
+        if (value == null)
+        {
+            return null;
+        }
+        switch (value)
+        {
+            case "0":
+            case "正常":
+                return STATUS_NORMAL;
+            case "1":
+            case "停用":
+                return "1";
+            case "2":
+            case "淘汰":
+                return STATUS_OBSOLETE;
+            default:
+                throw new ServiceException("物料状态只能是 正常/停用/淘汰（或编码0/1/2）：" + value);
+        }
+    }
+
+    /** 导入时是否标志兼容 0/1 与 否/是；留空返回 null 表示不指定 */
+    private String normalizeFlag(String raw, String label)
+    {
+        String value = StringUtils.trimToNull(raw);
+        if (value == null)
+        {
+            return null;
+        }
+        if (NO.equals(value) || "否".equals(value))
+        {
+            return NO;
+        }
+        if (YES.equals(value) || "是".equals(value))
+        {
+            return YES;
+        }
+        throw new ServiceException(label + "只能是 是/否（或编码1/0）：" + value);
+    }
+
+    private String importErrorMessage(Exception e)
+    {
+        if (e instanceof ServiceException && StringUtils.isNotEmpty(e.getMessage()))
+        {
+            return e.getMessage();
+        }
+        return "数据处理失败，请检查该行数据";
+    }
+
+    /** 导入结果摘要（前端以 HTML 弹窗展示，用户输入需转义） */
+    private String buildImportMessage(int[] counters, List<String> failures)
+    {
+        StringBuilder message = new StringBuilder();
+        message.append("导入完成：新增 ").append(counters[0]).append(" 条，更新 ").append(counters[1])
+                .append(" 条，失败 ").append(failures.size()).append(" 条");
+        if (!failures.isEmpty())
+        {
+            message.append("<br/>失败明细：");
+            int limit = Math.min(failures.size(), 20);
+            for (int i = 0; i < limit; i++)
+            {
+                message.append("<br/>").append(i + 1).append(". ").append(escapeHtml(failures.get(i)));
+            }
+            if (failures.size() > limit)
+            {
+                message.append("<br/>……其余 ").append(failures.size() - limit).append(" 条从略");
+            }
+        }
+        return message.toString();
+    }
+
+    private String escapeHtml(String text)
+    {
+        if (text == null)
+        {
+            return "";
+        }
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 }

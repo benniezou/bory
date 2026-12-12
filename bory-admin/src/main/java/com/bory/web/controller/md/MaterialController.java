@@ -9,6 +9,7 @@ import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
 import com.bory.common.utils.poi.ExcelUtil;
 import com.bory.material.domain.Material;
+import com.bory.material.domain.vo.MaterialExcelVO;
 import com.bory.material.service.IMaterialService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 物料主档Controller
@@ -34,6 +36,8 @@ import org.springframework.web.bind.annotation.RestController;
  * - 状态修改（PUT /material/info/changeStatus）
  * - 删除（DELETE /material/info/{ids}，被 BOM 引用的物料拒绝删除）
  * - 导出（POST /material/info/export）
+ * - Excel 导入与模板（POST /material/info/importData、POST /material/info/importTemplate，
+ *   以物料编码为业务键：留空新增（编码由系统发号），已存在编码在 updateSupport 下覆盖更新）
  * - 选择器（GET /material/info/options，供 BOM 成品/子件下拉使用）
  * - 分类选择器（GET /material/info/categoryOptions，value=dict_code）
  * </p>
@@ -70,6 +74,30 @@ public class MaterialController extends BaseController
         checkExportRows(list, "物料信息数据");
         ExcelUtil<Material> util = new ExcelUtil<>(Material.class);
         util.exportExcel(response, list, "物料信息数据");
+    }
+
+    /**
+     * 导入物料主档（物料编码留空新增、已存在编码覆盖更新，逐行事务；返回新增/更新/失败汇总）
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:import')")
+    @Log(title = "物料信息", businessType = BusinessType.IMPORT)
+    @PostMapping("/importData")
+    public AjaxResult importData(MultipartFile file, boolean updateSupport) throws Exception
+    {
+        ExcelUtil<MaterialExcelVO> util = new ExcelUtil<>(MaterialExcelVO.class);
+        List<MaterialExcelVO> list = util.importExcel(file.getInputStream());
+        return success(materialService.importMaterial(list, updateSupport));
+    }
+
+    /**
+     * 下载物料主档导入模板
+     */
+    @PreAuthorize("@ss.hasPermi('material:info:import')")
+    @PostMapping("/importTemplate")
+    public void importTemplate(HttpServletResponse response)
+    {
+        ExcelUtil<MaterialExcelVO> util = new ExcelUtil<>(MaterialExcelVO.class);
+        util.importTemplateExcel(response, "物料主档");
     }
 
     /**
