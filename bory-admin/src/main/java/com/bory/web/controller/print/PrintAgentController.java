@@ -1,9 +1,5 @@
 package com.bory.web.controller.print;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,9 +16,9 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.print.config.PrintProperties;
 import com.bory.print.domain.PrintJob;
 import com.bory.print.domain.dto.PrintReportRequest;
+import com.bory.print.service.IPrintAgentService;
 import com.bory.print.service.IPrintJobService;
 import com.bory.print.service.IPrintRenderService;
 
@@ -30,7 +26,8 @@ import com.bory.print.service.IPrintRenderService;
  * 本地打印代理 通道
  *
  * <p>面向部署在车间的打印代理（Node 脚本）：无需登录，凭请求头 X-Print-Token
- * 与 application.yml 的 bory.print.agent-token 比对；令牌留空则整条通道关闭。
+ * 走一机一令（print_agent 注册发号、可吊销）；bory.print.agent-enabled 显式
+ * 开关默认关闭，打开后 agentCode 仍必须与令牌所属代理绑定一致才放行。
  * 流程：拉取待打印 → 认领(0→1) → 下载 PDF → 本机 lp/打印命令 → 上报(2/3)。</p>
  *
  * @author bory
@@ -40,8 +37,6 @@ import com.bory.print.service.IPrintRenderService;
 @RequestMapping("/print/agent")
 public class PrintAgentController extends BaseController
 {
-    private static final Logger log = LoggerFactory.getLogger(PrintAgentController.class);
-
     private static final String TOKEN_HEADER = "X-Print-Token";
 
     @Autowired
@@ -51,7 +46,7 @@ public class PrintAgentController extends BaseController
     private IPrintRenderService printRenderService;
 
     @Autowired
-    private PrintProperties printProperties;
+    private IPrintAgentService printAgentService;
 
     /**
      * 代理可见的待打印任务（按代理绑定的启用打印机过滤）
@@ -61,7 +56,7 @@ public class PrintAgentController extends BaseController
             @RequestParam String agentCode,
             @RequestParam(defaultValue = "10") int limit)
     {
-        checkToken(token);
+        checkToken(token, agentCode);
         return success(printJobService.selectAgentPendingJobs(agentCode, limit));
     }
 
@@ -73,7 +68,7 @@ public class PrintAgentController extends BaseController
             @PathVariable Long id,
             @RequestParam String agentCode)
     {
-        checkToken(token);
+        checkToken(token, agentCode);
         return success(printJobService.claimJob(id, agentCode));
     }
 
@@ -85,7 +80,7 @@ public class PrintAgentController extends BaseController
             @PathVariable Long id,
             @RequestParam String agentCode)
     {
-        checkToken(token);
+        checkToken(token, agentCode);
         PrintJob job = printJobService.selectJobById(id);
         if (job == null)
         {
@@ -108,31 +103,16 @@ public class PrintAgentController extends BaseController
             @RequestParam String agentCode,
             @RequestBody PrintReportRequest request)
     {
-        checkToken(token);
+        checkToken(token, agentCode);
         return toAjax(printJobService.reportResult(id, request, "agent:" + agentCode));
     }
 
-    private void checkToken(String token)
+    /**
+     * 通道鉴权（BORY-12-0325）：显式开关默认关闭；令牌一机一令且与 agentCode 强绑定，
+     * 代理吊销后立即 403。具体校验下沉 {@code IPrintAgentService.authenticate}。
+     */
+    private void checkToken(String token, String agentCode)
     {
-        String expected = printProperties.getAgentToken();
-        if (StringUtils.isEmpty(expected))
-        {
-            throw new ServiceException("打印代理通道未启用（bory.print.agent-token 未配置）", HttpStatus.FORBIDDEN);
-        }
-        if (!constantTimeEquals(expected, token))
-        {
-            log.warn("打印代理令牌校验失败，请求被拒绝");
-            throw new ServiceException("打印代理令牌无效", HttpStatus.FORBIDDEN);
-        }
-    }
-
-    private static boolean constantTimeEquals(String expected, String actual)
-    {
-        if (actual == null)
-        {
-            return false;
-        }
-        return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
-                actual.getBytes(StandardCharsets.UTF_8));
+        printAgentService.authenticate(agentCode, token);
     }
 }
