@@ -1,0 +1,153 @@
+package com.bory.print.service.impl;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.bory.common.exception.ServiceException;
+import com.bory.print.config.PrintProperties;
+import com.bory.print.domain.PrintJob;
+import com.bory.print.mapper.PrintJobMapper;
+import com.bory.print.service.IPrintTemplateService;
+
+/**
+ * 下载端归档读取守卫单测（BORY-12-0324）：
+ * loadPdf 对库中 pdfPath 先做 normalize + storage-path 前缀 + .pdf 后缀校验；
+ * 穿越/绝对路径/非 PDF 一律拒绝且不回退渲染、不外显路径；合法归档正常读取。
+ *
+ * @author bory
+ */
+@ExtendWith(MockitoExtension.class)
+class PrintLoadPdfGuardTest
+{
+    private static final Long JOB_ID = 9002L;
+
+    private static final String JOB_NO = "PJ202612200002";
+
+    @Mock
+    private PrintJobMapper printJobMapper;
+
+    @Mock
+    private IPrintTemplateService printTemplateService;
+
+    @InjectMocks
+    private PrintRenderServiceImpl service;
+
+    @TempDir
+    Path storage;
+
+    private PrintProperties properties;
+
+    @BeforeEach
+    void bindProperties() throws Exception
+    {
+        properties = new PrintProperties();
+        properties.setStoragePath(storage.toString());
+        Field field = PrintRenderServiceImpl.class.getDeclaredField("properties");
+        field.setAccessible(true);
+        field.set(service, properties);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "../../../../etc/passwd",
+            "/proc/1/environ",
+            "/tmp/" + JOB_NO + ".pdf",
+            "20261220/../../../home/bory/.ssh/id_rsa.pdf",
+            "20261220/" + JOB_NO + ".yml",
+            "20261220/anything.pdf\u0000.yml"
+    })
+    void hostilePdfPathIsRejectedWithoutReadingOrRendering(String hostile) throws Exception
+    {
+        // 模拟 report 端已被写入脏数据后，下载端仍拒绝读取（双端防线）
+        stubJob(hostile);
+
+        ServiceException e = assertThrows(ServiceException.class, () -> service.loadPdf(JOB_ID, "tester"));
+        assertTrue(!e.getMessage().contains(hostile.replace('\u0000', ' '))
+                        && !e.getMessage().contains(storage.toString()),
+                "异常消息不得外显路径：" + e.getMessage());
+        verifyNoInteractions(printTemplateService);
+    }
+
+    @Test
+    void absoluteEscapeToRealSecretIsBlocked() throws Exception
+    {
+        Path outside = storage.getParent().resolve("secret-archive-" + JOB_NO + ".pdf");
+        Files.write(outside, "TOP-SECRET".getBytes());
+        try
+        {
+            stubJob(outside.toString());
+            ServiceException e = assertThrows(ServiceException.class, () -> service.loadPdf(JOB_ID, "tester"));
+            assertTrue(!e.getMessage().contains(outside.toString())
+                            && !e.getMessage().contains("TOP-SECRET"),
+                    "异常消息不得外显路径或文件内容：" + e.getMessage());
+            verifyNoInteractions(printTemplateService);
+        }
+        finally
+        {
+            Files.deleteIfExists(outside);
+        }
+    }
+
+    @Test
+    void validArchiveInsideStorageIsReadDirectly() throws Exception
+    {
+        Path dir = Files.createDirectories(storage.resolve("20261220"));
+        Path pdf = dir.resolve(JOB_NO + ".pdf");
+        byte[] bytes = "%PDF-1.4 stub".getBytes();
+        Files.write(pdf, bytes);
+        stubJob("20261220/" + JOB_NO + ".pdf");
+
+        assertArrayEquals(bytes, service.loadPdf(JOB_ID, "tester"));
+        verifyNoInteractions(printTemplateService);
+    }
+
+    @Test
+    void ioReadFailureMessageHidesServerPath() throws Exception
+    {
+        Path dir = Files.createDirectories(storage.resolve("20261220"));
+        Path pdf = dir.resolve(JOB_NO + ".pdf");
+        Files.write(pdf, "%PDF-1.4 stub".getBytes());
+        assumeTrue(pdf.toFile().setReadable(false) && !Files.isReadable(pdf),
+                "root 身份下无法模拟读权限拒绝，跳过");
+        try
+        {
+            stubJob("20261220/" + JOB_NO + ".pdf");
+            ServiceException e = assertThrows(ServiceException.class, () -> service.loadPdf(JOB_ID, "tester"));
+            assertTrue(!e.getMessage().contains(storage.toString())
+                            && !e.getMessage().contains(JOB_NO),
+                    "读取失败消息不得外显路径：" + e.getMessage());
+        }
+        finally
+        {
+            pdf.toFile().setReadable(true);
+        }
+    }
+
+    private void stubJob(String pdfPath)
+    {
+        PrintJob job = new PrintJob();
+        job.setId(JOB_ID);
+        job.setJobNo(JOB_NO);
+        job.setStatus(PrintJob.STAT_SUCCESS);
+        job.setPdfPath(pdfPath);
+        when(printJobMapper.selectById(JOB_ID)).thenReturn(job);
+    }
+}
