@@ -35,4 +35,10 @@ public interface MrpPurchaseSuggestionMapper extends BaseMapper<MrpPurchaseSugge
      * </ul>
      */
     List<MaterialQtySumVO> selectClaimedQtyByMaterial();
+
+    /**
+     * 当前单号前缀下已使用的最大流水（含历史逻辑删除行：逻辑删除不释放唯一键），
+     * 用于取号前抬升序列下界（BORY-12-0119）。
+     */
+    Long selectMaxSuggestionSerial(@Param("prefix") String prefix);
 }

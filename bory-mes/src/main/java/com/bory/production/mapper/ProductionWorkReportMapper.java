@@ -30,4 +30,10 @@ public interface ProductionWorkReportMapper extends BaseMapper<ProductionWorkRep
      * 某工单累计报工报废数量。
      */
     BigDecimal sumScrapQty(@Param("moId") Long moId);
+
+    /**
+     * 当前单号前缀下已使用的最大流水（含历史逻辑删除行：逻辑删除不释放唯一键），
+     * 用于取号前抬升序列下界（BORY-12-0119）。
+     */
+    Long selectMaxReportSerial(@Param("prefix") String prefix);
 }
