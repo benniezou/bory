@@ -50,6 +50,7 @@ class WriteTimeFunctionConsistencyTest
             "mapper/pmc/PmcScheduleCalendarMapper.xml",
             "mapper/pmc/PmcScheduleTaskMapper.xml",
             "mapper/system/SysNumberRuleMapper.xml",
+            "mapper/mold/MoldMapper.xml",
     };
 
     private static String readAll(String resource) throws IOException

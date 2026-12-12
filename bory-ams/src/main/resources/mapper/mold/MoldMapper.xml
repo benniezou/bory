@@ -16,7 +16,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <!-- 状态 CAS：where 条件带上原状态，rows=0 即表示已被并发改动或行已删除 -->
     <update id="updateStatusCas">
-        UPDATE mold SET status = #{target}, update_by = #{operator}, update_time = now()
+        UPDATE mold SET status = #{target}, update_by = #{operator}, update_time = sysdate()
         WHERE id = #{id} AND status = #{from} AND del_flag = '0'
     </update>
 
