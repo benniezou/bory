@@ -2,6 +2,7 @@ package com.bory.purchase.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.purchase.domain.PurchaseApprovalRecord;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.vo.PurchaseOrderOptionVO;
 
@@ -69,12 +70,35 @@ public interface IPurchaseOrderService
     int deleteOrderByIds(Long[] ids);
 
     /**
-     * 审批生效：audit_status 置为 2，之后才允许收货
+     * 审批生效：audit_status 置为 2，之后才允许收货；落审批人/时间/意见并写流水
      *
-     * @param id 订单ID
+     * @param id       订单ID
+     * @param opinion  审批意见，可空（空时服务端补默认文案）
+     * @param operator 审批人用户名（控制器取登录名）
      * @return 受影响行数
      */
-    int approveOrder(Long id);
+    int approveOrder(Long id, String opinion, String operator);
+
+    /**
+     * 审批驳回：仅草稿/审批中允许，audit_status 置为 3；意见必填，写流水
+     *
+     * @param id       订单ID
+     * @param opinion  驳回原因，必填
+     * @param operator 驳回操作人用户名
+     * @return 受影响行数
+     */
+    int rejectOrder(Long id, String opinion, String operator);
+
+    /**
+     * 撤销审批：已生效订单在「未发生任何收货」时可撤回到草稿（audit_status 置 0），
+     * 清空审批人/时间快照，历史动作仍可在流水表追溯
+     *
+     * @param id       订单ID
+     * @param opinion  撤销原因，可空
+     * @param operator 撤销操作人用户名
+     * @return 受影响行数
+     */
+    int withdrawOrder(Long id, String opinion, String operator);
 
     /**
      * 关闭订单：执行状态置为 3，关闭后不再允许收货/作废收货单；
@@ -84,6 +108,14 @@ public interface IPurchaseOrderService
      * @return 受影响行数
      */
     int closeOrder(Long id);
+
+    /**
+     * 审批留痕流水（倒序）：追溯每次通过/驳回/撤销/关闭的操作人与意见
+     *
+     * @param poId 订单ID
+     * @return 流水集合
+     */
+    List<PurchaseApprovalRecord> selectApprovalRecords(Long poId);
 
     /**
      * 收货页选择器：仅「已生效且未关闭」的订单，最多 50 条

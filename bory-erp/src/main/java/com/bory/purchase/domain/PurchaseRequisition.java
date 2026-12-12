@@ -1,6 +1,7 @@
 package com.bory.purchase.domain;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -10,6 +11,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -71,6 +73,19 @@ public class PurchaseRequisition extends BaseEntity
     /** 单据状态：取字典 erp_pr_status（0待处理 1部分转单 2已转订单 3已关闭） */
     private String prStatus;
 
+    /** 审批人用户名：审批通过时服务端写入，撤销回草稿时清空；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String approvedBy;
+
+    /** 最近一次审批通过时间：服务端写入，入参只读 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime approvedTime;
+
+    /** 最近一次审批动作的意见（驳回必填原因；通过/撤销为空时服务端补默认文案）；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String auditOpinion;
+
     /** 删除标志（0存在 2删除） */
     @TableLogic
     private String delFlag;
@@ -111,6 +126,15 @@ public class PurchaseRequisition extends BaseEntity
     public String getPrStatus() { return prStatus; }
     public void setPrStatus(String prStatus) { this.prStatus = prStatus; }
 
+    public String getApprovedBy() { return approvedBy; }
+    public void setApprovedBy(String approvedBy) { this.approvedBy = approvedBy; }
+
+    public LocalDateTime getApprovedTime() { return approvedTime; }
+    public void setApprovedTime(LocalDateTime approvedTime) { this.approvedTime = approvedTime; }
+
+    public String getAuditOpinion() { return auditOpinion; }
+    public void setAuditOpinion(String auditOpinion) { this.auditOpinion = auditOpinion; }
+
     public String getDelFlag() { return delFlag; }
     public void setDelFlag(String delFlag) { this.delFlag = delFlag; }
 
@@ -131,6 +155,9 @@ public class PurchaseRequisition extends BaseEntity
                 .append("sourceRefNo", getSourceRefNo())
                 .append("auditStatus", getAuditStatus())
                 .append("prStatus", getPrStatus())
+                .append("approvedBy", getApprovedBy())
+                .append("approvedTime", getApprovedTime())
+                .append("auditOpinion", getAuditOpinion())
                 .append("delFlag", getDelFlag())
                 .append("createBy", getCreateBy())
                 .append("gmtCreate", getGmtCreate())

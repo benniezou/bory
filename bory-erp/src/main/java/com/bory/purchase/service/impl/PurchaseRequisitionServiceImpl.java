@@ -2,6 +2,7 @@ package com.bory.purchase.service.impl;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -11,17 +12,20 @@ import java.util.Map;
 import java.util.Set;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
+import com.bory.purchase.domain.PurchaseApprovalRecord;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseOrderItem;
 import com.bory.purchase.domain.PurchaseRequisition;
 import com.bory.purchase.domain.PurchaseRequisitionItem;
 import com.bory.purchase.domain.dto.PurchaseConvertDTO;
+import com.bory.purchase.mapper.PurchaseApprovalRecordMapper;
 import com.bory.purchase.mapper.PurchaseRequisitionItemMapper;
 import com.bory.purchase.mapper.PurchaseRequisitionMapper;
 import com.bory.purchase.service.IPurchaseOrderService;
@@ -53,9 +57,25 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
     /** 审批状态：草稿 / 审批中 / 已通过 / 已驳回 */
     private static final String AUDIT_DRAFT = "0";
 
+    private static final String AUDIT_APPROVING = "1";
+
     private static final String AUDIT_APPROVED = "2";
 
     private static final String AUDIT_REJECTED = "3";
+
+    /** 审批留痕：单据类型与动作（字典 erp_purchase_approval_action） */
+    private static final String DOC_TYPE_PR = "PR";
+
+    private static final String ACTION_APPROVE = "APPROVE";
+
+    private static final String ACTION_REJECT = "REJECT";
+
+    private static final String ACTION_WITHDRAW = "WITHDRAW";
+
+    private static final String ACTION_CLOSE = "CLOSE";
+
+    /** 审批意见列宽（purchase_approval_record.opinion / *.audit_opinion 均为 varchar(500)） */
+    private static final int OPINION_MAX_LEN = 500;
 
     /** 单据状态：待处理 / 部分转单 / 已转订单 / 已关闭 */
     private static final String PR_PENDING = "0";
@@ -78,6 +98,10 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
 
     @Autowired
     private PurchaseRequisitionItemMapper purchaseRequisitionItemMapper;
+
+    /** 审批留痕流水（只追加）：approve/reject/withdraw/close 每动作一条 */
+    @Autowired
+    private PurchaseApprovalRecordMapper approvalRecordMapper;
 
     @Autowired
     private IPurchaseOrderService purchaseOrderService;
@@ -210,10 +234,14 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
 
         List<PurchaseRequisitionItem> items = normalizeItems(requisition);
 
-        // 单号与两个状态位不接受前端改写：单号已用于追溯，状态由审批/转单推进
+        // 单号与两个状态位不接受前端改写：单号已用于追溯，状态由审批/转单推进；
+        // 审批快照三字段同样以库内为准，防止表单回填伪造审批人
         requisition.setPrNo(existing.getPrNo());
         requisition.setAuditStatus(existing.getAuditStatus());
         requisition.setPrStatus(existing.getPrStatus());
+        requisition.setApprovedBy(existing.getApprovedBy());
+        requisition.setApprovedTime(existing.getApprovedTime());
+        requisition.setAuditOpinion(existing.getAuditOpinion());
         if (requisition.getApplicantUserId() == null)
         {
             requisition.setApplicantUserId(existing.getApplicantUserId());
@@ -273,7 +301,7 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int approveRequisition(Long id)
+    public int approveRequisition(Long id, String opinion, String operator)
     {
         // 状态迁移先锁单再判状态（当前读）：并发审批/删除/转单在同一申请上串行
         PurchaseRequisition requisition = purchaseRequisitionMapper.selectByIdForUpdate(id);
@@ -296,7 +324,127 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
         PurchaseRequisition update = new PurchaseRequisition();
         update.setId(id);
         update.setAuditStatus(AUDIT_APPROVED);
-        return purchaseRequisitionMapper.updateById(update);
+        // 审批人/时间/意见与状态同一条 UPDATE 落库，避免出现「通过了但查不到谁批的」
+        update.setApprovedBy(operator);
+        update.setApprovedTime(LocalDateTime.now());
+        update.setAuditOpinion(truncateOpinion(
+                StringUtils.isNotEmpty(opinion) ? opinion : "审批通过，可转采购订单"));
+        int rows = purchaseRequisitionMapper.updateById(update);
+        writeRecord(requisition, ACTION_APPROVE, requisition.getAuditStatus(), AUDIT_APPROVED, operator,
+                update.getAuditOpinion());
+        return rows;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int rejectRequisition(Long id, String opinion, String operator)
+    {
+        // 与审批共用同一把申请头行锁：驳回与并发的审批/转单互斥
+        PurchaseRequisition requisition = purchaseRequisitionMapper.selectByIdForUpdate(id);
+        if (requisition == null)
+        {
+            throw new ServiceException("采购申请不存在或已删除");
+        }
+        if (AUDIT_REJECTED.equals(requisition.getAuditStatus()))
+        {
+            return 1;
+        }
+        if (!AUDIT_DRAFT.equals(requisition.getAuditStatus()) && !AUDIT_APPROVING.equals(requisition.getAuditStatus()))
+        {
+            throw new ServiceException("仅草稿/审批中状态的采购申请允许驳回，已通过请先撤销审批");
+        }
+        // 「已驳回」必须能回答为什么被驳回：意见为空直接拒绝，不补默认文案
+        if (StringUtils.isEmpty(opinion))
+        {
+            throw new ServiceException("驳回采购申请必须填写审批意见");
+        }
+        PurchaseRequisition update = new PurchaseRequisition();
+        update.setId(id);
+        update.setAuditStatus(AUDIT_REJECTED);
+        update.setAuditOpinion(truncateOpinion(opinion));
+        int rows = purchaseRequisitionMapper.updateById(update);
+        writeRecord(requisition, ACTION_REJECT, requisition.getAuditStatus(), AUDIT_REJECTED, operator,
+                update.getAuditOpinion());
+        return rows;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int withdrawRequisition(Long id, String opinion, String operator)
+    {
+        PurchaseRequisition requisition = purchaseRequisitionMapper.selectByIdForUpdate(id);
+        if (requisition == null)
+        {
+            throw new ServiceException("采购申请不存在或已删除");
+        }
+        if (AUDIT_DRAFT.equals(requisition.getAuditStatus()))
+        {
+            return 1;
+        }
+        if (!AUDIT_APPROVED.equals(requisition.getAuditStatus()))
+        {
+            throw new ServiceException("仅已通过的采购申请允许撤销审批");
+        }
+        if (PR_CLOSED.equals(requisition.getPrStatus()))
+        {
+            throw new ServiceException("采购申请已关闭，不允许撤销审批，请保持现状留痕");
+        }
+        // 已产生下游订单的申请不能无痕撤回：转过单（哪怕部分）就保留审批事实
+        assertNotConverted(requisition, "撤销审批");
+        String withdrawOpinion = StringUtils.isNotEmpty(opinion) ? opinion : "撤销审批，申请回到草稿";
+        // 撤销要清空审批人/时间快照，updateById 不写 null，这里按列显式置空；
+        // 全程持申请头行锁（当前读后更新），与审批/转单同一把锁
+        purchaseRequisitionMapper.update(null, new LambdaUpdateWrapper<PurchaseRequisition>()
+                .eq(PurchaseRequisition::getId, id)
+                .set(PurchaseRequisition::getAuditStatus, AUDIT_DRAFT)
+                .set(PurchaseRequisition::getApprovedBy, null)
+                .set(PurchaseRequisition::getApprovedTime, null)
+                .set(PurchaseRequisition::getAuditOpinion, truncateOpinion(withdrawOpinion))
+                .set(PurchaseRequisition::getUpdateBy, operator));
+        writeRecord(requisition, ACTION_WITHDRAW, AUDIT_APPROVED, AUDIT_DRAFT, operator, withdrawOpinion);
+        return 1;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int closeRequisition(Long id, String reason, String operator)
+    {
+        PurchaseRequisition requisition = purchaseRequisitionMapper.selectByIdForUpdate(id);
+        if (requisition == null)
+        {
+            throw new ServiceException("采购申请不存在或已删除");
+        }
+        if (PR_CLOSED.equals(requisition.getPrStatus()))
+        {
+            return 1;
+        }
+        // 关闭语义 = 终止未消化完的需求（审批后取消）：仅已通过且未转完（待处理/部分转单）允许
+        if (!AUDIT_APPROVED.equals(requisition.getAuditStatus()))
+        {
+            throw new ServiceException("仅已通过的采购申请允许关闭，草稿/已驳回请修改或删除");
+        }
+        if (PR_ORDERED.equals(requisition.getPrStatus()))
+        {
+            throw new ServiceException("采购申请已全部转订单，无需关闭");
+        }
+        String closeReason = StringUtils.isNotEmpty(reason) ? reason : "关闭采购申请";
+        PurchaseRequisition update = new PurchaseRequisition();
+        update.setId(id);
+        update.setPrStatus(PR_CLOSED);
+        int rows = purchaseRequisitionMapper.updateById(update);
+        // 留痕记单据状态维度（from pr_status → 3），与审批流水同表可查
+        writeRecord(requisition, ACTION_CLOSE, requisition.getPrStatus(), PR_CLOSED, operator, closeReason);
+        return rows;
+    }
+
+    @Override
+    public List<PurchaseApprovalRecord> selectApprovalRecords(Long prId)
+    {
+        return approvalRecordMapper.selectList(new LambdaQueryWrapper<PurchaseApprovalRecord>()
+                .eq(PurchaseApprovalRecord::getDocType, DOC_TYPE_PR)
+                .eq(PurchaseApprovalRecord::getDocId, prId)
+                .orderByDesc(PurchaseApprovalRecord::getActionTime)
+                .orderByDesc(PurchaseApprovalRecord::getId));
     }
 
     @Override
@@ -517,6 +665,35 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
     private BigDecimal remain(PurchaseRequisitionItem item)
     {
         return nvl(item.getApplyQty()).subtract(nvl(item.getOrderedQty()));
+    }
+
+    /**
+     * 写一条审批留痕（惯例对齐合约变更流水 AgreementChange：只追加、不改写）
+     */
+    private void writeRecord(PurchaseRequisition requisition, String action, String from, String to,
+            String operator, String opinion)
+    {
+        PurchaseApprovalRecord record = new PurchaseApprovalRecord();
+        record.setDocType(DOC_TYPE_PR);
+        record.setDocId(requisition.getId());
+        record.setDocNo(requisition.getPrNo());
+        record.setAction(action);
+        record.setFromStatus(from);
+        record.setToStatus(to);
+        record.setOperatorName(operator);
+        record.setOpinion(truncateOpinion(opinion));
+        record.setActionTime(LocalDateTime.now());
+        approvalRecordMapper.insert(record);
+    }
+
+    /** 意见按列宽截断：留痕不能因超长意见把状态迁移事务带崩 */
+    private String truncateOpinion(String opinion)
+    {
+        if (opinion == null || opinion.length() <= OPINION_MAX_LEN)
+        {
+            return opinion;
+        }
+        return opinion.substring(0, OPINION_MAX_LEN);
     }
 
     private BigDecimal nvl(BigDecimal value)

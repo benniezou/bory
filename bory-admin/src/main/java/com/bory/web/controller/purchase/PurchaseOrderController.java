@@ -7,6 +7,7 @@ import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
 import com.bory.purchase.domain.PurchaseOrder;
+import com.bory.purchase.domain.dto.PurchaseApprovalDTO;
 import com.bory.purchase.service.IPurchaseOrderService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,15 +94,42 @@ public class PurchaseOrderController extends BaseController
     }
 
     /**
-     * 审批生效（生效后才允许收货）
+     * 审批生效（生效后才允许收货），意见可选，落审批人/时间并写留痕
      */
     @PreAuthorize("@ss.hasPermi('purchase:order:approve')")
     @Log(title = "采购订单", businessType = BusinessType.UPDATE)
     @RepeatSubmit(interval = 5000, message = "采购订单审批正在处理，请勿重复提交")
     @PutMapping("/approve/{id}")
-    public AjaxResult approve(@PathVariable Long id)
+    public AjaxResult approve(@PathVariable Long id,
+            @RequestBody(required = false) @Valid PurchaseApprovalDTO dto)
     {
-        return toAjax(purchaseOrderService.approveOrder(id));
+        return toAjax(purchaseOrderService.approveOrder(id, opinionOf(dto), getUsername()));
+    }
+
+    /**
+     * 审批驳回（仅草稿/审批中；意见必填，驳回后订单回到可修改/可删除区）
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:order:reject')")
+    @Log(title = "采购订单", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "采购订单驳回正在处理，请勿重复提交")
+    @PutMapping("/reject/{id}")
+    public AjaxResult reject(@PathVariable Long id,
+            @RequestBody(required = false) @Valid PurchaseApprovalDTO dto)
+    {
+        return toAjax(purchaseOrderService.rejectOrder(id, opinionOf(dto), getUsername()));
+    }
+
+    /**
+     * 撤销审批（仅已生效且未发生收货：把订单拉回草稿重审，历史动作留在流水表）
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:order:withdraw')")
+    @Log(title = "采购订单", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "采购订单撤销正在处理，请勿重复提交")
+    @PutMapping("/withdraw/{id}")
+    public AjaxResult withdraw(@PathVariable Long id,
+            @RequestBody(required = false) @Valid PurchaseApprovalDTO dto)
+    {
+        return toAjax(purchaseOrderService.withdrawOrder(id, opinionOf(dto), getUsername()));
     }
 
     /**
@@ -116,6 +144,16 @@ public class PurchaseOrderController extends BaseController
     }
 
     /**
+     * 审批留痕流水（倒序）：每次通过/驳回/撤销/关闭的操作人与意见
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:order:query')")
+    @GetMapping("/approval-records/{id}")
+    public AjaxResult approvalRecords(@PathVariable Long id)
+    {
+        return success(purchaseOrderService.selectApprovalRecords(id));
+    }
+
+    /**
      * 收货页选择器：仅已生效且未关闭的订单
      */
     @PreAuthorize("@ss.hasPermi('purchase:receipt:add')")
@@ -123,5 +161,11 @@ public class PurchaseOrderController extends BaseController
     public AjaxResult options(String poNo)
     {
         return success(purchaseOrderService.selectOrderOptions(poNo));
+    }
+
+    /** body 允许整体缺省：approve/withdraw 不填意见时按 null 传入，由服务端补默认文案 */
+    private static String opinionOf(PurchaseApprovalDTO dto)
+    {
+        return dto == null ? null : dto.getOpinion();
     }
 }

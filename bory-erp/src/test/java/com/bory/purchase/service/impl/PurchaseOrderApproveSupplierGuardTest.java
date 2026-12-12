@@ -15,6 +15,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.exception.ServiceException;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseOrderItem;
+import com.bory.purchase.mapper.PurchaseApprovalRecordMapper;
 import com.bory.purchase.mapper.PurchaseOrderItemMapper;
 import com.bory.purchase.mapper.PurchaseOrderMapper;
 import com.bory.supplier.domain.Supplier;
@@ -51,6 +52,9 @@ class PurchaseOrderApproveSupplierGuardTest
     @Mock
     private SupplierMapper supplierMapper;
 
+    @Mock
+    private PurchaseApprovalRecordMapper approvalRecordMapper;
+
     @InjectMocks
     private PurchaseOrderServiceImpl orderService;
 
@@ -68,7 +72,8 @@ class PurchaseOrderApproveSupplierGuardTest
     {
         when(purchaseOrderMapper.selectByIdForUpdate(9L)).thenReturn(order);
         when(purchaseOrderItemMapper.selectList(any())).thenReturn(List.of(new PurchaseOrderItem()));
-        ServiceException ex = assertThrows(ServiceException.class, () -> orderService.approveOrder(9L));
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> orderService.approveOrder(9L, null, "tester"));
         assertTrue(ex.getMessage().contains(expectedMessage), ex.getMessage());
         verify(purchaseOrderMapper, never()).updateById(any(PurchaseOrder.class));
     }
@@ -109,7 +114,7 @@ class PurchaseOrderApproveSupplierGuardTest
         when(supplierMapper.selectById(3L)).thenReturn(supplier);
         when(purchaseOrderMapper.updateById(any(PurchaseOrder.class))).thenReturn(1);
 
-        assertEquals(1, orderService.approveOrder(9L));
+        assertEquals(1, orderService.approveOrder(9L, null, "tester"));
         verify(supplierMapper).selectById(3L);
     }
 }
