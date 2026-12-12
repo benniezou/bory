@@ -57,6 +57,7 @@ public class OutsideStockDomainServiceImpl implements OutsideStockDomainService
             return existing.getId();
         }
         InvOutsideStock stock = stockMapper.selectByKeyForUpdate(cmd.getWarehouseSiteId(), cmd.getSupplierId(),
+                // 外协仓台账按单据批次分维，与 ERP 结存的 is_batch 口径刻意双轨（BORY-12-0323 裁定：外协仓不动）
                 cmd.getMaterialId(), nvl(cmd.getLotNo()), locationOf(cmd));
         BigDecimal beforeQty = stock == null ? BigDecimal.ZERO : nz(stock.getQty());
         BigDecimal beforeCost = stock == null ? BigDecimal.ZERO : nz(stock.getUnitCost());

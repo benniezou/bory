@@ -10,6 +10,8 @@ import com.bory.inventory.domain.dto.OutboundCommand;
 import com.bory.inventory.domain.dto.OutboundLine;
 import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
+import com.bory.material.domain.Material;
+import com.bory.material.service.MaterialInfoFiller;
 import com.bory.outsource.domain.OsMaterialIssue;
 import com.bory.outsource.domain.OsMaterialIssueDetail;
 import com.bory.outsource.domain.OsOrder;
@@ -86,6 +88,9 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
 
     @Autowired
     private IInventoryAllocationService allocationService;
+
+    @Autowired
+    private MaterialInfoFiller materialInfoFiller;
 
     @Autowired
     private IInventoryPostingService postingService;
@@ -247,6 +252,8 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
         OsOrder order = lockOrder(issue.getOrderId());
         requireOrderStatus(order);
         Map<Long, OsOrderMaterial> materialById = loadMaterials(order.getId());
+        // ERP 出库侧批次口径：以物料主档 is_batch 为准，与入库/其它出库路径一致，否则非批次物料按单据批次锁不到结存
+        Map<Long, Material> materialMasters = loadMaterialMasters(details);
         Map<Long, BigDecimal> remaining = new HashMap<>();
         for (OsOrderMaterial material : materialById.values())
         {
@@ -281,7 +288,8 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
         for (OsMaterialIssueDetail detail : details)
         {
             BalanceKey key = new BalanceKey(detail.getMaterialId(), detail.getZoneSiteId(),
-                    detail.getLocationSiteId(), normalizeLotNo(detail.getLotNo()));
+                    detail.getLocationSiteId(), resolveLotNo(materialMasters.get(detail.getMaterialId()),
+                            detail.getLotNo()));
             balanceGroups.computeIfAbsent(key, ignored -> new ArrayList<>()).add(detail);
         }
         Map<BalanceKey, InventoryBalance> balances = new HashMap<>();
@@ -297,7 +305,8 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
         for (OsMaterialIssueDetail detail : details)
         {
             InventoryBalance balance = balances.get(new BalanceKey(detail.getMaterialId(), detail.getZoneSiteId(),
-                    detail.getLocationSiteId(), normalizeLotNo(detail.getLotNo())));
+                    detail.getLocationSiteId(), resolveLotNo(materialMasters.get(detail.getMaterialId()),
+                            detail.getLotNo())));
             BigDecimal unitCost = nz(balance.getUnitCost());
             detail.setUnitCost(unitCost);
             if (StringUtils.hasText(balance.getWarehouseName()))
@@ -329,7 +338,7 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
             line.setQty(nz(detail.getQty()));
             line.setZoneSiteId(detail.getZoneSiteId());
             line.setLocationSiteId(detail.getLocationSiteId());
-            line.setLotNo(normalizeLotNo(detail.getLotNo()));
+            line.setLotNo(resolveLotNo(materialMasters.get(detail.getMaterialId()), detail.getLotNo()));
             line.setStockStatus(STOCK_AVAILABLE);
             lines.add(line);
         }
@@ -426,6 +435,7 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
         command.setSpecModel(detail.getSpecModel());
         command.setUnitId(material.getUnitId());
         command.setUnitName(material.getUnitName());
+        // 外协台账沿用单据批次，不走 resolveLotNo（双口径见 BORY-12-0323 裁定）
         command.setLotNo(normalizeLotNo(detail.getLotNo()));
         command.setLocationSiteId(detail.getLocationSiteId());
         command.setQty(nz(detail.getQty()));
@@ -649,6 +659,24 @@ public class OutsourceIssueServiceImpl implements IOutsourceIssueService
     private static String baseUomOf(OsOrderMaterial material)
     {
         return material == null ? null : material.getUnitName();
+    }
+
+    private Map<Long, Material> loadMaterialMasters(List<OsMaterialIssueDetail> details)
+    {
+        Set<Long> materialIds = new LinkedHashSet<>();
+        for (OsMaterialIssueDetail detail : details)
+        {
+            if (detail.getMaterialId() != null)
+            {
+                materialIds.add(detail.getMaterialId());
+            }
+        }
+        return materialInfoFiller.loadMaterials(materialIds);
+    }
+
+    private static String resolveLotNo(Material material, String lotNo)
+    {
+        return material != null && "1".equals(material.getIsBatch()) ? normalizeLotNo(lotNo) : "";
     }
 
     private static String normalizeLotNo(String lotNo)

@@ -25,6 +25,7 @@ import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.dto.OutboundCommand;
 import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
+import com.bory.material.service.MaterialInfoFiller;
 import com.bory.outsource.domain.OsMaterialIssue;
 import com.bory.outsource.domain.OsMaterialIssueDetail;
 import com.bory.outsource.domain.OsOrder;
@@ -83,6 +84,8 @@ class OutsourceIssueConfirmIdempotencyTest
     @Mock
     private IInventoryAllocationService allocationService;
     @Mock
+    private MaterialInfoFiller materialInfoFiller;
+    @Mock
     private IInventoryPostingService postingService;
     @Mock
     private OutsideStockDomainService outsideStockDomainService;
@@ -107,7 +110,8 @@ class OutsourceIssueConfirmIdempotencyTest
         assertTrue(ex.getMessage().contains("OS_ISSUE_CONFIRMED_LOCK"));
         verify(issueMapper, never()).selectById(any());
         verifyNoInteractions(detailMapper, orderMapper, orderMaterialMapper, allocationService,
-                postingService, outsideStockDomainService, orderService, businessCodeService, siteMapper);
+                materialInfoFiller, postingService, outsideStockDomainService, orderService, businessCodeService,
+                siteMapper);
         verify(issueMapper, never()).updateById(any(OsMaterialIssue.class));
     }
 
@@ -121,7 +125,7 @@ class OutsourceIssueConfirmIdempotencyTest
 
         assertTrue(ex.getMessage().contains("OS_ISSUE_STATUS_INVALID"));
         verifyNoInteractions(detailMapper, orderMapper, orderMaterialMapper, allocationService,
-                postingService, outsideStockDomainService, orderService);
+                materialInfoFiller, postingService, outsideStockDomainService, orderService);
         verify(issueMapper, never()).updateById(any(OsMaterialIssue.class));
     }
 
@@ -183,6 +187,7 @@ class OutsourceIssueConfirmIdempotencyTest
     @Test
     void successfulConfirmWritesOnceAndSecondConfirmIsBlockedByStatus()
     {
+        stubMaterialMasters();
         when(issueMapper.selectByIdForUpdate(ISSUE_ID)).thenReturn(issue("DRAFT"), issue("CONFIRMED"));
         when(detailMapper.selectList(any())).thenReturn(Collections.singletonList(detail(9001L, 10, "5")));
         when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order());
@@ -240,12 +245,19 @@ class OutsourceIssueConfirmIdempotencyTest
 
     private void stubDraftFlow(List<OsMaterialIssueDetail> details)
     {
+        stubMaterialMasters();
         when(issueMapper.selectByIdForUpdate(ISSUE_ID)).thenReturn(issue("DRAFT"));
         when(detailMapper.selectList(any())).thenReturn(details);
         when(orderMapper.selectByIdForUpdate(ORDER_ID)).thenReturn(order());
         when(orderMaterialMapper.selectList(any())).thenReturn(Collections.singletonList(material()));
         when(allocationService.lockBalance(anyLong(), anyLong(), anyLong(), anyLong(), anyString(), anyString()))
                 .thenReturn(stock("5", "2.0"));
+    }
+
+    /** 0323 批次口径：主档缺失按不管控批次处理，出库批次与结存同为空串 */
+    private void stubMaterialMasters()
+    {
+        when(materialInfoFiller.loadMaterials(any())).thenReturn(Collections.emptyMap());
     }
 
     private static OsMaterialIssue issue(String status)

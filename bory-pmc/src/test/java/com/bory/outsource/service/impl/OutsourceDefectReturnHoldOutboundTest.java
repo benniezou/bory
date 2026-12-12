@@ -19,6 +19,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.inventory.domain.dto.OutboundCommand;
 import com.bory.inventory.service.IInventoryPostingService;
+import com.bory.material.service.MaterialInfoFiller;
 import com.bory.outsource.domain.OsMaterialReturn;
 import com.bory.outsource.domain.OsMaterialReturnDetail;
 import com.bory.outsource.domain.OsOrder;
@@ -62,6 +63,9 @@ class OutsourceDefectReturnHoldOutboundTest
     private OsOrderDetailMapper orderDetailMapper;
 
     @Mock
+    private MaterialInfoFiller materialInfoFiller;
+
+    @Mock
     private IInventoryPostingService postingService;
 
     @InjectMocks
@@ -103,6 +107,8 @@ class OutsourceDefectReturnHoldOutboundTest
         orderDetail.setUnitName("件");
         orderDetail.setReceivedQty(new BigDecimal("5"));
         when(orderDetailMapper.selectList(any())).thenReturn(List.of(orderDetail));
+        // 0323 批次口径：主档缺失按不管控批次处理，HOLD 出库行为空批次
+        when(materialInfoFiller.loadMaterials(any())).thenReturn(Map.of());
         when(postingService.postOutbound(any())).thenReturn(1);
 
         invokeConfirmDefectReturn(materialReturn, order, List.of(detail), materialById);

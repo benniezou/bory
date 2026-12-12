@@ -10,6 +10,8 @@ import com.bory.inventory.domain.dto.InboundCommand;
 import com.bory.inventory.domain.dto.InboundLine;
 import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
+import com.bory.material.domain.Material;
+import com.bory.material.service.MaterialInfoFiller;
 import com.bory.outsource.domain.*;
 import com.bory.outsource.domain.dto.OsQcJudgeDTO;
 import com.bory.outsource.domain.dto.OsReceiptLineDTO;
@@ -104,6 +106,9 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
 
     @Autowired
     private IOutsourceOrderService orderService;
+
+    @Autowired
+    private MaterialInfoFiller materialInfoFiller;
 
     @Override
     public IPage<OsReceipt> selectReceiptPage(Page<OsReceipt> page, OsReceipt query)
@@ -280,7 +285,8 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
         }
 
         Map<Long, Site> siteCache = new HashMap<>();
-        InboundCommand inbound = buildInboundCommand(receipt, order, details, siteCache, operator);
+        Map<Long, Material> materials = loadDetailMaterials(details);
+        InboundCommand inbound = buildInboundCommand(receipt, order, details, siteCache, materials, operator);
         int written = postingService.postInbound(inbound);
         if (written == 0)
         {
@@ -296,7 +302,7 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
         Map<Long, OsQcJudgeDTO> releaseDtos = new HashMap<>();
         for (OsReceiptDetail detail : details)
         {
-            String lotNo = normalizeLotNo(detail.getLotNo());
+            String lotNo = resolveLotNo(materials.get(detail.getMaterialId()), detail.getLotNo());
             String stockStatus = STOCK_AVAILABLE;
             InventoryBalance balance = findBalance(detail, order.getInWarehouseId(), lotNo, stockStatus);
             if (balance == null)
@@ -350,7 +356,7 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
     }
 
     private InboundCommand buildInboundCommand(OsReceipt receipt, OsOrder order, List<OsReceiptDetail> details,
-            Map<Long, Site> siteCache, String operator)
+            Map<Long, Site> siteCache, Map<Long, Material> materials, String operator)
     {
         InboundCommand command = new InboundCommand();
         command.setDocType(DOC_TYPE_OUTSOURCE_RECEIPT);
@@ -390,7 +396,8 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
             line.setQty(nz(detail.getQty()));
             line.setZoneSiteId(zoneSiteId);
             line.setLocationSiteId(detail.getLocationSiteId());
-            line.setLotNo(normalizeLotNo(detail.getLotNo()));
+            // 入库批次以物料主档 is_batch 为准，与出库同口径；不管控批次物料清空批次号，避免产生无法核销的带批次余额
+            line.setLotNo(resolveLotNo(materials.get(detail.getMaterialId()), detail.getLotNo()));
             // TODO(BORY-12-0117) 委外入库成本口径待业务裁定：订单行已有 untaxed_unit_price（加工费）、
             // 发料行 os_order_material 已有 unit_cost（材料），「材料 + 加工费」如何构成入库成本
             // 需业务确认后再接入（可参照 OutsideCostCalculator.movingAverage 的委外域先例）。
@@ -588,6 +595,24 @@ public class OutsourceReceiptServiceImpl implements IOutsourceReceiptService
             throw new ServiceException("OS_ORDER_NOT_FOUND: 订单不存在或已删除");
         }
         return order;
+    }
+
+    private Map<Long, Material> loadDetailMaterials(List<OsReceiptDetail> details)
+    {
+        Set<Long> materialIds = new LinkedHashSet<>();
+        for (OsReceiptDetail detail : details)
+        {
+            if (detail.getMaterialId() != null)
+            {
+                materialIds.add(detail.getMaterialId());
+            }
+        }
+        return materialInfoFiller.loadMaterials(materialIds);
+    }
+
+    private static String resolveLotNo(Material material, String lotNo)
+    {
+        return material != null && "1".equals(material.getIsBatch()) ? normalizeLotNo(lotNo) : "";
     }
 
     private static String normalizeLotNo(String lotNo)

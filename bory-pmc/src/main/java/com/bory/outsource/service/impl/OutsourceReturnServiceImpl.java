@@ -12,6 +12,8 @@ import com.bory.inventory.domain.dto.OutboundCommand;
 import com.bory.inventory.domain.dto.OutboundLine;
 import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
+import com.bory.material.domain.Material;
+import com.bory.material.service.MaterialInfoFiller;
 import com.bory.outsource.domain.*;
 import com.bory.outsource.domain.dto.OsReturnLineDTO;
 import com.bory.outsource.domain.dto.OsReturnSaveDTO;
@@ -124,6 +126,9 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
 
     @Autowired
     private IOutsourceOrderService orderService;
+
+    @Autowired
+    private MaterialInfoFiller materialInfoFiller;
 
     @Override
     public IPage<OsMaterialReturn> selectReturnPage(Page<OsMaterialReturn> page, OsMaterialReturn query)
@@ -320,6 +325,7 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
             List<OsMaterialReturnDetail> details, Map<Long, OsOrderMaterial> materialById, String operator)
     {
         Long ledgerWarehouseId = requireLedgerWarehouse(order);
+        Map<Long, Material> materialMasters = loadReturnMaterials(details);
         InboundCommand inbound = new InboundCommand();
         inbound.setDocType(DOC_TYPE_RETURN);
         inbound.setDocId(materialReturn.getId());
@@ -369,7 +375,8 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
                 }
                 costQty = costQty.add(nz(segment.getQty()));
                 costAmount = costAmount.add(nz(segment.getQty()).multiply(nz(segment.getUnitCost())));
-                inboundLines.add(buildReturnInboundLine(inboundLines.size() + 1, detail, material, segment));
+                inboundLines.add(buildReturnInboundLine(inboundLines.size() + 1, detail, material, segment,
+                        materialMasters.get(detail.getMaterialId())));
             }
             detailTxn.put(detail.getId(), firstTxnId);
             detailCost.put(detail.getId(), costQty.signum() == 0 ? ZERO
@@ -399,6 +406,7 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
     {
         Long ledgerWarehouseId = requireLedgerWarehouse(order);
         Long warehouseId = requireWarehouse(materialReturn);
+        Map<Long, Material> materialMasters = loadReturnMaterials(details);
         OutboundCommand outbound = new OutboundCommand();
         outbound.setDocType(DOC_TYPE_REPLENISH);
         outbound.setDocId(materialReturn.getId());
@@ -427,7 +435,8 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
                     key -> nz(material.getPlanQty()).subtract(nz(material.getIssuedQty()))
                             .add(nz(material.getReturnedQty())));
             ensureRemaining(remainingIssuable, material, qty, detail.getLineNo(), "补发量 ");
-            InventoryBalance balance = requireBalance(warehouseId, detail);
+            InventoryBalance balance = requireBalance(warehouseId, detail,
+                    materialMasters.get(detail.getMaterialId()));
             BigDecimal unitCost = nz(balance.getUnitCost());
             unitCostByDetail.put(detail.getId(), unitCost);
             OutboundLine line = new OutboundLine();
@@ -440,7 +449,7 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
             line.setQty(qty);
             line.setZoneSiteId(detail.getZoneSiteId());
             line.setLocationSiteId(detail.getLocationSiteId());
-            line.setLotNo(normalizeLotNo(detail.getLotNo()));
+            line.setLotNo(resolveLotNo(materialMasters.get(detail.getMaterialId()), detail.getLotNo()));
             line.setStockStatus(STOCK_AVAILABLE);
             outboundLines.add(line);
             issuedQtyByMaterial.merge(material.getId(), qty, BigDecimal::add);
@@ -484,6 +493,7 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
             List<OsMaterialReturnDetail> details, Map<Long, OsOrderMaterial> materialById, String operator)
     {
         Long warehouseId = requireWarehouse(materialReturn);
+        Map<Long, Material> materialMasters = loadReturnMaterials(details);
         Map<Long, OsOrderDetail> orderDetailById = loadOrderDetails(order.getId());
         Map<Long, List<OsOrderDetail>> detailsByMaterial = new HashMap<>();
         for (OsOrderDetail detail : orderDetailById.values())
@@ -517,7 +527,7 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
             line.setQty(qty);
             line.setZoneSiteId(detail.getZoneSiteId());
             line.setLocationSiteId(detail.getLocationSiteId());
-            line.setLotNo(normalizeLotNo(detail.getLotNo()));
+            line.setLotNo(resolveLotNo(materialMasters.get(detail.getMaterialId()), detail.getLotNo()));
             line.setStockStatus(STOCK_HOLD);
             outboundLines.add(line);
             receivedReductionByDetail.merge(orderDetailId, qty, BigDecimal::add);
@@ -770,6 +780,7 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
         command.setSpecModel(detail.getSpecModel());
         command.setUnitId(material.getUnitId());
         command.setUnitName(material.getUnitName());
+        // 外协台账沿用单据批次，不走 resolveLotNo（双口径见 BORY-12-0323 裁定）
         command.setLotNo(normalizeLotNo(detail.getLotNo()));
         command.setLocationSiteId(detail.getLocationSiteId());
         command.setQty(nz(detail.getQty()));
@@ -795,6 +806,7 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
         command.setSpecModel(detail.getSpecModel());
         command.setUnitId(material.getUnitId());
         command.setUnitName(material.getUnitName());
+        // 外协台账沿用单据批次，不走 resolveLotNo（双口径见 BORY-12-0323 裁定）
         command.setLotNo(normalizeLotNo(detail.getLotNo()));
         command.setLocationSiteId(detail.getLocationSiteId());
         command.setQty(nz(detail.getQty()));
@@ -803,7 +815,7 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
     }
 
     private InboundLine buildReturnInboundLine(int lineNo, OsMaterialReturnDetail detail, OsOrderMaterial material,
-            OutsideStockSegment segment)
+            OutsideStockSegment segment, Material materialMaster)
     {
         InboundLine line = new InboundLine();
         line.setLineNo(lineNo);
@@ -817,17 +829,20 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
         line.setQty(nz(segment.getQty()));
         line.setZoneSiteId(detail.getZoneSiteId());
         line.setLocationSiteId(detail.getLocationSiteId());
-        line.setLotNo(StringUtils.hasText(segment.getLotNo()) ? segment.getLotNo()
-                : normalizeLotNo(detail.getLotNo()));
+        // 入库批次以物料主档 is_batch 为准，与出库同口径；不管控批次物料清空批次号，避免产生无法核销的带批次余额
+        line.setLotNo(resolveLotNo(materialMaster, StringUtils.hasText(segment.getLotNo())
+                ? segment.getLotNo() : detail.getLotNo()));
         line.setIqcRequired(false);
         line.setUnitCost(nz(segment.getUnitCost()));
         return line;
     }
 
-    private InventoryBalance requireBalance(Long warehouseSiteId, OsMaterialReturnDetail detail)
+    private InventoryBalance requireBalance(Long warehouseSiteId, OsMaterialReturnDetail detail,
+            Material materialMaster)
     {
         InventoryBalance balance = allocationService.lockBalance(detail.getMaterialId(), warehouseSiteId,
-                detail.getZoneSiteId(), detail.getLocationSiteId(), normalizeLotNo(detail.getLotNo()),
+                detail.getZoneSiteId(), detail.getLocationSiteId(),
+                resolveLotNo(materialMaster, detail.getLotNo()),
                 STOCK_AVAILABLE);
         if (balance == null)
         {
@@ -1038,6 +1053,24 @@ public class OutsourceReturnServiceImpl implements IOutsourceReturnService
     private static BigDecimal nz(BigDecimal value)
     {
         return value == null ? ZERO : value;
+    }
+
+    private Map<Long, Material> loadReturnMaterials(List<OsMaterialReturnDetail> details)
+    {
+        Set<Long> materialIds = new LinkedHashSet<>();
+        for (OsMaterialReturnDetail detail : details)
+        {
+            if (detail.getMaterialId() != null)
+            {
+                materialIds.add(detail.getMaterialId());
+            }
+        }
+        return materialInfoFiller.loadMaterials(materialIds);
+    }
+
+    private static String resolveLotNo(Material material, String lotNo)
+    {
+        return material != null && "1".equals(material.getIsBatch()) ? normalizeLotNo(lotNo) : "";
     }
 
     private static String normalizeLotNo(String lotNo)
