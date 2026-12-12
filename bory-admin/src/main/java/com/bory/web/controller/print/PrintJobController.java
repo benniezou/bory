@@ -75,7 +75,7 @@ public class PrintJobController extends BaseController
     }
 
     /**
-     * 取消任务（仅待打印；仅本人或管理员，BORY-12-0326）
+     * 取消任务（待打印/已发送均可，BORY-12-0327；仅本人或管理员，BORY-12-0326）
      */
     @PreAuthorize("@ss.hasPermi('print:job:cancel')")
     @Log(title = "打印任务取消", businessType = BusinessType.UPDATE)
@@ -83,6 +83,19 @@ public class PrintJobController extends BaseController
     public AjaxResult cancel(@PathVariable Long id, @RequestParam(required = false) String reason)
     {
         return toAjax(printJobService.cancelJob(id, reason));
+    }
+
+    /**
+     * 重派任务（已发送→待打印，用于代理崩溃/掉线的悬挂任务立即改派，BORY-12-0327；
+     * 仅本人或管理员，BORY-12-0326 口径）
+     */
+    @PreAuthorize("@ss.hasPermi('print:job:requeue')")
+    @Log(title = "打印任务重派", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "任务重派正在处理，请勿重复提交")
+    @PutMapping("/requeue/{id}")
+    public AjaxResult requeue(@PathVariable Long id, @RequestParam(required = false) String reason)
+    {
+        return toAjax(printJobService.requeueJob(id, reason));
     }
 
     /**

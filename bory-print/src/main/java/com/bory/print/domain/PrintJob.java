@@ -13,7 +13,8 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
 /**
  * 打印任务表 print_job
  * <p>业务模块按「模板 + 业务单据 + 渲染参数」创建任务，任务号走编码中心（PRINT_JOB）。
- * 状态流转：待打印(0) → 已发送(1) → 成功(2)/失败(3)，待打印可取消(4)；
+ * 状态流转：待打印(0) → 已发送(1) → 成功(2)/失败(3)，待打印/已发送可取消(4)；
+ * 已发送超时未回报由回收任务按 claimed_at 退回待打印（计 retry_count，超上限置失败）；
  * 重打生成新任务并回指原任务，参数快照与模板版本一并留存，保证历史可复现。</p>
  *
  * @author bory
@@ -86,6 +87,13 @@ public class PrintJob extends BaseEntity
 
     /** 状态(0待打印 1已发送 2成功 3失败 4已取消) */
     private String status;
+
+    /** 代理认领时间（0→1 成功时写入；SENT 超时回收的判定基准，BORY-12-0327） */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date claimedAt;
+
+    /** SENT 超时退回次数（达上限后回收置失败，BORY-12-0327） */
+    private Integer retryCount;
 
     /** 失败信息 */
     private String errorMsg;
@@ -243,6 +251,26 @@ public class PrintJob extends BaseEntity
     public void setStatus(String status)
     {
         this.status = status;
+    }
+
+    public Date getClaimedAt()
+    {
+        return claimedAt;
+    }
+
+    public void setClaimedAt(Date claimedAt)
+    {
+        this.claimedAt = claimedAt;
+    }
+
+    public Integer getRetryCount()
+    {
+        return retryCount;
+    }
+
+    public void setRetryCount(Integer retryCount)
+    {
+        this.retryCount = retryCount;
     }
 
     public String getErrorMsg()

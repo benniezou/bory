@@ -14,6 +14,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
+import com.bory.print.config.PrintProperties;
 import com.bory.print.domain.PrintJob;
 import com.bory.print.domain.PrintPrinter;
 import com.bory.print.domain.PrintTemplate;
@@ -41,6 +42,12 @@ public class PrintJobServiceImpl implements IPrintJobService
 
     private static final SecureRandom JOB_NO_RANDOM = new SecureRandom();
 
+    /** SENT 超时回收的操作者留痕（BORY-12-0327） */
+    private static final String OPERATOR_RECLAIM = "system:reclaim";
+
+    /** 单轮回收扫描上限：悬挂积压时分轮消化，避免长事务（BORY-12-0327） */
+    private static final int RECLAIM_BATCH_LIMIT = 200;
+
     @Autowired
     private PrintJobMapper printJobMapper;
 
@@ -52,6 +59,9 @@ public class PrintJobServiceImpl implements IPrintJobService
 
     @Autowired
     private IBusinessCodeService businessCodeService;
+
+    @Autowired
+    private PrintProperties printProperties;
 
     @Override
     public IPage<PrintJob> selectJobPage(Page<PrintJob> page, PrintJob query)
@@ -114,6 +124,8 @@ public class PrintJobServiceImpl implements IPrintJobService
         job.setReprintFlag(PrintJob.REPRINT_NO);
         job.setOriginJobId(null);
         job.setAgentCode(null);
+        job.setClaimedAt(null);
+        job.setRetryCount(0);
         job.setErrorMsg(null);
         job.setPrintBy(SecurityUtils.getUserId());
         job.setPrintTime(null);
@@ -130,17 +142,24 @@ public class PrintJobServiceImpl implements IPrintJobService
     {
         PrintJob job = requireJob(id);
         requireAccessible(job);
-        if (!PrintJob.STAT_QUEUED.equals(job.getStatus()))
+        // 取消面扩到已发送（BORY-12-0327）：代理崩溃/掉线导致的悬挂任务可直接取消，
+        // 不再只能人工改库；CAS eq 观测状态防止覆盖并发的代理回报
+        if (!PrintJob.STAT_QUEUED.equals(job.getStatus()) && !PrintJob.STAT_SENT.equals(job.getStatus()))
         {
-            throw new ServiceException("仅待打印任务可取消");
+            throw new ServiceException("仅待打印/已发送任务可取消");
         }
-        job.setStatus(PrintJob.STAT_CANCELLED);
-        if (StringUtils.isNotEmpty(reason))
+        LambdaUpdateWrapper<PrintJob> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(PrintJob::getId, id)
+                .eq(PrintJob::getStatus, job.getStatus())
+                .set(PrintJob::getStatus, PrintJob.STAT_CANCELLED)
+                .set(StringUtils.isNotEmpty(reason), PrintJob::getRemark, reason)
+                .set(PrintJob::getUpdateBy, SecurityUtils.getUsername())
+                .set(PrintJob::getGmtModified, new Date());
+        if (printJobMapper.update(null, wrapper) == 0)
         {
-            job.setRemark(reason);
+            throw new ServiceException("任务状态已变更，取消失败（可能刚被回报）");
         }
-        touch(job, SecurityUtils.getUsername());
-        return printJobMapper.updateById(job);
+        return 1;
     }
 
     @Override
@@ -212,6 +231,8 @@ public class PrintJobServiceImpl implements IPrintJobService
                 .eq(PrintJob::getStatus, PrintJob.STAT_QUEUED)
                 .set(PrintJob::getStatus, PrintJob.STAT_SENT)
                 .set(PrintJob::getAgentCode, agentCode)
+                // claimed_at 为超时回收判定基准（BORY-12-0327）：代理认领后崩溃/掉线不再永久悬挂
+                .set(PrintJob::getClaimedAt, new Date())
                 .set(PrintJob::getUpdateBy, operatorOf(agentCode))
                 .set(PrintJob::getGmtModified, new Date());
         if (printJobMapper.update(null, wrapper) == 0)
@@ -249,6 +270,84 @@ public class PrintJobServiceImpl implements IPrintJobService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public int requeueJob(Long id, String reason)
+    {
+        PrintJob job = requireJob(id);
+        requireAccessible(job);
+        if (!PrintJob.STAT_SENT.equals(job.getStatus()))
+        {
+            throw new ServiceException("仅已发送任务可重派");
+        }
+        // 手动重派与自动回收共用 CAS 口径（BORY-12-0327）：eq status=SENT 保证
+        // 与代理迟到回报互斥；重派不占用超时重试预算（retry_count 不动）
+        LambdaUpdateWrapper<PrintJob> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(PrintJob::getId, id)
+                .eq(PrintJob::getStatus, PrintJob.STAT_SENT)
+                .set(PrintJob::getStatus, PrintJob.STAT_QUEUED)
+                .set(PrintJob::getAgentCode, null)
+                .set(PrintJob::getClaimedAt, null)
+                .set(StringUtils.isNotEmpty(reason), PrintJob::getRemark, reason)
+                .set(PrintJob::getUpdateBy, SecurityUtils.getUsername())
+                .set(PrintJob::getGmtModified, new Date());
+        if (printJobMapper.update(null, wrapper) == 0)
+        {
+            throw new ServiceException("任务状态已变更，重派失败（可能刚被回报或回收）");
+        }
+        return 1;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int reclaimTimeoutSentJobs()
+    {
+        long timeoutMillis = Math.max(1, printProperties.getSentTimeoutMinutes()) * 60_000L;
+        Date threshold = new Date(System.currentTimeMillis() - timeoutMillis);
+        int maxRetry = Math.max(0, printProperties.getClaimMaxRetry());
+        LambdaQueryWrapper<PrintJob> query = new LambdaQueryWrapper<>();
+        query.eq(PrintJob::getStatus, PrintJob.STAT_SENT)
+                .isNotNull(PrintJob::getClaimedAt)
+                .lt(PrintJob::getClaimedAt, threshold)
+                .orderByAsc(PrintJob::getClaimedAt)
+                .last("LIMIT " + RECLAIM_BATCH_LIMIT);
+        List<PrintJob> stale = printJobMapper.selectList(query);
+        int processed = 0;
+        for (PrintJob job : stale)
+        {
+            int retried = job.getRetryCount() == null ? 0 : job.getRetryCount();
+            LambdaUpdateWrapper<PrintJob> wrapper = new LambdaUpdateWrapper<>();
+            // 逐条 CAS：status 仍为 SENT 且 claimed_at 未变才回收，
+            // 并发实例/迟到回报抢先更新时本次跳过，多实例执行结果一致
+            wrapper.eq(PrintJob::getId, job.getId())
+                    .eq(PrintJob::getStatus, PrintJob.STAT_SENT)
+                    .eq(PrintJob::getClaimedAt, job.getClaimedAt())
+                    .set(PrintJob::getUpdateBy, OPERATOR_RECLAIM)
+                    .set(PrintJob::getGmtModified, new Date());
+            if (retried < maxRetry)
+            {
+                wrapper.set(PrintJob::getStatus, PrintJob.STAT_QUEUED)
+                        .set(PrintJob::getAgentCode, null)
+                        .set(PrintJob::getClaimedAt, null)
+                        .set(PrintJob::getRetryCount, retried + 1)
+                        .set(PrintJob::getErrorMsg, "代理认领后超时未回报，已退回待打印（超时回收 "
+                                + (retried + 1) + "/" + maxRetry + "）");
+            }
+            else
+            {
+                wrapper.set(PrintJob::getStatus, PrintJob.STAT_FAILED)
+                        .set(PrintJob::getClaimedAt, null)
+                        .set(PrintJob::getErrorMsg, "代理认领后超时未回报，已达重试上限 "
+                                + maxRetry + "，任务置失败；请重打或人工重派");
+            }
+            if (printJobMapper.update(null, wrapper) > 0)
+            {
+                processed++;
+            }
+        }
+        return processed;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public PrintJob reprint(Long id)
     {
         PrintJob origin = requireJob(id);
@@ -269,6 +368,8 @@ public class PrintJobServiceImpl implements IPrintJobService
         job.setCopies(origin.getCopies());
         job.setPrinterCode(origin.getPrinterCode());
         job.setStatus(PrintJob.STAT_QUEUED);
+        job.setClaimedAt(null);
+        job.setRetryCount(0);
         job.setReprintFlag(PrintJob.REPRINT_YES);
         job.setOriginJobId(origin.getId());
         job.setPrintBy(SecurityUtils.getUserId());
