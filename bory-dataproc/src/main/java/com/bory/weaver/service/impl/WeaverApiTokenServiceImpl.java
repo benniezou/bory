@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
+import com.bory.common.utils.security.CredentialCipher;
 import com.bory.weaver.constant.WeaverConstants;
 import com.bory.weaver.domain.WeaverApiToken;
 import com.bory.weaver.mapper.WeaverApiTokenMapper;
@@ -27,9 +28,10 @@ import java.util.List;
  * （本模块没注册 OptimisticLockerInnerInterceptor，@Version 不会自动生效），
  * 活行唯一约束命中后把 DuplicateKeyException 翻成人话。</p>
  *
- * <p>本轮只做「登记 + 展示」：不发起任何 HTTP 调用、不刷新令牌、不改加密存储、
+ * <p>本轮只做「登记 + 展示」：不发起任何 HTTP 调用、不刷新令牌、
  * 不写字段级留痕（本域字典与任务书表清单没有留痕表，见理解报告五.14）。
- * 令牌列按字典口径直通写入，不加掩码与脱敏。</p>
+ * Q032/BORY-12-0074 起 refreshToken 改为 AES-256-GCM 密文落库（ENC: 前缀，
+ * 双读单写过渡存量明文），查询出参一律掩码；appSecret / accessToken 仍按字典口径直通。</p>
  *
  * @author bory
  */
@@ -41,17 +43,33 @@ public class WeaverApiTokenServiceImpl implements IWeaverApiTokenService
     @Autowired
     private WeaverApiTokenMapper weaverApiTokenMapper;
 
+    /** refreshToken 加密与掩码（Q032/BORY-12-0074） */
+    @Autowired
+    private CredentialCipher credentialCipher;
+
+    /** 查询出参掩码：refreshToken 只进不出 */
+    private WeaverApiToken masked(WeaverApiToken r)
+    {
+        if (r != null)
+        {
+            r.setRefreshToken(credentialCipher.mask(r.getRefreshToken()));
+        }
+        return r;
+    }
+
     @Override
     public IPage<WeaverApiToken> selectPage(IPage<WeaverApiToken> page, WeaverApiToken query)
     {
-        return weaverApiTokenMapper.selectPage(page, listWrapper(page, query));
+        IPage<WeaverApiToken> result = weaverApiTokenMapper.selectPage(page, listWrapper(page, query));
+        result.getRecords().forEach(this::masked);
+        return result;
     }
 
     @Override
     public WeaverApiToken selectById(Long id)
     {
         WeaverValidations.notNull(id, "接口令牌登记记录");
-        return weaverApiTokenMapper.selectById(id);
+        return masked(weaverApiTokenMapper.selectById(id));
     }
 
     @Override
@@ -61,9 +79,9 @@ public class WeaverApiTokenServiceImpl implements IWeaverApiTokenService
         {
             return null;
         }
-        return weaverApiTokenMapper.selectOne(new LambdaQueryWrapper<WeaverApiToken>()
+        return masked(weaverApiTokenMapper.selectOne(new LambdaQueryWrapper<WeaverApiToken>()
                 .eq(WeaverApiToken::getCode, StringUtils.trim(code))
-                .last("LIMIT 1"));
+                .last("LIMIT 1")));
     }
 
     @Override
@@ -85,6 +103,8 @@ public class WeaverApiTokenServiceImpl implements IWeaverApiTokenService
         {
             r.setRefreshCount(0);
         }
+        // refreshToken 密文落库（Q032/BORY-12-0074）；encrypt 对已带 ENC: 前缀的值幂等
+        r.setRefreshToken(credentialCipher.encrypt(StringUtils.trim(r.getRefreshToken())));
         try
         {
             weaverApiTokenMapper.insert(r);
@@ -107,6 +127,20 @@ public class WeaverApiTokenServiceImpl implements IWeaverApiTokenService
         WeaverValidations.requireFound(stored, LABEL);
         validateForSave(r);
         deriveCode(r);
+        // refreshToken 只进不出：详情页回显的是掩码，提交掩码 = 不修改，沿用库中密文；
+        // 提交空视为清空（保持本方法「全量覆盖」语义）；提交新值则加密落库
+        if (StringUtils.isBlank(r.getRefreshToken()))
+        {
+            r.setRefreshToken(null);
+        }
+        else if (credentialCipher.isMasked(StringUtils.trim(r.getRefreshToken())))
+        {
+            r.setRefreshToken(stored.getRefreshToken());
+        }
+        else
+        {
+            r.setRefreshToken(credentialCipher.encrypt(StringUtils.trim(r.getRefreshToken())));
+        }
         WeaverAuditSupport.onUpdate(r);
         int rows = weaverApiTokenMapper.update(null, casUpdate(r));
         if (rows <= 0)

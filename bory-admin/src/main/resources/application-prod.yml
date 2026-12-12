@@ -20,6 +20,9 @@ bory:
   supplier:
     # 无默认值：缺失即启动失败。该密钥与历史密文绑定，不可随意更换
     bank-account-key: ${BORY_SUPPLIER_BANK_KEY}
+  dataproc:
+    # 无默认值：缺失即启动失败。外部集成凭据密文（ENC: 前缀）与历史密文同钥绑定（Q032/BORY-12-0074）
+    credential-key: ${BORY_DATAPROC_CREDENTIAL_KEY}
 
 spring:
   # 生产禁用 devtools 热部署（依赖本身已在 bory-admin/pom.xml 标 optional，不会传递）

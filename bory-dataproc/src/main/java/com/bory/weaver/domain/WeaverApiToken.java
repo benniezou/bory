@@ -17,8 +17,9 @@ import jakarta.validation.constraints.Pattern;
  * 新增与修改由服务层按提交的企业标识与应用标识重算，前端提交的值一律忽略，不可手改。</p>
  *
  * <p>{@code appSecret} / {@code accessToken} 按字段字典落 VARBINARY，Java 侧是 {@code byte[]}，
- * JSON 以 Base64 字符串收发；本轮口径是「直通登记」，不加解密、不加掩码、不加脱敏组件。
- * {@code refreshToken} 按字典注释保持明文。</p>
+ * JSON 以 Base64 字符串收发；本轮口径是「直通登记」，不加解密。
+ * Q032/BORY-12-0074 起 {@code refreshToken} 由服务层 AES-256-GCM 加密落库（ENC: 前缀，
+ * 双读单写过渡存量明文），查询出参掩码。</p>
  *
  * <p>本轮不做任何对接与刷新：{@code refreshThreshold} / {@code lastRefreshAt} /
  * {@code refreshCount} / {@code errorMsg} 只作登记与展示，服务层不写刷新逻辑。</p>
@@ -54,7 +55,7 @@ public class WeaverApiToken extends WeaverBaseEntity
     /** accessToken 密文（直通，VARBINARY(1024) → byte[]，JSON 走 Base64） */
     private byte[] accessToken;
 
-    /** refreshToken（源实现即明文，口径不变） */
+    /** refreshToken（服务层 AES-256-GCM 密文落库，出参掩码；Q032/BORY-12-0074） */
     private String refreshToken;
 
     @NotBlank(message = "授权类型不能为空")

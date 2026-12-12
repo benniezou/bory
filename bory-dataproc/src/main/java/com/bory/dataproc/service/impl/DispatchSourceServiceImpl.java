@@ -14,6 +14,7 @@ import com.bory.system.helper.UserInfoHelper;
 import com.bory.system.service.IBusinessCodeService;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
+import com.bory.common.utils.security.CredentialCipher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,6 +63,9 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
     /** 数据源编码由编码中心按规则发号，不再读前端传入的码 */
     @Autowired
     private IBusinessCodeService businessCodeService;
+    /** 密码列 AES-256-GCM 加解密（Q032/BORY-12-0074）：写路径加密，取用处兼容存量明文 */
+    @Autowired
+    private CredentialCipher credentialCipher;
 
     @Override
     public DispatchSource selectDispatchSourceById(Long id)
@@ -91,6 +95,8 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         // 取号跑在编码中心自己的 REQUIRES_NEW 事务里，本单保存失败会留下空号，这是既定契约（§6.6）
         sysSource.setCode(businessCodeService.generate(CODE_RULE_DATA_SOURCE));
         checkSourceCodeUnique(sysSource);
+        // 密码 AES-256-GCM 密文落库（ENC: 前缀），库表不再存明文
+        sysSource.setPassword(credentialCipher.encrypt(sysSource.getPassword()));
         return sysSourceMapper.insert(sysSource);
     }
 
@@ -103,6 +109,11 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         if (StringUtils.isEmpty(sysSource.getPassword()))
         {
             sysSource.setPassword(null);
+        }
+        else
+        {
+            // 提交了新密码：加密后落库（encrypt 对已带 ENC: 前缀的值幂等，不会二次加密）
+            sysSource.setPassword(credentialCipher.encrypt(sysSource.getPassword()));
         }
         return sysSourceMapper.updateById(sysSource);
     }
@@ -393,7 +404,9 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         loadDriver(normalizeType(source.getDbType()));
         try
         {
-            return DriverManager.getConnection(buildJdbcUrl(source), source.getUserName(), source.getPassword());
+            // 库里存的是密文：建连前还原明文（存量未迁移行无前缀，原样透传）
+            return DriverManager.getConnection(buildJdbcUrl(source), source.getUserName(),
+                    credentialCipher.decryptCompat(source.getPassword()));
         }
         catch (SQLException e)
         {
@@ -506,10 +519,10 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
                 result.put("message", "数据源不存在");
                 return result;
             }
-            // 界面不回显密码：编辑态测试连接时补齐已存密码与连接信息
+            // 界面不回显密码：编辑态测试连接时补齐已存密码（密文先还原，存量明文行原样透传）
             if (StringUtils.isEmpty(sysSource.getPassword()))
             {
-                sysSource.setPassword(exist.getPassword());
+                sysSource.setPassword(credentialCipher.decryptCompat(exist.getPassword()));
             }
             if (sysSource.getHost() == null)
             {
@@ -527,7 +540,9 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         try
         {
             loadDriver(source.getDbType());
-            try (Connection conn = DriverManager.getConnection(jdbcUrl, source.getUserName(), source.getPassword()))
+            // source 可能是整行回填的 exist（密码为密文），建连前统一走双读还原
+            try (Connection conn = DriverManager.getConnection(jdbcUrl, source.getUserName(),
+                    credentialCipher.decryptCompat(source.getPassword())))
             {
                 long elapsed = System.currentTimeMillis() - startTime;
                 result.put("success", true);

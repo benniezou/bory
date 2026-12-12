@@ -3,6 +3,7 @@ package com.bory.dataproc.service.impl;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
+import com.bory.common.utils.security.CredentialCipher;
 import com.bory.dataproc.domain.AuthParam;
 import com.bory.dataproc.domain.AuthInfo;
 import com.bory.dataproc.domain.AuthCorp;
@@ -48,6 +49,9 @@ public class AuthServiceImpl implements IAuthService {
     private AuthService authService;
     @Autowired
     private EsbTableService esbTableService;
+    /** appSecret 密文双读解密（Q032/BORY-12-0074）：换令牌需要明文，只在内存停留 */
+    @Autowired
+    private CredentialCipher credentialCipher;
 
     @Override
     public List<?> getApiData(AuthDefinition definition)
@@ -103,7 +107,9 @@ public class AuthServiceImpl implements IAuthService {
         if (code == null) {
             code=getApiCode(corp);
         }
-        AccessTokenParam param = new AccessTokenParam(apps.getAppKey(), apps.getAppSecret(), "authorization_code", code);
+        // 库中 appSecret 为 ENC: 密文（存量明文行原样透传），换令牌前还原
+        AccessTokenParam param = new AccessTokenParam(apps.getAppKey(),
+                credentialCipher.decryptCompat(apps.getAppSecret()), "authorization_code", code);
         AccessToken token = authService.getAuthAccessToken(param, corp.getBaseUrl(),null);
         if (token == null) {
             throw new ServiceException("换取访问令牌失败：平台[" + corp.getBaseUrl() + "]无响应或返回不是 JSON");

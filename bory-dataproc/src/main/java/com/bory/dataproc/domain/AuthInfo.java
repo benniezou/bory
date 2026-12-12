@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import com.bory.common.annotation.Excel;
@@ -48,8 +49,8 @@ public class AuthInfo extends BaseEntity
     @Excel(name = "应用Key")
     private String appKey;
 
-    /** 应用Secret，用于认证的密钥 */
-    @Excel(name = "应用Secret")
+    /** 应用Secret：AES-256-GCM 密文落库，查询出参由服务层掩码；不参与 Excel 导出，JSON 只进不出 */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String appSecret;
 
     /** 密钥版本号，用于密钥轮换管理 */
@@ -238,7 +239,8 @@ public class AuthInfo extends BaseEntity
             .append("id", getId())
             .append("appKey", getAppKey())
             .append("appName", getAppName())
-            .append("appSecret", getAppSecret())
+            // 凭据不进日志：无论此刻持有的是明文、密文还是掩码，toString 一律脱敏（Q032/BORY-12-0074）
+            .append("appSecret", getAppSecret() == null ? null : "******")
             .append("secretVersion", getSecretVersion())
             .append("encryptType", getEncryptType())
             .append("authConfig", getAuthConfig())
