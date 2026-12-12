@@ -7,7 +7,9 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.pm.constant.PmConstants;
 import com.bory.pm.domain.PmProjectCostRecord;
+import com.bory.pm.domain.vo.PmBudgetUsageVO;
 import com.bory.pm.service.IPmCostService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -83,7 +85,26 @@ public class PmCostController extends BaseController
     @PostMapping("/{id}/confirm")
     public AjaxResult confirm(@PathVariable Long id)
     {
-        return toAjax(costService.confirmCost(id));
+        PmProjectCostRecord cost = costService.getCostById(id);
+        if (!costService.confirmCost(id))
+        {
+            return toAjax(false);
+        }
+        // Q117 成本录入侧软阈值提示：确认不因超支被阻断，仅随响应返回预算用量
+        PmBudgetUsageVO usage = costService.budgetUsage(cost.getProjectId());
+        String msg = PmConstants.BUDGET_USAGE_WARN.equals(usage.getLevel())
+                || PmConstants.BUDGET_USAGE_OVER.equals(usage.getLevel())
+                ? "确认成功；" + usage.getMessage() : "确认成功";
+        AjaxResult result = AjaxResult.success(msg);
+        result.put("budgetUsage", usage);
+        return result;
+    }
+
+    @PreAuthorize("@ss.hasPermi('pm:cost:list')")
+    @GetMapping("/budget-usage/{projectId}")
+    public AjaxResult budgetUsage(@PathVariable Long projectId)
+    {
+        return success(costService.budgetUsage(projectId));
     }
 
     @PreAuthorize("@ss.hasPermi('pm:cost:void')")

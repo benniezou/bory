@@ -57,6 +57,20 @@ public final class PmConstants
     public static final String BUDGET_FROZEN = "FROZEN";
     public static final String BUDGET_CLOSED = "CLOSED";
 
+    /* ---------------- 预算用量比对（Q117 / BORY-12-0333） ---------------- */
+    /** 用量正常：累计确认成本未达预警阈值 */
+    public static final String BUDGET_USAGE_NORMAL = "NORMAL";
+    /** 用量预警：累计确认成本达到阈值但未超预算（软提示，不拦截） */
+    public static final String BUDGET_USAGE_WARN = "WARN";
+    /** 用量超支：累计确认成本超出预算总额（结项硬拦截） */
+    public static final String BUDGET_USAGE_OVER = "OVER";
+    /** 无法比对：无生效预算或预算币种与项目本位币不一致（结项按硬拦截处理） */
+    public static final String BUDGET_USAGE_UNKNOWN = "UNKNOWN";
+    /** sys_config 参数键：结项/成本侧超支预警阈值（百分比，取值 1-100，未配置默认 90） */
+    public static final String CONFIG_BUDGET_WARN_RATIO = "erp.pm.cost.budgetWarnRatio";
+    /** 预警阈值缺省值（百分比） */
+    public static final int DEFAULT_BUDGET_WARN_RATIO_PERCENT = 90;
+
     /* ---------------- 成本 ---------------- */
     public static final String COST_DRAFT = "DRAFT";
     public static final String COST_CONFIRMED = "CONFIRMED";
