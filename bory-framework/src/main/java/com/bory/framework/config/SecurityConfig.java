@@ -29,6 +29,17 @@ import com.bory.framework.security.handle.LogoutSuccessHandlerImpl;
 public class SecurityConfig
 {
     /**
+     * 匿名可 GET 的静态资源路径（BORY-12-0065 收敛点，勿在此之外扩大放行面）
+     * <p>
+     * 上传目录（ResourcesConfig 映射到 BoryConfig.getProfile()）内仅放行头像子目录
+     * {@code /profile/avatar/**}——前端 Navbar/锁屏以 &lt;img&gt; 直接引用且无法携带 token；
+     * 业务附件（/profile/upload、/profile/pm-file、/profile/drawing、/profile/import、
+     * /profile/download 等）不再匿名可读，须经鉴权后由各自下载接口受控访问。
+     * </p>
+     */
+    static final String[] ANONYMOUS_STATIC_PATTERNS = { "/", "/*.html", "/**.html", "/**.css", "/**.js", "/profile/avatar/**" };
+
+    /**
      * 认证失败处理类
      */
     @Autowired
@@ -101,8 +112,8 @@ public class SecurityConfig
                 permitAllUrl.getUrls().forEach(url -> requests.requestMatchers(url).permitAll());
                 // 对于登录login 注册register 验证码captchaImage 允许匿名访问
                 requests.requestMatchers("/login", "/register", "/captchaImage").permitAll()
-                    // 静态资源，可匿名访问
-                    .requestMatchers(HttpMethod.GET, "/", "/*.html", "/**.html", "/**.css", "/**.js", "/profile/**").permitAll()
+                    // 静态资源，可匿名访问（上传目录内资源的匿名范围以 ANONYMOUS_STATIC_PATTERNS 为准）
+                    .requestMatchers(HttpMethod.GET, ANONYMOUS_STATIC_PATTERNS).permitAll()
                     .requestMatchers("/swagger-ui.html", "/v3/api-docs/**", "/swagger-ui/**", "/druid/**").permitAll()
                     // 除上面外的所有请求全部需要鉴权认证
                     .anyRequest().authenticated();
