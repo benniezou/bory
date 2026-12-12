@@ -938,13 +938,17 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             throw new ServiceException("产出物料【" + product.getMaterialCode() + "】启用批次管理，请填写批次号");
         }
 
-        // TODO(BORY-12-0117) 完工入库成本本批未落：裁定口径为「该工单 inv_transaction
-        // （biz_type=ISSUE、direction=OUT）change_amount 汇总 ÷ 累计完工数量」，
-        // 该口径仅为材料成本近似（不含人工与制造费用）。未落地原因：bory-mes 无 inv_transaction
-        // 读取路径（类注释禁止直连库存表），需库存域新增按来源工单聚合出库成本的查询
-        // （出库单→工单 association 为 inventory_issue.source_doc_id，仅有草稿态现成读法），
-        // 属新查询 + 跨模块 mapper 工作；production_order 亦无任何成本列，material_cost 表为
-        // 零引用死档案，严禁自造接入。落库前行单价留空，引擎按余额口径过账。
+        // TODO(BORY-12-0117) 完工入库生产成本口径【阻塞待业务裁定，勿硬拍】：
+        // 候选口径 A（材料近似）= 该工单 inv_transaction（biz_type=ISSUE、direction=OUT）
+        // change_amount 汇总 ÷ 累计完工数量，不含人工与制造费用；候选口径 B（完整实际成本）=
+        // A + 报工工时×人工费率 + 制造费用分摊，依赖 FMS 费率档案，落地成本高。
+        // 建议先按 A 上线并在工作台留手工改价口（unitPriceTaxExcl 单据侧本就允许人工填价），
+        // B 待费率档案就绪再切换。裁定前 production_order 无成本列、material_cost 表为零引用
+        // 死档案，严禁自造接入；bory-mes 亦无 inv_transaction 读取路径（类注释禁止直连库存表），
+        // 接入时需库存域新增按来源工单聚合出库成本的查询（inventory_issue.source_doc_id）。
+        // 下游链路已就绪并有用例锁定：StockReceiptItem.unitPriceTaxExcl → InboundLine.unitCost →
+        // 引擎移动加权/空价沿用余额成本（见 StockReceiptInboundCostTest），裁定后 completeMo
+        // 只需在此填价，过账口径零改动。
         StockReceiptItem item = new StockReceiptItem();
         item.setMaterialId(product.getId());
         item.setInputQty(qualified);
