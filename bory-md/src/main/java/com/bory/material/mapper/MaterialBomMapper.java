@@ -24,4 +24,14 @@ public interface MaterialBomMapper extends BaseMapper<MaterialBom>
      * @return 物料ID，物料不存在时返回 null
      */
     Long lockParentMaterialForUpdate(@Param("materialId") Long materialId);
+
+    /**
+     * 取号守卫（Q062 / BORY-12-0135）：查指定单号前缀下存量最大流水。
+     * BOM 单号为前缀 + 纯数字流水（如 B7178，无 '-' 分隔），只统计流水段全数字的存量号；
+     * 逻辑删除行不排除——删号不释放唯一键，口径同 Q048。
+     *
+     * @param prefix 单号前缀（如 B，流水段之前）
+     * @return 该前缀下最大流水，无存量返回 null
+     */
+    Long selectMaxBomSerial(@Param("prefix") String prefix);
 }

@@ -18,7 +18,7 @@ import com.bory.material.mapper.MaterialBomMapper;
 import com.bory.material.mapper.MaterialBomSubstituteMapper;
 import com.bory.material.service.IMaterialBomEngineService;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -64,7 +64,7 @@ class MaterialBomItemValidationTest
         inject("bomSubstituteMapper", bomSubstituteMapper);
         inject("bomEcnLogMapper", mock(MaterialBomEcnLogMapper.class));
         inject("bomEngineService", mock(IMaterialBomEngineService.class));
-        inject("businessCodeService", mock(IBusinessCodeService.class));
+        inject("businessNumberService", mock(BusinessNumberService.class));
         inject("objectMapper", mock(ObjectMapper.class));
         inject("materialInfoFiller", materialInfoFiller);
 

@@ -20,7 +20,7 @@ import com.bory.material.mapper.MaterialDrawingMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.system.mapper.SysDictDataMapper;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeleteLogService;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
@@ -56,7 +56,7 @@ class MaterialServiceImplImportTest
 {
     private MaterialMapper materialMapper;
 
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     private SysDictDataMapper dictDataMapper;
 
@@ -66,7 +66,7 @@ class MaterialServiceImplImportTest
     void setUp()
     {
         materialMapper = mock(MaterialMapper.class);
-        businessCodeService = mock(IBusinessCodeService.class);
+        businessNumberService = mock(BusinessNumberService.class);
         dictDataMapper = mock(SysDictDataMapper.class);
         service = new MaterialServiceImpl();
         inject("materialMapper", materialMapper);
@@ -74,7 +74,7 @@ class MaterialServiceImplImportTest
         inject("bomItemMapper", mock(MaterialBomItemMapper.class));
         inject("bomSubstituteMapper", mock(MaterialBomSubstituteMapper.class));
         inject("drawingMapper", mock(MaterialDrawingMapper.class));
-        inject("businessCodeService", businessCodeService);
+        inject("businessNumberService", businessNumberService);
         inject("materialInfoFiller", mock(MaterialInfoFiller.class));
         inject("dictDataMapper", dictDataMapper);
         inject("deleteLogService", mock(ISysDeleteLogService.class));
@@ -162,7 +162,7 @@ class MaterialServiceImplImportTest
     void blankCodeInsertsNewMaterialWithServerIssuedCode()
     {
         when(materialMapper.selectList(any())).thenReturn(List.of());
-        when(businessCodeService.generate("MATERIAL")).thenReturn("M20261208001");
+        when(businessNumberService.generate(anyString(), any(), any())).thenReturn("M20261208001");
         when(materialMapper.insert(any(Material.class))).thenReturn(1);
 
         MaterialExcelVO data = row(null, "轴承 6204", "个", "机加工件", null);
@@ -248,7 +248,7 @@ class MaterialServiceImplImportTest
         assertTrue(message.contains("物料分类不存在或已停用"), message);
         assertTrue(message.contains("物料编码重复"), message);
         verify(materialMapper, never()).insert(any(Material.class));
-        verify(businessCodeService, never()).generate(anyString());
+        verify(businessNumberService, never()).generate(anyString(), any(), any());
     }
 
     @Test

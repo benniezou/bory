@@ -5,6 +5,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -37,7 +39,7 @@ import com.bory.material.mapper.MaterialBomSubstituteMapper;
 import com.bory.material.service.IMaterialBomEngineService;
 import com.bory.material.service.IMaterialBomLifecycleService;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -89,7 +91,7 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
     /** 替代组默认编码 */
     private static final String DEFAULT_REPLACE_GROUP = "A";
 
-    /** BOM 编码规则标识（sys_code_rule.rule_code） */
+    /** BOM 单号业务类型（sys_number_rule.business_type，V1 规则格式与旧编码中心一致） */
     private static final String RULE_BOM = "BOM";
 
     /** 版本号末位数字识别：前缀 + 数字，如 V1.0 -> V1.1 */
@@ -117,7 +119,7 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
     private IMaterialBomEngineService bomEngineService;
 
     @Autowired
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -211,8 +213,20 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
 
         Date now = new Date();
         MaterialBom newBom = new MaterialBom();
-        // 单号留空时由编码中心按 BOM 规则发号，不再用时间戳派生
-        newBom.setBomNo(StringUtils.isNotEmpty(newBomNo) ? newBomNo.trim() : businessCodeService.generate(RULE_BOM));
+        // 主键由服务端预生成：编码日志可用 business_id 反查 BOM（Q062 切换统一编码中心）
+        newBom.setId(IdWorker.getId());
+        // 单号留空时由统一编码中心按 BOM 规则发号，不再用时间戳派生
+        if (StringUtils.isNotEmpty(newBomNo))
+        {
+            newBom.setBomNo(newBomNo.trim());
+        }
+        else
+        {
+            Map<String, Object> numberContext = new HashMap<>(2);
+            MdNumberAlignSupport.alignBeforeGenerate(businessNumberService, RULE_BOM, numberContext,
+                    bomMapper::selectMaxBomSerial);
+            newBom.setBomNo(businessNumberService.generate(RULE_BOM, numberContext, newBom.getId()));
+        }
         newBom.setParentMaterialId(sourceBom.getParentMaterialId());
         newBom.setBomType(sourceBom.getBomType());
         newBom.setBomVersion(targetVersion);

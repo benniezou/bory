@@ -15,7 +15,7 @@ import com.bory.material.mapper.MaterialDrawingMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.system.mapper.SysDictDataMapper;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeleteLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,7 +50,7 @@ class MaterialServiceImplBizGuardTest
 
     private MaterialDrawingMapper drawingMapper;
 
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     private MaterialInfoFiller materialInfoFiller;
 
@@ -68,7 +68,7 @@ class MaterialServiceImplBizGuardTest
         bomItemMapper = mock(MaterialBomItemMapper.class);
         bomSubstituteMapper = mock(MaterialBomSubstituteMapper.class);
         drawingMapper = mock(MaterialDrawingMapper.class);
-        businessCodeService = mock(IBusinessCodeService.class);
+        businessNumberService = mock(BusinessNumberService.class);
         materialInfoFiller = mock(MaterialInfoFiller.class);
         dictDataMapper = mock(SysDictDataMapper.class);
         deleteLogService = mock(ISysDeleteLogService.class);
@@ -78,7 +78,7 @@ class MaterialServiceImplBizGuardTest
         inject("bomItemMapper", bomItemMapper);
         inject("bomSubstituteMapper", bomSubstituteMapper);
         inject("drawingMapper", drawingMapper);
-        inject("businessCodeService", businessCodeService);
+        inject("businessNumberService", businessNumberService);
         inject("materialInfoFiller", materialInfoFiller);
         inject("dictDataMapper", dictDataMapper);
         inject("deleteLogService", deleteLogService);
@@ -215,7 +215,7 @@ class MaterialServiceImplBizGuardTest
         input.setBaseUnitId(999L);
         ServiceException ex = assertThrows(ServiceException.class, () -> service.insertMaterial(input));
         assertTrue(ex.getMessage().contains("基本计量单位不合法"));
-        verify(businessCodeService, never()).generate(anyString());
+        verify(businessNumberService, never()).generate(anyString(), any(), any());
         verify(materialMapper, never()).insert(any(Material.class));
     }
 }
