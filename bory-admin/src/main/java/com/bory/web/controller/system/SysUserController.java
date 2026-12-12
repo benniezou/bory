@@ -33,6 +33,7 @@ import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.poi.ExcelUtil;
 import com.bory.framework.web.service.TokenService;
 import com.bory.system.service.ISysDeptService;
+import com.bory.system.service.ISysConfigService;
 import com.bory.system.service.ISysPostService;
 import com.bory.system.service.ISysRoleService;
 import com.bory.system.service.ISysUserService;
@@ -57,6 +58,9 @@ public class SysUserController extends BaseController
 
     @Autowired
     private ISysPostService postService;
+
+    @Autowired
+    private ISysConfigService configService;
 
     @Autowired
     private TokenService tokenService;
@@ -132,7 +136,7 @@ public class SysUserController extends BaseController
     @PostMapping
     public AjaxResult add(@Validated @RequestBody SysUser user)
     {
-        String passwordError = PasswordPolicy.check(user.getPassword());
+        String passwordError = PasswordPolicy.check(user.getPassword(), configService.selectPasswordComplexityEnabled());
         if (passwordError != null)
         {
             return error(passwordError);
@@ -157,7 +161,10 @@ public class SysUserController extends BaseController
         }
         user.setCreateBy(getUsername());
         user.setPassword(SecurityUtils.encryptPassword(user.getPassword()));
-        return toAjax(userService.insertUser(user));
+        int rows = userService.insertUser(user);
+        // 记录初始密码散列，供后续改密的历史比对使用（BORY-12-0070；历史校验关闭时空操作）
+        userService.recordPasswordHistory(user.getUserId(), user.getPassword());
+        return toAjax(rows);
     }
 
     /**
@@ -189,6 +196,9 @@ public class SysUserController extends BaseController
             return error("修改用户'" + user.getUserName() + "'失败，用户工号已存在");
         }
         user.setUpdateBy(getUsername());
+        // 修改接口不承载改密语义：置空请求体口令，防止绕过 PasswordPolicy 向 password 列直写未散列明文（BORY-12-0070）。
+        // 改密入口只有两个：管理员 resetPwd 与自助 updatePwd。
+        user.setPassword(null);
         // 修改接口同样可写入停用状态（updateUser 动态 SQL 含 status），停用须吊销会话，避免绕过 changeStatus 的吊销路径
         if (UserStatus.DISABLE.getCode().equals(user.getStatus()))
         {
@@ -226,15 +236,26 @@ public class SysUserController extends BaseController
     {
         userService.checkUserAllowed(user);
         userService.checkUserDataScope(user.getUserId());
-        String passwordError = PasswordPolicy.check(user.getPassword());
+        String passwordError = PasswordPolicy.check(user.getPassword(), configService.selectPasswordComplexityEnabled());
         if (passwordError != null)
         {
             return error(passwordError);
         }
+        // 历史 N 次重复校验须在吊销会话之前，避免弱化失败仍踢人（BORY-12-0070）
+        String historyError = userService.checkPasswordHistory(user.getUserId(), user.getPassword());
+        if (historyError != null)
+        {
+            return error(historyError);
+        }
         user.setPassword(SecurityUtils.encryptPassword(user.getPassword()));
         user.setUpdateBy(getUsername());
         tokenService.delLoginUserByUserId(user.getUserId());
-        return toAjax(userService.resetPwd(user));
+        int rows = userService.resetPwd(user);
+        if (rows > 0)
+        {
+            userService.recordPasswordHistory(user.getUserId(), user.getPassword());
+        }
+        return toAjax(rows);
     }
 
     /**

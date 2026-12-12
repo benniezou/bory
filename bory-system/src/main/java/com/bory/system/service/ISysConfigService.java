@@ -35,6 +35,16 @@ public interface ISysConfigService
     public boolean selectCaptchaEnabled();
 
     /**
+     * 获取密码复杂度开关（BORY-12-0070，参数键 sys.account.passwordComplexity）
+     * <p>
+     * 未配置时默认开启，与基线行为一致；关闭后设置密码仅校验非空与长度。
+     * </p>
+     * 
+     * @return true开启，false关闭
+     */
+    public boolean selectPasswordComplexityEnabled();
+
+    /**
      * 查询参数配置列表
      * 
      * @param config 参数配置信息

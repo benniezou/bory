@@ -1,8 +1,11 @@
 package com.bory.web.controller.system;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -22,6 +25,7 @@ import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.framework.web.service.TokenService;
+import com.bory.system.service.ISysConfigService;
 import com.bory.system.service.ISysDeptService;
 import com.bory.system.service.ISysRoleService;
 import com.bory.system.service.ISysUserService;
@@ -42,9 +46,12 @@ class SysUserControllerPasswordPolicyTest
     {
         userService = mock(ISysUserService.class);
         tokenService = mock(TokenService.class);
+        ISysConfigService configService = mock(ISysConfigService.class);
+        when(configService.selectPasswordComplexityEnabled()).thenReturn(true);
         controller = new SysUserController();
         ReflectionTestUtils.setField(controller, "userService", userService);
         ReflectionTestUtils.setField(controller, "tokenService", tokenService);
+        ReflectionTestUtils.setField(controller, "configService", configService);
         ReflectionTestUtils.setField(controller, "deptService", mock(ISysDeptService.class));
         ReflectionTestUtils.setField(controller, "roleService", mock(ISysRoleService.class));
         loginAs(99L);
@@ -111,6 +118,54 @@ class SysUserControllerPasswordPolicyTest
         assertEquals(200, result.get(AjaxResult.CODE_TAG));
         verify(tokenService).delLoginUserByUserId(2L);
         verify(userService).resetPwd(user);
+    }
+
+    @Test
+    void resettingToRecentHistoryPasswordIsRejectedBeforeRevocation()
+    {
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setPassword("Abcdef12");
+        when(userService.checkPasswordHistory(2L, "Abcdef12")).thenReturn("新密码不能与最近5次使用过的密码相同");
+
+        AjaxResult result = controller.resetPwd(user);
+
+        assertEquals(500, result.get(AjaxResult.CODE_TAG));
+        verify(tokenService, never()).delLoginUserByUserId(anyLong());
+        verify(userService, never()).resetPwd(any());
+        verify(userService, never()).recordPasswordHistory(anyLong(), anyString());
+    }
+
+    @Test
+    void resettingToCompliantPasswordRecordsHistoryAfterUpdate()
+    {
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setPassword("Abcdef12");
+        when(userService.resetPwd(any())).thenReturn(1);
+
+        AjaxResult result = controller.resetPwd(user);
+
+        assertEquals(200, result.get(AjaxResult.CODE_TAG));
+        // 记录的是加密后的散列
+        verify(userService).recordPasswordHistory(eq(2L), eq(user.getPassword()));
+    }
+
+    @Test
+    void editEndpointStripsClientSuppliedPasswordSoItCannotBypassPolicy()
+    {
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setUserName("target");
+        user.setPassword("12345");
+        when(userService.checkUserNameUnique(any())).thenReturn(true);
+        when(userService.updateUser(any())).thenReturn(1);
+
+        AjaxResult result = controller.edit(user);
+
+        assertEquals(200, result.get(AjaxResult.CODE_TAG));
+        assertNull(user.getPassword(), "修改接口不得携带口令落库");
+        verify(userService).updateUser(user);
     }
 
     private void loginAs(long userId)

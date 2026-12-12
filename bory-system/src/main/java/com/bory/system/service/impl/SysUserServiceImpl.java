@@ -8,6 +8,7 @@ import jakarta.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
@@ -18,14 +19,18 @@ import com.bory.common.constant.UserConstants;
 import com.bory.common.core.domain.entity.SysRole;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.core.text.Convert;
+import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.bean.BeanValidators;
 import com.bory.common.utils.spring.SpringUtils;
 import com.bory.system.domain.SysPost;
+import com.bory.system.domain.SysPasswordHistory;
 import com.bory.system.domain.SysUserPost;
 import com.bory.system.domain.SysUserRole;
 import com.bory.system.mapper.SysPostMapper;
+import com.bory.system.mapper.SysPasswordHistoryMapper;
 import com.bory.system.mapper.SysRoleMapper;
 import com.bory.system.mapper.SysUserMapper;
 import com.bory.system.mapper.SysUserPostMapper;
@@ -44,6 +49,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 {
     private static final Logger log = LoggerFactory.getLogger(SysUserServiceImpl.class);
 
+    /** 密码历史校验次数参数键（BORY-12-0070）：0 或未配置 = 关闭，开启前提是 sys_password_history 已建表 */
+    private static final String CONFIG_KEY_PASSWORD_HISTORY_COUNT = "sys.account.passwordHistoryCount";
+
     @Autowired
     private SysUserMapper userMapper;
 
@@ -61,6 +69,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
     @Autowired
     private ISysConfigService configService;
+
+    @Autowired
+    private SysPasswordHistoryMapper passwordHistoryMapper;
 
     @Autowired
     private ISysDeptService deptService;
@@ -452,6 +463,61 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     public int resetUserPwd(Long userId, String password)
     {
         return userMapper.resetUserPwd(userId, password);
+    }
+
+    /**
+     * 校验新密码是否与该用户最近 N 次历史密码重复（BORY-12-0070）
+     */
+    @Override
+    public String checkPasswordHistory(Long userId, String rawPassword)
+    {
+        int historyCount = selectPasswordHistoryCount();
+        if (historyCount <= 0 || userId == null || StringUtils.isEmpty(rawPassword))
+        {
+            return null;
+        }
+        // historyCount 为 int，无注入面；按主键倒序取最近 N 条散列逐一比对。
+        // 用列名字符串 Wrapper：本方法需在无 Spring 环境的单测中可验证，Lambda 版依赖 TableInfo 缓存
+        List<SysPasswordHistory> historyList = passwordHistoryMapper.selectList(
+                new QueryWrapper<SysPasswordHistory>()
+                        .select("password")
+                        .eq("user_id", userId)
+                        .orderByDesc("history_id")
+                        .last("limit " + historyCount));
+        for (SysPasswordHistory history : historyList)
+        {
+            if (SecurityUtils.matchesPassword(rawPassword, history.getPassword()))
+            {
+                return "新密码不能与最近" + historyCount + "次使用过的密码相同";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 记录一条密码历史（BORY-12-0070）。历史校验关闭（次数 0/未配置）时空操作，
+     * 保证 sys_password_history 未建表的环境不受影响。
+     */
+    @Override
+    public void recordPasswordHistory(Long userId, String encodedPassword)
+    {
+        if (selectPasswordHistoryCount() <= 0 || userId == null || StringUtils.isEmpty(encodedPassword))
+        {
+            return;
+        }
+        SysPasswordHistory history = new SysPasswordHistory();
+        history.setUserId(userId);
+        history.setPassword(encodedPassword);
+        history.setCreateTime(DateUtils.getNowDate());
+        passwordHistoryMapper.insert(history);
+    }
+
+    /**
+     * 读取密码历史校验次数配置，非法值/未配置按 0（关闭）处理
+     */
+    private int selectPasswordHistoryCount()
+    {
+        return Convert.toInt(configService.selectConfigByKey(CONFIG_KEY_PASSWORD_HISTORY_COUNT), 0);
     }
 
     /**

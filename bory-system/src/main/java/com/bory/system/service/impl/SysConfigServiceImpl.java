@@ -98,6 +98,22 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
     }
 
     /**
+     * 获取密码复杂度开关（BORY-12-0070）
+     * 
+     * @return true开启，false关闭；未配置默认开启
+     */
+    @Override
+    public boolean selectPasswordComplexityEnabled()
+    {
+        String complexityEnabled = selectConfigByKey("sys.account.passwordComplexity");
+        if (StringUtils.isEmpty(complexityEnabled))
+        {
+            return true;
+        }
+        return Convert.toBool(complexityEnabled, true);
+    }
+
+    /**
      * 查询参数配置列表
      * 
      * @param config 参数配置信息

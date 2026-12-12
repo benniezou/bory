@@ -43,7 +43,7 @@ public class SysRegisterService
     public String register(RegisterBody registerBody)
     {
         String msg = "", username = registerBody.getUsername(), password = registerBody.getPassword();
-        String passwordError = PasswordPolicy.check(password);
+        String passwordError = PasswordPolicy.check(password, configService.selectPasswordComplexityEnabled());
         SysUser sysUser = new SysUser();
         sysUser.setUserName(username);
 
@@ -87,6 +87,8 @@ public class SysRegisterService
             }
             else
             {
+                // 记录初始密码散列，供后续改密的历史比对使用（BORY-12-0070；历史校验关闭时空操作）
+                userService.recordPasswordHistory(sysUser.getUserId(), sysUser.getPassword());
                 AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.REGISTER, MessageUtils.message("user.register.success")));
             }
         }

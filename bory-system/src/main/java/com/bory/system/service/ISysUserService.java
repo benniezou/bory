@@ -236,6 +236,27 @@ public interface ISysUserService
     public int resetUserPwd(Long userId, String password);
 
     /**
+     * 校验新密码是否与该用户最近 N 次历史密码重复（BORY-12-0070）
+     * <p>
+     * N 取参数配置 sys.account.passwordHistoryCount，0 或未配置时直接放行
+     * （不访问 sys_password_history 表，未建表环境安全）。
+     * </p>
+     *
+     * @param userId 用户ID
+     * @param rawPassword 新密码明文
+     * @return null 表示通过；否则返回可直接展示给用户的失败原因
+     */
+    public String checkPasswordHistory(Long userId, String rawPassword);
+
+    /**
+     * 记录一条密码历史（BORY-12-0070）。仅在历史校验开启时写入；关闭时空操作。
+     *
+     * @param userId 用户ID
+     * @param encodedPassword 已加密（BCrypt）的密码
+     */
+    public void recordPasswordHistory(Long userId, String encodedPassword);
+
+    /**
      * 通过用户ID删除用户
      * 
      * @param userId 用户ID

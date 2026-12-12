@@ -3,6 +3,7 @@ package com.bory.web.controller.system;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -24,6 +25,7 @@ import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.framework.web.service.TokenService;
+import com.bory.system.service.ISysConfigService;
 import com.bory.system.service.ISysUserService;
 
 /**
@@ -42,8 +44,11 @@ class SysProfileControllerPasswordPolicyTest
     {
         userService = mock(ISysUserService.class);
         tokenService = mock(TokenService.class);
+        ISysConfigService configService = mock(ISysConfigService.class);
+        when(configService.selectPasswordComplexityEnabled()).thenReturn(true);
         controller = new SysProfileController();
         ReflectionTestUtils.setField(controller, "userService", userService);
+        ReflectionTestUtils.setField(controller, "configService", configService);
         ReflectionTestUtils.setField(controller, "tokenService", tokenService);
 
         SysUser cached = new SysUser();
@@ -89,5 +94,30 @@ class SysProfileControllerPasswordPolicyTest
         assertEquals(200, result.get(AjaxResult.CODE_TAG));
         verify(tokenService).delLoginUserByUserId(5L, "current-token");
         verify(userService).resetUserPwd(anyLong(), anyString());
+    }
+
+    @Test
+    void historyPasswordIsRejectedBeforeRevocation()
+    {
+        when(userService.checkPasswordHistory(5L, "New-pass1")).thenReturn("新密码不能与最近3次使用过的密码相同");
+        Map<String, String> params = Map.of("oldPassword", "old-pass", "newPassword", "New-pass1");
+
+        AjaxResult result = controller.updatePwd(params);
+
+        assertEquals(500, result.get(AjaxResult.CODE_TAG));
+        verifyNoInteractions(tokenService);
+        verify(userService, never()).resetUserPwd(anyLong(), anyString());
+        verify(userService, never()).recordPasswordHistory(anyLong(), anyString());
+    }
+
+    @Test
+    void compliantChangeRecordsHistoryAfterUpdate()
+    {
+        Map<String, String> params = Map.of("oldPassword", "old-pass", "newPassword", "New-pass1");
+
+        AjaxResult result = controller.updatePwd(params);
+
+        assertEquals(200, result.get(AjaxResult.CODE_TAG));
+        verify(userService).recordPasswordHistory(eq(5L), anyString());
     }
 }

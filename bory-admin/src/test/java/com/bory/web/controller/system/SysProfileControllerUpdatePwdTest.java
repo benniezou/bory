@@ -29,6 +29,7 @@ import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.framework.web.service.TokenService;
+import com.bory.system.service.ISysConfigService;
 import com.bory.system.service.ISysUserService;
 
 /**
@@ -49,8 +50,11 @@ class SysProfileControllerUpdatePwdTest
     {
         userService = mock(ISysUserService.class);
         tokenService = mock(TokenService.class);
+        ISysConfigService configService = mock(ISysConfigService.class);
+        when(configService.selectPasswordComplexityEnabled()).thenReturn(true);
         controller = new SysProfileController();
         ReflectionTestUtils.setField(controller, "userService", userService);
+        ReflectionTestUtils.setField(controller, "configService", configService);
         ReflectionTestUtils.setField(controller, "tokenService", tokenService);
 
         SysUser cached = new SysUser();
