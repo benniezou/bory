@@ -77,7 +77,8 @@ public interface IPurchaseOrderService
     int approveOrder(Long id);
 
     /**
-     * 关闭订单：执行状态置为 3，关闭后不再允许收货/作废收货单
+     * 关闭订单：执行状态置为 3，关闭后不再允许收货/作废收货单；
+     * 仅已生效且执行中（待执行/部分到货）允许，已完成/草稿/已驳回拒绝
      *
      * @param id 订单ID
      * @return 受影响行数

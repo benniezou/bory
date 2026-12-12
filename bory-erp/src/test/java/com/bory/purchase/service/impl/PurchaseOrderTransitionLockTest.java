@@ -108,6 +108,8 @@ class PurchaseOrderTransitionLockTest
     {
         PurchaseOrder waiting = new PurchaseOrder();
         waiting.setId(5L);
+        // 关闭语义收紧后：仅已生效且执行中允许（见 PurchaseOrderCloseGuardTest）
+        waiting.setAuditStatus("2");
         waiting.setPoStatus("0");
         when(purchaseOrderMapper.selectByIdForUpdate(5L)).thenReturn(waiting);
         when(purchaseOrderMapper.updateById(any(PurchaseOrder.class))).thenReturn(1);

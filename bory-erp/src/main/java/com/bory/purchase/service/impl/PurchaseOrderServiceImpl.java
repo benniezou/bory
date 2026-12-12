@@ -350,6 +350,15 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         {
             return 1;
         }
+        // 关闭语义 = 终止未执行完的订单（含审批后取消）：仅已生效且执行中（待执行/部分到货）允许
+        if (PO_DONE.equals(order.getPoStatus()))
+        {
+            throw new ServiceException("采购订单已完成，不允许关闭");
+        }
+        if (!AUDIT_APPROVED.equals(order.getAuditStatus()))
+        {
+            throw new ServiceException("仅已生效的采购订单允许关闭，草稿/已驳回请修改或删除");
+        }
         PurchaseOrder update = new PurchaseOrder();
         update.setId(id);
         update.setPoStatus(PO_CLOSED);
