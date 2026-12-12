@@ -35,6 +35,15 @@ public class PmProjectBomHistory extends BaseEntity {
     /** 变更后版本 */
     @TableField("to_bom_version_id")
     private Long toBomVersionId;
+    /** BOM单号快照（变更后版本落库，历史悬空引用时为空，Q118） */
+    @TableField("bom_no")
+    private String bomNo;
+    /** 变更前BOM版本号快照（源版本已删时为空，Q118） */
+    @TableField("from_bom_version")
+    private String fromBomVersion;
+    /** 变更后BOM版本号快照（Q118） */
+    @TableField("to_bom_version")
+    private String toBomVersion;
     /** 关联项目变更单号 */
     @TableField("change_no")
     private String changeNo;
@@ -73,6 +82,12 @@ public class PmProjectBomHistory extends BaseEntity {
     public void setFromBomVersionId(Long fromBomVersionId) { this.fromBomVersionId = fromBomVersionId; }
     public Long getToBomVersionId() { return toBomVersionId; }
     public void setToBomVersionId(Long toBomVersionId) { this.toBomVersionId = toBomVersionId; }
+    public String getBomNo() { return bomNo; }
+    public void setBomNo(String bomNo) { this.bomNo = bomNo; }
+    public String getFromBomVersion() { return fromBomVersion; }
+    public void setFromBomVersion(String fromBomVersion) { this.fromBomVersion = fromBomVersion; }
+    public String getToBomVersion() { return toBomVersion; }
+    public void setToBomVersion(String toBomVersion) { this.toBomVersion = toBomVersion; }
     public String getChangeNo() { return changeNo; }
     public void setChangeNo(String changeNo) { this.changeNo = changeNo; }
     public String getChangeReason() { return changeReason; }

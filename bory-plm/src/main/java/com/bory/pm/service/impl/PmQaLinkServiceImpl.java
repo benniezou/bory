@@ -11,6 +11,8 @@ import com.bory.pm.mapper.PmProjectPrototypeMapper;
 import com.bory.pm.mapper.PmProjectQaLinkMapper;
 import com.bory.pm.service.IPmProjectService;
 import com.bory.pm.service.IPmQaLinkService;
+import com.bory.qms.domain.QmInspectionTask;
+import com.bory.qms.mapper.QmInspectionTaskMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -22,6 +24,9 @@ import java.util.Set;
 
 /**
  * 试制品质检验批次关联服务实现
+ * <p>
+ * 检验批次（Q118）：引用 qm_inspection_task（检验任务即批次粒度，inspection_type 与
+ * link_type 同域），落库前校验存在、未取消且类型一致，并快照检验任务单号。
  *
  * @author bory
  * @date 2026-12-08
@@ -33,17 +38,22 @@ public class PmQaLinkServiceImpl implements IPmQaLinkService
     private static final Set<String> LINK_TYPES = Set.of("IQC", "IPQC", "FQC", "OQC");
     /** 字典默认值（is_default=Y） */
     private static final String DEFAULT_LINK_TYPE = "IQC";
+    /** bory-qms 检验任务状态：取消态任务不允许新建关联（Q118） */
+    private static final String TASK_STATUS_CANCELLED = "CANCELLED";
 
     private final PmProjectQaLinkMapper qaLinkMapper;
     private final PmProjectPrototypeMapper prototypeMapper;
+    private final QmInspectionTaskMapper inspectionTaskMapper;
     private final IPmProjectService projectService;
 
     public PmQaLinkServiceImpl(PmProjectQaLinkMapper qaLinkMapper,
                                PmProjectPrototypeMapper prototypeMapper,
+                               QmInspectionTaskMapper inspectionTaskMapper,
                                IPmProjectService projectService)
     {
         this.qaLinkMapper = qaLinkMapper;
         this.prototypeMapper = prototypeMapper;
+        this.inspectionTaskMapper = inspectionTaskMapper;
         this.projectService = projectService;
     }
 
@@ -89,6 +99,22 @@ public class PmQaLinkServiceImpl implements IPmQaLinkService
         {
             throw new ServiceException("检验关联类型取值非法：" + linkType);
         }
+        // Q118：跨模块引用守卫——检验批次必须对应 bory-qms 存在且未取消的检验任务，且类型与关联类型一致
+        QmInspectionTask inspTask = inspectionTaskMapper.selectById(dto.getInspLotId());
+        if (inspTask == null)
+        {
+            throw new ServiceException("品质检验批次不存在或已删除：" + dto.getInspLotId());
+        }
+        if (TASK_STATUS_CANCELLED.equals(inspTask.getTaskStatus()))
+        {
+            throw new ServiceException("检验任务「" + inspTask.getTaskNo() + "」已取消，不能关联项目");
+        }
+        if (StringUtils.hasText(inspTask.getInspectionType())
+                && !Objects.equals(linkType, inspTask.getInspectionType()))
+        {
+            throw new ServiceException("检验关联类型与检验任务类型不一致：任务为 "
+                    + inspTask.getInspectionType() + "，关联为 " + linkType);
+        }
         LambdaQueryWrapper<PmProjectQaLink> dupWrapper = Wrappers.lambdaQuery();
         dupWrapper.eq(PmProjectQaLink::getProjectId, dto.getProjectId())
                 .eq(PmProjectQaLink::getPrototypeId, dto.getPrototypeId())
@@ -102,6 +128,7 @@ public class PmQaLinkServiceImpl implements IPmQaLinkService
         link.setPrototypeId(dto.getPrototypeId());
         link.setInspLotId(dto.getInspLotId());
         link.setLinkType(linkType);
+        link.setInspTaskNo(inspTask.getTaskNo());
         link.setLinkedAt(LocalDateTime.now());
         link.setLinkedBy(SecurityUtils.getUserId());
         link.setRemark(dto.getRemark());

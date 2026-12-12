@@ -7,6 +7,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.common.utils.SecurityUtils;
+import com.bory.material.domain.MaterialBom;
+import com.bory.material.mapper.MaterialBomMapper;
 import com.bory.pm.constant.PmConstants;
 import com.bory.pm.domain.PmProjectBomHistory;
 import com.bory.pm.domain.PmProjectBomLink;
@@ -29,6 +31,9 @@ import java.util.Objects;
 
 /**
  * 研发扩展档与项目BOM关联服务实现
+ * <p>
+ * BOM 关联（Q118）：引用落库前校验 bory-md 侧版本行存在且已发布、与主档同族，
+ * 并快照 bomNo/bomVersion；历史悬空旧版本不阻断替换，履历快照相应置空。
  *
  * @author bory
  * @date 2026-12-08
@@ -39,19 +44,25 @@ public class PmRdServiceImpl implements IPmRdService
     /** 客户确认状态字典无专门定义，沿用 erp_pm_customer_feedback_status 的默认值 PENDING */
     private static final String DEFAULT_CUSTOMER_APPROVAL_STATUS = "PENDING";
 
+    /** bory-md 字典 erp_bom_status：2 已发布。仅已发布版本允许被项目关联（Q118） */
+    private static final String MD_BOM_STATUS_PUBLISHED = "2";
+
     private final PmProjectRdProfileMapper rdProfileMapper;
     private final PmProjectBomLinkMapper bomLinkMapper;
     private final PmProjectBomHistoryMapper bomHistoryMapper;
+    private final MaterialBomMapper materialBomMapper;
     private final IPmProjectService projectService;
 
     public PmRdServiceImpl(PmProjectRdProfileMapper rdProfileMapper,
                            PmProjectBomLinkMapper bomLinkMapper,
                            PmProjectBomHistoryMapper bomHistoryMapper,
+                           MaterialBomMapper materialBomMapper,
                            IPmProjectService projectService)
     {
         this.rdProfileMapper = rdProfileMapper;
         this.bomLinkMapper = bomLinkMapper;
         this.bomHistoryMapper = bomHistoryMapper;
+        this.materialBomMapper = materialBomMapper;
         this.projectService = projectService;
     }
 
@@ -260,6 +271,21 @@ public class PmRdServiceImpl implements IPmRdService
             throw new ServiceException("BOM版本ID必须为正整数");
         }
         projectService.requireEditableProject(dto.getProjectId());
+        // Q118：跨模块引用守卫——版本行必须存在且已发布，且与主档同族（成品物料+BOM类型一致）
+        MaterialBom versionBom = requirePublishedBomVersion(dto.getBomVersionId());
+        if (!Objects.equals(dto.getBomId(), dto.getBomVersionId()))
+        {
+            MaterialBom masterBom = materialBomMapper.selectById(dto.getBomId());
+            if (masterBom == null)
+            {
+                throw new ServiceException("BOM主档不存在或已删除：" + dto.getBomId());
+            }
+            if (!Objects.equals(masterBom.getParentMaterialId(), versionBom.getParentMaterialId())
+                    || !Objects.equals(masterBom.getBomType(), versionBom.getBomType()))
+            {
+                throw new ServiceException("BOM版本与BOM主档不属于同一BOM（成品物料与BOM类型须一致）");
+            }
+        }
         Long operator = SecurityUtils.getUserId();
         LocalDateTime now = LocalDateTime.now();
         PmProjectBomLink existing = getActiveBomLink(dto.getProjectId());
@@ -276,13 +302,16 @@ public class PmRdServiceImpl implements IPmRdService
             }
             // 同一事务内：软删旧生效关联 → 写履历 → 插入新生效关联
             writeBomHistory(existing.getProjectId(), existing.getBomId(), existing.getBomVersionId(),
-                    dto.getBomVersionId(), dto.getChangeNo(), dto.getChangeReason(), operator, now);
+                    dto.getBomVersionId(), versionBom, bomVersionLabelOf(existing.getBomVersionId()),
+                    dto.getChangeNo(), dto.getChangeReason(), operator, now);
             bomLinkMapper.deleteById(existing.getId());
         }
         PmProjectBomLink link = new PmProjectBomLink();
         link.setProjectId(dto.getProjectId());
         link.setBomId(dto.getBomId());
         link.setBomVersionId(dto.getBomVersionId());
+        link.setBomNo(versionBom.getBomNo());
+        link.setBomVersion(versionBom.getBomVersion());
         link.setRelationStatus(PmConstants.BOM_RELATION_ACTIVE);
         link.setLinkedAt(now);
         link.setLinkedBy(operator);
@@ -307,9 +336,11 @@ public class PmRdServiceImpl implements IPmRdService
         }
         Long operator = SecurityUtils.getUserId();
         LocalDateTime now = LocalDateTime.now();
-        // 取消关联无新版本，履历 to_bom_version_id 非空，记录为同一版本
+        // 取消关联无新版本，履历 to_bom_version_id 非空，记录为同一版本；源版本若已删仅快照为空的 ID
+        MaterialBom current = materialBomMapper.selectById(existing.getBomVersionId());
         writeBomHistory(existing.getProjectId(), existing.getBomId(), existing.getBomVersionId(),
-                existing.getBomVersionId(), null, "取消BOM关联", operator, now);
+                existing.getBomVersionId(), current, current == null ? null : current.getBomVersion(),
+                null, "取消BOM关联", operator, now);
         bomLinkMapper.deleteById(existing.getId());
         return true;
     }
@@ -344,7 +375,31 @@ public class PmRdServiceImpl implements IPmRdService
         return profiles.isEmpty() ? null : profiles.get(0);
     }
 
+    /** 校验 bory-md 侧 BOM 版本行存在且已发布（Q118 跨模块引用守卫） */
+    private MaterialBom requirePublishedBomVersion(Long bomVersionId)
+    {
+        MaterialBom versionBom = materialBomMapper.selectById(bomVersionId);
+        if (versionBom == null)
+        {
+            throw new ServiceException("BOM版本不存在或已删除：" + bomVersionId);
+        }
+        if (!MD_BOM_STATUS_PUBLISHED.equals(versionBom.getBomStatus()))
+        {
+            throw new ServiceException("BOM版本「" + versionBom.getBomNo() + " " + versionBom.getBomVersion()
+                    + "」未处于已发布状态，不能关联项目");
+        }
+        return versionBom;
+    }
+
+    /** 历史版本行号快照：源版本已被删除（悬空引用）时返回 null，不阻断履历写入 */
+    private String bomVersionLabelOf(Long bomVersionId)
+    {
+        MaterialBom bom = bomVersionId == null ? null : materialBomMapper.selectById(bomVersionId);
+        return bom == null ? null : bom.getBomVersion();
+    }
+
     private void writeBomHistory(Long projectId, Long bomId, Long fromBomVersionId, Long toBomVersionId,
+                                 MaterialBom toBom, String fromBomVersion,
                                  String changeNo, String changeReason, Long operator, LocalDateTime changedAt)
     {
         PmProjectBomHistory history = new PmProjectBomHistory();
@@ -352,6 +407,9 @@ public class PmRdServiceImpl implements IPmRdService
         history.setBomId(bomId);
         history.setFromBomVersionId(fromBomVersionId);
         history.setToBomVersionId(toBomVersionId);
+        history.setBomNo(toBom == null ? null : toBom.getBomNo());
+        history.setFromBomVersion(fromBomVersion);
+        history.setToBomVersion(toBom == null ? null : toBom.getBomVersion());
         history.setChangeNo(changeNo);
         history.setChangeReason(changeReason);
         history.setChangedBy(operator);
