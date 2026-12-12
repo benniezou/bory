@@ -30,6 +30,8 @@ import com.bory.pm.mapper.PmProjectIssueMapper;
 import com.bory.pm.mapper.PmProjectMapper;
 import com.bory.pm.mapper.PmProjectStatusLogMapper;
 import com.bory.pm.service.IPmClosureService;
+import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +65,7 @@ public class PmClosureServiceImpl implements IPmClosureService
     private final PmProjectBudgetMapper budgetMapper;
     private final PmProjectBudgetItemMapper budgetItemMapper;
     private final PmProjectBomLinkMapper bomLinkMapper;
+    private final IPmProjectService projectService;
     private final BusinessNumberService businessNumberService;
     private final ObjectMapper objectMapper;
 
@@ -75,6 +78,7 @@ public class PmClosureServiceImpl implements IPmClosureService
                                 PmProjectBudgetMapper budgetMapper,
                                 PmProjectBudgetItemMapper budgetItemMapper,
                                 PmProjectBomLinkMapper bomLinkMapper,
+                                IPmProjectService projectService,
                                 BusinessNumberService businessNumberService,
                                 ObjectMapper objectMapper)
     {
@@ -87,6 +91,7 @@ public class PmClosureServiceImpl implements IPmClosureService
         this.budgetMapper = budgetMapper;
         this.budgetItemMapper = budgetItemMapper;
         this.bomLinkMapper = bomLinkMapper;
+        this.projectService = projectService;
         this.businessNumberService = businessNumberService;
         this.objectMapper = objectMapper;
     }
@@ -94,6 +99,7 @@ public class PmClosureServiceImpl implements IPmClosureService
     @Override
     public PmClosureCheckVO check(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         PmProject project = requireProject(projectId);
         return buildCheck(project);
     }
@@ -176,6 +182,7 @@ public class PmClosureServiceImpl implements IPmClosureService
     @Override
     public PmProjectClosure getLatestClosure(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectClosure> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectClosure::getProjectId, projectId)
                 .orderByDesc(PmProjectClosure::getGmtCreate)
@@ -194,6 +201,8 @@ public class PmClosureServiceImpl implements IPmClosureService
                     .eq(StringUtils.hasText(query.getClosureStatus()),
                             PmProjectClosure::getClosureStatus, query.getClosureStatus());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectClosure::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByDesc(PmProjectClosure::getGmtCreate);
         return closureMapper.selectPage(page, wrapper);
     }

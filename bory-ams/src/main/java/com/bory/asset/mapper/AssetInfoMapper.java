@@ -2,7 +2,9 @@ package com.bory.asset.mapper;
 
 import java.math.BigDecimal;
 
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.bory.asset.domain.AssetInfo;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -32,8 +34,8 @@ public interface AssetInfoMapper extends BaseMapper<AssetInfo>
 
     /**
      * 资产净值合计（统计卡片用）：只统计未删除资产并排除已报废。
-     * <p>自定义 SQL 不会被逻辑删除插件改写，del_flag 与 company_id 条件必须显式书写；
+     * <p>自定义 SQL 不会被逻辑删除插件改写，del_flag 与 company_id 条件由调用方显式写入 wrapper；
      * 无数据时 SUM 返回 NULL，由调用方兜底为 0。</p>
      */
-    BigDecimal sumNetValueExcludingScrapped();
+    BigDecimal sumNetValueExcludingScrapped(@Param(Constants.WRAPPER) Wrapper<AssetInfo> wrapper);
 }

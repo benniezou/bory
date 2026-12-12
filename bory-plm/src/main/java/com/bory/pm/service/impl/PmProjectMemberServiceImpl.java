@@ -65,6 +65,7 @@ public class PmProjectMemberServiceImpl implements IPmProjectMemberService
     @Override
     public List<PmProjectMember> listProjectMembers(Long projectId, String memberStatus)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectMember> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectMember::getProjectId, projectId)
                 .eq(StringUtils.hasText(memberStatus), PmProjectMember::getMemberStatus, memberStatus)
@@ -86,7 +87,7 @@ public class PmProjectMemberServiceImpl implements IPmProjectMemberService
         {
             throw new ServiceException("成员用户ID不能为空");
         }
-        projectService.requireEditableProject(dto.getProjectId());
+        projectService.requireProjectAdminAccess(dto.getProjectId());
         String roleCode = StringUtils.hasText(dto.getRoleCode())
                 ? requireDictValue(DICT_MEMBER_ROLE, dto.getRoleCode(), "项目角色")
                 : defaultDictValue(DICT_MEMBER_ROLE, "项目角色");
@@ -164,7 +165,7 @@ public class PmProjectMemberServiceImpl implements IPmProjectMemberService
         }
         OptimisticLockUtils.requireVersion(dto.getVersion(), "项目成员");
         PmProjectMember member = requireMember(dto.getId());
-        projectService.requireEditableProject(member.getProjectId());
+        projectService.requireProjectAdminAccess(member.getProjectId());
         if (!PmConstants.MEMBER_ACTIVE.equals(member.getMemberStatus()))
         {
             throw new ServiceException("仅 ACTIVE 状态的成员可以修改");
@@ -232,7 +233,7 @@ public class PmProjectMemberServiceImpl implements IPmProjectMemberService
     public boolean leaveMember(Long id)
     {
         PmProjectMember member = requireMember(id);
-        projectService.requireEditableProject(member.getProjectId());
+        projectService.requireProjectAdminAccess(member.getProjectId());
         if (MEMBER_LEFT.equals(member.getMemberStatus()))
         {
             throw new ServiceException("成员已退出，请勿重复操作");

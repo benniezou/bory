@@ -16,6 +16,7 @@ import com.bory.pm.mapper.PmProjectMilestoneMapper;
 import com.bory.pm.mapper.PmProjectPhaseMapper;
 import com.bory.pm.service.IPmProjectMilestoneService;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDictTypeService;
 import org.springframework.dao.DuplicateKeyException;
@@ -89,6 +90,8 @@ public class PmProjectMilestoneServiceImpl implements IPmProjectMilestoneService
                     .like(StringUtils.hasText(query.getMilestoneName()),
                             PmProjectMilestone::getMilestoneName, query.getMilestoneName());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectMilestone::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByAsc(PmProjectMilestone::getPlannedDate).orderByDesc(PmProjectMilestone::getGmtCreate);
         return milestoneMapper.selectPage(page, wrapper);
     }
@@ -96,12 +99,15 @@ public class PmProjectMilestoneServiceImpl implements IPmProjectMilestoneService
     @Override
     public PmProjectMilestone getMilestoneById(Long id)
     {
-        return requireMilestone(id);
+        PmProjectMilestone milestone = requireMilestone(id);
+        projectService.requireProjectReadAccess(milestone.getProjectId());
+        return milestone;
     }
 
     @Override
     public List<PmProjectMilestone> listProjectMilestones(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectMilestone> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectMilestone::getProjectId, projectId)
                 .orderByAsc(PmProjectMilestone::getPlannedDate);

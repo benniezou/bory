@@ -63,6 +63,17 @@ public class ProductionOrderStateLogWriter
             String fromKitStatus, String toKitStatus, Integer recalcTriggered, String mrpBatchNo,
             String extPayload, String operator)
     {
+        write(order, eventCode, fromMoStatus, toMoStatus, fromKitStatus, toKitStatus, recalcTriggered,
+                mrpBatchNo, extPayload, null, operator);
+    }
+
+    /**
+     * 写一条状态流转日志，带请求级幂等键。
+     */
+    public void write(ProductionOrder order, String eventCode, String fromMoStatus, String toMoStatus,
+            String fromKitStatus, String toKitStatus, Integer recalcTriggered, String mrpBatchNo,
+            String extPayload, String idempotencyKey, String operator)
+    {
         if (order == null || order.getId() == null)
         {
             return;
@@ -76,6 +87,7 @@ public class ProductionOrderStateLogWriter
         log.setToMoStatus(toMoStatus);
         log.setFromKitStatus(fromKitStatus);
         log.setToKitStatus(toKitStatus);
+        log.setIdempotencyKey(StringUtils.hasText(idempotencyKey) ? idempotencyKey : null);
         log.setMrpRecalcTriggered(recalcTriggered == null ? 0 : recalcTriggered);
         log.setMrpBatchNo(mrpBatchNo);
         log.setExtPayload(extPayload);

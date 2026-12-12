@@ -13,6 +13,10 @@ public class ApPaymentSaveRequest
 
     private Integer version;
 
+    /** 客户端请求号：新增时非空则作为创建幂等键 */
+    @Size(max = 64, message = "请求号不能超过 64 字")
+    private String requestId;
+
     @NotNull(message = "付款日期不能为空")
     private LocalDate paymentDate;
 
@@ -55,6 +59,16 @@ public class ApPaymentSaveRequest
     public void setVersion(Integer version)
     {
         this.version = version;
+    }
+
+    public String getRequestId()
+    {
+        return requestId;
+    }
+
+    public void setRequestId(String requestId)
+    {
+        this.requestId = requestId;
     }
 
     public LocalDate getPaymentDate()

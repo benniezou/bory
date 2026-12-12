@@ -96,6 +96,24 @@ public class PmProjectTaskServiceImpl implements IPmProjectTaskService
                     .like(StringUtils.hasText(query.getTaskNo()), PmProjectTask::getTaskNo, query.getTaskNo())
                     .like(StringUtils.hasText(query.getTaskName()), PmProjectTask::getTaskName, query.getTaskName());
         }
+        if (query != null && query.getProjectId() != null)
+        {
+            projectService.requireProjectReadAccess(query.getProjectId());
+        }
+        else
+        {
+            List<Long> readableProjectIds = projectService.listReadableProjectIds();
+            if (readableProjectIds != null)
+            {
+                if (readableProjectIds.isEmpty())
+                {
+                    page.setRecords(List.of());
+                    page.setTotal(0);
+                    return page;
+                }
+                wrapper.in(PmProjectTask::getProjectId, readableProjectIds);
+            }
+        }
         wrapper.orderByAsc(PmProjectTask::getSortOrder).orderByDesc(PmProjectTask::getGmtCreate);
         return taskMapper.selectPage(page, wrapper);
     }
@@ -104,6 +122,7 @@ public class PmProjectTaskServiceImpl implements IPmProjectTaskService
     public PmTaskDetailVO getTaskDetail(Long id)
     {
         PmProjectTask task = requireTask(id);
+        projectService.requireProjectReadAccess(task.getProjectId());
         PmTaskDetailVO vo = new PmTaskDetailVO();
         vo.setTask(task);
         LambdaQueryWrapper<PmProjectTaskMember> memberWrapper = Wrappers.lambdaQuery();
@@ -126,6 +145,7 @@ public class PmProjectTaskServiceImpl implements IPmProjectTaskService
     @Override
     public List<PmProjectTask> listProjectTasks(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectTask> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectTask::getProjectId, projectId)
                 .orderByAsc(PmProjectTask::getSortOrder)
@@ -487,6 +507,7 @@ public class PmProjectTaskServiceImpl implements IPmProjectTaskService
     @Override
     public List<PmProjectTaskDependency> listDependencies(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectTaskDependency> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectTaskDependency::getProjectId, projectId);
         return dependencyMapper.selectList(wrapper);

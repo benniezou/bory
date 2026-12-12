@@ -25,6 +25,9 @@ public class MoCompleteRequest
     @NotNull(message = "生产工单ID不能为空")
     private Long moId;
 
+    /** 客户端请求号：非空时作为完工幂等键，超时重试返回首次入库结果 */
+    private String requestId;
+
     /** 本次入库合格数量，为空表示剩余计划数量全部完工 */
     private BigDecimal qualifiedQty;
 
@@ -51,6 +54,9 @@ public class MoCompleteRequest
 
     public Long getMoId() { return moId; }
     public void setMoId(Long moId) { this.moId = moId; }
+
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
 
     public BigDecimal getQualifiedQty() { return qualifiedQty; }
     public void setQualifiedQty(BigDecimal qualifiedQty) { this.qualifiedQty = qualifiedQty; }

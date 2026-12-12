@@ -23,6 +23,7 @@ import com.bory.fms.support.AmountUtils;
 import com.bory.fms.support.ArVoucherSupport;
 import com.bory.fms.support.FmsAuditSupport;
 import com.bory.system.number.service.BusinessNumberService;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -195,18 +196,48 @@ public class FmArReceiptServiceImpl implements IFmArReceiptService
 
     private Long createReceipt(ArReceiptSaveRequest request, BigDecimal amount)
     {
+        String requestId = request.getRequestId() == null ? null : request.getRequestId().trim();
+        if (StringUtils.isNotEmpty(requestId))
+        {
+            FmArReceipt existing = findByRequestId(requestId);
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+        }
         Map<String, Object> numberContext = new HashMap<>();
         numberContext.put("businessDate", request.getReceiptDate());
         String receiptNo = businessNumberService.generate(FmsConstants.NUMBER_AR_RECEIPT, numberContext);
 
         FmArReceipt receipt = new FmArReceipt();
         receipt.setReceiptNo(receiptNo);
+        receipt.setRequestId(requestId);
         applyHeader(receipt, request, amount);
         receipt.setStatus(FmsConstants.VOUCHER_DRAFT);
         receipt.setIsDeleted(0);
         FmsAuditSupport.stampCreate(receipt);
-        receiptMapper.insert(receipt);
+        try
+        {
+            receiptMapper.insert(receipt);
+        }
+        catch (DataIntegrityViolationException e)
+        {
+            FmArReceipt existing = StringUtils.isNotEmpty(requestId) ? findByRequestId(requestId) : null;
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+            throw e;
+        }
         return receipt.getId();
+    }
+
+    private FmArReceipt findByRequestId(String requestId)
+    {
+        return receiptMapper.selectOne(new LambdaQueryWrapper<FmArReceipt>()
+                .eq(FmArReceipt::getRequestId, requestId)
+                .eq(FmArReceipt::getIsDeleted, 0)
+                .last("LIMIT 1"));
     }
 
     private void updateReceipt(ArReceiptSaveRequest request, BigDecimal amount)

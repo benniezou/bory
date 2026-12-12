@@ -14,6 +14,7 @@ import com.bory.pm.domain.dto.PmPhaseSaveDTO;
 import com.bory.pm.mapper.PmProjectPhaseMapper;
 import com.bory.pm.service.IPmProjectPhaseService;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDictTypeService;
 import org.springframework.dao.DuplicateKeyException;
@@ -74,6 +75,8 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
                     .like(StringUtils.hasText(query.getPhaseCode()), PmProjectPhase::getPhaseCode, query.getPhaseCode())
                     .like(StringUtils.hasText(query.getPhaseName()), PmProjectPhase::getPhaseName, query.getPhaseName());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectPhase::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByAsc(PmProjectPhase::getPhaseOrder);
         return phaseMapper.selectPage(page, wrapper);
     }
@@ -81,12 +84,15 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
     @Override
     public PmProjectPhase getPhaseById(Long id)
     {
-        return requirePhase(id);
+        PmProjectPhase phase = requirePhase(id);
+        projectService.requireProjectReadAccess(phase.getProjectId());
+        return phase;
     }
 
     @Override
     public List<PmProjectPhase> listProjectPhases(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectPhase> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectPhase::getProjectId, projectId)
                 .orderByAsc(PmProjectPhase::getPhaseOrder);

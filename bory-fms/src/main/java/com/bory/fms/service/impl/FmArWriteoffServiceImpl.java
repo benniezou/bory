@@ -22,6 +22,7 @@ import com.bory.fms.mapper.FmArWriteoffMapper;
 import com.bory.fms.service.IFmArWriteoffService;
 import com.bory.fms.support.AmountUtils;
 import com.bory.fms.support.FmsAuditSupport;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -82,16 +83,38 @@ public class FmArWriteoffServiceImpl implements IFmArWriteoffService
                     "核销金额必须大于 0 且不超过可核销余额（发票未收 %s / 收款未核销 %s）",
                     invoiceOutstanding.toPlainString(), receiptUnapplied.toPlainString()));
         }
+        String requestId = request.getRequestId() == null ? null : request.getRequestId().trim();
+        if (StringUtils.isNotEmpty(requestId))
+        {
+            FmArWriteoff existing = findByRequestId(requestId);
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+        }
 
         FmArWriteoff writeoff = new FmArWriteoff();
         writeoff.setInvoiceId(invoice.getId());
         writeoff.setReceiptId(receipt.getId());
+        writeoff.setRequestId(requestId);
         writeoff.setWriteOffAmount(amount);
         writeoff.setWriteOffDate(request.getWriteOffDate());
         writeoff.setStatus(FmsConstants.WRITEOFF_ACTIVE);
         writeoff.setIsDeleted(0);
         FmsAuditSupport.stampCreate(writeoff);
-        writeoffMapper.insert(writeoff);
+        try
+        {
+            writeoffMapper.insert(writeoff);
+        }
+        catch (DataIntegrityViolationException e)
+        {
+            FmArWriteoff existing = StringUtils.isNotEmpty(requestId) ? findByRequestId(requestId) : null;
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+            throw e;
+        }
 
         invoice.setReceivedAmount(AmountUtils.add(invoice.getReceivedAmount(), amount));
         invoice.setOutstandingAmount(
@@ -226,6 +249,14 @@ public class FmArWriteoffServiceImpl implements IFmArWriteoffService
             result.put(invoice.getId(), invoice);
         }
         return result;
+    }
+
+    private FmArWriteoff findByRequestId(String requestId)
+    {
+        return writeoffMapper.selectOne(new LambdaQueryWrapper<FmArWriteoff>()
+                .eq(FmArWriteoff::getRequestId, requestId)
+                .eq(FmArWriteoff::getIsDeleted, 0)
+                .last("LIMIT 1"));
     }
 
     private void validateRequest(ArWriteoffRequest request)

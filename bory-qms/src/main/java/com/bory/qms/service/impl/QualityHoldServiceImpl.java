@@ -103,6 +103,16 @@ public class QualityHoldServiceImpl implements IQualityHoldService
         return hold;
     }
 
+    private QmQualityHold lock(Long id)
+    {
+        QmQualityHold hold = id == null ? null : holdMapper.selectByIdForUpdate(id);
+        if (hold == null)
+        {
+            throw new ServiceException("质量冻结记录不存在：" + id);
+        }
+        return hold;
+    }
+
     @Override
     public List<QmQualityHold> selectByNcr(Long ncrId)
     {
@@ -226,7 +236,7 @@ public class QualityHoldServiceImpl implements IQualityHoldService
         {
             throw new ServiceException("冻结记录ID必填");
         }
-        QmQualityHold hold = get(dto.getHoldId());
+        QmQualityHold hold = lock(dto.getHoldId());
         if (!QmsStatus.HoldStatus.HELD.equals(hold.getHoldStatus())
                 && !QmsStatus.HoldStatus.PARTIAL_RELEASE.equals(hold.getHoldStatus()))
         {
@@ -269,7 +279,7 @@ public class QualityHoldServiceImpl implements IQualityHoldService
     @Transactional(rollbackFor = Exception.class)
     public void cancel(Long holdId, String reason, Long userId)
     {
-        QmQualityHold hold = get(holdId);
+        QmQualityHold hold = lock(holdId);
         if (!QmsStatus.HoldStatus.HELD.equals(hold.getHoldStatus())
                 && !QmsStatus.HoldStatus.PARTIAL_RELEASE.equals(hold.getHoldStatus()))
         {

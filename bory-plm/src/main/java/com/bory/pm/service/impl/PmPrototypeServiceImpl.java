@@ -15,6 +15,7 @@ import com.bory.pm.domain.dto.PmPrototypeTestStatusDTO;
 import com.bory.pm.mapper.PmProjectPrototypeMapper;
 import com.bory.pm.mapper.PmProjectQaLinkMapper;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.pm.service.IPmPrototypeService;
 import com.bory.pm.service.IPmRdService;
 import com.bory.system.number.service.BusinessNumberService;
@@ -78,6 +79,8 @@ public class PmPrototypeServiceImpl implements IPmPrototypeService
                     .like(StringUtils.hasText(query.getPrototypeNo()),
                             PmProjectPrototype::getPrototypeNo, query.getPrototypeNo());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectPrototype::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByAsc(PmProjectPrototype::getPrototypeRound);
         return prototypeMapper.selectPage(page, wrapper);
     }
@@ -85,12 +88,15 @@ public class PmPrototypeServiceImpl implements IPmPrototypeService
     @Override
     public PmProjectPrototype getPrototype(Long id)
     {
-        return requirePrototype(id);
+        PmProjectPrototype prototype = requirePrototype(id);
+        projectService.requireProjectReadAccess(prototype.getProjectId());
+        return prototype;
     }
 
     @Override
     public List<PmProjectPrototype> listProjectPrototypes(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectPrototype> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectPrototype::getProjectId, projectId)
                 .orderByAsc(PmProjectPrototype::getPrototypeRound);

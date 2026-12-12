@@ -28,6 +28,7 @@ import com.bory.pm.mapper.PmProjectBudgetMapper;
 import com.bory.pm.mapper.PmProjectPhaseMapper;
 import com.bory.pm.service.IPmBudgetService;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -107,6 +108,8 @@ public class PmBudgetServiceImpl implements IPmBudgetService
                     .eq(StringUtils.hasText(query.getStatus()), PmProjectBudget::getStatus, query.getStatus())
                     .eq(StringUtils.hasText(query.getCurrency()), PmProjectBudget::getCurrency, query.getCurrency());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectBudget::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByDesc(PmProjectBudget::getGmtCreate);
         return budgetMapper.selectPage(page, wrapper);
     }
@@ -115,6 +118,7 @@ public class PmBudgetServiceImpl implements IPmBudgetService
     public PmBudgetDetailVO getBudgetDetail(Long id)
     {
         PmProjectBudget budget = requireBudget(id);
+        projectService.requireProjectReadAccess(budget.getProjectId());
         PmBudgetDetailVO vo = new PmBudgetDetailVO();
         vo.setBudget(budget);
         vo.setItems(listItems(id));
@@ -388,6 +392,8 @@ public class PmBudgetServiceImpl implements IPmBudgetService
                     .eq(StringUtils.hasText(query.getApprovalStatus()),
                             PmProjectBudgetChange::getApprovalStatus, query.getApprovalStatus());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectBudgetChange::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByDesc(PmProjectBudgetChange::getGmtCreate);
         return budgetChangeMapper.selectPage(page, wrapper);
     }

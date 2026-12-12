@@ -279,6 +279,13 @@ public class SalesDeliveryServiceImpl implements ISalesDeliveryService
             throw new ServiceException("仅待拣货状态的发货单允许过账");
         }
         SalesOrder order = lockOrder(delivery.getOrderId());
+        // 订单作废后残留的草稿发货单仍可过账，必须在建出库单前按订单状态拦截
+        if (!ORDER_APPROVED.equals(order.getOrderStatus())
+                && !ORDER_PARTIAL_DELIVERED.equals(order.getOrderStatus()))
+        {
+            throw new ServiceException(String.format("销售订单【%s】当前状态不允许发货，请刷新后重试",
+                    order.getOrderNo()));
+        }
         List<SalesDeliveryLine> lines = selectLines(id);
         if (lines.isEmpty())
         {

@@ -1,6 +1,7 @@
 package com.bory.purchase.service.support;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -38,6 +39,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class PurchaseInfoFiller
 {
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
     @Autowired
     private MaterialInfoFiller materialInfoFiller;
 
@@ -210,6 +213,9 @@ public class PurchaseInfoFiller
         {
             receipt.setSupplierCode(order.getSupplierCode());
             receipt.setSupplierName(order.getSupplierName());
+            receipt.setCurrency(order.getCurrency());
+            receipt.setExchangeRate(BigDecimal.ONE);
+            receipt.setTaxRate(order.getTaxRate());
         }
         if (receipt.getSupplierId() == null
                 || (StringUtils.isNotEmpty(receipt.getSupplierCode()) && StringUtils.isNotEmpty(receipt.getSupplierName())))
@@ -249,6 +255,7 @@ public class PurchaseInfoFiller
             {
                 item.setMaterialCode(orderItem.getMaterialCode());
                 item.setMaterialName(orderItem.getMaterialName());
+                snapshotReceiptPrice(item, orderItem);
             }
             Material material = materials.get(item.getMaterialId());
             if (material != null)
@@ -256,6 +263,53 @@ public class PurchaseInfoFiller
                 fillMaterialSnapshot(item, material);
             }
         }
+    }
+
+    /**
+     * 收货行价格快照：订单单价为含税价，换算不含税单价后按合格数量计提税额。
+     * <p>收货单是库存计价与应付暂估的源头，价格必须落表；只依赖订单行会在订单改价后失真。</p>
+     */
+    private void snapshotReceiptPrice(PurchaseReceiptItem item, PurchaseOrderItem orderItem)
+    {
+        BigDecimal taxRate = nvl(orderItem.getTaxRate());
+        BigDecimal inclusivePrice = nvl(orderItem.getUnitPrice());
+        BigDecimal divisor = BigDecimal.ONE.add(taxRate.divide(HUNDRED, 6, RoundingMode.HALF_UP));
+        BigDecimal price = divisor.signum() == 0
+                ? BigDecimal.ZERO : inclusivePrice.divide(divisor, 6, RoundingMode.HALF_UP);
+        BigDecimal tax = price.multiply(nvl(item.getQualifiedQty())).multiply(taxRate)
+                .divide(HUNDRED, 2, RoundingMode.HALF_UP);
+        item.setPrice(price);
+        item.setTaxRate(taxRate);
+        item.setTax(tax);
+        item.setOtax(tax);
+    }
+
+    /**
+     * 收货单金额快照：按合格数量汇总不含税金额与税额，表头「不含税 + 税额 = 价税合计」恒等。
+     */
+    public void snapshotReceiptTotals(PurchaseReceipt receipt, List<PurchaseReceiptItem> items)
+    {
+        if (receipt == null || items == null)
+        {
+            return;
+        }
+        BigDecimal untaxedSum = BigDecimal.ZERO;
+        BigDecimal taxSum = BigDecimal.ZERO;
+        for (PurchaseReceiptItem item : items)
+        {
+            untaxedSum = untaxedSum.add(nvl(item.getPrice()).multiply(nvl(item.getQualifiedQty())));
+            taxSum = taxSum.add(nvl(item.getTax()));
+        }
+        BigDecimal untaxed = untaxedSum.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal tax = taxSum.setScale(2, RoundingMode.HALF_UP);
+        receipt.setUntaxedAmount(untaxed);
+        receipt.setTaxAmount(tax);
+        receipt.setTotalAmount(untaxed.add(tax));
+    }
+
+    private BigDecimal nvl(BigDecimal value)
+    {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     /**

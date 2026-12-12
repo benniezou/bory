@@ -16,6 +16,7 @@ import com.bory.pm.mapper.PmProjectGateReviewMapper;
 import com.bory.pm.mapper.PmProjectPhaseMapper;
 import com.bory.pm.service.IPmProjectGateReviewService;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDictTypeService;
 import org.springframework.stereotype.Service;
@@ -89,6 +90,8 @@ public class PmProjectGateReviewServiceImpl implements IPmProjectGateReviewServi
                     .like(StringUtils.hasText(query.getReviewNo()),
                             PmProjectGateReview::getReviewNo, query.getReviewNo());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectGateReview::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByDesc(PmProjectGateReview::getReviewedAt);
         return gateReviewMapper.selectPage(page, wrapper);
     }
@@ -101,12 +104,14 @@ public class PmProjectGateReviewServiceImpl implements IPmProjectGateReviewServi
         {
             throw new ServiceException("阶段评审记录不存在或已删除");
         }
+        projectService.requireProjectReadAccess(review.getProjectId());
         return review;
     }
 
     @Override
     public List<PmProjectGateReview> listProjectReviews(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectGateReview> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectGateReview::getProjectId, projectId)
                 .orderByDesc(PmProjectGateReview::getReviewedAt);
@@ -116,6 +121,12 @@ public class PmProjectGateReviewServiceImpl implements IPmProjectGateReviewServi
     @Override
     public List<PmProjectGateReview> listPhaseReviews(Long phaseId)
     {
+        PmProjectPhase phase = phaseId == null ? null : phaseMapper.selectById(phaseId);
+        if (phase == null)
+        {
+            throw new ServiceException("阶段不存在或已删除");
+        }
+        projectService.requireProjectReadAccess(phase.getProjectId());
         LambdaQueryWrapper<PmProjectGateReview> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectGateReview::getPhaseId, phaseId)
                 .orderByDesc(PmProjectGateReview::getReviewedAt);

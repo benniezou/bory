@@ -18,6 +18,10 @@ public class FmApPayment extends FmsBaseEntity
     @TableField("payment_no")
     private String paymentNo;
 
+    /** 客户端请求号：非空时作为创建幂等键 */
+    @TableField("request_id")
+    private String requestId;
+
     @TableField("payment_date")
     private LocalDate paymentDate;
 
@@ -81,6 +85,16 @@ public class FmApPayment extends FmsBaseEntity
     public void setPaymentNo(String paymentNo)
     {
         this.paymentNo = paymentNo;
+    }
+
+    public String getRequestId()
+    {
+        return requestId;
+    }
+
+    public void setRequestId(String requestId)
+    {
+        this.requestId = requestId;
     }
 
     public LocalDate getPaymentDate()

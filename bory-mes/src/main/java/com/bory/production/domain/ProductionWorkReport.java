@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -46,6 +47,10 @@ public class ProductionWorkReport extends BaseEntity
 
     /** 工单号快照 */
     private String moNo;
+
+    /** 客户端请求号：非空时作为报工幂等键，不落库 */
+    @TableField(exist = false)
+    private String requestId;
 
     /** 工序序号（同 BOM 行号口径，10 步进） */
     private Integer operationSeq;
@@ -96,6 +101,9 @@ public class ProductionWorkReport extends BaseEntity
 
     public String getMoNo() { return moNo; }
     public void setMoNo(String moNo) { this.moNo = moNo; }
+
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
 
     public Integer getOperationSeq() { return operationSeq; }
     public void setOperationSeq(Integer operationSeq) { this.operationSeq = operationSeq; }

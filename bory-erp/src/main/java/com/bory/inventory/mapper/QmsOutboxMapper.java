@@ -86,4 +86,19 @@ public interface QmsOutboxMapper
             """)
     long countAppliedTransition(@Param("holdId") Long holdId, @Param("holdNo") String holdNo,
             @Param("eventId") String eventId);
+
+    /**
+     * 冻结动作的原始库存状态：HOLD 入账时源行出库流水的 stock_status。
+     * 释放必须转回该状态，不能无条件回 AVAILABLE，否则待检库存会被直接放成可用库存。
+     */
+    @Select("""
+            SELECT DISTINCT stock_status
+              FROM inv_transaction
+             WHERE doc_type = 'QC_INSP_LOT'
+               AND doc_id = #{holdId}
+               AND direction = 'OUT'
+               AND stock_status IN ('AVAILABLE', 'IQC_PENDING')
+             LIMIT 1
+            """)
+    String selectHoldSourceStatus(@Param("holdId") Long holdId);
 }

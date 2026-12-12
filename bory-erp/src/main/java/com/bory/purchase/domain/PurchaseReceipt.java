@@ -1,5 +1,6 @@
 package com.bory.purchase.domain;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -42,6 +43,9 @@ public class PurchaseReceipt extends BaseEntity
 
     /** 采购收货单号：服务端按 PURCHASE_RECEIPT 规则发号 */
     private String receiptNo;
+
+    /** 客户端请求号：非空时作为创建幂等键，重试返回首次生成的收货单 */
+    private String requestId;
 
     /** 采购订单主表ID */
     @NotNull(message = "关联采购订单不能为空")
@@ -87,11 +91,38 @@ public class PurchaseReceipt extends BaseEntity
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String supplierName;
 
+    /** 结算币种快照，来自采购订单 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String currency;
+
+    /** 汇率快照，人民币业务固定为 1 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal exchangeRate;
+
+    /** 表头税率（%）快照，来自采购订单 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal taxRate;
+
+    /** 不含税金额快照 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal untaxedAmount;
+
+    /** 税额快照 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal taxAmount;
+
+    /** 价税合计快照 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal totalAmount;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
     public String getReceiptNo() { return receiptNo; }
     public void setReceiptNo(String receiptNo) { this.receiptNo = receiptNo; }
+
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
 
     public Long getPoId() { return poId; }
     public void setPoId(Long poId) { this.poId = poId; }
@@ -129,6 +160,24 @@ public class PurchaseReceipt extends BaseEntity
     public String getSupplierName() { return supplierName; }
     public void setSupplierName(String supplierName) { this.supplierName = supplierName; }
 
+    public String getCurrency() { return currency; }
+    public void setCurrency(String currency) { this.currency = currency; }
+
+    public BigDecimal getExchangeRate() { return exchangeRate; }
+    public void setExchangeRate(BigDecimal exchangeRate) { this.exchangeRate = exchangeRate; }
+
+    public BigDecimal getTaxRate() { return taxRate; }
+    public void setTaxRate(BigDecimal taxRate) { this.taxRate = taxRate; }
+
+    public BigDecimal getUntaxedAmount() { return untaxedAmount; }
+    public void setUntaxedAmount(BigDecimal untaxedAmount) { this.untaxedAmount = untaxedAmount; }
+
+    public BigDecimal getTaxAmount() { return taxAmount; }
+    public void setTaxAmount(BigDecimal taxAmount) { this.taxAmount = taxAmount; }
+
+    public BigDecimal getTotalAmount() { return totalAmount; }
+    public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
+
     @Override
     public String toString()
     {
@@ -145,6 +194,12 @@ public class PurchaseReceipt extends BaseEntity
                 .append("poNo", getPoNo())
                 .append("supplierCode", getSupplierCode())
                 .append("supplierName", getSupplierName())
+                .append("currency", getCurrency())
+                .append("exchangeRate", getExchangeRate())
+                .append("taxRate", getTaxRate())
+                .append("untaxedAmount", getUntaxedAmount())
+                .append("taxAmount", getTaxAmount())
+                .append("totalAmount", getTotalAmount())
                 .append("createBy", getCreateBy())
                 .append("gmtCreate", getGmtCreate())
                 .append("updateBy", getUpdateBy())

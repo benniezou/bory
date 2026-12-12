@@ -21,6 +21,7 @@ import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -128,6 +129,19 @@ public class StockReceiptServiceImpl implements IStockReceiptService
         {
             throw new ServiceException("入库单不能为空");
         }
+        // 客户端请求号作为创建幂等键：重复点击/超时重试返回首次生成的入库单
+        String requestId = receipt.getRequestId() == null ? null : receipt.getRequestId().trim();
+        if (StringUtils.hasText(requestId))
+        {
+            StockReceipt existing = receiptMapper.selectOne(new LambdaQueryWrapper<StockReceipt>()
+                    .eq(StockReceipt::getRequestId, requestId)
+                    .last("LIMIT 1"));
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+        }
+        receipt.setRequestId(requestId);
         ReceiptValidationResultVO result = validateReceipt(receipt);
         if (!result.isPassed())
         {
@@ -151,7 +165,23 @@ public class StockReceiptServiceImpl implements IStockReceiptService
         receipt.setPostRequestId(null);
         receipt.setCreateBy(operator);
         receipt.setUpdateBy(operator);
-        receiptMapper.insert(receipt);
+        try
+        {
+            receiptMapper.insert(receipt);
+        }
+        catch (DataIntegrityViolationException e)
+        {
+            StockReceipt existing = StringUtils.hasText(requestId)
+                    ? receiptMapper.selectOne(new LambdaQueryWrapper<StockReceipt>()
+                            .eq(StockReceipt::getRequestId, requestId)
+                            .last("LIMIT 1"))
+                    : null;
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+            throw e;
+        }
         saveItems(receipt.getId(), receipt.getItems(), operator);
         return receipt.getId();
     }

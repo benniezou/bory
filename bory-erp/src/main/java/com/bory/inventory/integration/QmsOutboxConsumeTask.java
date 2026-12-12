@@ -133,6 +133,7 @@ public class QmsOutboxConsumeTask
         boolean hold = EVENT_HOLD.equals(event.getEventType());
         List<InventoryBalance> candidates;
         String fromStatus;
+        String releaseStatus = STATUS_AVAILABLE;
         BigDecimal total;
         if (hold)
         {
@@ -169,6 +170,12 @@ public class QmsOutboxConsumeTask
             }
             total = sumOnHand(candidates);
             fromStatus = STATUS_HOLD;
+            // 按冻结时的源状态原路放回：IQC_PENDING 冻结释放后仍是待检，不能变成可用
+            String sourceStatus = outboxMapper.selectHoldSourceStatus(holdId);
+            if (STATUS_IQC_PENDING.equals(sourceStatus))
+            {
+                releaseStatus = STATUS_IQC_PENDING;
+            }
         }
 
         QcTransitionCommand command = new QcTransitionCommand();
@@ -194,7 +201,7 @@ public class QmsOutboxConsumeTask
             line.setLineNo(++lineNo);
             line.setSourceBalanceId(balance.getId());
             line.setFromStatus(fromStatus);
-            line.setToStatus(hold ? STATUS_HOLD : STATUS_AVAILABLE);
+            line.setToStatus(hold ? STATUS_HOLD : releaseStatus);
             line.setQty(alloc);
             line.setRemark("质量冻结事件同步：" + event.getEventKey());
             command.getLines().add(line);

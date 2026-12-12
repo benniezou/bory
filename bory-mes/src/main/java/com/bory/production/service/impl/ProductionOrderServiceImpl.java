@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -36,6 +38,8 @@ import com.bory.inventory.service.IStockReceiptService;
 import com.bory.material.domain.Material;
 import com.bory.material.domain.MaterialBom;
 import com.bory.material.domain.MaterialBomItem;
+import com.bory.material.domain.MaterialCost;
+import com.bory.material.mapper.MaterialCostMapper;
 import com.bory.material.service.IMaterialBomService;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.production.domain.MrpProductionSuggestion;
@@ -43,6 +47,7 @@ import com.bory.production.domain.MrpPurchaseSuggestion;
 import com.bory.production.domain.ProductionOrder;
 import com.bory.production.domain.ProductionOrderMaterial;
 import com.bory.production.domain.ProductionOrderMrpRel;
+import com.bory.production.domain.ProductionOrderStateLog;
 import com.bory.production.domain.ProductionWorkReport;
 import com.bory.production.domain.dto.MoCompleteRequest;
 import com.bory.production.domain.dto.MoPickRequest;
@@ -53,6 +58,7 @@ import com.bory.production.mapper.MrpPurchaseSuggestionMapper;
 import com.bory.production.mapper.ProductionOrderMaterialMapper;
 import com.bory.production.mapper.ProductionOrderMapper;
 import com.bory.production.mapper.ProductionOrderMrpRelMapper;
+import com.bory.production.mapper.ProductionOrderStateLogMapper;
 import com.bory.production.mapper.ProductionWorkReportMapper;
 import com.bory.production.service.IProductionOrderService;
 import com.bory.production.service.MrpLinkedRecalcService;
@@ -188,6 +194,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     @Autowired
     private MaterialInfoFiller materialInfoFiller;
 
+    @Autowired
+    private MaterialCostMapper materialCostMapper;
+
     /** 统一业务编码引擎（替代旧编码中心 IBusinessCodeService） */
     @Autowired
     private BusinessNumberService businessNumberService;
@@ -209,6 +218,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     @Autowired
     private ProductionOrderStateLogWriter stateLogWriter;
+
+    @Autowired
+    private ProductionOrderStateLogMapper stateLogMapper;
 
     @Autowired
     private ISysDeleteLogService deleteLogService;
@@ -663,6 +675,12 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             throw new ServiceException("生产工单ID不能为空");
         }
         ProductionOrder mo = lockMo(request.getMoId());
+        String requestId = request.getRequestId() == null ? null : request.getRequestId().trim();
+        String idempotencyKey = StringUtils.hasText(requestId) ? "PICK:" + requestId : null;
+        if (idempotencyKey != null && stateLogMapper.countByIdempotencyKey(mo.getId(), idempotencyKey) > 0)
+        {
+            return replayIssueNos(mo.getId(), idempotencyKey);
+        }
         assertStatusIn(mo, "领料", MO_RELEASED, MO_IN_PROGRESS, MO_PARTIAL);
         List<ProductionOrderMaterial> lines = loadLines(mo.getId());
         if (lines.isEmpty())
@@ -787,7 +805,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_PICK, mo.getMoStatus(),
                 pickStarted ? MO_IN_PROGRESS : mo.getMoStatus(), mo.getMaterialReserveStatus(),
                 mo.getMaterialReserveStatus(), null, mo.getMrpBatchNo(),
-                "{\"issueNos\":\"" + String.join(",", issueNos) + "\"}", operator);
+                "{\"issueNos\":\"" + String.join(",", issueNos) + "\"}", idempotencyKey, operator);
         return issueNos;
     }
 
@@ -800,6 +818,12 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             throw new ServiceException("生产工单ID不能为空");
         }
         ProductionOrder mo = lockMo(report.getMoId());
+        String requestId = report.getRequestId() == null ? null : report.getRequestId().trim();
+        String idempotencyKey = StringUtils.hasText(requestId) ? "REPORT:" + requestId : null;
+        if (idempotencyKey != null && stateLogMapper.countByIdempotencyKey(mo.getId(), idempotencyKey) > 0)
+        {
+            return replayWorkReport(mo.getId(), idempotencyKey);
+        }
         assertStatusIn(mo, "报工", MO_RELEASED, MO_IN_PROGRESS, MO_PARTIAL);
         BigDecimal qualified = scale(report.getQualifiedQty());
         BigDecimal scrap = scale(report.getScrapQty());
@@ -856,7 +880,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_REPORT, mo.getMoStatus(),
                 reportStarted ? MO_IN_PROGRESS : mo.getMoStatus(), mo.getMaterialReserveStatus(),
                 mo.getMaterialReserveStatus(), null, mo.getMrpBatchNo(),
-                "{\"reportNo\":\"" + report.getReportNo() + "\"}", operator);
+                "{\"reportNo\":\"" + report.getReportNo() + "\"}", idempotencyKey, operator);
         return report;
     }
 
@@ -869,6 +893,12 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             throw new ServiceException("生产工单ID不能为空");
         }
         ProductionOrder mo = lockMo(request.getMoId());
+        String requestId = request.getRequestId() == null ? null : request.getRequestId().trim();
+        String idempotencyKey = StringUtils.hasText(requestId) ? "COMPLETE:" + requestId : null;
+        if (idempotencyKey != null && stateLogMapper.countByIdempotencyKey(mo.getId(), idempotencyKey) > 0)
+        {
+            return replayCompletionReceiptId(mo.getId(), idempotencyKey);
+        }
         assertStatusIn(mo, "完工入库", MO_RELEASED, MO_IN_PROGRESS, MO_PARTIAL);
 
         BigDecimal planQty = nvl(mo.getPlanQty());
@@ -924,6 +954,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         item.setZoneSiteId(zoneSiteId);
         item.setLocationSiteId(locationSiteId);
         item.setIqcRequired(0);
+        item.setUnitPriceTaxExcl(resolveCompletionUnitCost(mo));
 
         StockReceipt receipt = new StockReceipt();
         receipt.setReceiptType(RECEIPT_TYPE_PRODUCTION);
@@ -977,7 +1008,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         }
         stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_COMPLETE, mo.getMoStatus(), toMoStatus,
                 mo.getMaterialReserveStatus(), toKitStatus, allDone ? 1 : 0, mo.getMrpBatchNo(),
-                "{\"receiptId\":\"" + receiptId + "\"}", operator);
+                "{\"receiptId\":\"" + receiptId + "\"}", idempotencyKey, operator);
         if (allDone)
         {
             // 整单完工：产出从「工单剩余产出」转为库存供应，需补算一轮让供给归位
@@ -985,6 +1016,33 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
                     mo.getMoNo(), mo.getProductCode());
         }
         return receiptId;
+    }
+
+    /**
+     * 完工入库计价：优先产品最近生效的标准成本（material_cost.cost_type=1），
+     * 没有标准成本时按已过账领料成本 / 计划数量回退，避免完工入库零成本。
+     */
+    private BigDecimal resolveCompletionUnitCost(ProductionOrder mo)
+    {
+        MaterialCost standard = materialCostMapper.selectOne(new LambdaQueryWrapper<MaterialCost>()
+                .eq(MaterialCost::getMaterialId, mo.getProductId())
+                .eq(MaterialCost::getCostType, "1")
+                .le(MaterialCost::getEffectiveDate, LocalDate.now())
+                .orderByDesc(MaterialCost::getEffectiveDate)
+                .orderByDesc(MaterialCost::getId)
+                .last("LIMIT 1"));
+        BigDecimal standardCost = standard == null ? null : standard.getUnitCost();
+        if (standardCost != null && standardCost.signum() > 0)
+        {
+            return standardCost.setScale(USAGE_SCALE, RoundingMode.HALF_UP);
+        }
+        BigDecimal actualCost = issueService.sumPostedMaterialCost(ISSUE_TYPE_PICK, SOURCE_DOC_TYPE, mo.getId());
+        BigDecimal planQty = nvl(mo.getPlanQty());
+        if (actualCost.signum() > 0 && planQty.signum() > 0)
+        {
+            return actualCost.divide(planQty, USAGE_SCALE, RoundingMode.HALF_UP);
+        }
+        return BigDecimal.ZERO.setScale(USAGE_SCALE);
     }
 
     @Override
@@ -1556,6 +1614,65 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             throw new ServiceException(label + "不存在或已删除");
         }
         return material;
+    }
+
+    private ProductionOrderStateLog findIdempotentLog(Long moId, String idempotencyKey)
+    {
+        return stateLogMapper.selectOne(new LambdaQueryWrapper<ProductionOrderStateLog>()
+                .eq(ProductionOrderStateLog::getOrderId, moId)
+                .eq(ProductionOrderStateLog::getIdempotencyKey, idempotencyKey)
+                .last("LIMIT 1"));
+    }
+
+    private List<String> replayIssueNos(Long moId, String idempotencyKey)
+    {
+        ProductionOrderStateLog log = findIdempotentLog(moId, idempotencyKey);
+        if (log == null || !StringUtils.hasText(log.getExtPayload()))
+        {
+            return List.of();
+        }
+        String issueNos = JSONObject.parseObject(log.getExtPayload()).getString("issueNos");
+        if (!StringUtils.hasText(issueNos))
+        {
+            return List.of();
+        }
+        return Arrays.stream(issueNos.split(",")).map(String::trim).filter(StringUtils::hasText).toList();
+    }
+
+    private ProductionWorkReport replayWorkReport(Long moId, String idempotencyKey)
+    {
+        ProductionOrderStateLog log = findIdempotentLog(moId, idempotencyKey);
+        String reportNo = log == null || !StringUtils.hasText(log.getExtPayload())
+                ? null : JSONObject.parseObject(log.getExtPayload()).getString("reportNo");
+        ProductionWorkReport existing = StringUtils.hasText(reportNo)
+                ? reportMapper.selectOne(new LambdaQueryWrapper<ProductionWorkReport>()
+                        .eq(ProductionWorkReport::getReportNo, reportNo)
+                        .last("LIMIT 1"))
+                : null;
+        if (existing == null)
+        {
+            throw new ServiceException("重复报工请求，但原报工记录不存在");
+        }
+        return existing;
+    }
+
+    private Long replayCompletionReceiptId(Long moId, String idempotencyKey)
+    {
+        ProductionOrderStateLog log = findIdempotentLog(moId, idempotencyKey);
+        String receiptId = log == null || !StringUtils.hasText(log.getExtPayload())
+                ? null : JSONObject.parseObject(log.getExtPayload()).getString("receiptId");
+        if (!StringUtils.hasText(receiptId))
+        {
+            throw new ServiceException("重复完工请求，但原入库单不存在");
+        }
+        try
+        {
+            return Long.valueOf(receiptId);
+        }
+        catch (NumberFormatException e)
+        {
+            throw new ServiceException("重复完工请求，原入库单号非法：" + receiptId);
+        }
     }
 
     private ProductionOrder lockMo(Long moId)

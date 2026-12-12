@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.bory.common.exception.ServiceException;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.mapper.PurchaseOrderMapper;
+import com.bory.system.helper.BusinessDataScopeHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +29,9 @@ class PurchaseOrderCloseGuardTest
 {
     @Mock
     private PurchaseOrderMapper purchaseOrderMapper;
+
+    @Mock
+    private BusinessDataScopeHelper businessDataScopeHelper;
 
     @InjectMocks
     private PurchaseOrderServiceImpl orderService;

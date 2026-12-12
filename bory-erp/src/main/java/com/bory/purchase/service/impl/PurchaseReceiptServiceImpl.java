@@ -206,6 +206,19 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
         {
             throw new ServiceException("采购订单不存在或已删除");
         }
+        // 请求号判重放在订单行锁之后：同一订单的重试请求串行化，超时重试返回首次生成的收货单
+        String requestId = receipt.getRequestId() == null ? null : receipt.getRequestId().trim();
+        if (StringUtils.isNotEmpty(requestId))
+        {
+            PurchaseReceipt existing = purchaseReceiptMapper.selectOne(new LambdaQueryWrapper<PurchaseReceipt>()
+                    .eq(PurchaseReceipt::getRequestId, requestId)
+                    .last("LIMIT 1"));
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+        }
+        receipt.setRequestId(requestId);
         if (!AUDIT_APPROVED.equals(order.getAuditStatus()))
         {
             throw new ServiceException(String.format("采购订单【%s】尚未审批生效，不允许收货", order.getPoNo()));
@@ -281,14 +294,12 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
         {
             receipt.setReceiptDate(LocalDate.now());
         }
-        purchaseReceiptMapper.insert(receipt);
 
         int lineNo = 10;
         for (ReceiptLine line : lines)
         {
             PurchaseReceiptItem item = line.item();
             item.setId(null);
-            item.setReceiptId(receipt.getId());
             item.setLineNo(lineNo);
             // 物料与单位以订单行为准，前端篡改无效
             item.setMaterialId(line.orderItem().getMaterialId());
@@ -299,16 +310,22 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
             item.setRejectedQty(nvl(item.getRejectedQty()));
             lineNo += 10;
         }
-        // 快照批量固化后再落库，避免逐行回查物料主档
+        // 先固化行快照与表头金额，再插单头：收货单金额在创建事务内一次写定
         infoFiller.snapshotReceiptItems(items, orderItems);
+        infoFiller.snapshotReceiptTotals(receipt, items);
+        purchaseReceiptMapper.insert(receipt);
         for (ReceiptLine line : lines)
         {
+            line.item().setReceiptId(receipt.getId());
             purchaseReceiptItemMapper.insert(line.item());
         }
 
         for (ReceiptLine line : lines)
         {
-            writeBackOrderItem(line.orderItem(), line.arrival(), line.qualified());
+            // 回写必须是「锁内旧累计 + 本次到货」，绝对值会覆盖同订单此前收货的进度
+            BigDecimal receivedAfter = nvl(line.orderItem().getReceivedQty()).add(line.arrival());
+            BigDecimal qualifiedAfter = nvl(line.orderItem().getQualifiedQty()).add(line.qualified());
+            writeBackOrderItem(line.orderItem(), receivedAfter, qualifiedAfter);
         }
         purchaseOrderService.refreshExecutionStatus(order.getId());
         postInventory(receipt, lines, order);
@@ -383,6 +400,8 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
             inboundLine.setBaseUnitId(item.getUnitId());
             inboundLine.setBaseUom(baseUom);
             inboundLine.setQty(line.qualified());
+            // 入库成本取收货行固化的不含税单价，库存移动加权价与暂估应付同源
+            inboundLine.setUnitCost(item.getPrice());
             inboundLine.setZoneSiteId(zoneId);
             inboundLine.setLocationSiteId(item.getLocationId());
             inboundLine.setLotNo(item.getBatchNo());

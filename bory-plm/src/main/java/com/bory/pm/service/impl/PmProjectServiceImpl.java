@@ -190,6 +190,68 @@ public class PmProjectServiceImpl implements IPmProjectService
     }
 
     @Override
+    public boolean canWriteProject(Long projectId)
+    {
+        if (projectId == null)
+        {
+            return false;
+        }
+        Long userId = SecurityUtils.getUserId();
+        if (hasAllProjectDataScope(userId))
+        {
+            return true;
+        }
+        PmProject project = projectMapper.selectById(projectId);
+        if (project == null)
+        {
+            return false;
+        }
+        if (Objects.equals(project.getOwnerUserId(), userId))
+        {
+            return true;
+        }
+        LambdaQueryWrapper<PmProjectMember> wrapper = Wrappers.lambdaQuery();
+        wrapper.eq(PmProjectMember::getProjectId, projectId)
+                .eq(PmProjectMember::getUserId, userId)
+                .eq(PmProjectMember::getMemberStatus, PmConstants.MEMBER_ACTIVE);
+        return memberMapper.selectCount(wrapper) > 0;
+    }
+
+    @Override
+    public void requireProjectWriteAccess(Long projectId)
+    {
+        if (!canWriteProject(projectId))
+        {
+            throw new ServiceException("无权修改该项目数据", HttpStatus.FORBIDDEN);
+        }
+    }
+
+    @Override
+    public boolean canAdminProject(Long projectId)
+    {
+        if (projectId == null)
+        {
+            return false;
+        }
+        Long userId = SecurityUtils.getUserId();
+        if (hasAllProjectDataScope(userId))
+        {
+            return true;
+        }
+        PmProject project = projectMapper.selectById(projectId);
+        return project != null && Objects.equals(project.getOwnerUserId(), userId);
+    }
+
+    @Override
+    public void requireProjectAdminAccess(Long projectId)
+    {
+        if (!canAdminProject(projectId))
+        {
+            throw new ServiceException("无权管理该项目", HttpStatus.FORBIDDEN);
+        }
+    }
+
+    @Override
     public List<Long> listReadableProjectIds()
     {
         Long userId = SecurityUtils.getUserId();
@@ -342,6 +404,7 @@ public class PmProjectServiceImpl implements IPmProjectService
         {
             throw new ServiceException("项目ID不能为空");
         }
+        requireProjectAdminAccess(project.getId());
         OptimisticLockUtils.requireVersion(project.getVersion(), "项目");
         PmProject existing = getProjectById(project.getId());
         if (PmConstants.PROJECT_CLOSED.equals(existing.getStatus())
@@ -444,6 +507,7 @@ public class PmProjectServiceImpl implements IPmProjectService
         }
         for (Long id : ids)
         {
+            requireProjectAdminAccess(id);
             PmProject existing = getProjectById(id);
             if (!PmConstants.PROJECT_DRAFT.equals(existing.getStatus()))
             {
@@ -465,6 +529,7 @@ public class PmProjectServiceImpl implements IPmProjectService
         {
             throw new ServiceException("状态动作不能为空");
         }
+        requireProjectAdminAccess(id);
         PmProject existing = getProjectById(id);
         String from = existing.getStatus();
         String to;
@@ -532,6 +597,7 @@ public class PmProjectServiceImpl implements IPmProjectService
     @Override
     public List<PmProjectStatusLog> listStatusLog(Long projectId)
     {
+        requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectStatusLog> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectStatusLog::getProjectId, projectId)
                 .orderByDesc(PmProjectStatusLog::getOperatedAt);
@@ -541,6 +607,7 @@ public class PmProjectServiceImpl implements IPmProjectService
     @Override
     public PmProjectOverviewVO getOverview(Long projectId)
     {
+        requireProjectReadAccess(projectId);
         PmProject project = getProjectById(projectId);
         PmProjectOverviewVO vo = new PmProjectOverviewVO();
 
@@ -600,6 +667,7 @@ public class PmProjectServiceImpl implements IPmProjectService
     @Override
     public PmProject requireEditableProject(Long projectId)
     {
+        requireProjectWriteAccess(projectId);
         PmProject project = getProjectById(projectId);
         if (PmConstants.PROJECT_CLOSED.equals(project.getStatus()))
         {

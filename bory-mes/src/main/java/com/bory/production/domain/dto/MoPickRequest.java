@@ -28,6 +28,9 @@ public class MoPickRequest
     @NotNull(message = "生产工单ID不能为空")
     private Long moId;
 
+    /** 客户端请求号：非空时作为领料幂等键，超时重试返回首次领料结果 */
+    private String requestId;
+
     /** 领料日期，为空取当天 */
     private LocalDate pickDate;
 
@@ -40,6 +43,9 @@ public class MoPickRequest
 
     public Long getMoId() { return moId; }
     public void setMoId(Long moId) { this.moId = moId; }
+
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
 
     public LocalDate getPickDate() { return pickDate; }
     public void setPickDate(LocalDate pickDate) { this.pickDate = pickDate; }
@@ -55,6 +61,7 @@ public class MoPickRequest
     {
         return new ToStringBuilder(this, ToStringStyle.MULTI_LINE_STYLE)
                 .append("moId", getMoId())
+                .append("requestId", getRequestId())
                 .append("pickDate", getPickDate())
                 .append("remark", getRemark())
                 .append("lines", getLines())

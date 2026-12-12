@@ -15,6 +15,7 @@ import com.bory.pm.domain.dto.PmChangeStatusDTO;
 import com.bory.pm.mapper.PmProjectChangeMapper;
 import com.bory.pm.service.IPmProjectChangeService;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDictTypeService;
 import org.springframework.stereotype.Service;
@@ -96,6 +97,8 @@ public class PmProjectChangeServiceImpl implements IPmProjectChangeService
                     .like(StringUtils.hasText(query.getChangeNo()),
                             PmProjectChange::getChangeNo, query.getChangeNo());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectChange::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByDesc(PmProjectChange::getGmtCreate);
         return changeMapper.selectPage(page, wrapper);
     }
@@ -103,12 +106,15 @@ public class PmProjectChangeServiceImpl implements IPmProjectChangeService
     @Override
     public PmProjectChange getChangeById(Long id)
     {
-        return requireChange(id);
+        PmProjectChange change = requireChange(id);
+        projectService.requireProjectReadAccess(change.getProjectId());
+        return change;
     }
 
     @Override
     public List<PmProjectChange> listProjectChanges(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectChange> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectChange::getProjectId, projectId)
                 .orderByDesc(PmProjectChange::getGmtCreate);

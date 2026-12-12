@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -38,9 +39,11 @@ import com.bory.inventory.service.IInventoryReservationService;
 import com.bory.material.domain.Material;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.MaterialInfoFiller;
+import com.bory.sales.domain.SalesDelivery;
 import com.bory.sales.domain.SalesOrder;
 import com.bory.sales.domain.SalesOrderLine;
 import com.bory.sales.domain.SalesReservationView;
+import com.bory.sales.mapper.SalesDeliveryMapper;
 import com.bory.sales.mapper.SalesOrderLineMapper;
 import com.bory.sales.mapper.SalesOrderMapper;
 import com.bory.sales.domain.vo.SalesOrderImportResult;
@@ -80,6 +83,12 @@ public class SalesOrderServiceImpl implements ISalesOrderService
     private static final String ORDER_PARTIAL_DELIVERED = "PARTIAL_DELIVERED";
 
     private static final String ORDER_CANCELLED = "CANCELLED";
+
+    private static final String DELIVERY_DRAFT = "DRAFT";
+
+    private static final String DELIVERY_CANCELLED = "CANCELLED";
+
+    private static final String DELIVERY_REVERSED = "REVERSED";
 
     private static final String RES_UNRESERVED = "UNRESERVED";
 
@@ -130,6 +139,9 @@ public class SalesOrderServiceImpl implements ISalesOrderService
 
     @Autowired
     private SalesOrderLineMapper lineMapper;
+
+    @Autowired
+    private SalesDeliveryMapper deliveryMapper;
 
     @Autowired
     private CustomerMapper customerMapper;
@@ -937,6 +949,29 @@ public class SalesOrderServiceImpl implements ISalesOrderService
                 throw new ServiceException(String.format("第 %d 行已发生发货，不能作废订单",
                         line.getLineNo() == null ? 0 : line.getLineNo() / 10));
             }
+        }
+
+        // 草稿发货单随订单一起作废；存在已过账/已红冲单说明订单进度与状态不一致，直接拒绝
+        List<SalesDelivery> deliveries = deliveryMapper.selectList(new LambdaQueryWrapper<SalesDelivery>()
+                .eq(SalesDelivery::getOrderId, id));
+        for (SalesDelivery delivery : deliveries)
+        {
+            if (!DELIVERY_DRAFT.equals(delivery.getDeliveryStatus())
+                    && !DELIVERY_CANCELLED.equals(delivery.getDeliveryStatus())
+                    && !DELIVERY_REVERSED.equals(delivery.getDeliveryStatus()))
+            {
+                throw new ServiceException(String.format("发货单【%s】已过账，不能作废订单",
+                        delivery.getDeliveryNo()));
+            }
+        }
+        if (!deliveries.isEmpty())
+        {
+            SalesDelivery deliveryUpdate = new SalesDelivery();
+            deliveryUpdate.setDeliveryStatus(DELIVERY_CANCELLED);
+            deliveryUpdate.setUpdateBy(operator);
+            deliveryMapper.update(deliveryUpdate, new LambdaUpdateWrapper<SalesDelivery>()
+                    .eq(SalesDelivery::getOrderId, id)
+                    .eq(SalesDelivery::getDeliveryStatus, DELIVERY_DRAFT));
         }
 
         List<InventoryReservation> reservations = reservationMapper.selectList(

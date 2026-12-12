@@ -15,6 +15,7 @@ import com.bory.pm.domain.PmProjectCostRecord;
 import com.bory.pm.mapper.PmProjectCostRecordMapper;
 import com.bory.pm.service.IPmCostService;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -90,6 +91,8 @@ public class PmCostServiceImpl implements IPmCostService
         {
             wrapper.le(PmProjectCostRecord::getCostDate, parseDate(endDate, "结束日期"));
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectCostRecord::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByDesc(PmProjectCostRecord::getCostDate)
                 .orderByDesc(PmProjectCostRecord::getGmtCreate);
         return costRecordMapper.selectPage(page, wrapper);
@@ -107,6 +110,7 @@ public class PmCostServiceImpl implements IPmCostService
         {
             throw new ServiceException("成本记录不存在或已删除");
         }
+        projectService.requireProjectReadAccess(cost.getProjectId());
         return cost;
     }
 

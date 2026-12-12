@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -16,6 +17,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.constant.HttpStatus;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.common.utils.SecurityUtils;
@@ -33,6 +35,7 @@ import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
 import com.bory.supplier.domain.Supplier;
 import com.bory.supplier.mapper.SupplierMapper;
+import com.bory.system.helper.BusinessDataScopeHelper;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -124,6 +127,9 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     @Autowired
     private ISysDeleteLogService deleteLogService;
 
+    @Autowired
+    private BusinessDataScopeHelper businessDataScopeHelper;
+
     @Override
     public List<PurchaseOrder> selectOrderList(PurchaseOrder query)
     {
@@ -142,12 +148,14 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     private LambdaQueryWrapper<PurchaseOrder> buildQuery(PurchaseOrder query)
     {
         PurchaseOrder q = query == null ? new PurchaseOrder() : query;
-        return new LambdaQueryWrapper<PurchaseOrder>()
+        LambdaQueryWrapper<PurchaseOrder> wrapper = new LambdaQueryWrapper<PurchaseOrder>()
                 .like(StringUtils.isNotEmpty(q.getPoNo()), PurchaseOrder::getPoNo, q.getPoNo())
                 .eq(q.getSupplierId() != null, PurchaseOrder::getSupplierId, q.getSupplierId())
                 .eq(StringUtils.isNotEmpty(q.getAuditStatus()), PurchaseOrder::getAuditStatus, q.getAuditStatus())
-                .eq(StringUtils.isNotEmpty(q.getPoStatus()), PurchaseOrder::getPoStatus, q.getPoStatus())
-                .orderByDesc(PurchaseOrder::getGmtCreate)
+                .eq(StringUtils.isNotEmpty(q.getPoStatus()), PurchaseOrder::getPoStatus, q.getPoStatus());
+        businessDataScopeHelper.applyOwnedScope(wrapper,
+                PurchaseOrder::getBuyerUserId, PurchaseOrder::getCreateBy);
+        return wrapper.orderByDesc(PurchaseOrder::getGmtCreate)
                 .orderByDesc(PurchaseOrder::getId);
     }
 
@@ -159,6 +167,7 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         {
             throw new ServiceException("采购订单不存在或已删除");
         }
+        businessDataScopeHelper.requireOwnedRecordAccess(order.getBuyerUserId(), order.getCreateBy());
         List<PurchaseOrderItem> items = selectItems(id);
         infoFiller.fillOrderItems(items);
         order.setItems(items);
@@ -234,6 +243,7 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         {
             throw new ServiceException("采购订单不存在或已删除");
         }
+        requireOrderOwnership(existing);
         if (!AUDIT_DRAFT.equals(existing.getAuditStatus()) && !AUDIT_REJECTED.equals(existing.getAuditStatus()))
         {
             throw new ServiceException("仅草稿或已驳回状态的采购订单允许修改");
@@ -276,6 +286,7 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
             {
                 continue;
             }
+            requireOrderOwnership(order);
             if (!AUDIT_DRAFT.equals(order.getAuditStatus()) && !AUDIT_REJECTED.equals(order.getAuditStatus()))
             {
                 throw new ServiceException(String.format("采购订单【%s】不是草稿/已驳回状态，不允许删除", order.getPoNo()));
@@ -315,6 +326,7 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         {
             throw new ServiceException("采购订单不存在或已删除");
         }
+        businessDataScopeHelper.requireOwnedRecordAccess(order.getBuyerUserId(), order.getCreateBy());
         if (AUDIT_APPROVED.equals(order.getAuditStatus()))
         {
             return 1;
@@ -346,6 +358,7 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         {
             throw new ServiceException("采购订单不存在或已删除");
         }
+        businessDataScopeHelper.requireOwnedRecordAccess(order.getBuyerUserId(), order.getCreateBy());
         if (PO_CLOSED.equals(order.getPoStatus()))
         {
             return 1;
@@ -368,10 +381,13 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     @Override
     public List<PurchaseOrderOptionVO> selectOrderOptions(String poNo)
     {
-        List<PurchaseOrder> orders = purchaseOrderMapper.selectList(new LambdaQueryWrapper<PurchaseOrder>()
+        LambdaQueryWrapper<PurchaseOrder> wrapper = new LambdaQueryWrapper<PurchaseOrder>()
                 .eq(PurchaseOrder::getAuditStatus, AUDIT_APPROVED)
                 .in(PurchaseOrder::getPoStatus, PO_WAITING, PO_PARTIAL)
-                .like(StringUtils.isNotEmpty(poNo), PurchaseOrder::getPoNo, poNo)
+                .like(StringUtils.isNotEmpty(poNo), PurchaseOrder::getPoNo, poNo);
+        businessDataScopeHelper.applyOwnedScope(wrapper,
+                PurchaseOrder::getBuyerUserId, PurchaseOrder::getCreateBy);
+        List<PurchaseOrder> orders = purchaseOrderMapper.selectList(wrapper
                 .orderByDesc(PurchaseOrder::getOrderDate)
                 .last("LIMIT " + OPTION_LIMIT));
         if (orders.isEmpty())
@@ -636,5 +652,27 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     private BigDecimal nvl(BigDecimal value)
     {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /**
+     * 记录级归属校验：管理员、订单采购员或创建人才能编辑/删除，其余一律 403。
+     */
+    private void requireOrderOwnership(PurchaseOrder order)
+    {
+        Long userId = SecurityUtils.getUserId();
+        if (SecurityUtils.isAdmin(userId))
+        {
+            return;
+        }
+        if (order.getBuyerUserId() != null && Objects.equals(order.getBuyerUserId(), userId))
+        {
+            return;
+        }
+        String username = SecurityUtils.getUsername();
+        if (StringUtils.isNotEmpty(order.getCreateBy()) && order.getCreateBy().equals(username))
+        {
+            return;
+        }
+        throw new ServiceException("无权修改或删除他人创建的采购订单", HttpStatus.FORBIDDEN);
     }
 }

@@ -82,6 +82,23 @@ public class PurchaseReceiptItem extends BaseEntity
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String materialName;
 
+    /** 不含税单价快照，来自订单含税单价换算 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal price;
+
+    /** 税率（%）快照，来自订单行 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField("taxrate")
+    private BigDecimal taxRate;
+
+    /** 税额快照 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal tax;
+
+    /** 原始税额快照 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal otax;
+
     /** 规格型号，查询时回填 */
     @TableField(exist = false)
     private String specModel;
@@ -142,6 +159,18 @@ public class PurchaseReceiptItem extends BaseEntity
 
     public String getMaterialName() { return materialName; }
     public void setMaterialName(String materialName) { this.materialName = materialName; }
+
+    public BigDecimal getPrice() { return price; }
+    public void setPrice(BigDecimal price) { this.price = price; }
+
+    public BigDecimal getTaxRate() { return taxRate; }
+    public void setTaxRate(BigDecimal taxRate) { this.taxRate = taxRate; }
+
+    public BigDecimal getTax() { return tax; }
+    public void setTax(BigDecimal tax) { this.tax = tax; }
+
+    public BigDecimal getOtax() { return otax; }
+    public void setOtax(BigDecimal otax) { this.otax = otax; }
 
     public String getSpecModel() { return specModel; }
     public void setSpecModel(String specModel) { this.specModel = specModel; }

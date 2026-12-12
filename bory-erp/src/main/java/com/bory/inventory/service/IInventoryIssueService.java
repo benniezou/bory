@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.inventory.domain.InventoryIssue;
 import com.bory.inventory.domain.InventoryIssueItem;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -76,4 +77,10 @@ public interface IInventoryIssueService
      * @return 草稿单（含明细）；没有则返回 null
      */
     InventoryIssue selectDraftBySourceDoc(String issueType, String sourceDocType, Long sourceDocId);
+
+    /**
+     * 汇总某来源单据已过账出库的记账成本（出库数量 × 过账回填单价）。
+     * <p>生产完工在没有标准成本时用它回退实际领料成本，避免完工入库零成本。</p>
+     */
+    BigDecimal sumPostedMaterialCost(String issueType, String sourceDocType, Long sourceDocId);
 }

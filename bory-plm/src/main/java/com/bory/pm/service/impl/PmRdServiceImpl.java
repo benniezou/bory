@@ -18,6 +18,7 @@ import com.bory.pm.mapper.PmProjectBomHistoryMapper;
 import com.bory.pm.mapper.PmProjectBomLinkMapper;
 import com.bory.pm.mapper.PmProjectRdProfileMapper;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.pm.service.IPmRdService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,6 +68,8 @@ public class PmRdServiceImpl implements IPmRdService
                     .like(StringUtils.hasText(query.getTargetProductModel()),
                             PmProjectRdProfile::getTargetProductModel, query.getTargetProductModel());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectRdProfile::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByDesc(PmProjectRdProfile::getGmtCreate);
         return rdProfileMapper.selectPage(page, wrapper);
     }
@@ -78,6 +81,7 @@ public class PmRdServiceImpl implements IPmRdService
         {
             throw new ServiceException("项目ID不能为空");
         }
+        projectService.requireProjectReadAccess(projectId);
         PmRdDetailVO vo = new PmRdDetailVO();
         vo.setProfile(getProfileByProject(projectId));
         vo.setBomLink(getActiveBomLink(projectId));
@@ -297,6 +301,7 @@ public class PmRdServiceImpl implements IPmRdService
     @Override
     public List<PmProjectBomHistory> listBomHistories(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectBomHistory> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectBomHistory::getProjectId, projectId)
                 .orderByDesc(PmProjectBomHistory::getChangedAt);
@@ -306,6 +311,7 @@ public class PmRdServiceImpl implements IPmRdService
     @Override
     public PmProjectBomLink getActiveBomLink(Long projectId)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectBomLink> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectBomLink::getProjectId, projectId)
                 .orderByDesc(PmProjectBomLink::getLinkedAt);

@@ -103,6 +103,27 @@ class QmsOutboxConsumeTaskTest
     }
 
     @Test
+    void releaseEventRestoresIqcPendingSourceStatus()
+    {
+        QmsOutboxEvent event = event(6L, "QUALITY_RELEASE", payload("30"));
+        when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
+        when(outboxMapper.claim(eq(6L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.countAppliedTransition(eq(10L), anyString(), eq("6"))).thenReturn(0L);
+        when(outboxMapper.selectSuccessByHoldId(eq(10L)))
+                .thenReturn(List.of(event(16L, "QUALITY_HOLD", payload("30"))));
+        when(outboxMapper.selectHoldSourceStatus(eq(10L))).thenReturn("IQC_PENDING");
+        when(balanceMapper.selectList(any())).thenReturn(List.of(balance(903L, "30.000000")));
+
+        task.consume();
+
+        ArgumentCaptor<QcTransitionCommand> captor = ArgumentCaptor.forClass(QcTransitionCommand.class);
+        verify(postingService).postQcStatusTransition(captor.capture());
+        assertEquals("HOLD", captor.getValue().getLines().get(0).getFromStatus());
+        assertEquals("IQC_PENDING", captor.getValue().getLines().get(0).getToStatus());
+        verify(outboxMapper).markSuccess(6L);
+    }
+
+    @Test
     void appliedEventIsMarkedSuccessWithoutMovingStockAgain()
     {
         QmsOutboxEvent event = event(4L, "QUALITY_HOLD", payload("30"));

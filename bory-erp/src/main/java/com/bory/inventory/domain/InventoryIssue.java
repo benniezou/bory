@@ -86,6 +86,9 @@ public class InventoryIssue extends BaseEntity
     /** 过账幂等请求号 */
     private String postRequestId;
 
+    /** 客户端请求号：非空时作为创建幂等键，重试返回首次生成的出库单 */
+    private String requestId;
+
     /** 删除标志（0存在 2删除） */
     @TableLogic
     private String delFlag;
@@ -142,6 +145,9 @@ public class InventoryIssue extends BaseEntity
 
     public String getPostRequestId() { return postRequestId; }
     public void setPostRequestId(String postRequestId) { this.postRequestId = postRequestId; }
+
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
 
     public String getDelFlag() { return delFlag; }
     public void setDelFlag(String delFlag) { this.delFlag = delFlag; }

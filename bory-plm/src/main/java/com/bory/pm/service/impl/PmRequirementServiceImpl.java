@@ -13,6 +13,7 @@ import com.bory.pm.domain.dto.PmRequirementSaveDTO;
 import com.bory.pm.domain.vo.PmRequirementDetailVO;
 import com.bory.pm.mapper.PmProjectRequirementMapper;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.pm.service.IPmRequirementService;
 import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.stereotype.Service;
@@ -81,6 +82,8 @@ public class PmRequirementServiceImpl implements IPmRequirementService
                     .like(StringUtils.hasText(query.getRequirementName()),
                             PmProjectRequirement::getRequirementName, query.getRequirementName());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectRequirement::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByAsc(PmProjectRequirement::getRequirementNo)
                 .orderByDesc(PmProjectRequirement::getVersionNo);
         return requirementMapper.selectPage(page, wrapper);
@@ -90,6 +93,7 @@ public class PmRequirementServiceImpl implements IPmRequirementService
     public PmRequirementDetailVO getRequirementDetail(Long id)
     {
         PmProjectRequirement requirement = requireRequirement(id);
+        projectService.requireProjectReadAccess(requirement.getProjectId());
         PmRequirementDetailVO vo = new PmRequirementDetailVO();
         vo.setRequirement(requirement);
         LambdaQueryWrapper<PmProjectRequirement> versionWrapper = Wrappers.lambdaQuery();

@@ -23,6 +23,7 @@ import com.bory.fms.support.AmountUtils;
 import com.bory.fms.support.ApVoucherSupport;
 import com.bory.fms.support.FmsAuditSupport;
 import com.bory.system.number.service.BusinessNumberService;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -192,18 +193,48 @@ public class FmApPaymentServiceImpl implements IFmApPaymentService
 
     private Long createPayment(ApPaymentSaveRequest request, BigDecimal amount)
     {
+        String requestId = request.getRequestId() == null ? null : request.getRequestId().trim();
+        if (StringUtils.isNotEmpty(requestId))
+        {
+            FmApPayment existing = findByRequestId(requestId);
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+        }
         Map<String, Object> numberContext = new HashMap<>();
         numberContext.put("businessDate", request.getPaymentDate());
         String paymentNo = businessNumberService.generate(FmsConstants.NUMBER_AP_PAYMENT, numberContext);
 
         FmApPayment payment = new FmApPayment();
         payment.setPaymentNo(paymentNo);
+        payment.setRequestId(requestId);
         applyHeader(payment, request, amount);
         payment.setStatus(FmsConstants.VOUCHER_DRAFT);
         payment.setIsDeleted(0);
         FmsAuditSupport.stampCreate(payment);
-        paymentMapper.insert(payment);
+        try
+        {
+            paymentMapper.insert(payment);
+        }
+        catch (DataIntegrityViolationException e)
+        {
+            FmApPayment existing = StringUtils.isNotEmpty(requestId) ? findByRequestId(requestId) : null;
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+            throw e;
+        }
         return payment.getId();
+    }
+
+    private FmApPayment findByRequestId(String requestId)
+    {
+        return paymentMapper.selectOne(new LambdaQueryWrapper<FmApPayment>()
+                .eq(FmApPayment::getRequestId, requestId)
+                .eq(FmApPayment::getIsDeleted, 0)
+                .last("LIMIT 1"));
     }
 
     private void updatePayment(ApPaymentSaveRequest request, BigDecimal amount)

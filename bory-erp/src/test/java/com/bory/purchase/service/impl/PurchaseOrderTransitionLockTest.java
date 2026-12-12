@@ -21,6 +21,7 @@ import com.bory.purchase.mapper.PurchaseOrderItemMapper;
 import com.bory.purchase.mapper.PurchaseOrderMapper;
 import com.bory.purchase.mapper.PurchaseReceiptMapper;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
+import com.bory.system.helper.BusinessDataScopeHelper;
 import com.bory.system.number.service.BusinessNumberService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
@@ -61,6 +62,9 @@ class PurchaseOrderTransitionLockTest
 
     @Mock
     private PurchaseInfoFiller infoFiller;
+
+    @Mock
+    private BusinessDataScopeHelper businessDataScopeHelper;
 
     @InjectMocks
     private PurchaseOrderServiceImpl orderService;

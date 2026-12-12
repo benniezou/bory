@@ -20,6 +20,7 @@ import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -120,6 +121,19 @@ public class InventoryIssueServiceImpl implements IInventoryIssueService
     @Transactional(rollbackFor = Exception.class)
     public Long createIssue(InventoryIssue issue, String operator)
     {
+        // 客户端请求号作为创建幂等键：重复点击/超时重试返回首次生成的出库单
+        String requestId = issue.getRequestId() == null ? null : issue.getRequestId().trim();
+        if (StringUtils.hasText(requestId))
+        {
+            InventoryIssue existing = issueMapper.selectOne(new LambdaQueryWrapper<InventoryIssue>()
+                    .eq(InventoryIssue::getRequestId, requestId)
+                    .last("LIMIT 1"));
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+        }
+        issue.setRequestId(requestId);
         validateAndFill(issue);
 
         issue.setId(null);
@@ -139,7 +153,23 @@ public class InventoryIssueServiceImpl implements IInventoryIssueService
         issue.setPostRequestId(null);
         issue.setCreateBy(operator);
         issue.setUpdateBy(operator);
-        issueMapper.insert(issue);
+        try
+        {
+            issueMapper.insert(issue);
+        }
+        catch (DataIntegrityViolationException e)
+        {
+            InventoryIssue existing = StringUtils.hasText(requestId)
+                    ? issueMapper.selectOne(new LambdaQueryWrapper<InventoryIssue>()
+                            .eq(InventoryIssue::getRequestId, requestId)
+                            .last("LIMIT 1"))
+                    : null;
+            if (existing != null)
+            {
+                return existing.getId();
+            }
+            throw e;
+        }
         saveItems(issue.getId(), issue.getItems(), operator);
         return issue.getId();
     }
@@ -389,6 +419,35 @@ public class InventoryIssueServiceImpl implements IInventoryIssueService
             draft.setItems(selectItems(draft.getId()));
         }
         return draft;
+    }
+
+    @Override
+    public BigDecimal sumPostedMaterialCost(String issueType, String sourceDocType, Long sourceDocId)
+    {
+        if (sourceDocId == null || !StringUtils.hasText(issueType) || !StringUtils.hasText(sourceDocType))
+        {
+            return BigDecimal.ZERO;
+        }
+        List<InventoryIssue> issues = issueMapper.selectList(new LambdaQueryWrapper<InventoryIssue>()
+                .eq(InventoryIssue::getIssueType, issueType)
+                .eq(InventoryIssue::getSourceDocType, sourceDocType)
+                .eq(InventoryIssue::getSourceDocId, sourceDocId)
+                .eq(InventoryIssue::getDocStatus, DOC_POSTED));
+        if (issues.isEmpty())
+        {
+            return BigDecimal.ZERO;
+        }
+        List<Long> issueIds = issues.stream().map(InventoryIssue::getId).toList();
+        List<InventoryIssueItem> items = itemMapper.selectList(new LambdaQueryWrapper<InventoryIssueItem>()
+                .in(InventoryIssueItem::getIssueId, issueIds));
+        BigDecimal total = BigDecimal.ZERO;
+        for (InventoryIssueItem item : items)
+        {
+            BigDecimal qty = item.getIssueQty() == null ? BigDecimal.ZERO : item.getIssueQty();
+            BigDecimal cost = item.getUnitCost() == null ? BigDecimal.ZERO : item.getUnitCost();
+            total = total.add(qty.multiply(cost));
+        }
+        return total;
     }
 
     /**

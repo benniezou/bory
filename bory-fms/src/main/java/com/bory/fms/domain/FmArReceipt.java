@@ -18,6 +18,10 @@ public class FmArReceipt extends FmsBaseEntity
     @TableField("receipt_no")
     private String receiptNo;
 
+    /** 客户端请求号：非空时作为创建幂等键 */
+    @TableField("request_id")
+    private String requestId;
+
     @TableField("receipt_date")
     private LocalDate receiptDate;
 
@@ -81,6 +85,16 @@ public class FmArReceipt extends FmsBaseEntity
     public void setReceiptNo(String receiptNo)
     {
         this.receiptNo = receiptNo;
+    }
+
+    public String getRequestId()
+    {
+        return requestId;
+    }
+
+    public void setRequestId(String requestId)
+    {
+        this.requestId = requestId;
     }
 
     public LocalDate getReceiptDate()

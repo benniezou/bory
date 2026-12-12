@@ -15,6 +15,7 @@ import com.bory.pm.domain.PmProjectWorklog;
 import com.bory.pm.mapper.PmProjectTaskMapper;
 import com.bory.pm.mapper.PmProjectWorklogMapper;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.pm.service.IPmProjectWorklogService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,6 +71,8 @@ public class PmProjectWorklogServiceImpl implements IPmProjectWorklogService
         {
             wrapper.le(PmProjectWorklog::getWorkDate, parseDate(endDate, "结束日期"));
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectWorklog::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByDesc(PmProjectWorklog::getWorkDate).orderByDesc(PmProjectWorklog::getGmtCreate);
         return worklogMapper.selectPage(page, wrapper);
     }
@@ -82,6 +85,7 @@ public class PmProjectWorklogServiceImpl implements IPmProjectWorklogService
         {
             throw new ServiceException("工时记录不存在或已删除");
         }
+        projectService.requireProjectReadAccess(worklog.getProjectId());
         return worklog;
     }
 

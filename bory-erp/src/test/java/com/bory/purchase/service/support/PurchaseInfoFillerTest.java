@@ -6,6 +6,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -112,6 +113,8 @@ class PurchaseInfoFillerTest
         PurchaseOrder order = new PurchaseOrder();
         order.setSupplierCode("SUP-ORDER");
         order.setSupplierName("订单供应商");
+        order.setCurrency("CNY");
+        order.setTaxRate(new BigDecimal("13"));
         PurchaseReceipt receipt = new PurchaseReceipt();
         receipt.setSupplierId(1L);
 
@@ -119,6 +122,9 @@ class PurchaseInfoFillerTest
 
         assertEquals("SUP-ORDER", receipt.getSupplierCode());
         assertEquals("订单供应商", receipt.getSupplierName());
+        assertEquals("CNY", receipt.getCurrency());
+        assertEquals(0, BigDecimal.ONE.compareTo(receipt.getExchangeRate()));
+        assertEquals(new BigDecimal("13"), receipt.getTaxRate());
         verify(supplierService, never()).selectSupplierByIds(any());
     }
 
@@ -146,6 +152,51 @@ class PurchaseInfoFillerTest
         assertEquals("订单物料", fromOrder.getMaterialName());
         assertEquals("M-3", noOrderSnapshot.getMaterialCode());
         assertEquals("物料三", noOrderSnapshot.getMaterialName());
+    }
+
+    @Test
+    void snapshotReceiptItemsConvertsInclusivePriceAndComputesTax()
+    {
+        PurchaseOrderItem orderItem = new PurchaseOrderItem();
+        orderItem.setId(11L);
+        orderItem.setMaterialId(2L);
+        orderItem.setMaterialCode("M-ORDER");
+        orderItem.setMaterialName("订单物料");
+        orderItem.setUnitPrice(new BigDecimal("113"));
+        orderItem.setTaxRate(new BigDecimal("13"));
+        PurchaseReceiptItem item = new PurchaseReceiptItem();
+        item.setPoItemId(11L);
+        item.setMaterialId(2L);
+        item.setQualifiedQty(new BigDecimal("10"));
+        when(materialInfoFiller.loadMaterials(any())).thenReturn(Map.of(2L, material(2L, "M-NEW", "新物料名", "SPEC")));
+
+        filler.snapshotReceiptItems(List.of(item), Map.of(11L, orderItem));
+
+        assertEquals(0, new BigDecimal("100.000000").compareTo(item.getPrice()));
+        assertEquals(0, new BigDecimal("13").compareTo(item.getTaxRate()));
+        assertEquals(0, new BigDecimal("130.00").compareTo(item.getTax()));
+        assertEquals(0, new BigDecimal("130.00").compareTo(item.getOtax()));
+    }
+
+    @Test
+    void snapshotReceiptTotalsSumsQualifiedQtyAndKeepsHeaderIdentity()
+    {
+        PurchaseReceipt receipt = new PurchaseReceipt();
+        PurchaseReceiptItem first = new PurchaseReceiptItem();
+        first.setQualifiedQty(new BigDecimal("10"));
+        first.setPrice(new BigDecimal("100.000000"));
+        first.setTax(new BigDecimal("130.00"));
+        PurchaseReceiptItem second = new PurchaseReceiptItem();
+        second.setQualifiedQty(new BigDecimal("2"));
+        second.setPrice(new BigDecimal("50.500000"));
+        second.setTax(new BigDecimal("13.13"));
+
+        filler.snapshotReceiptTotals(receipt, List.of(first, second));
+
+        assertEquals(0, new BigDecimal("1101.00").compareTo(receipt.getUntaxedAmount()));
+        assertEquals(0, new BigDecimal("143.13").compareTo(receipt.getTaxAmount()));
+        assertEquals(0, new BigDecimal("1244.13").compareTo(receipt.getTotalAmount()));
+        assertEquals(0, receipt.getUntaxedAmount().add(receipt.getTaxAmount()).compareTo(receipt.getTotalAmount()));
     }
 
     private Supplier supplier(Long id, String code, String name)

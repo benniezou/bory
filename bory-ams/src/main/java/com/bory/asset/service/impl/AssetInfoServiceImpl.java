@@ -80,6 +80,8 @@ import com.bory.material.domain.Material;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
+import com.bory.system.helper.BusinessDataScope;
+import com.bory.system.helper.BusinessDataScopeHelper;
 import com.bory.system.mapper.SysDeptMapper;
 import com.bory.system.mapper.SysUserMapper;
 import com.bory.system.number.service.BusinessNumberService;
@@ -227,6 +229,9 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     private SiteMapper siteMapper;
 
     @Autowired
+    private BusinessDataScopeHelper businessDataScopeHelper;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     @Override
@@ -316,6 +321,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         }
         // 行锁与变更/报废口径一致：财务锁判定必须与写入落在同一个锁区间内
         AssetInfo existing = requireAssetForUpdate(dto.getId());
+        businessDataScopeHelper.requireRecordAccess(existing.getCustodianId(), existing.getCreateBy(), existing.getDeptId());
         validateBaseFields(dto);
         AssetCategory categoryForFirstAssign = resolveCategoryForUpdate(existing, dto);
         if (!Objects.equals(existing.getAssetCode(), dto.getAssetCode()))
@@ -407,6 +413,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     {
         // 行锁：守卫通过后到逻辑删除前，不允许并发报修/点检/变更写入新台账
         AssetInfo existing = requireAssetForUpdate(id);
+        businessDataScopeHelper.requireRecordAccess(existing.getCustodianId(), existing.getCreateBy(), existing.getDeptId());
         if (!STATUS_IDLE.equals(existing.getAssetStatus()))
         {
             throw new ServiceException("仅闲置（IDLE）资产允许删除");
@@ -1010,6 +1017,8 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                         .or().like(AssetInfo::getAssetName, keyword));
             }
         }
+        businessDataScopeHelper.applyDeptScope(wrapper, AssetInfo::getDeptId,
+                AssetInfo::getCreateBy, AssetInfo::getCustodianId);
         wrapper.orderByDesc(AssetInfo::getGmtCreate).orderByDesc(AssetInfo::getId);
         IPage<AssetInfo> result = assetInfoMapper.selectPage(page, wrapper);
         result.getRecords().forEach(this::applyDepreciationExpiry);
@@ -1020,6 +1029,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     public AssetInfoDetailVO selectAssetDetail(Long id)
     {
         AssetInfo asset = requireAsset(id);
+        businessDataScopeHelper.requireRecordAccess(asset.getCustodianId(), asset.getCreateBy(), asset.getDeptId());
         applyDepreciationExpiry(asset);
         AssetInfoDetailVO vo = new AssetInfoDetailVO();
         vo.setAsset(asset);
@@ -1058,7 +1068,8 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     @Override
     public List<AssetTimelineVO> selectTimeline(Long id)
     {
-        requireAsset(id);
+        AssetInfo asset = requireAsset(id);
+        businessDataScopeHelper.requireRecordAccess(asset.getCustodianId(), asset.getCreateBy(), asset.getDeptId());
         List<AssetTimelineVO> timeline = new ArrayList<>();
 
         for (AssetChangeRecord record : changeRecordMapper.selectList(new LambdaQueryWrapper<AssetChangeRecord>()
@@ -1096,13 +1107,18 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     @Override
     public AssetInfoStatsVO selectStats()
     {
+        BusinessDataScope scope = businessDataScopeHelper.currentScope();
         AssetInfoStatsVO stats = new AssetInfoStatsVO();
-        stats.setTotalCount(assetInfoMapper.selectCount(new LambdaQueryWrapper<AssetInfo>()));
-        stats.setInUseCount(assetInfoMapper.selectCount(new LambdaQueryWrapper<AssetInfo>()
+        stats.setTotalCount(assetInfoMapper.selectCount(scopedAssetQuery(scope)));
+        stats.setInUseCount(assetInfoMapper.selectCount(scopedAssetQuery(scope)
                 .eq(AssetInfo::getAssetStatus, STATUS_IN_USE)));
-        stats.setRepairingCount(assetInfoMapper.selectCount(new LambdaQueryWrapper<AssetInfo>()
+        stats.setRepairingCount(assetInfoMapper.selectCount(scopedAssetQuery(scope)
                 .eq(AssetInfo::getAssetStatus, STATUS_REPAIRING)));
-        BigDecimal netValueTotal = assetInfoMapper.sumNetValueExcludingScrapped();
+        LambdaQueryWrapper<AssetInfo> netValueQuery = scopedAssetQuery(scope)
+                .eq(AssetInfo::getCompanyId, 1L)
+                .eq(AssetInfo::getDelFlag, "0")
+                .ne(AssetInfo::getAssetStatus, STATUS_SCRAPPED);
+        BigDecimal netValueTotal = assetInfoMapper.sumNetValueExcludingScrapped(netValueQuery);
         stats.setNetValueTotal(netValueTotal == null ? BigDecimal.ZERO : netValueTotal);
         return stats;
     }
@@ -1128,7 +1144,17 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             wrapper.and(w -> w.like(AssetInfo::getAssetCode, trimmed)
                     .or().like(AssetInfo::getAssetName, trimmed));
         }
+        businessDataScopeHelper.applyDeptScope(wrapper, AssetInfo::getDeptId,
+                AssetInfo::getCreateBy, AssetInfo::getCustodianId);
         return assetInfoMapper.selectList(wrapper);
+    }
+
+    private LambdaQueryWrapper<AssetInfo> scopedAssetQuery(BusinessDataScope scope)
+    {
+        LambdaQueryWrapper<AssetInfo> wrapper = new LambdaQueryWrapper<>();
+        businessDataScopeHelper.applyDeptScope(wrapper, scope, AssetInfo::getDeptId,
+                AssetInfo::getCreateBy, AssetInfo::getCustodianId);
+        return wrapper;
     }
 
     /**

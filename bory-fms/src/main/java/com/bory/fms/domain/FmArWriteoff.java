@@ -21,6 +21,10 @@ public class FmArWriteoff extends FmsBaseEntity
     @TableField("invoice_id")
     private Long invoiceId;
 
+    /** 客户端请求号：非空时作为核销幂等键 */
+    @TableField("request_id")
+    private String requestId;
+
     @TableField("write_off_amount")
     private BigDecimal writeOffAmount;
 
@@ -79,6 +83,16 @@ public class FmArWriteoff extends FmsBaseEntity
     public void setInvoiceId(Long invoiceId)
     {
         this.invoiceId = invoiceId;
+    }
+
+    public String getRequestId()
+    {
+        return requestId;
+    }
+
+    public void setRequestId(String requestId)
+    {
+        this.requestId = requestId;
     }
 
     public BigDecimal getWriteOffAmount()

@@ -14,11 +14,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         SELECT COUNT(*) FROM asset_info WHERE company_id = 1 AND asset_code = #{assetCode}
     </select>
 
-    <!-- 资产净值合计（统计卡片用）：只统计未删除资产并排除已报废 -->
+    <!-- 资产净值合计（统计卡片用）：只统计未删除资产并排除已报废；范围条件由 wrapper 显式传入 -->
     <select id="sumNetValueExcludingScrapped" resultType="java.math.BigDecimal">
-        <![CDATA[
-        SELECT COALESCE(SUM(net_value), 0) FROM asset_info WHERE company_id = 1 AND del_flag = '0' AND asset_status <> 'SCRAPPED'
-        ]]>
+        SELECT COALESCE(SUM(net_value), 0) FROM asset_info ${ew.customSqlSegment}
     </select>
 
 </mapper>

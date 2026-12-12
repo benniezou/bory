@@ -17,6 +17,7 @@ import com.bory.pm.mapper.PmProjectIssueMapper;
 import com.bory.pm.mapper.PmProjectPhaseMapper;
 import com.bory.pm.service.IPmProjectIssueService;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDictTypeService;
 import org.springframework.stereotype.Service;
@@ -89,6 +90,8 @@ public class PmProjectIssueServiceImpl implements IPmProjectIssueService
                     .like(StringUtils.hasText(query.getIssueNo()), PmProjectIssue::getIssueNo, query.getIssueNo())
                     .like(StringUtils.hasText(query.getTitle()), PmProjectIssue::getTitle, query.getTitle());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectIssue::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByDesc(PmProjectIssue::getGmtCreate);
         return issueMapper.selectPage(page, wrapper);
     }
@@ -96,12 +99,15 @@ public class PmProjectIssueServiceImpl implements IPmProjectIssueService
     @Override
     public PmProjectIssue getIssueById(Long id)
     {
-        return requireIssue(id);
+        PmProjectIssue issue = requireIssue(id);
+        projectService.requireProjectReadAccess(issue.getProjectId());
+        return issue;
     }
 
     @Override
     public List<PmProjectIssue> listProjectIssues(Long projectId, String status)
     {
+        projectService.requireProjectReadAccess(projectId);
         LambdaQueryWrapper<PmProjectIssue> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(PmProjectIssue::getProjectId, projectId)
                 .eq(StringUtils.hasText(status), PmProjectIssue::getStatus, status)

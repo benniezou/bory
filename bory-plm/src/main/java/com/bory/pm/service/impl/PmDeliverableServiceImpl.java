@@ -16,6 +16,7 @@ import com.bory.pm.mapper.PmProjectDeliverableMapper;
 import com.bory.pm.mapper.PmProjectPhaseMapper;
 import com.bory.pm.service.IPmDeliverableService;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.support.PmProjectScopeSupport;
 import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,6 +83,8 @@ public class PmDeliverableServiceImpl implements IPmDeliverableService
                     .like(StringUtils.hasText(query.getDeliverableName()),
                             PmProjectDeliverable::getDeliverableName, query.getDeliverableName());
         }
+        PmProjectScopeSupport.applyReadScope(wrapper, PmProjectDeliverable::getProjectId,
+                query == null ? null : query.getProjectId(), projectService);
         wrapper.orderByAsc(PmProjectDeliverable::getDeliverableCode);
         return deliverableMapper.selectPage(page, wrapper);
     }
@@ -89,7 +92,9 @@ public class PmDeliverableServiceImpl implements IPmDeliverableService
     @Override
     public PmProjectDeliverable getDeliverable(Long id)
     {
-        return requireDeliverable(id);
+        PmProjectDeliverable deliverable = requireDeliverable(id);
+        projectService.requireProjectReadAccess(deliverable.getProjectId());
+        return deliverable;
     }
 
     @Override
