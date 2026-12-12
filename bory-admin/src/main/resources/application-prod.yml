@@ -61,8 +61,8 @@ springdoc:
   swagger-ui:
     enabled: ${SPRINGDOC_ENABLED:false}
 
-# XSS 过滤生产保持开启；当前 urlPatterns 仅覆盖 /system/* 等旧路径，
-# 业务模块未覆盖的问题登记为 DEF-007，不在本批次范围内调整
+# XSS 过滤生产保持开启；urlPatterns 已随 BORY-12-0069 扩为 /*（覆盖业务模块写接口），
+# 本文件不覆写该键，生产继承 application.yml 的 /* 全集；excludes/richText 双层白名单同基线
 xss:
   enabled: true
 
