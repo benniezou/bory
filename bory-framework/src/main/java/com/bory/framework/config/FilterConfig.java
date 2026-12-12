@@ -28,6 +28,9 @@ public class FilterConfig
     @Value("${xss.urlPatterns}")
     private String urlPatterns;
 
+    @Value("${xss.richText:}")
+    private String richText;
+
     @Value("${referer.allowed-domains}")
     private String allowedDomains;
 
@@ -44,6 +47,10 @@ public class FilterConfig
         registration.setOrder(FilterRegistrationBean.HIGHEST_PRECEDENCE);
         Map<String, String> initParameters = new HashMap<String, String>();
         initParameters.put("excludes", excludes);
+        if (StringUtils.isNotEmpty(richText))
+        {
+            initParameters.put("richText", richText);
+        }
         registration.setInitParameters(initParameters);
         return registration;
     }

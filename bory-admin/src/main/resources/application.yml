@@ -258,7 +258,11 @@ referer:
 xss:
   # 过滤开关
   enabled: true
-  # 排除链接（多个用逗号分隔）
-  excludes: /system/notice
-  # 匹配链接
-  urlPatterns: /system/*,/monitor/*,/tool/*
+  # 排除链接（多个用逗号分隔）：登录注册凭证、文件上传（multipart）、SQL 调试等
+  # 功能端点，避免清洗破坏合法请求体（GET/DELETE 本身不参与过滤）
+  excludes: /login,/register,/common/upload,/common/uploads,/dispatch/sqldev/**
+  # 富文本端点（多个用逗号分隔）：按 HTML 白名单清洗（保留排版标签、剔除脚本与危险属性），
+  # 而不是全量去标签，公告与打印模板内容仍可正常渲染
+  richText: /system/notice,/print/template
+  # 匹配链接：覆盖全量 API（含业务模块写接口），收敛存储型 XSS 面
+  urlPatterns: /*

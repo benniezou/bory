@@ -20,16 +20,44 @@ import com.bory.common.utils.html.EscapeUtil;
 public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper
 {
     /**
+     * 是否按富文本白名单清洗（true 保留安全排版标签，false 全量去标签）
+     */
+    private final boolean richText;
+
+    /**
      * @param request
      */
     public XssHttpServletRequestWrapper(HttpServletRequest request)
     {
+        this(request, false);
+    }
+
+    /**
+     * @param request 原始请求
+     * @param richText 是否为富文本端点（使用白名单清洗而非全量去标签）
+     */
+    public XssHttpServletRequestWrapper(HttpServletRequest request, boolean richText)
+    {
         super(request);
+        this.richText = richText;
+    }
+
+    /**
+     * 按端点类型选择清洗策略
+     */
+    private String sanitize(String value)
+    {
+        return richText ? EscapeUtil.cleanRichText(value) : EscapeUtil.clean(value);
     }
 
     @Override
     public String[] getParameterValues(String name)
     {
+        // multipart 表单字段不清洗，避免破坏文件上传等请求参数
+        if (isMultipartRequest())
+        {
+            return super.getParameterValues(name);
+        }
         String[] values = super.getParameterValues(name);
         if (values != null)
         {
@@ -38,7 +66,7 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper
             for (int i = 0; i < length; i++)
             {
                 // 防xss攻击和过滤前后空格
-                escapesValues[i] = EscapeUtil.clean(values[i]).trim();
+                escapesValues[i] = sanitize(values[i]).trim();
             }
             return escapesValues;
         }
@@ -62,7 +90,7 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper
         }
 
         // xss过滤
-        json = EscapeUtil.clean(json).trim();
+        json = sanitize(json).trim();
         byte[] jsonBytes = json.getBytes("utf-8");
         final ByteArrayInputStream bis = new ByteArrayInputStream(jsonBytes);
         return new ServletInputStream()
@@ -107,5 +135,14 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper
     {
         String header = super.getHeader(HttpHeaders.CONTENT_TYPE);
         return StringUtils.startsWithIgnoreCase(header, MediaType.APPLICATION_JSON_VALUE);
+    }
+
+    /**
+     * 是否是 multipart 请求（文件上传等，请求体与表单字段均不做清洗）
+     */
+    public boolean isMultipartRequest()
+    {
+        String header = super.getHeader(HttpHeaders.CONTENT_TYPE);
+        return StringUtils.startsWithIgnoreCase(header, MediaType.MULTIPART_FORM_DATA_VALUE);
     }
 }

@@ -26,6 +26,11 @@ public class XssFilter implements Filter
      */
     public List<String> excludes = new ArrayList<>();
 
+    /**
+     * 富文本端点链接：不做全量去标签，改用 HTML 白名单清洗
+     */
+    public List<String> richText = new ArrayList<>();
+
     @Override
     public void init(FilterConfig filterConfig) throws ServletException
     {
@@ -36,6 +41,15 @@ public class XssFilter implements Filter
             for (String url : urls)
             {
                 excludes.add(url);
+            }
+        }
+        String tempRichText = filterConfig.getInitParameter("richText");
+        if (StringUtils.isNotEmpty(tempRichText))
+        {
+            String[] urls = tempRichText.split(",");
+            for (String url : urls)
+            {
+                richText.add(url);
             }
         }
     }
@@ -51,7 +65,9 @@ public class XssFilter implements Filter
             chain.doFilter(request, response);
             return;
         }
-        XssHttpServletRequestWrapper xssRequest = new XssHttpServletRequestWrapper((HttpServletRequest) request);
+        boolean richTextRequest = StringUtils.matches(req.getServletPath(), richText);
+        XssHttpServletRequestWrapper xssRequest = new XssHttpServletRequestWrapper((HttpServletRequest) request,
+                richTextRequest);
         chain.doFilter(xssRequest, response);
     }
 
