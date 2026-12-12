@@ -60,6 +60,34 @@ public class TokenService
 
     private static final int SECRET_MIN_LENGTH = 32;
 
+    /** Q031/BORY-12-0073：低于该字符多样性判为低熵（可捕获单一重复、双字符交替等模式） */
+    private static final int SECRET_MIN_DISTINCT_CHARS = 5;
+
+    /**
+     * Q031/BORY-12-0073：常见弱值词根。密钥整体由某一词根循环重复构成时
+     * （如 "secret"×6、"changeme" 循环 42 位）视为可离线爆破的弱值。
+     */
+    private static final String[] COMMON_WEAK_ROOTS = {
+            "secret", "password", "passw0rd", "changeme", "changeit", "admin",
+            "qwerty", "token", "abc123", "abc123456", "123456", "iloveyou", "welcome", "bory123"
+    };
+
+    /**
+     * Q031/BORY-12-0073：整串命中的常见弱值（教程/脚手架流传的模板密钥，
+     * 长度达标但完全可猜测，无法靠序列或词根循环规则覆盖）。
+     */
+    private static final String[] COMMON_WEAK_VALUES = {
+            "abcdefghijklmnopqrstuvwxyz123456",
+            "abcdefghijklmnopqrstuvwxyz1234567890",
+            "abcdefghijklmnopqrstuvwxyz0123456789",
+            "abcdefghijklmnopqrstuvwxyzabcdefghijklmnop"
+    };
+
+    /** 连续字母/数字序列样本，用于识别字母表顺序、升序数字等模板串 */
+    private static final String ALPHABET_RUN = "abcdefghijklmnopqrstuvwxyz".repeat(3);
+
+    private static final String DIGIT_RUN = "0123456789".repeat(4);
+
     @Autowired
     private RedisCache redisCache;
 
@@ -155,7 +183,13 @@ public class TokenService
     }
 
     /**
-     * 校验令牌密钥强度，不满足时启动失败，避免弱密钥签发的令牌可被离线爆破
+     * 校验令牌密钥强度，不满足时启动失败，避免弱密钥签发的令牌可被离线爆破。
+     * <p>
+     * Q031/BORY-12-0073：token.secret 无默认值（application.yml 直接引用 {@code ${TOKEN_SECRET}}），
+     * 任何 profile 都必须显式注入，故强度校验对所有档位一致 fail-fast（与 RedisPasswordGuard
+     * 的 prod-only 判据不同——那边空口令在 dev 是合法形态，这边弱值在任何档位都无正当性）。
+     * 弱值判定：长度 &lt; 32、空白、字符多样性过低、纯数字、连续字母/数字序列、常见弱词根整串循环重复。
+     * 异常消息只描述规则，不回显密钥原文。
      */
     @PostConstruct
     public void validateSecret()
@@ -163,13 +197,61 @@ public class TokenService
         if (StringUtils.isBlank(secret) || secret.length() < SECRET_MIN_LENGTH || isWeakSecret(secret))
         {
             throw new IllegalStateException(
-                    "token.secret 强度不足：长度须不少于 " + SECRET_MIN_LENGTH + " 位，且不得为纯数字或单一重复字符");
+                    "token.secret 强度不足：长度须不少于 " + SECRET_MIN_LENGTH + " 位，且不得为纯数字、"
+                            + "低熵重复串、连续字母/数字序列或常见弱值（生成方式见 .env.example，"
+                            + "如 openssl rand -base64 48）");
         }
     }
 
     private boolean isWeakSecret(String value)
     {
-        return value.chars().distinct().count() == 1 || value.chars().allMatch(Character::isDigit);
+        if (value.chars().distinct().count() < SECRET_MIN_DISTINCT_CHARS)
+        {
+            // 覆盖单一重复字符、双字符交替等低熵模式
+            return true;
+        }
+        if (value.chars().allMatch(Character::isDigit))
+        {
+            return true;
+        }
+        String lower = value.toLowerCase(java.util.Locale.ROOT);
+        if (ALPHABET_RUN.contains(lower) || DIGIT_RUN.contains(lower))
+        {
+            return true;
+        }
+        for (String weak : COMMON_WEAK_VALUES)
+        {
+            if (lower.equals(weak))
+            {
+                return true;
+            }
+        }
+        for (String root : COMMON_WEAK_ROOTS)
+        {
+            if (isRootRepeat(lower, root))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 整串是否由 root 循环重复（截断）构成，如 "secretsecretsecr…" */
+    private static boolean isRootRepeat(String value, String root)
+    {
+        int period = root.length();
+        if (value.length() <= period)
+        {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++)
+        {
+            if (value.charAt(i) != root.charAt(i % period))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

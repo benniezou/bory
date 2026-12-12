@@ -12,7 +12,7 @@ on:
 
 jobs:
   backend:
-    name: G1 源码卫生 + G2 mvn clean verify
+    name: G1 源码卫生 + G3 密钥配置卫生 + G2 mvn clean verify
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -28,6 +28,9 @@ jobs:
 
       - name: G1 源码卫生门禁（副本命名 + 公有类型名一致性）
         run: ./scripts/quality-gates/check-source-hygiene.sh
+
+      - name: G3 TOKEN_SECRET 配置卫生门禁（Q031/BORY-12-0073：无默认值占位符 + 模板不带密钥）
+        run: ./scripts/quality-gates/check-token-secret.sh
 
       - name: G2 统一复测入口（mvn clean verify）
         env:
