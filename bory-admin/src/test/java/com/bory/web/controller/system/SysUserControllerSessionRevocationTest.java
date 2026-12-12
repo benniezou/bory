@@ -20,7 +20,12 @@ import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.enums.UserStatus;
 import com.bory.framework.web.service.TokenService;
+import com.bory.system.service.ISysDeptService;
+import com.bory.system.service.ISysRoleService;
 import com.bory.system.service.ISysUserService;
+
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
 
 /**
  * S714-001：停用/删除/重置密码必须先吊销目标用户会话，再改库。
@@ -41,6 +46,8 @@ class SysUserControllerSessionRevocationTest
         controller = new SysUserController();
         ReflectionTestUtils.setField(controller, "userService", userService);
         ReflectionTestUtils.setField(controller, "tokenService", tokenService);
+        ReflectionTestUtils.setField(controller, "deptService", mock(ISysDeptService.class));
+        ReflectionTestUtils.setField(controller, "roleService", mock(ISysRoleService.class));
         loginAs(99L);
     }
 
@@ -100,6 +107,35 @@ class SysUserControllerSessionRevocationTest
         InOrder order = inOrder(tokenService, userService);
         order.verify(tokenService).delLoginUserByUserId(2L);
         order.verify(userService).resetPwd(user);
+    }
+
+    @Test
+    void editWithDisableStatusRevokesSessionsBeforeUpdate()
+    {
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setStatus(UserStatus.DISABLE.getCode());
+        when(userService.checkUserNameUnique(user)).thenReturn(true);
+
+        controller.edit(user);
+
+        InOrder order = inOrder(tokenService, userService);
+        order.verify(tokenService).delLoginUserByUserId(2L);
+        order.verify(userService).updateUser(user);
+    }
+
+    @Test
+    void editWithoutDisableStatusKeepsSessions()
+    {
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setStatus(UserStatus.OK.getCode());
+        when(userService.checkUserNameUnique(user)).thenReturn(true);
+
+        controller.edit(user);
+
+        verify(tokenService, never()).delLoginUserByUserId(anyLong());
+        verify(userService).updateUser(user);
     }
 
     private void loginAs(long userId)
