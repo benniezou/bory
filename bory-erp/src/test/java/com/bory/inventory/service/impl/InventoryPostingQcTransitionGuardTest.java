@@ -37,6 +37,7 @@ import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -158,6 +159,66 @@ class InventoryPostingQcTransitionGuardTest
         verify(transactionMapper, times(6)).insert(any(InventoryTransaction.class));
         // 状态搬运不发布过账事件（总价值不变），该语义必须保持
         verify(eventPublisher, never()).publishEvent(any());
+        // 三条非 HOLD 来源配对不得触发放行核验（收紧方向与 PASS 结论不受 0190 闸门约束）
+        verify(freezeGuard, never()).assertHoldReleaseAuthorized(any(), any(), any(), any());
+    }
+
+    // ---------- BORY-12-0190：搬出 HOLD 的冻结一致性校验 + 处置留痕 ----------
+
+    @Test
+    void holdReleaseLinesMustPassFreezeConsistencyGuardAndCarryRemark()
+    {
+        InventoryBalance source = balance(9001L, "HOLD", "5", "0", "0");
+        InventoryBalance target = balance(9101L, "AVAILABLE", "0", "0", "0");
+        when(balanceMapper.selectByIdForUpdate(9001L)).thenReturn(source);
+        when(balanceMapper.selectForUpdate(eq(MATERIAL_ID), eq(WAREHOUSE_ID), eq(ZONE_ID), eq(LOCATION_ID),
+                eq(""), eq("AVAILABLE"))).thenReturn(target);
+        when(transactionMapper.selectCount(any())).thenReturn(0L);
+
+        QcTransitionLine line = qcLine(1, 9001L, "HOLD", "AVAILABLE", "5");
+        line.setRemark("释放 5 件（QH 核准）");
+        int written = postingService.postQcStatusTransition(qcCommand(line));
+
+        assertEquals(1, written);
+        ArgumentCaptor<BigDecimal> releaseQty = ArgumentCaptor.forClass(BigDecimal.class);
+        verify(freezeGuard).assertHoldReleaseAuthorized(eq(5001L), eq("QC-2026-001"), eq("evt-1"),
+                releaseQty.capture());
+        assertEquals(0, releaseQty.getValue().compareTo(new BigDecimal("5")));
+        // 处置留痕：OUT/IN 成对流水都携带「状态对；行备注」，按单号可回溯搬运轨迹
+        ArgumentCaptor<InventoryTransaction> txs = ArgumentCaptor.forClass(InventoryTransaction.class);
+        verify(transactionMapper, times(2)).insert(txs.capture());
+        assertEquals("QC 状态搬运 HOLD→AVAILABLE；释放 5 件（QH 核准）", txs.getAllValues().get(0).getRemark());
+        assertEquals("QC 状态搬运 HOLD→AVAILABLE；释放 5 件（QH 核准）", txs.getAllValues().get(1).getRemark());
+    }
+
+    @Test
+    void holdReleaseRejectedWhenGuardDeniesBackingBeforeAnyWrite()
+    {
+        // 旁路调用（导入工具/MES 处置）拿不出 QUALITY_RELEASE 事件背书：闸门在任何加锁与落库前拒绝
+        when(transactionMapper.selectCount(any())).thenReturn(0L);
+        doThrow(new ServiceException("冻结库存搬出无放行单据：冻结单[QC-2026-001]事件[9]不存在或不是该冻结单的 QUALITY_RELEASE 释放事件"))
+                .when(freezeGuard).assertHoldReleaseAuthorized(any(), any(), any(), any());
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> postingService
+                .postQcStatusTransition(qcCommand(qcLine(1, 9001L, "HOLD", "AVAILABLE", "5"))));
+
+        assertTrue(ex.getMessage().contains("无放行单据"), ex.getMessage());
+        verify(balanceMapper, never()).selectByIdForUpdate(anyLong());
+        verify(balanceMapper, never()).updateById(any(InventoryBalance.class));
+        verify(transactionMapper, never()).insert(any(InventoryTransaction.class));
+    }
+
+    @Test
+    void holdReleaseCheckIgnoresAlreadyAppliedLinesOnReplay()
+    {
+        // 幂等重放：行流水已存在 → 不重复计入待放行量，也不得再触发闸门（重试不再依赖放行依据）
+        when(transactionMapper.selectCount(any())).thenReturn(1L);
+
+        int written = postingService.postQcStatusTransition(qcCommand(qcLine(1, 9001L, "HOLD", "AVAILABLE", "5")));
+
+        assertEquals(0, written);
+        verify(freezeGuard, never()).assertHoldReleaseAuthorized(any(), any(), any(), any());
+        verify(balanceMapper, never()).selectByIdForUpdate(anyLong());
     }
 
     // ---------- BORY-12-0191：可用量口径 + 不为负断言 ----------

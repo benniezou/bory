@@ -82,7 +82,10 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
      * 原则：搬运只能沿"收紧"方向走，或沿有单据背书的"受控放宽"方向走——
      * IQC_PENDING → AVAILABLE / REJECTED 是检验判定的正常结论；
      * IQC_PENDING → SCRAP 是外协检验直接报废（既有调用方 SubcontractPassProcessorImpl），
-     * 方向收紧、不构成洗白；AVAILABLE / IQC_PENDING ↔ HOLD 是质量冻结单的联动；
+     * 方向收紧、不构成洗白；AVAILABLE / IQC_PENDING ↔ HOLD 是质量冻结单的联动，
+     * 其中搬出 HOLD（→AVAILABLE / →IQC_PENDING）额外要求 QUALITY_RELEASE 事件背书
+     * 且不超冻结单核准释放量（{@link InventoryFreezeGuard#assertHoldReleaseAuthorized}，
+     * BORY-12-0190），旁路调用方无法把隔离量洗回可用；
      * REJECTED → SCRAP / HOLD 是 NCR 处置。
      * REJECTED → AVAILABLE 刻意不放开：该边必须以让步接收（特采）单据为依据，
      * 而特采流程尚未在 ERP 落地（消费方对 CONCESSION 一律抛错留痕），一旦放开等于
@@ -555,6 +558,13 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         return written;
     }
 
+    /**
+     * QC 状态搬运（HOLD/REJECTED/SCRAP 处置的唯一通道，BORY-12-0157/0190）：
+     * 命令级先过合法配对矩阵与状态取值枚举；搬出 HOLD 的数量合计先做冻结一致性校验
+     * （事件背书 + 冻结单核准释放量，BORY-12-0190）；落库的 OUT/IN 流水在 remark
+     * 记录状态对与单据备注作为处置留痕。qm_quality_hold 只读不写：冻结台账唯一写权
+     * 在 QMS，释放/取消动作自带审批留痕，ERP 侧靠发件箱消费保持库存侧联动。
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int postQcStatusTransition(QcTransitionCommand command)
@@ -562,6 +572,7 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         // 不发布过账事件：QC 判定只是把数量在同价的两个状态行之间搬运（原行出、目标行入），
         // 总价值不变，对账务没有影响，若发布反而会让下游生成零金额或重复的凭证。
         validateQcTransition(command);
+        assertHoldReleaseConsistent(command);
 
         int written = 0;
         for (QcTransitionLine line : command.getLines())
@@ -571,8 +582,7 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
                 continue;
             }
             int lineNo = line.getLineNo() == null ? 0 : line.getLineNo();
-            String keyBase = KEY_QC_INSP + ":" + command.getInspNo() + ":" + command.getEventKey()
-                    + ":" + lineNo + ":" + line.getToStatus();
+            String keyBase = qcKeyBase(command, line, lineNo);
             if (existsTransaction(keyBase + ":OUT"))
             {
                 continue;
@@ -616,9 +626,13 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             assertAvailableNonNegative(source, lineNo);
             touchBalance(source, DOC_QC_INSP_LOT, command.getInspNo(), command.getOperator());
             balanceMapper.updateById(source);
-            transactionMapper.insert(newTransaction(keyBase + ":OUT", BIZ_QC, DOC_QC_INSP_LOT,
+            // 处置留痕：OUT/IN 两条流水都带状态对与行备注，旁路调用被拒后也能按单号回溯搬运轨迹
+            String disposalRemark = qcDisposalRemark(line);
+            InventoryTransaction outTx = newTransaction(keyBase + ":OUT", BIZ_QC, DOC_QC_INSP_LOT,
                     command.getInspId(), command.getInspNo(), null, null, source,
-                    DIR_OUT, sourceBefore, qty, sourceAfter, nvl(source.getUnitCost()), command.getOperator()));
+                    DIR_OUT, sourceBefore, qty, sourceAfter, nvl(source.getUnitCost()), command.getOperator());
+            outTx.setRemark(disposalRemark);
+            transactionMapper.insert(outTx);
 
             InventoryBalance target = lockOrCreateTransitionBalance(source, line.getToStatus(),
                     command.getInspNo(), command.getOperator());
@@ -630,9 +644,11 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             assertAvailableNonNegative(target, lineNo);
             touchBalance(target, DOC_QC_INSP_LOT, command.getInspNo(), command.getOperator());
             balanceMapper.updateById(target);
-            transactionMapper.insert(newTransaction(keyBase + ":IN", BIZ_QC, DOC_QC_INSP_LOT,
+            InventoryTransaction inTx = newTransaction(keyBase + ":IN", BIZ_QC, DOC_QC_INSP_LOT,
                     command.getInspId(), command.getInspNo(), null, null, target,
-                    DIR_IN, targetBefore, qty, targetAfter, nvl(target.getUnitCost()), command.getOperator()));
+                    DIR_IN, targetBefore, qty, targetAfter, nvl(target.getUnitCost()), command.getOperator());
+            inTx.setRemark(disposalRemark);
+            transactionMapper.insert(inTx);
             written++;
         }
         return written;
@@ -1117,6 +1133,57 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
     }
 
     /**
+     * QC 搬运幂等键前缀：单号 + 动作标识 + 行号 + 目标状态（OUT/IN 腿各自加后缀）。
+     */
+    private String qcKeyBase(QcTransitionCommand command, QcTransitionLine line, int lineNo)
+    {
+        return KEY_QC_INSP + ":" + command.getInspNo() + ":" + command.getEventKey()
+                + ":" + lineNo + ":" + line.getToStatus();
+    }
+
+    /**
+     * 冻结一致性校验（BORY-12-0190）：搬运命令中所有「未落账且从 HOLD 搬出」的行数量合计，
+     * 必须先通过 {@link InventoryFreezeGuard#assertHoldReleaseAuthorized} 的事件背书与
+     * 核准释放量口径，才允许进入搬运写路径。已落账行按幂等键剔除，保证重试/重放不重复计数。
+     * HOLD→AVAILABLE 与 HOLD→IQC_PENDING 同为解除质量隔离，统一要求放行依据；
+     * 搬入 HOLD（冻结联动）与收紧方向（REJECTED/SCRAP）不受此闸约束。
+     */
+    private void assertHoldReleaseConsistent(QcTransitionCommand command)
+    {
+        BigDecimal pendingRelease = BigDecimal.ZERO;
+        for (QcTransitionLine line : command.getLines())
+        {
+            if (line == null || line.getQty() == null || line.getQty().signum() <= 0
+                    || !STATUS_HOLD.equals(line.getFromStatus()))
+            {
+                continue;
+            }
+            int lineNo = line.getLineNo() == null ? 0 : line.getLineNo();
+            if (existsTransaction(qcKeyBase(command, line, lineNo) + ":OUT"))
+            {
+                continue;
+            }
+            pendingRelease = pendingRelease.add(scale6(line.getQty()));
+        }
+        if (pendingRelease.signum() > 0)
+        {
+            freezeGuard.assertHoldReleaseAuthorized(command.getInspId(), command.getInspNo(),
+                    command.getEventKey(), pendingRelease);
+        }
+    }
+
+    /**
+     * 处置留痕文案：状态对 + 行上原始备注（如「质量冻结事件同步：xx」「NCR 处置说明」），
+     * 截断到 480 字符以适配流水 remark 列宽。
+     */
+    private String qcDisposalRemark(QcTransitionLine line)
+    {
+        String remark = "QC 状态搬运 " + line.getFromStatus() + "→" + line.getToStatus()
+                + (StringUtils.hasText(line.getRemark()) ? "；" + line.getRemark() : "");
+        return remark.length() > 480 ? remark.substring(0, 480) : remark;
+    }
+
+    /**
      * 批次按 (material_id, lot_no) 复用；无批次物料返回 0。
      * 并发首建撞唯一键时回查已存在行。
      */
@@ -1541,7 +1608,9 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
      * 出库/调拨默认仅允许可用(AVAILABLE)状态记账；专用业务可经
      * {@link OutboundCommand#getAllowedStockStatuses()} 显式追加允许状态（如委外不良退修 HOLD 出库）。
      * HOLD/REJECTED/SCRAP 等状态的处置必须走专用单据与审批，状态间搬运仅允许
-     * 内部 {@link #postQcStatusTransition} 转换。
+     * 内部 {@link #postQcStatusTransition} 转换；该通道自身与本法同级受控（BORY-12-0190）：
+     * 合法配对矩阵 + 状态取值枚举 + 搬出 HOLD 的冻结一致性校验（QUALITY_RELEASE 事件背书，
+     * 不超冻结单核准释放量），不存在绕过矩阵把隔离量洗回 AVAILABLE 的路径。
      */
     private void requireIssuableStatus(String stockStatus, Set<String> allowedStatuses, String action,
             int lineNo, String materialCode)
