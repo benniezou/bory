@@ -3,6 +3,7 @@ package com.bory.material.service.impl;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,7 @@ import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -33,7 +35,7 @@ import com.bory.material.mapper.MaterialBomSubstituteMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.IMaterialBomService;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeleteLogService;
 
 /**
@@ -50,7 +52,7 @@ import com.bory.system.service.ISysDeleteLogService;
 @Service
 public class MaterialBomServiceImpl extends ServiceImpl<MaterialBomMapper, MaterialBom> implements IMaterialBomService
 {
-    /** BOM 编码规则标识（sys_code_rule.rule_code） */
+    /** BOM 单号业务类型（sys_number_rule.business_type，V1 规则格式与旧编码中心一致） */
     private static final String RULE_BOM = "BOM";
 
     /** BOM类型：制造BOM */
@@ -90,7 +92,7 @@ public class MaterialBomServiceImpl extends ServiceImpl<MaterialBomMapper, Mater
     private MaterialMapper materialMapper;
 
     @Autowired
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     @Autowired
     private MaterialInfoFiller materialInfoFiller;
@@ -172,7 +174,8 @@ public class MaterialBomServiceImpl extends ServiceImpl<MaterialBomMapper, Mater
     @Transactional(rollbackFor = Exception.class)
     public int insertBom(MaterialBom bom)
     {
-        bom.setId(null);
+        // 主键由服务端预生成（忽略前端入参）：编码日志可用 business_id 反查 BOM（Q062 切换统一编码中心）
+        bom.setId(IdWorker.getId());
         bom.setDelFlag(null);
         // 单号只能由编码中心发号，前端传入的值不作数
         bom.setBomNo(null);
@@ -184,7 +187,10 @@ public class MaterialBomServiceImpl extends ServiceImpl<MaterialBomMapper, Mater
         applyCreateDefaults(bom);
         validateParentMaterial(bom.getParentMaterialId());
         checkVersionNotDuplicate(null, bom.getParentMaterialId(), bom.getBomType(), bom.getBomVersion());
-        bom.setBomNo(businessCodeService.generate(RULE_BOM));
+        Map<String, Object> numberContext = new HashMap<>(2);
+        MdNumberAlignSupport.alignBeforeGenerate(businessNumberService, RULE_BOM, numberContext,
+                bomMapper::selectMaxBomSerial);
+        bom.setBomNo(businessNumberService.generate(RULE_BOM, numberContext, bom.getId()));
         fillAudit(bom, true);
         try
         {

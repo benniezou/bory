@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.material.mapper.MaterialMapper">
+
+    <!-- 取号守卫（Q062 / BORY-12-0135）：当前前缀（如 MAT-202612-）下存量最大流水。
+         存量物料可能来自迁移/导入且编码格式五花八门，前缀过滤后取末段数值；
+         逻辑删除行不排除（删号不释放唯一键），口径同 Q048 selectMaxMoSerial -->
+    <select id="selectMaxMaterialSerial" resultType="java.lang.Long">
+        select max(cast(substring_index(material_code, '-', -1) as unsigned))
+        from material
+        where left(material_code, char_length(#{prefix})) = #{prefix}
+    </select>
+
+</mapper>

@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -43,7 +44,7 @@ import com.bory.material.service.IMaterialService;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.material.service.MaterialReferenceGuard;
 import com.bory.system.mapper.SysDictDataMapper;
-import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeleteLogService;
 
 /**
@@ -65,7 +66,7 @@ import com.bory.system.service.ISysDeleteLogService;
 @Service
 public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> implements IMaterialService
 {
-    /** 物料编码规则标识（sys_code_rule.rule_code） */
+    /** 物料编码业务类型（sys_number_rule.business_type，V1 规则格式与旧编码中心一致） */
     private static final String RULE_MATERIAL = "MATERIAL";
 
     /** 物料分类字典（material.category_id 存其 dict_code） */
@@ -114,7 +115,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     private MaterialDrawingMapper drawingMapper;
 
     @Autowired
-    private IBusinessCodeService businessCodeService;
+    private BusinessNumberService businessNumberService;
 
     @Autowired
     private MaterialInfoFiller materialInfoFiller;
@@ -233,13 +234,17 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     @Transactional(rollbackFor = Exception.class)
     public int insertMaterial(Material material)
     {
-        material.setId(null);
+        // 主键由服务端预生成（忽略前端入参）：编码日志可用 business_id 反查物料（Q062 切换统一编码中心）
+        material.setId(IdWorker.getId());
         material.setDelFlag(null);
         // 编码只能由编码中心发号，前端传入的值不作数
         material.setMaterialCode(null);
         normalizeBaseFields(material);
         applyCreateDefaults(material);
-        material.setMaterialCode(businessCodeService.generate(RULE_MATERIAL));
+        Map<String, Object> numberContext = new HashMap<>(2);
+        MdNumberAlignSupport.alignBeforeGenerate(businessNumberService, RULE_MATERIAL, numberContext,
+                materialMapper::selectMaxMaterialSerial);
+        material.setMaterialCode(businessNumberService.generate(RULE_MATERIAL, numberContext, material.getId()));
         fillAudit(material, true);
         try
         {
