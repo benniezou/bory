@@ -213,15 +213,36 @@ class InventoryPostingQcTransitionGuardTest
         stubWarehouse();
         when(balanceMapper.selectByIdForUpdate(9001L)).thenReturn(balance);
         when(transactionMapper.selectCount(any())).thenReturn(0L);
-        doThrow(new ServiceException("物料[" + MATERIAL_CODE + "]存在生效中的质量冻结（冻结单：QH-1），禁止预占或出库"))
-                .when(freezeGuard).assertNotHeld(eq(MATERIAL_ID), any(), any(), anyLong(), anyLong());
+        // 守卫报错文案必须与当前被拦截动作对齐（BORY-12-0189）：盘亏通道不得输出"禁止预占或出库"
+        doThrow(new ServiceException("物料[" + MATERIAL_CODE + "]存在生效中的质量冻结（冻结单：QH-1），禁止盘亏核销"))
+                .when(freezeGuard).assertNotHeld(eq(MATERIAL_ID), any(), any(), anyLong(), anyLong(), eq("盘亏核销"));
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> postingService.postCountAdjust(countLoss("5", "2")));
 
         assertTrue(ex.getMessage().contains("质量冻结"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("禁止盘亏核销"), ex.getMessage());
         verify(balanceMapper, never()).updateById(any(InventoryBalance.class));
         verify(transactionMapper, never()).insert(any(InventoryTransaction.class));
+    }
+
+    @Test
+    void countLossAllowsAvailableBalanceThroughWhitelist()
+    {
+        // 白名单放行：AVAILABLE 行盘亏核销 3 件应正常落账（守卫在位不等于全量拦截）
+        InventoryBalance balance = balance(9001L, "AVAILABLE", "10", "0", "0");
+        balance.setAvailableQty(new BigDecimal("10"));
+        stubWarehouse();
+        when(balanceMapper.selectByIdForUpdate(9001L)).thenReturn(balance);
+        when(transactionMapper.selectCount(any())).thenReturn(0L);
+
+        int written = postingService.postCountAdjust(countLoss("10", "7"));
+
+        assertEquals(1, written);
+        assertEquals(0, balance.getOnHandQty().compareTo(new BigDecimal("7")));
+        verify(freezeGuard).assertNotHeld(eq(MATERIAL_ID), any(), any(), anyLong(), anyLong(), eq("盘亏核销"));
+        verify(transactionMapper, times(1)).insert(any(InventoryTransaction.class));
+        verify(balanceMapper, times(1)).updateById(balance);
     }
 
     @Test
@@ -267,15 +288,52 @@ class InventoryPostingQcTransitionGuardTest
         when(balanceMapper.selectByIdForUpdate(9001L)).thenReturn(balance);
         stubOriginalTransactions("5");
         when(transactionMapper.selectCount(any())).thenReturn(0L);
-        doThrow(new ServiceException("物料[" + MATERIAL_CODE + "]存在生效中的质量冻结（冻结单：QH-2），禁止预占或出库"))
-                .when(freezeGuard).assertNotHeld(eq(MATERIAL_ID), any(), any(), anyLong(), anyLong());
+        // 出库红冲通道的冻结报错同样要落在本动作口径上
+        doThrow(new ServiceException("物料[" + MATERIAL_CODE + "]存在生效中的质量冻结（冻结单：QH-2），禁止出库红冲"))
+                .when(freezeGuard).assertNotHeld(eq(MATERIAL_ID), any(), any(), anyLong(), anyLong(), eq("出库红冲"));
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> postingService.reverseOutbound(7002L, "tester"));
 
         assertTrue(ex.getMessage().contains("质量冻结"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("禁止出库红冲"), ex.getMessage());
         verify(balanceMapper, never()).updateById(any(InventoryBalance.class));
         verify(transactionMapper, never()).insert(any(InventoryTransaction.class));
+    }
+
+    @Test
+    void reverseOutboundAllowsHoldBalanceViaCommandWhitelist()
+    {
+        // 命令级显式白名单（委外不良退修 HOLD 出库）红冲回补必须放行，守卫不等于误杀
+        InventoryBalance balance = balance(9001L, "HOLD", "0", "0", "0");
+        when(balanceMapper.selectByIdForUpdate(9001L)).thenReturn(balance);
+        stubOriginalTransactions("5");
+        when(transactionMapper.selectCount(any())).thenReturn(0L);
+
+        int written = postingService.reverseOutbound(7004L, "tester");
+
+        assertEquals(1, written);
+        assertEquals(0, balance.getOnHandQty().compareTo(new BigDecimal("5")));
+        verify(freezeGuard).assertNotHeld(eq(MATERIAL_ID), any(), any(), anyLong(), anyLong(), eq("出库红冲"));
+        verify(transactionMapper, times(1)).insert(any(InventoryTransaction.class));
+    }
+
+    @Test
+    void reverseInboundAllowsIqcPendingBalanceThroughWhitelist()
+    {
+        // 入库红冲白名单 = AVAILABLE + IQC_PENDING：待检正常落位行冲回应放行
+        InventoryBalance balance = balance(9001L, "IQC_PENDING", "8", "0", "0");
+        when(balanceMapper.selectByIdForUpdate(9001L)).thenReturn(balance);
+        stubOriginalTransactions("5");
+        when(transactionMapper.selectCount(any())).thenReturn(0L);
+
+        int written = postingService.reverseInbound(7005L, "tester");
+
+        assertEquals(1, written);
+        assertEquals(0, balance.getOnHandQty().compareTo(new BigDecimal("3")));
+        verify(freezeGuard).assertNotHeld(eq(MATERIAL_ID), any(), any(), anyLong(), anyLong(), eq("入库红冲"));
+        verify(transactionMapper, times(1)).insert(any(InventoryTransaction.class));
+        verify(eventPublisher, times(1)).publishEvent(any(com.bory.common.event.BusinessDocumentPostedEvent.class));
     }
 
     @Test

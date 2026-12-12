@@ -314,13 +314,15 @@ class InventoryPostingReverseInboundDocTypeTest
         when(transactionMapper.selectCount(any())).thenReturn(0L);
         when(balanceMapper.selectByIdForUpdate(8801L)).thenReturn(balance("8", "0", "0", "2"));
         org.mockito.Mockito.doThrow(new ServiceException("物料[" + MATERIAL_CODE
-                        + "]存在生效中的质量冻结（冻结单：QH-9），禁止预占或出库"))
-                .when(freezeGuard).assertNotHeld(any(), any(), any(), any(), any());
+                        + "]存在生效中的质量冻结（冻结单：QH-9），禁止入库红冲"))
+                .when(freezeGuard).assertNotHeld(any(), any(), any(), any(), any(),
+                        org.mockito.ArgumentMatchers.eq("入库红冲"));
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> postingService.reverseInbound("STOCK_RECEIPT", SHARED_DOC_ID, "tester"));
 
         assertTrue(ex.getMessage().contains("质量冻结"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("禁止入库红冲"), ex.getMessage());
         verify(balanceMapper, never()).updateById(any(InventoryBalance.class));
         verify(transactionMapper, never()).insert(any(InventoryTransaction.class));
         verify(eventPublisher, never()).publishEvent(any());

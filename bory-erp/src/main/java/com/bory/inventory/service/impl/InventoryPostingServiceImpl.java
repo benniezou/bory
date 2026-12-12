@@ -1420,6 +1420,8 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
 
     /**
      * 仅 AVAILABLE 状态行维护可用量 = 在库 - 预留 - 冻结；其余状态在库即全额可用。
+     * 非 AVAILABLE 行的核销/红冲口径必须先过 {@link #assertDisposalAllowed}
+     * （BORY-12-0189）：这里返回在库量只是白名单放行行（如入库红冲的 IQC_PENDING）的上限口径。
      */
     private BigDecimal effectiveAvailable(InventoryBalance balance)
     {
@@ -1455,7 +1457,7 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
     private void assertDisposalAllowed(InventoryBalance balance, Set<String> allowedStatuses, String action)
     {
         freezeGuard.assertNotHeld(balance.getMaterialId(), balance.getMaterialCode(), balance.getLotNo(),
-                balance.getWarehouseSiteId(), balance.getLocationSiteId());
+                balance.getWarehouseSiteId(), balance.getLocationSiteId(), action);
         String status = balance.getStockStatus();
         if (!allowedStatuses.contains(status))
         {
