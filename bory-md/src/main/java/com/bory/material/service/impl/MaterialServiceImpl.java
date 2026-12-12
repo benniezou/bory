@@ -29,6 +29,7 @@ import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.UpdateFieldUtils;
 import com.bory.material.domain.Material;
+import com.bory.material.domain.MaterialAttrValue;
 import com.bory.material.domain.MaterialBom;
 import com.bory.material.domain.MaterialBomItem;
 import com.bory.material.domain.MaterialBomSubstitute;
@@ -36,6 +37,7 @@ import com.bory.material.domain.MaterialDrawing;
 import com.bory.material.domain.vo.MaterialCategoryOptionVO;
 import com.bory.material.domain.vo.MaterialDuplicateGroupVO;
 import com.bory.material.domain.vo.MaterialExcelVO;
+import com.bory.material.mapper.MaterialAttrValueMapper;
 import com.bory.material.mapper.MaterialBomItemMapper;
 import com.bory.material.mapper.MaterialBomMapper;
 import com.bory.material.mapper.MaterialBomSubstituteMapper;
@@ -118,6 +120,10 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
 
     @Autowired
     private MaterialDrawingMapper drawingMapper;
+
+    /** 扩展属性取值（Q054）：物料删除时随图纸口径一并逻辑删除 */
+    @Autowired
+    private MaterialAttrValueMapper attrValueMapper;
 
     @Autowired
     private BusinessNumberService businessNumberService;
@@ -378,6 +384,9 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         // 图纸是附属资料，随物料一起逻辑删除，不阻塞物料删除
         drawingMapper.delete(new LambdaQueryWrapper<MaterialDrawing>()
                 .in(MaterialDrawing::getMaterialId, idList));
+        // 扩展属性取值同为附属资料，随物料逻辑删除，避免 material_attr_value 悬挂（Q054）
+        attrValueMapper.delete(new LambdaQueryWrapper<MaterialAttrValue>()
+                .in(MaterialAttrValue::getMaterialId, idList));
         return materialMapper.deleteByIds(idList);
     }
 

@@ -8,6 +8,7 @@ import com.bory.common.core.domain.entity.SysDictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.material.domain.Material;
+import com.bory.material.mapper.MaterialAttrValueMapper;
 import com.bory.material.mapper.MaterialBomItemMapper;
 import com.bory.material.mapper.MaterialBomMapper;
 import com.bory.material.mapper.MaterialBomSubstituteMapper;
@@ -50,6 +51,8 @@ class MaterialServiceImplBizGuardTest
 
     private MaterialDrawingMapper drawingMapper;
 
+    private MaterialAttrValueMapper attrValueMapper;
+
     private BusinessNumberService businessNumberService;
 
     private MaterialInfoFiller materialInfoFiller;
@@ -68,6 +71,7 @@ class MaterialServiceImplBizGuardTest
         bomItemMapper = mock(MaterialBomItemMapper.class);
         bomSubstituteMapper = mock(MaterialBomSubstituteMapper.class);
         drawingMapper = mock(MaterialDrawingMapper.class);
+        attrValueMapper = mock(MaterialAttrValueMapper.class);
         businessNumberService = mock(BusinessNumberService.class);
         materialInfoFiller = mock(MaterialInfoFiller.class);
         dictDataMapper = mock(SysDictDataMapper.class);
@@ -78,6 +82,7 @@ class MaterialServiceImplBizGuardTest
         inject("bomItemMapper", bomItemMapper);
         inject("bomSubstituteMapper", bomSubstituteMapper);
         inject("drawingMapper", drawingMapper);
+        inject("attrValueMapper", attrValueMapper);
         inject("businessNumberService", businessNumberService);
         inject("materialInfoFiller", materialInfoFiller);
         inject("dictDataMapper", dictDataMapper);
@@ -137,6 +142,8 @@ class MaterialServiceImplBizGuardTest
 
         assertEquals(1, service.deleteMaterialByIds(new Long[]{1L}));
         verify(drawingMapper).delete(any());
+        // Q054：扩展属性取值随物料一并逻辑删除，不留悬挂行
+        verify(attrValueMapper).delete(any());
     }
 
     @Test
