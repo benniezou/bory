@@ -16,7 +16,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         biz_type, biz_no, doc_id, doc_line_id, operator, txn_time, create_by, create_time) VALUES (#{id}, #{idempotentKey},
         #{txnType}, #{direction}, #{warehouseSiteId}, #{supplierId}, #{materialId}, #{materialCode}, #{materialName},
         #{lotNo}, #{locationSiteId}, #{qty}, #{unitCost}, #{beforeQty}, #{afterQty}, #{bizType}, #{bizNo}, #{docId},
-        #{docLineId}, #{operator}, #{txnTime}, #{createBy}, now())
+        #{docLineId}, #{operator}, #{txnTime}, #{createBy}, sysdate())
     </insert>
 
 </mapper>

@@ -71,7 +71,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         values
             (#{id}, #{alertNo}, #{alertType}, #{severity}, #{bizType}, #{bizId}, #{bizNo},
              #{materialId}, #{materialCode}, #{materialName}, #{alertTitle}, #{alertContent},
-             'OPEN', '0', #{createBy}, now(), #{updateBy}, now())
+             'OPEN', '0', #{createBy}, sysdate(), #{updateBy}, sysdate())
     </insert>
 
     <update id="refreshAlertDigest">
@@ -80,7 +80,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                alert_content = #{alertContent},
                severity = #{severity},
                update_by = #{operator},
-               update_time = now()
+               update_time = sysdate()
          where id = #{id} and del_flag = '0' and alert_status = 'OPEN'
     </update>
 
@@ -88,9 +88,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         update pmc_monitor_alert
            set alert_status = 'ACKED',
                ack_by = #{operator},
-               ack_time = now(),
+               ack_time = sysdate(),
                update_by = #{operator},
-               update_time = now()
+               update_time = sysdate()
          where id = #{id} and del_flag = '0' and alert_status = 'OPEN'
     </update>
 
@@ -98,10 +98,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         update pmc_monitor_alert
            set alert_status = 'CLOSED',
                close_by = #{operator},
-               close_time = now(),
+               close_time = sysdate(),
                handle_remark = #{remark},
                update_by = #{operator},
-               update_time = now()
+               update_time = sysdate()
          where id = #{id} and del_flag = '0' and alert_status in ('OPEN', 'ACKED')
     </update>
 

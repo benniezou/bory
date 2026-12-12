@@ -17,7 +17,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         values
         <foreach collection="rows" item="r" separator=",">
             (#{r.id}, #{r.siteId}, #{r.siteCode}, #{r.siteName}, #{r.calendarDate}, #{r.shiftCode},
-             #{r.dayType}, #{r.capacityQty}, #{r.remark}, '0', #{r.createBy}, now(), #{r.updateBy}, now())
+             #{r.dayType}, #{r.capacityQty}, #{r.remark}, '0', #{r.createBy}, sysdate(), #{r.updateBy}, sysdate())
         </foreach>
         as nv (id, site_id, site_code, site_name, calendar_date, shift_code, day_type,
               capacity_qty, remark, del_flag, create_by, create_time, update_by, update_time)
