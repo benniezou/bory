@@ -1,4 +1,4 @@
--- 20261223_q118_plm_bom_qa_snapshot.sql
+-- 20261213_q118_plm_bom_qa_snapshot.sql
 -- Q118 / BORY-12-0334：PLM 跨模块引用守卫配套快照列。
 -- 执行库：aerps（主库 mysql 容器，127.0.0.1:3306）。
 --
