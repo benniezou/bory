@@ -18,4 +18,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         group by s.material_id
     </select>
 
+    <!-- 当前单号前缀下已使用的最大流水（含历史逻辑删除行：逻辑删除不释放唯一键） -->
+    <select id="selectMaxSuggestionSerial" resultType="java.lang.Long">
+        select max(cast(substring_index(suggestion_no, '-', -1) as unsigned))
+        from mrp_purchase_suggestion
+        where left(suggestion_no, char_length(#{prefix})) = #{prefix}
+    </select>
+
 </mapper>

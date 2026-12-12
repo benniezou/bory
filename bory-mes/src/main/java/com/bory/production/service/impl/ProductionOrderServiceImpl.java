@@ -327,8 +327,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         mo.setDelFlag(DEL_EXIST);
         // 取号：与本次保存同事务（REQUIRED），工单插入失败时流水一并回滚；紧贴 insert 缩短行锁持有
         Map<String, Object> numberContext = buildMoNumberContext(mo);
-        alignMoSequenceWithExisting(numberContext);
-        mo.setMoNo(businessNumberService.generate(BUSINESS_TYPE_MO, numberContext, mo.getId()));
+        alignMoSequenceWithExisting(numberContext);        mo.setMoNo(businessNumberService.generate(BUSINESS_TYPE_MO, numberContext, mo.getId()));
         mo.setCreateBy(operator);
         mo.setUpdateBy(operator);
         moMapper.insert(mo);
@@ -363,16 +362,32 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
      */
     private void alignMoSequenceWithExisting(Map<String, Object> numberContext)
     {
-        String preview = businessNumberService.preview(BUSINESS_TYPE_MO, numberContext);
+        alignSequenceWithExisting(BUSINESS_TYPE_MO, numberContext, moMapper::selectMaxMoSerial);
+    }
+
+    /**
+     * 通用取号守卫（BORY-12-0119）：存量业务单号由迁移/手工导入产生、序列落后于表内最大流水时，
+     * generate 会发出已占用的单号并撞业务表唯一键（Duplicate entry 500）。取号前先按预览编码
+     * 解析当前周期前缀，查出该前缀下存量最大流水并抬升序列下界（只升不降）；无存量时不做任何更新。
+     * 与 {@code ProductionOrderServiceImpl#alignMoSequenceWithExisting} 同口径，覆盖报工与建议单取号。
+     */
+    private void alignSequenceWithExisting(String businessType, Map<String, Object> numberContext,
+            java.util.function.Function<String, Long> maxSerialFinder)
+    {
+        String preview = businessNumberService.preview(businessType, numberContext);
+        if (!StringUtils.hasText(preview))
+        {
+            return;
+        }
         int serialSeparator = preview.lastIndexOf('-');
         if (serialSeparator < 0 || serialSeparator == preview.length() - 1)
         {
             return;
         }
-        Long maxSerial = moMapper.selectMaxMoSerial(preview.substring(0, serialSeparator + 1));
+        Long maxSerial = maxSerialFinder.apply(preview.substring(0, serialSeparator + 1));
         if (maxSerial != null && maxSerial > 0)
         {
-            businessNumberService.ensureMinimum(BUSINESS_TYPE_MO, numberContext, maxSerial);
+            businessNumberService.ensureMinimum(businessType, numberContext, maxSerial);
         }
     }
 
@@ -558,6 +573,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         }
 
         List<MrpPurchaseSuggestion> suggestions = new ArrayList<>();
+        // 取号守卫：建议单号存量可能高于序列（迁移/导入无编码日志），循环前对齐一次即可（BORY-12-0119）
+        alignSequenceWithExisting(BUSINESS_TYPE_MRP, new HashMap<>(2),
+                suggestionMapper::selectMaxSuggestionSerial);
         for (Map.Entry<Long, BigDecimal> entry : shortageByMaterial.entrySet())
         {
             ProductionOrderMaterial ref = refLineByMaterial.get(entry.getKey());
@@ -819,7 +837,12 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
         // 主键由服务端预生成（忽略前端入参）：编码日志可用 business_id 反查报工单
         report.setId(IdWorker.getId());
-        report.setReportNo(businessNumberService.generate(BUSINESS_TYPE_REPORT, new HashMap<>(2), report.getId()));
+        // 取号守卫：存量报工单号可能来自迁移/导入（无编码日志），先抬升序列再取号（BORY-12-0119）
+        Map<String, Object> reportNumberContext = new HashMap<>(2);
+        alignSequenceWithExisting(BUSINESS_TYPE_REPORT, reportNumberContext,
+                reportMapper::selectMaxReportSerial);
+        report.setReportNo(businessNumberService.generate(BUSINESS_TYPE_REPORT, reportNumberContext,
+                report.getId()));
         report.setMoNo(mo.getMoNo());
         if (report.getWorkstationSiteId() != null)
         {
