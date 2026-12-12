@@ -1,4 +1,4 @@
--- 20261229_q042_purchase_reconcile_cover_index.sql
+-- 20261213_q042_purchase_reconcile_cover_index.sql
 -- Q042 / BORY-12-0091 采购增长慢查询整改（可修部分）：对账链路覆盖索引。
 -- 执行库：主库 mysql 容器（127.0.0.1:3306）内应用实际使用的 schema（仓库默认 aerps；
 --         若部署以 DB_URL 覆盖为其它库，则在覆盖目标库执行）。

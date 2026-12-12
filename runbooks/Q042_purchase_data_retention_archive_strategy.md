@@ -2,7 +2,7 @@
 
 - 工单: Q042 · BORY-12-0091 [P2] (database) ｜ 分支: fix/Q042（基线 6adbf2c）
 - 结论: **部分可修 + 部分阻塞待确认**
-  - 已落地（技术动作）: 对账慢查询覆盖索引脚本 `sql/migration/20261229_q042_purchase_reconcile_cover_index.sql`（幂等，交主会话评审执行）。
+  - 已落地（技术动作）: 对账慢查询覆盖索引脚本 `sql/migration/20261213_q042_purchase_reconcile_cover_index.sql`（幂等，交主会话评审执行）。
   - 阻塞待确认（业务/运维裁定）: 保留年限、归档窗口与目标、分区启用、物化对象清单（见 §4）。本文件为裁定素材，非执行承诺。
 
 ## 1. 前提句复测（2026-12-29，全部只读，mysql 容器 / aerps）
@@ -18,7 +18,7 @@
 
 ## 2. 已落地：覆盖索引（可修部分）
 
-- 脚本: `sql/migration/20261229_q042_purchase_reconcile_cover_index.sql`
+- 脚本: `sql/migration/20261213_q042_purchase_reconcile_cover_index.sql`
 - 动作: `purchase_receipt_item` 增 `idx_ri_poitem_cover (po_item_id, receipt_id, arrival_qty, qualified_qty)`，服务对账三查询与 `PurchaseStatsMapper.selectDeliveryOnTimeByPeriod` 派生表的收货侧联查（消除 57 列宽行回表）。
 - 冗余说明: 既有 `idx_po_item_id(po_item_id)` 为新索引最左前缀，本期保留，一个发布周期后经 DDL 评审单独 DROP。
 - 验收口径: 索引落地后重放 §1 第四行语句的 EXPLAIN，收货侧应为 `idx_ri_poitem_cover` 且无回表 Filter；`PurchaseReconcileServiceTest` 保持绿。
