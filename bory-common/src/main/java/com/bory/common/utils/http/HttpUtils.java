@@ -9,12 +9,20 @@ import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.URLConnection;
+import java.net.InetAddress;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Pattern;
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 import java.io.OutputStreamWriter;
@@ -40,6 +48,121 @@ public class HttpUtils
 
     /** 读取超时毫秒数：对端受理后挂起响应时不再无限等待 */
     private static final int READ_TIMEOUT = 30000;
+
+    /**
+     * TLS 宽松开关（BORY-12-0330）：false（默认）= JVM 默认信任库 + 严格主机名校验；
+     * true = 显式放行自签证书（最后手段，每次请求打 WARN 审计）。
+     * Spring 侧由 {@code HttpTlsProperties} 绑定 {@code bory.http.insecure-tls.enabled} 推入，
+     * 非 Spring 场景兜底读系统属性 {@code -Dbory.http.insecure-tls.enabled}。
+     * 自签证书的首选做法仍是导入信任库（javax.net.ssl.trustStore），而不是打开本开关。
+     */
+    private static volatile boolean insecureTlsEnabled =
+            Boolean.getBoolean("bory.http.insecure-tls.enabled");
+
+    /** 宽松模式下只允许 TLS 1.2 / 1.3，杜绝历史上的 SSLv3 / TLS 1.0 / 1.1（BORY-12-0330） */
+    private static final String[] TLS_PROTOCOLS = { "TLSv1.3", "TLSv1.2" };
+
+    /** 宽松模式 SSLSocketFactory 懒加载缓存（仅开关打开时构建） */
+    private static volatile SSLSocketFactory insecureSocketFactory;
+
+    /** 日志里响应体摘要保留的前缀字符数（超出部分不落日志，仅记长度） */
+    private static final int LOG_BODY_PREFIX = 120;
+
+    /** 形如 token=xxx / "access_token":"xxx" / appSecret: xxx 的敏感键值，日志摘要时把值替换为 *** */
+    private static final Pattern SENSITIVE_VALUE = Pattern.compile(
+            "(?i)([A-Za-z0-9_.-]*(?:token|passwd|password|secret|credential|api[_-]?key)[A-Za-z0-9_.-]*)"
+                    + "(\"?\\s*[=:]\\s*\"?)([^\"&,}\\s]*)");
+
+    /**
+     * 设置 TLS 宽松开关。生产代码请通过配置项 bory.http.insecure-tls.enabled 控制，
+     * 打开（true）会留下一条含调用方标识的 WARN 审计日志。
+     */
+    public static void setInsecureTlsEnabled(boolean enabled)
+    {
+        boolean previous = insecureTlsEnabled;
+        insecureTlsEnabled = enabled;
+        if (enabled)
+        {
+            log.warn("BORY-12-0330 TLS 审计：宽松校验开关已打开（bory.http.insecure-tls.enabled=true），"
+                    + "HTTPS 证书链与主机名校验将被跳过, caller={}", callerTag());
+        }
+        else if (previous)
+        {
+            log.info("BORY-12-0330 TLS 审计：宽松校验开关已关闭，恢复严格校验, caller={}", callerTag());
+        }
+    }
+
+    /** 当前是否处于 TLS 宽松模式（仅供排障与测试断言） */
+    public static boolean isInsecureTlsEnabled()
+    {
+        return insecureTlsEnabled;
+    }
+
+    /** 取调用方标识（跳过 HttpUtils 自身帧，类名.方法:行号），用于开关与请求的审计日志 */
+    private static String callerTag()
+    {
+        return StackWalker.getInstance().walk(frames -> frames
+                .filter(f -> !f.getClassName().startsWith("com.bory.common.utils.http.HttpUtils"))
+                .findFirst()
+                .map(f -> f.getClassName() + "." + f.getMethodName() + ":" + f.getLineNumber())
+                .orElse("unknown"));
+    }
+
+    /** 日志用：去掉 query（可能带令牌），只保留 scheme://host/path */
+    private static String logPath(String url)
+    {
+        if (url == null)
+        {
+            return "";
+        }
+        int q = url.indexOf('?');
+        return q >= 0 ? url.substring(0, q) : url;
+    }
+
+    private static int lengthOf(String text)
+    {
+        return text == null ? 0 : text.length();
+    }
+
+    /**
+     * 日志用响应摘要：长度 + 前 {@value #LOG_BODY_PREFIX} 字符（token/password 等敏感字段值打码）。
+     * 完整响应体不再落 deploy/logs（BORY-12-0330）。
+     */
+    private static String responseSummary(String body)
+    {
+        String head = body.substring(0, Math.min(body.length(), LOG_BODY_PREFIX));
+        return "length=" + body.length() + ", head=" + SENSITIVE_VALUE.matcher(head).replaceAll("$1$2***");
+    }
+
+    /** 宽松模式专用信任库工厂：TLS 协议 + 全信任 TrustManager，仅在显式开关打开时装配 */
+    private static SSLSocketFactory insecureSocketFactory() throws Exception
+    {
+        SSLSocketFactory factory = insecureSocketFactory;
+        if (factory == null)
+        {
+            SSLContext sc = SSLContext.getInstance("TLS");
+            sc.init(null, new TrustManager[] { new InsecureTrustAnyTrustManager() },
+                    new java.security.SecureRandom());
+            factory = new TlsRestrictedSocketFactory(sc.getSocketFactory());
+            insecureSocketFactory = factory;
+        }
+        return factory;
+    }
+
+    /** 取底层 socket 支持的协议与 TLS 白名单（1.3 优先）的交集 */
+    private static String[] tlsOnly(String[] supported)
+    {
+        List<String> allowed = new ArrayList<>();
+        List<String> supportedList = Arrays.asList(supported);
+        for (String protocol : TLS_PROTOCOLS)
+        {
+            if (supportedList.contains(protocol))
+            {
+                allowed.add(protocol);
+            }
+        }
+        return allowed.toArray(new String[0]);
+    }
 
     /**
      * 向指定 URL 发送GET方法的请求
@@ -79,7 +202,7 @@ public class HttpUtils
         try
         {
             String urlNameString = StringUtils.isNotBlank(param) ? url + "?" + param : url;
-            log.info("sendGet - {}", urlNameString);
+            log.info("sendGet - {} (paramLength={})", logPath(urlNameString), lengthOf(param));
             URL realUrl = new URL(urlNameString);
             URLConnection connection = realUrl.openConnection();
             connection.setConnectTimeout(CONNECT_TIMEOUT);
@@ -94,23 +217,27 @@ public class HttpUtils
             {
                 result.append(line);
             }
-            log.info("recv - {}", result);
+            log.info("recv - {}", responseSummary(result.toString()));
         }
         catch (ConnectException e)
         {
-            log.error("调用HttpUtils.sendGet ConnectException, url=" + url + ",param=" + param, e);
+            log.error("调用HttpUtils.sendGet ConnectException, url={}, paramLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         catch (SocketTimeoutException e)
         {
-            log.error("调用HttpUtils.sendGet SocketTimeoutException, url=" + url + ",param=" + param, e);
+            log.error("调用HttpUtils.sendGet SocketTimeoutException, url={}, paramLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         catch (IOException e)
         {
-            log.error("调用HttpUtils.sendGet IOException, url=" + url + ",param=" + param, e);
+            log.error("调用HttpUtils.sendGet IOException, url={}, paramLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         catch (Exception e)
         {
-            log.error("调用HttpsUtil.sendGet Exception, url=" + url + ",param=" + param, e);
+            log.error("调用HttpsUtil.sendGet Exception, url={}, paramLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         finally
         {
@@ -123,7 +250,8 @@ public class HttpUtils
             }
             catch (Exception ex)
             {
-                log.error("调用in.close Exception, url=" + url + ",param=" + param, ex);
+                log.error("调用in.close Exception, url={}, paramLength={}",
+                        logPath(url), lengthOf(param), ex);
             }
         }
         return result.toString();
@@ -156,7 +284,7 @@ public class HttpUtils
         StringBuilder result = new StringBuilder();
         try
         {
-            log.info("sendPost - {}", url);
+            log.info("sendPost - {} (bodyLength={})", logPath(url), lengthOf(param));
             URL realUrl = new URL(url);
             URLConnection conn = realUrl.openConnection();
             conn.setConnectTimeout(CONNECT_TIMEOUT);
@@ -177,23 +305,27 @@ public class HttpUtils
             {
                 result.append(line);
             }
-            log.info("recv - {}", result);
+            log.info("recv - {}", responseSummary(result.toString()));
         }
         catch (ConnectException e)
         {
-            log.error("调用HttpUtils.sendPost ConnectException, url=" + url + ",param=" + param, e);
+            log.error("调用HttpUtils.sendPost ConnectException, url={}, bodyLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         catch (SocketTimeoutException e)
         {
-            log.error("调用HttpUtils.sendPost SocketTimeoutException, url=" + url + ",param=" + param, e);
+            log.error("调用HttpUtils.sendPost SocketTimeoutException, url={}, bodyLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         catch (IOException e)
         {
-            log.error("调用HttpUtils.sendPost IOException, url=" + url + ",param=" + param, e);
+            log.error("调用HttpUtils.sendPost IOException, url={}, bodyLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         catch (Exception e)
         {
-            log.error("调用HttpsUtil.sendPost Exception, url=" + url + ",param=" + param, e);
+            log.error("调用HttpsUtil.sendPost Exception, url={}, bodyLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         finally
         {
@@ -210,7 +342,8 @@ public class HttpUtils
             }
             catch (IOException ex)
             {
-                log.error("调用in.close Exception, url=" + url + ",param=" + param, ex);
+                log.error("调用in.close Exception, url={}, bodyLength={}",
+                        logPath(url), lengthOf(param), ex);
             }
         }
         return result.toString();
@@ -227,9 +360,7 @@ public class HttpUtils
         String urlNameString = url + "?" + param;
         try
         {
-            log.info("sendSSLPost - {}", urlNameString);
-            SSLContext sc = SSLContext.getInstance("SSL");
-            sc.init(null, new TrustManager[] { new TrustAnyTrustManager() }, new java.security.SecureRandom());
+            log.info("sendSSLPost - {} (paramLength={})", logPath(urlNameString), lengthOf(param));
             URL console = new URL(urlNameString);
             HttpsURLConnection conn = (HttpsURLConnection) console.openConnection();
             conn.setConnectTimeout(CONNECT_TIMEOUT);
@@ -242,8 +373,15 @@ public class HttpUtils
             conn.setDoOutput(true);
             conn.setDoInput(true);
 
-            conn.setSSLSocketFactory(sc.getSocketFactory());
-            conn.setHostnameVerifier(new TrustAnyHostnameVerifier());
+            // 默认严格校验：不覆盖 SSLSocketFactory / HostnameVerifier，走 JVM 默认信任库与主机名校验。
+            // 仅显式开关（bory.http.insecure-tls.enabled=true，自签最后手段）才装配全信任实现并打审计 WARN。
+            if (insecureTlsEnabled)
+            {
+                log.warn("BORY-12-0330 TLS 审计：已跳过证书与主机名校验, host={}, caller={}",
+                        console.getHost(), callerTag());
+                conn.setSSLSocketFactory(insecureSocketFactory());
+                conn.setHostnameVerifier(InsecureTrustAnyHostnameVerifier.INSTANCE);
+            }
             conn.connect();
             InputStream is = conn.getInputStream();
             BufferedReader br = new BufferedReader(new InputStreamReader(is));
@@ -255,25 +393,29 @@ public class HttpUtils
                     result.append(new String(ret.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8));
                 }
             }
-            log.info("recv - {}", result);
+            log.info("recv - {}", responseSummary(result.toString()));
             conn.disconnect();
             br.close();
         }
         catch (ConnectException e)
         {
-            log.error("调用HttpUtils.sendSSLPost ConnectException, url=" + url + ",param=" + param, e);
+            log.error("调用HttpUtils.sendSSLPost ConnectException, url={}, paramLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         catch (SocketTimeoutException e)
         {
-            log.error("调用HttpUtils.sendSSLPost SocketTimeoutException, url=" + url + ",param=" + param, e);
+            log.error("调用HttpUtils.sendSSLPost SocketTimeoutException, url={}, paramLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         catch (IOException e)
         {
-            log.error("调用HttpUtils.sendSSLPost IOException, url=" + url + ",param=" + param, e);
+            log.error("调用HttpUtils.sendSSLPost IOException, url={}, paramLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         catch (Exception e)
         {
-            log.error("调用HttpsUtil.sendSSLPost Exception, url=" + url + ",param=" + param, e);
+            log.error("调用HttpsUtil.sendSSLPost Exception, url={}, paramLength={}",
+                    logPath(url), lengthOf(param), e);
         }
         return result.toString();
     }
@@ -341,7 +483,7 @@ public class HttpUtils
         String urlNameString = StringUtils.isNotBlank(param) ? url + "?" + param : url;
         try
         {
-            log.info("sendGetStream - {}", urlNameString);
+            log.info("sendGetStream - {} (paramLength={})", logPath(urlNameString), lengthOf(param));
             URLConnection connection = new URL(urlNameString).openConnection();
             connection.setConnectTimeout(CONNECT_TIMEOUT);
             connection.setReadTimeout(READ_TIMEOUT);
@@ -350,7 +492,8 @@ public class HttpUtils
         }
         catch (IOException e)
         {
-            log.error("调用HttpUtils.sendGetStream IOException, url=" + url + ",param=" + param, e);
+            log.error("调用HttpUtils.sendGetStream IOException, url={}, paramLength={}",
+                    logPath(url), lengthOf(param), e);
             throw new RuntimeException("下载失败: " + e.getMessage(), e);
         }
     }
@@ -363,7 +506,7 @@ public class HttpUtils
         String urlNameString = StringUtils.isNotBlank(query) ? url + "?" + query : url;
         try
         {
-            log.info("send{} - {}", method, urlNameString);
+            log.info("send{} - {} (queryLength={})", method, logPath(urlNameString), lengthOf(query));
             URLConnection connection = new URL(urlNameString).openConnection();
             connection.setConnectTimeout(CONNECT_TIMEOUT);
             connection.setReadTimeout(READ_TIMEOUT);
@@ -391,7 +534,7 @@ public class HttpUtils
                     result.append(line);
                 }
             }
-            log.info("recv - {}", result);
+            log.info("recv - {}", responseSummary(result.toString()));
         }
         catch (ConnectException e)
         {
@@ -440,7 +583,84 @@ public class HttpUtils
         }
     }
 
-    private static class TrustAnyTrustManager implements X509TrustManager
+    /**
+     * 宽松模式下的协议白名单包装：HttpsURLConnection 无法直接 setEnabledProtocols，
+     * 统一在 createSocket 时把 enabled 协议收窄到 TLS 1.2/1.3（BORY-12-0330，杜绝 SSL/TLS1.0/1.1）。
+     */
+    private static final class TlsRestrictedSocketFactory extends SSLSocketFactory
+    {
+        private final SSLSocketFactory delegate;
+
+        private TlsRestrictedSocketFactory(SSLSocketFactory delegate)
+        {
+            this.delegate = delegate;
+        }
+
+        private Socket restrict(Socket socket) throws IOException
+        {
+            if (socket instanceof SSLSocket sslSocket)
+            {
+                sslSocket.setEnabledProtocols(tlsOnly(sslSocket.getSupportedProtocols()));
+            }
+            return socket;
+        }
+
+        @Override
+        public String[] getDefaultCipherSuites()
+        {
+            return delegate.getDefaultCipherSuites();
+        }
+
+        @Override
+        public String[] getSupportedCipherSuites()
+        {
+            return delegate.getSupportedCipherSuites();
+        }
+
+        @Override
+        public Socket createSocket() throws IOException
+        {
+            return restrict(delegate.createSocket());
+        }
+
+        @Override
+        public Socket createSocket(String host, int port) throws IOException
+        {
+            return restrict(delegate.createSocket(host, port));
+        }
+
+        @Override
+        public Socket createSocket(String host, int port, InetAddress localHost, int localPort) throws IOException
+        {
+            return restrict(delegate.createSocket(host, port, localHost, localPort));
+        }
+
+        @Override
+        public Socket createSocket(InetAddress host, int port) throws IOException
+        {
+            return restrict(delegate.createSocket(host, port));
+        }
+
+        @Override
+        public Socket createSocket(InetAddress address, int port, InetAddress localAddress, int localPort)
+                throws IOException
+        {
+            return restrict(delegate.createSocket(address, port, localAddress, localPort));
+        }
+
+        @Override
+        public Socket createSocket(Socket s, String host, int port, boolean autoClose) throws IOException
+        {
+            return restrict(delegate.createSocket(s, host, port, autoClose));
+        }
+    }
+
+    /**
+     * 全信任 TrustManager——仅在显式开关 bory.http.insecure-tls.enabled=true 时装配（BORY-12-0330）。
+     * 默认路径不引用本类：自签证书应导入 JVM 信任库（javax.net.ssl.trustStore），
+     * 打开开关意味着接受中间人风险，每次请求都会落 WARN 审计日志。
+     */
+    private static final class InsecureTrustAnyTrustManager implements X509TrustManager
     {
         @Override
         public void checkClientTrusted(X509Certificate[] chain, String authType)
@@ -459,8 +679,11 @@ public class HttpUtils
         }
     }
 
-    private static class TrustAnyHostnameVerifier implements HostnameVerifier
+    /** 全信任主机名校验器——同上，仅显式开关打开时装配 */
+    private static final class InsecureTrustAnyHostnameVerifier implements HostnameVerifier
     {
+        static final InsecureTrustAnyHostnameVerifier INSTANCE = new InsecureTrustAnyHostnameVerifier();
+
         @Override
         public boolean verify(String hostname, SSLSession session)
         {
