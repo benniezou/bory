@@ -169,6 +169,12 @@ public class PmProjectGateReviewServiceImpl implements IPmProjectGateReviewServi
             throw new ServiceException("评审类型仅支持 ENTRY/EXIT/ADHOC");
         }
         int nextPhaseAllowed = GATE_PASS_SET.contains(reviewResult) ? 1 : 0;
+        // Q116：评审人只能署真人——缺省取当前登录人，显式传入时也必须等于当前登录人，封堵代签
+        Long currentUserId = SecurityUtils.getUserId();
+        if (dto.getReviewerUserId() != null && !Objects.equals(dto.getReviewerUserId(), currentUserId))
+        {
+            throw new ServiceException("评审人只能为当前操作者本人，不允许代他人登记评审");
+        }
 
         PmProjectGateReview review = new PmProjectGateReview();
         review.setProjectId(dto.getProjectId());
@@ -177,8 +183,7 @@ public class PmProjectGateReviewServiceImpl implements IPmProjectGateReviewServi
         review.setReviewType(reviewType);
         review.setReviewResult(reviewResult);
         review.setReviewSummary(dto.getReviewSummary());
-        review.setReviewerUserId(dto.getReviewerUserId() == null
-                ? SecurityUtils.getUserId() : dto.getReviewerUserId());
+        review.setReviewerUserId(currentUserId);
         review.setReviewedAt(dto.getReviewedAt() == null
                 ? LocalDateTime.now() : dto.getReviewedAt());
         review.setConditionItems(validateJson(dto.getConditionItems(), "整改项"));

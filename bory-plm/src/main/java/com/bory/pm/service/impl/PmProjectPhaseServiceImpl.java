@@ -7,10 +7,13 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.core.domain.entity.SysDictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
+import com.bory.common.utils.SecurityUtils;
 import com.bory.pm.constant.PmConstants;
+import com.bory.pm.domain.PmProjectGateReview;
 import com.bory.pm.domain.PmProjectPhase;
 import com.bory.pm.domain.dto.PmPhaseGateDTO;
 import com.bory.pm.domain.dto.PmPhaseSaveDTO;
+import com.bory.pm.mapper.PmProjectGateReviewMapper;
 import com.bory.pm.mapper.PmProjectPhaseMapper;
 import com.bory.pm.service.IPmProjectPhaseService;
 import com.bory.pm.service.IPmProjectService;
@@ -47,16 +50,19 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
     private static final BigDecimal FULL_PROGRESS = new BigDecimal("100");
 
     private final PmProjectPhaseMapper phaseMapper;
+    private final PmProjectGateReviewMapper gateReviewMapper;
     private final IPmProjectService projectService;
     private final BusinessNumberService businessNumberService;
     private final ISysDictTypeService dictTypeService;
 
     public PmProjectPhaseServiceImpl(PmProjectPhaseMapper phaseMapper,
+                                     PmProjectGateReviewMapper gateReviewMapper,
                                      IPmProjectService projectService,
                                      BusinessNumberService businessNumberService,
                                      ISysDictTypeService dictTypeService)
     {
         this.phaseMapper = phaseMapper;
+        this.gateReviewMapper = gateReviewMapper;
         this.projectService = projectService;
         this.businessNumberService = businessNumberService;
         this.dictTypeService = dictTypeService;
@@ -131,9 +137,11 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
                 ? dto.getPhaseCode().trim()
                 : businessNumberService.generate(PmConstants.NUMBER_PHASE, Map.of());
         Integer phaseOrder = dto.getPhaseOrder() == null ? nextPhaseOrder(dto.getProjectId()) : dto.getPhaseOrder();
-        String gateResult = StringUtils.hasText(dto.getGateResult())
-                ? requireDictValue(DICT_GATE_RESULT, dto.getGateResult(), "阶段评审结果")
-                : null;
+        // Q116：gateResult 由评审记录单向回写，创建阶段时不存在任何评审记录，禁止直接带入
+        if (StringUtils.hasText(dto.getGateResult()))
+        {
+            throw new ServiceException("阶段评审结果只能由阶段评审记录回写，不允许创建时直接设置");
+        }
         Integer gateRequired = dto.getGateRequired() == null ? 0 : dto.getGateRequired();
 
         PmProjectPhase phase = new PmProjectPhase();
@@ -147,10 +155,10 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
         phase.setOwnerUserId(dto.getOwnerUserId());
         phase.setProgressPercent(dto.getProgressPercent() == null ? BigDecimal.ZERO : dto.getProgressPercent());
         phase.setGateRequired(gateRequired);
-        phase.setGateResult(gateResult);
+        phase.setGateResult(null);
         phase.setGateRemark(dto.getGateRemark());
         phase.setCompletionCriteria(dto.getCompletionCriteria());
-        phase.setAllowNextPhase(computeAllowNextPhase(gateRequired, gateResult));
+        phase.setAllowNextPhase(computeAllowNextPhase(gateRequired, null));
         phase.setRemark(dto.getRemark());
         try
         {
@@ -218,12 +226,11 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
         {
             phase.setGateRequired(dto.getGateRequired());
         }
-        if (dto.getGateResult() != null)
+        // Q116：gateResult 由评审记录单向回写，编辑阶段拒绝直接设置/清空/改写；
+        // 表单整单回显与库内当前值一致时按无操作放行，不触碰 gate_result / allow_next_phase。
+        if (dto.getGateResult() != null && !Objects.equals(dto.getGateResult(), phase.getGateResult()))
         {
-            phase.setGateResult(StringUtils.hasText(dto.getGateResult())
-                    ? requireDictValue(DICT_GATE_RESULT, dto.getGateResult(), "阶段评审结果")
-                    : null);
-            phase.setAllowNextPhase(computeAllowNextPhase(phase.getGateRequired(), phase.getGateResult()));
+            throw new ServiceException("阶段评审结果只能由阶段评审记录回写，不允许在阶段编辑中直接设置");
         }
         if (dto.getGateRemark() != null)
         {
@@ -311,10 +318,10 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
             throw new ServiceException("阶段已取消，不能完成");
         }
         boolean gateRequired = phase.getGateRequired() == null || phase.getGateRequired() != 0;
-        String gateResult = phase.getGateResult();
-        if (gateRequired && (gateResult == null || !GATE_PASS_SET.contains(gateResult)))
+        if (gateRequired)
         {
-            throw new ServiceException("阶段需要评审且评审结果为 PASS/CONDITIONAL_PASS 才能完成");
+            // Q116：完成判据只认评审记录本身，不再采信 phase.gate_result（防旁路写入后凭字段放行）
+            requirePassingGateReview(phase);
         }
         phase.setStatus(PmConstants.PHASE_COMPLETED);
         phase.setActualEndDate(LocalDate.now());
@@ -328,22 +335,9 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
     @Transactional(rollbackFor = Exception.class)
     public boolean updateGateResult(Long id, PmPhaseGateDTO dto)
     {
-        if (dto == null || !StringUtils.hasText(dto.getGateResult()))
-        {
-            throw new ServiceException("阶段评审结果不能为空");
-        }
-        PmProjectPhase phase = requirePhase(id);
-        projectService.requireEditableProject(phase.getProjectId());
-        String gateResult = requireDictValue(DICT_GATE_RESULT, dto.getGateResult(), "阶段评审结果");
-        phase.setGateResult(gateResult);
-        if (dto.getGateRemark() != null)
-        {
-            phase.setGateRemark(dto.getGateRemark());
-        }
-        phase.setAllowNextPhase(computeAllowNextPhase(phase.getGateRequired(), gateResult));
-        int rows = phaseMapper.updateById(phase);
-        OptimisticLockUtils.checkUpdated(rows, "项目阶段");
-        return true;
+        // Q116：手工登记通道废止。gateResult 仅能经 submitReview 由评审记录单向回写，
+        // 保留方法签名兼容既有端点调用，但一律拒绝并引导走 /pm/gate 评审提交。
+        throw new ServiceException("阶段评审结果已改由评审记录单向回写，不支持直接登记，请通过阶段评审提交（POST /pm/gate）");
     }
 
     /* ================= 内部方法 ================= */
@@ -370,6 +364,38 @@ public class PmProjectPhaseServiceImpl implements IPmProjectPhaseService
             return 1;
         }
         return last.get(0).getPhaseOrder() + 1;
+    }
+
+    /**
+     * Q116 完成阶段评审守卫：取该阶段最近一条评审记录，要求评审结果为 PASS/CONDITIONAL_PASS，
+     * 且评审人不得为当前操作者（防自评放行；代签在 submitReview 侧封堵）。
+     * 最新记录为 FAIL 时以最新结论为准，早期通过记录不能翻案。
+     */
+    private void requirePassingGateReview(PmProjectPhase phase)
+    {
+        LambdaQueryWrapper<PmProjectGateReview> wrapper = Wrappers.lambdaQuery();
+        wrapper.eq(PmProjectGateReview::getPhaseId, phase.getId())
+                .orderByDesc(PmProjectGateReview::getReviewedAt)
+                .orderByDesc(PmProjectGateReview::getId)
+                .last("LIMIT 1");
+        List<PmProjectGateReview> latest = gateReviewMapper.selectList(wrapper);
+        if (latest.isEmpty() || latest.get(0) == null)
+        {
+            throw new ServiceException("阶段需要评审，但不存在阶段评审记录，不能完成");
+        }
+        PmProjectGateReview review = latest.get(0);
+        if (!GATE_PASS_SET.contains(review.getReviewResult()))
+        {
+            throw new ServiceException("最近一次阶段评审结果不是 PASS/CONDITIONAL_PASS，不能完成阶段");
+        }
+        if (review.getReviewerUserId() == null)
+        {
+            throw new ServiceException("阶段评审记录缺少评审人，不能作为完成依据");
+        }
+        if (Objects.equals(review.getReviewerUserId(), SecurityUtils.getUserId()))
+        {
+            throw new ServiceException("阶段评审人不能与完成操作者为同一人");
+        }
     }
 
     /**
