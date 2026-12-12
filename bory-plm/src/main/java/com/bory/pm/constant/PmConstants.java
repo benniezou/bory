@@ -3,7 +3,8 @@ package com.bory.pm.constant;
 /**
  * 项目管理 V1.0 常量（状态机 / 角色 / 动作 / 编号业务类型）。
  * <p>
- * 值域与字典 erp_pm_* 一致（sql/pm/02_pm_v1_dict_seed.sql）；后端只认这里的常量，
+ * 值域与字典 erp_pm_* 一致（建表脚本 sql/pm/01_pm_v1_ddl.sql，字典种子
+ * sql/pm/02_pm_v1_dict_seed.sql，共 50 类 erp_pm_* 字典）；后端只认这里的常量，
  * 前端展示文案走字典，二者不得各写一套字面量。
  *
  * @author bory
