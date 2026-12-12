@@ -1,10 +1,10 @@
--- 20261231_q091_operation_resource_mold.sql
+-- 20261213_q091_operation_resource_mold.sql
 -- Q091 / BORY-12-0170：工序资源要求（mes_operation_resource）写侧接线补列 + 报工设备/模具接线列 + 菜单权限登记。
 -- 执行库：aerps（主库 mysql 容器，127.0.0.1:3306）。
 --
 -- 备份（执行前必做，沿用 backups/ 目录惯例）：
 --   mysqldump --single-transaction aerps mes_operation_resource production_work_report sys_menu \
---     | gzip > backups/20261231_q091_pre_tables.sql.gz
+--     | gzip > backups/20261213_q091_pre_tables.sql.gz
 --   （两表均为存量表，无建表需求；重放安全）
 --
 -- 原因：审计确认「md_equipment 1,041 台、AMS EAM 完备，生产代码 0 引用；报工

@@ -1,9 +1,9 @@
--- 20261223_q056_material_audit_flow.sql
+-- 20261213_q056_material_audit_flow.sql
 -- Q056 / BORY-12-0129：物料主档受控状态机（草稿→生效）承载 + 审核流水留痕（bory-md）。
 -- 执行库：aerps（主库 mysql 容器，127.0.0.1:3306；脚本不写死库名，以 DATABASE() 为作用域）。
--- 备份：加列前先备份物料主档（mysqldump aerps material | gzip > backups/20261223_q056_material.sql.gz）；
+-- 备份：加列前先备份物料主档（mysqldump aerps material | gzip > backups/20261213_q056_material.sql.gz）；
 --       material_audit_flow 为新建空表，无需数据备份，回滚窗口内若有流水先逻辑备份再删表
---       （mysqldump aerps material_audit_flow | gzip > backups/20261223_q056_material_audit_flow.sql.gz）。
+--       （mysqldump aerps material_audit_flow | gzip > backups/20261213_q056_material_audit_flow.sql.gz）。
 -- 原因（前提句实测复核，基线 17b2665）：物料主档直接生效、无草稿/审核状态机——
 --       新增在 MaterialServiceImpl.applyCreateDefaults:431 直接落 status='0' 正常即时生效，
 --       变更在 updateMaterial:276-343（即台账所指 :327-342 的写侧收口段）校验后 updateById 直接落库，
