@@ -16,7 +16,7 @@
         三十二张表：项目档案/成员/阶段/里程碑/状态履历、任务（多人负责人/依赖/执行履历/工时）、
         预算（主档/明细/阶段月度分配/调整）、成本（汇率快照/确认冲销）、需求/研发/BOM/试制/品质关联、
         问题/变更、交付物、文件中心（目录/对象/版本/权限/访问审计）、阶段评审、严格结项。
-        依赖方向：pm → md（汇率档案/BOM）→ customer（客户主档）→ system（编码中心发号）→ common。
+        依赖方向：pm → md/qms（汇率档案/BOM/检验批次）→ customer（客户主档）→ system（编码中心发号）→ common。
     </description>
 
     <dependencyManagement>
@@ -100,6 +100,11 @@
         <dependency>
             <groupId>com.bory</groupId>
             <artifactId>bory-erp</artifactId>
+        </dependency>
+        <!-- 品质检验批次（QMS 检验任务）：QA 关联必须引用存在且未取消的检验任务，保存单号快照（同 mes → qms 直引先例） -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-qms</artifactId>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

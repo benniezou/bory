@@ -35,6 +35,9 @@ public class PmProjectQaLink extends BaseEntity {
     /** 检验关联类型 */
     @TableField("link_type")
     private String linkType;
+    /** 检验任务单号快照（关联时自 bory-qms qm_inspection_task.task_no 落库，Q118） */
+    @TableField("insp_task_no")
+    private String inspTaskNo;
     /** 关联时间 */
     @TableField("linked_at")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
@@ -64,6 +67,8 @@ public class PmProjectQaLink extends BaseEntity {
     public void setInspLotId(Long inspLotId) { this.inspLotId = inspLotId; }
     public String getLinkType() { return linkType; }
     public void setLinkType(String linkType) { this.linkType = linkType; }
+    public String getInspTaskNo() { return inspTaskNo; }
+    public void setInspTaskNo(String inspTaskNo) { this.inspTaskNo = inspTaskNo; }
     public LocalDateTime getLinkedAt() { return linkedAt; }
     public void setLinkedAt(LocalDateTime linkedAt) { this.linkedAt = linkedAt; }
     public Long getLinkedBy() { return linkedBy; }

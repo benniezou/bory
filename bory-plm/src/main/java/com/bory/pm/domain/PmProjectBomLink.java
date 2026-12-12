@@ -32,6 +32,12 @@ public class PmProjectBomLink extends BaseEntity {
     /** 当前使用BOM版本ID */
     @TableField("bom_version_id")
     private Long bomVersionId;
+    /** BOM单号快照（关联时自 bory-md material_bom.bom_no 落库，Q118） */
+    @TableField("bom_no")
+    private String bomNo;
+    /** BOM版本号快照（关联时自 bory-md material_bom.bom_version 落库，Q118） */
+    @TableField("bom_version")
+    private String bomVersion;
     /** 关联状态 */
     @TableField("relation_status")
     private String relationStatus;
@@ -62,6 +68,10 @@ public class PmProjectBomLink extends BaseEntity {
     public void setBomId(Long bomId) { this.bomId = bomId; }
     public Long getBomVersionId() { return bomVersionId; }
     public void setBomVersionId(Long bomVersionId) { this.bomVersionId = bomVersionId; }
+    public String getBomNo() { return bomNo; }
+    public void setBomNo(String bomNo) { this.bomNo = bomNo; }
+    public String getBomVersion() { return bomVersion; }
+    public void setBomVersion(String bomVersion) { this.bomVersion = bomVersion; }
     public String getRelationStatus() { return relationStatus; }
     public void setRelationStatus(String relationStatus) { this.relationStatus = relationStatus; }
     public LocalDateTime getLinkedAt() { return linkedAt; }
