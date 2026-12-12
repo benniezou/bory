@@ -29,7 +29,7 @@ public class PmGateReviewSaveDTO
     @NotBlank(message = "评审结果不能为空")
     private String reviewResult;
     private String reviewSummary;
-    /** 不传默认当前登录人 */
+    /** 不传默认当前登录人；传入时必须等于当前登录人（防代签，Q116） */
     private Long reviewerUserId;
     /** 不传默认当前时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

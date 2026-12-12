@@ -32,9 +32,9 @@ public interface IPmProjectPhaseService
     /** 开始阶段：IN_PROGRESS + actual_start_date */
     boolean startPhase(Long id);
 
-    /** 完成阶段：gate_required=0 或评审结果为 PASS/CONDITIONAL_PASS 才允许 */
+    /** 完成阶段：gate_required=0，或存在评审记录且最近一次结果为 PASS/CONDITIONAL_PASS 且评审人≠操作者 */
     boolean completePhase(Long id);
 
-    /** 登记阶段评审结果并重算 allow_next_phase */
+    /** Q116 废止：gateResult 由评审记录单向回写，本方法一律拒绝，请走 POST /pm/gate */
     boolean updateGateResult(Long id, PmPhaseGateDTO dto);
 }
