@@ -3,8 +3,10 @@
  * 本地打印代理（零依赖）
  *
  * 轮询服务端待打印任务 → 认领 → 下载 PDF → 调本机打印命令 → 上报结果。
- * 服务端通道需开启：application.yml 的 bory.print.agent-token 非空，且打印机
- * 的 agent_code 填本脚本的 BORY_PRINT_AGENT_CODE。
+ * 服务端通道需开启：application.yml 的 bory.print.agent-enabled 置 true，且本机
+ * 代理已在管理端注册（一机一令，BORY-12-0325）：BORY_PRINT_TOKEN 填注册时一次性
+ * 下发的令牌，BORY_PRINT_AGENT_CODE 必须与注册编码一致，且打印机的 agent_code
+ * 填本脚本的 BORY_PRINT_AGENT_CODE。
  *
  * 环境变量：
  *   BORY_SERVER_URL       服务端地址，默认 http://localhost:8080

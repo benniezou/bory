@@ -7,8 +7,9 @@ import org.springframework.stereotype.Component;
  * 打印中心配置，对应 application.yml 的 bory.print 段
  *
  * <p>渲染产物按 yyyyMMdd/&lt;任务号&gt;.pdf 归档在 storage-path 下；
- * 字体与 LOGO 支持 classpath: 前缀或操作系统绝对路径；agent-token 留空表示
- * 本地打印代理通道关闭（/print/agent/** 一律拒绝）。</p>
+ * 字体与 LOGO 支持 classpath: 前缀或操作系统绝对路径；agent-enabled 为
+ * 本地打印代理通道的显式开关（默认 false，/print/agent/** 一律拒绝）。
+ * 代理令牌不落配置文件：一机一令，注册发号、可吊销，见 print_agent 表。</p>
  *
  * @author bory
  */
@@ -28,8 +29,8 @@ public class PrintProperties
     /** 公司 LOGO 图片路径（PNG/JPEG，可选），为空时模板里的 print-logo 占位不输出图像 */
     private String logoPath;
 
-    /** 本地打印代理访问令牌（请求头 X-Print-Token），为空则代理通道关闭 */
-    private String agentToken;
+    /** 本地打印代理通道显式开关，默认关闭；打开后仍需一机一令（print_agent 注册发号） */
+    private boolean agentEnabled = false;
 
     public String getStoragePath()
     {
@@ -71,13 +72,13 @@ public class PrintProperties
         this.logoPath = logoPath;
     }
 
-    public String getAgentToken()
+    public boolean isAgentEnabled()
     {
-        return agentToken;
+        return agentEnabled;
     }
 
-    public void setAgentToken(String agentToken)
+    public void setAgentEnabled(boolean agentEnabled)
     {
-        this.agentToken = agentToken;
+        this.agentEnabled = agentEnabled;
     }
 }
