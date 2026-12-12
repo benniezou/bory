@@ -25,7 +25,8 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
  * 合约编号由编码中心 AGREEMENT 规则发号，新增时忽略入参、修改时不可变更。
  * 状态机：草稿 → 待审核 → 已批准 → 生效中 ↔ 已暂停 → 已终止；已批准且基日落在
  * 有效期内才允许生效，生效后其协议价才能被选商引擎采用。
- * 变更（条款/范围/有效期）通过 agreement_change 留痕，不直接改历史版本。
+ * 变更（条款/范围/有效期）通过 agreement_change 写条款级前后值留痕，实质变更行内 version_no+1；
+ * parent_id 版本行回链需先调整 uk_agreement_no 唯一键（DDL），当前恒为空。
  * </p>
  *
  * @author bory

@@ -1,6 +1,7 @@
 package com.bory.inventory.integration;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -22,12 +23,20 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * QMS 质量冻结发件箱消费者（ERP 库存侧）
+ * QMS 质量发件箱消费者（ERP 库存侧）
  * <p>
- * 把 QUALITY_HOLD / QUALITY_RELEASE 事件转换为余额状态搬运：HOLD 从 AVAILABLE
- * （或 IQC_PENDING）转入 HOLD，RELEASE 从 HOLD 转回 AVAILABLE（应用前须通过
- * “已冻结量”校验，见 assertReleaseWithinHeldQty）；过账幂等键复用
- * QC_INSP 机制，消费状态回写 qm_integration_outbox。
+ * QUALITY_HOLD / QUALITY_RELEASE：HOLD 从 AVAILABLE（或 IQC_PENDING）转入 HOLD，
+ * RELEASE 从 HOLD 转回 AVAILABLE（应用前须通过“已冻结量”校验，见
+ * assertReleaseWithinHeldQty）。
+ * INSPECTION_RESULT（BORY-12-0155）：仅消费 IQC 检验结果，PASS 按 passQty 把
+ * IQC_PENDING 搬运到 AVAILABLE，FAIL 按 failQty 搬运到 REJECTED；特采（CONCESSION）
+ * 与其余检验类型一律失败留痕，不自动搬库存。
+ * NCR_CLOSED：仅当不合格单全部已完成处置均为 SCRAP 时按处置数量把 REJECTED 搬运到
+ * SCRAP；退供/返工等需人工单据处理，一律失败留痕。
+ * 新事件与 HOLD/RELEASE 的取数状态互斥（分别从 IQC_PENDING / HOLD / REJECTED 起搬），
+ * 同一余额数量不会被两条链路重复移动；找不到来源即失败，不做猜测性搬运。
+ * 过账幂等键复用 QC_INSP 机制（inspNo + outbox 事件 id + 行号 + 目标状态），
+ * 消费状态回写 qm_integration_outbox。
  * </p>
  *
  * @author bory
@@ -42,11 +51,29 @@ public class QmsOutboxConsumeTask
 
     private static final String EVENT_RELEASE = "QUALITY_RELEASE";
 
+    private static final String EVENT_INSPECTION_RESULT = "INSPECTION_RESULT";
+
+    private static final String EVENT_NCR_CLOSED = "NCR_CLOSED";
+
+    private static final String RESULT_PASS = "PASS";
+
+    private static final String RESULT_FAIL = "FAIL";
+
+    private static final String RESULT_CONCESSION = "CONCESSION";
+
+    private static final String INSPECTION_TYPE_IQC = "IQC";
+
+    private static final String DISPOSITION_SCRAP = "SCRAP";
+
     private static final String STATUS_AVAILABLE = "AVAILABLE";
 
     private static final String STATUS_IQC_PENDING = "IQC_PENDING";
 
     private static final String STATUS_HOLD = "HOLD";
+
+    private static final String STATUS_REJECTED = "REJECTED";
+
+    private static final String STATUS_SCRAP = "SCRAP";
 
     private static final String SYNC_OPERATOR = "QMS_SYNC";
 
@@ -100,6 +127,276 @@ public class QmsOutboxConsumeTask
     }
 
     private void sync(QmsOutboxEvent event)
+    {
+        String eventType = event.getEventType();
+        if (EVENT_INSPECTION_RESULT.equals(eventType))
+        {
+            syncInspectionResult(event);
+            return;
+        }
+        if (EVENT_NCR_CLOSED.equals(eventType))
+        {
+            syncNcrClosed(event);
+            return;
+        }
+        if (!EVENT_HOLD.equals(eventType) && !EVENT_RELEASE.equals(eventType))
+        {
+            throw new ServiceException("未知质量事件类型，拒绝消费：" + text(eventType));
+        }
+        syncHoldOrRelease(event);
+    }
+
+    /**
+     * 检验结果消费：PASS 把 passQty 从 IQC_PENDING 搬到 AVAILABLE，FAIL 把 failQty
+     * 搬到 REJECTED。只认 IQC 类型；CONCESSION（特采）等未落地子项一律抛错走 markFailed，
+     * 绝不猜测搬运。来源仅取 IQC_PENDING：与 HOLD（AVAILABLE/IQC_PENDING→HOLD）若争同一批
+     * 待检量，则本事件失败留痕由人工判断，不会出现双链路重复搬运。
+     */
+    private void syncInspectionResult(QmsOutboxEvent event)
+    {
+        JSONObject payload = parsePayload(event, "检验结果事件");
+        String inspectionType = payload.getString("inspectionType");
+        if (!INSPECTION_TYPE_IQC.equals(inspectionType))
+        {
+            throw new ServiceException("检验类型[" + text(inspectionType)
+                    + "]暂不支持自动库存联动（仅消费 IQC），请人工处理");
+        }
+        String overallResult = payload.getString("overallResult");
+        Long inspId = longValue(payload.getString("orderId"));
+        if (inspId == null)
+        {
+            inspId = event.getAggregateId();
+        }
+        String inspNo = payload.getString("inspectionNo");
+        Long materialId = longValue(payload.getString("materialId"));
+        String batchNo = payload.getString("batchNo");
+        if (inspId == null || !StringUtils.hasText(inspNo))
+        {
+            throw new ServiceException("检验结果事件缺少检验单标识");
+        }
+        if (materialId == null)
+        {
+            throw new ServiceException("检验结果事件缺少物料ID");
+        }
+        if (!StringUtils.hasText(batchNo))
+        {
+            throw new ServiceException("检验结果事件缺少批次号");
+        }
+        BigDecimal qty;
+        String toStatus;
+        if (RESULT_PASS.equals(overallResult))
+        {
+            qty = payloadQty(payload.getString("passQty"), "合格数量");
+            toStatus = STATUS_AVAILABLE;
+        }
+        else if (RESULT_FAIL.equals(overallResult))
+        {
+            qty = payloadQty(payload.getString("failQty"), "不合格数量");
+            toStatus = STATUS_REJECTED;
+        }
+        else if (RESULT_CONCESSION.equals(overallResult))
+        {
+            throw new ServiceException("检验结论为特采（CONCESSION），让步接收未在 ERP 落地，"
+                    + "需人工处理：检验单[" + inspNo + "]");
+        }
+        else
+        {
+            throw new ServiceException("检验结论[" + text(overallResult) + "]非法或未完成判定，不自动搬运库存");
+        }
+        if (qty.signum() <= 0)
+        {
+            throw new ServiceException("检验结果事件数量非法：结论[" + text(overallResult)
+                    + "]对应数量 " + qty.toPlainString() + "，检验单[" + inspNo + "]");
+        }
+        if (outboxMapper.countAppliedTransition(inspId, inspNo, String.valueOf(event.getId())) > 0)
+        {
+            return;
+        }
+
+        List<InventoryBalance> candidates = listCandidates(materialId, batchNo, null, null, STATUS_IQC_PENDING);
+        BigDecimal total = sumOnHand(candidates);
+        if (total.compareTo(qty) < 0)
+        {
+            BigDecimal already = sumOnHand(listCandidates(materialId, batchNo, null, null, toStatus));
+            if (already.compareTo(qty) >= 0)
+            {
+                // 结果状态已满足（如入库直接落 AVAILABLE / 前次已搬运），无需重复搬运
+                return;
+            }
+            throw new ServiceException("检验结果搬运失败：物料[" + materialId + "]批次[" + text(batchNo)
+                    + "]待检库存不足，结论[" + overallResult + "]需 " + qty.toPlainString()
+                    + "，IQC_PENDING 仅 " + total.toPlainString() + "，目标状态[" + toStatus + "]仅 "
+                    + already.toPlainString() + "（可能已被质量冻结搬走，需人工核对）");
+        }
+        postStatusMove(event, inspId, inspNo, STATUS_IQC_PENDING, toStatus, qty, candidates);
+    }
+
+    /**
+     * NCR 关闭消费：payload 不携带处置方式，直查 qm_nonconformance_disposition 已完成记录。
+     * 仅全部完成处置均为 SCRAP 时把对应数量 REJECTED→SCRAP；含 RETURN（退供）/REWORK 等
+     * 任何非报废方式一律抛错留痕，由人工按退供单等单据处理。
+     */
+    private void syncNcrClosed(QmsOutboxEvent event)
+    {
+        JSONObject payload = parsePayload(event, "NCR 关闭事件");
+        Long ncrId = longValue(payload.getString("ncrId"));
+        if (ncrId == null)
+        {
+            ncrId = event.getAggregateId();
+        }
+        String ncrNo = payload.getString("ncrNo");
+        Long materialId = longValue(payload.getString("materialId"));
+        String batchNo = payload.getString("batchNo");
+        BigDecimal defectQty = payloadQty(payload.getString("defectQty"), "不合格数量");
+        if (ncrId == null || !StringUtils.hasText(ncrNo))
+        {
+            throw new ServiceException("NCR 关闭事件缺少不合格单标识");
+        }
+        if (materialId == null)
+        {
+            throw new ServiceException("NCR 关闭事件缺少物料ID");
+        }
+        if (!StringUtils.hasText(batchNo))
+        {
+            throw new ServiceException("NCR 关闭事件缺少批次号");
+        }
+        if (defectQty.signum() <= 0)
+        {
+            throw new ServiceException("NCR 关闭事件不合格数量非法：" + defectQty.toPlainString());
+        }
+        if (outboxMapper.countAppliedTransition(ncrId, ncrNo, String.valueOf(event.getId())) > 0)
+        {
+            return;
+        }
+
+        List<String> dispositionTypes = outboxMapper.selectCompletedDispositionTypes(ncrId);
+        if (dispositionTypes.isEmpty())
+        {
+            throw new ServiceException("不合格单[" + ncrNo + "]无已完成处置记录，不自动处置库存");
+        }
+        List<String> nonScrap = new ArrayList<>();
+        for (String type : dispositionTypes)
+        {
+            if (!DISPOSITION_SCRAP.equals(type))
+            {
+                nonScrap.add(type);
+            }
+        }
+        if (!nonScrap.isEmpty())
+        {
+            throw new ServiceException("不合格单[" + ncrNo + "]含非报废处置" + nonScrap
+                    + "（退供/返工等需人工单据处理），不自动搬运库存");
+        }
+        BigDecimal scrapQty = outboxMapper.selectCompletedScrapQty(ncrId);
+        if (scrapQty == null || scrapQty.signum() <= 0)
+        {
+            throw new ServiceException("不合格单[" + ncrNo + "]报废处置数量非法："
+                    + (scrapQty == null ? "null" : scrapQty.toPlainString()));
+        }
+        if (scrapQty.compareTo(defectQty) != 0)
+        {
+            throw new ServiceException("不合格单[" + ncrNo + "]报废处置数量["
+                    + scrapQty.toPlainString() + "]与不合格数量[" + defectQty.toPlainString()
+                    + "]不一致，需人工核对");
+        }
+
+        List<InventoryBalance> candidates = listCandidates(materialId, batchNo, null, null, STATUS_REJECTED);
+        BigDecimal total = sumOnHand(candidates);
+        if (total.compareTo(scrapQty) < 0)
+        {
+            BigDecimal already = sumOnHand(listCandidates(materialId, batchNo, null, null, STATUS_SCRAP));
+            if (already.compareTo(scrapQty) >= 0)
+            {
+                // 报废数量此前已落 SCRAP（如人工处置过），不重复搬运
+                return;
+            }
+            throw new ServiceException("NCR 报废处置失败：物料[" + materialId + "]批次[" + text(batchNo)
+                    + "]不合格库存不足，需 " + scrapQty.toPlainString() + "，REJECTED 仅 "
+                    + total.toPlainString() + "（可能 INSPECTION_RESULT 尚未消费，待重试）");
+        }
+        postStatusMove(event, ncrId, ncrNo, STATUS_REJECTED, STATUS_SCRAP, scrapQty, candidates);
+    }
+
+    /**
+     * 新事件专用搬运：按候选余额行拆分数量并整单过账；行数不足或拆不完一律抛错，
+     * 不允许部分搬运后 markSuccess 吞事件。
+     */
+    private void postStatusMove(QmsOutboxEvent event, Long inspId, String inspNo,
+            String fromStatus, String toStatus, BigDecimal qty, List<InventoryBalance> candidates)
+    {
+        QcTransitionCommand command = new QcTransitionCommand();
+        command.setInspId(inspId);
+        command.setInspNo(inspNo);
+        command.setEventKey(String.valueOf(event.getId()));
+        command.setOperator(SYNC_OPERATOR);
+        BigDecimal remaining = qty;
+        int lineNo = 0;
+        for (InventoryBalance balance : candidates)
+        {
+            if (remaining.signum() <= 0)
+            {
+                break;
+            }
+            BigDecimal onHand = balance.getOnHandQty() == null ? BigDecimal.ZERO : balance.getOnHandQty();
+            BigDecimal alloc = onHand.min(remaining);
+            if (alloc.signum() <= 0)
+            {
+                continue;
+            }
+            QcTransitionLine line = new QcTransitionLine();
+            line.setLineNo(++lineNo);
+            line.setSourceBalanceId(balance.getId());
+            line.setFromStatus(fromStatus);
+            line.setToStatus(toStatus);
+            line.setQty(alloc);
+            line.setRemark("QMS 事件同步：" + event.getEventKey());
+            command.getLines().add(line);
+            remaining = remaining.subtract(alloc);
+        }
+        if (command.getLines().isEmpty() || remaining.signum() > 0)
+        {
+            throw new ServiceException("QMS 事件库存搬运不完整：event=" + event.getEventKey()
+                    + "，需 " + qty.toPlainString() + "，可搬 " + qty.subtract(remaining).toPlainString());
+        }
+        postingService.postQcStatusTransition(command);
+    }
+
+    private JSONObject parsePayload(QmsOutboxEvent event, String label)
+    {
+        JSONObject payload;
+        try
+        {
+            payload = JSONObject.parseObject(event.getPayloadJson());
+        }
+        catch (RuntimeException e)
+        {
+            throw new ServiceException(label + "内容不是合法 JSON：" + e.getMessage());
+        }
+        if (payload == null)
+        {
+            throw new ServiceException(label + "内容为空");
+        }
+        return payload;
+    }
+
+    /** payload 数量字段：缺失按 0，非法数字直接抛错（防吞事件、防猜数量） */
+    private BigDecimal payloadQty(String value, String field)
+    {
+        if (!StringUtils.hasText(value))
+        {
+            return BigDecimal.ZERO;
+        }
+        try
+        {
+            return new BigDecimal(value.trim());
+        }
+        catch (NumberFormatException e)
+        {
+            throw new ServiceException(field + "不是合法数量：" + value);
+        }
+    }
+
+    private void syncHoldOrRelease(QmsOutboxEvent event)
     {
         JSONObject payload = JSONObject.parseObject(event.getPayloadJson());
         if (payload == null)

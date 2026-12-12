@@ -74,6 +74,45 @@ public class PurchaseReceiptItem extends BaseEntity
     /** 批次号 */
     private String batchNo;
 
+    /** 含税单价（原币）：收货时服务端按订单行 unit_price 落库；入参只读（BORY-12-0147） */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal price;
+
+    /** 采购单价：来源同上（订单行含税单价），供对账溯源；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField("po_price")
+    private BigDecimal poPrice;
+
+    /** 行汇率（明细行实际使用值）：与单头同源；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal rate;
+
+    /** 行税点（percent-number）：订单行税率，缺省继承订单头；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField("taxrate")
+    private BigDecimal taxrate;
+
+    /** 原币未税金额（含税到货金额 ÷ (1 + 税点/100)）；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal oamt;
+
+    /** 原币税额（含税到货金额 - 原币未税金额）；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal otax;
+
+    /** 本币未税金额（oamt × 汇率，2 位 HALF_UP）；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal amt;
+
+    /** 本币税额（otax × 汇率，2 位 HALF_UP）；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private BigDecimal tax;
+
+    /** 单价是否含税（Y 是）：采购行口径固定 Y；入参只读 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField("includetax")
+    private String includeTax;
+
     /** 物料编码快照：收货时服务端写入；入参只读 */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private String materialCode;
@@ -137,6 +176,33 @@ public class PurchaseReceiptItem extends BaseEntity
     public String getBatchNo() { return batchNo; }
     public void setBatchNo(String batchNo) { this.batchNo = batchNo; }
 
+    public BigDecimal getPrice() { return price; }
+    public void setPrice(BigDecimal price) { this.price = price; }
+
+    public BigDecimal getPoPrice() { return poPrice; }
+    public void setPoPrice(BigDecimal poPrice) { this.poPrice = poPrice; }
+
+    public BigDecimal getRate() { return rate; }
+    public void setRate(BigDecimal rate) { this.rate = rate; }
+
+    public BigDecimal getTaxrate() { return taxrate; }
+    public void setTaxrate(BigDecimal taxrate) { this.taxrate = taxrate; }
+
+    public BigDecimal getOamt() { return oamt; }
+    public void setOamt(BigDecimal oamt) { this.oamt = oamt; }
+
+    public BigDecimal getOtax() { return otax; }
+    public void setOtax(BigDecimal otax) { this.otax = otax; }
+
+    public BigDecimal getAmt() { return amt; }
+    public void setAmt(BigDecimal amt) { this.amt = amt; }
+
+    public BigDecimal getTax() { return tax; }
+    public void setTax(BigDecimal tax) { this.tax = tax; }
+
+    public String getIncludeTax() { return includeTax; }
+    public void setIncludeTax(String includeTax) { this.includeTax = includeTax; }
+
     public String getMaterialCode() { return materialCode; }
     public void setMaterialCode(String materialCode) { this.materialCode = materialCode; }
 
@@ -172,6 +238,15 @@ public class PurchaseReceiptItem extends BaseEntity
                 .append("warehouseId", getWarehouseId())
                 .append("locationId", getLocationId())
                 .append("batchNo", getBatchNo())
+                .append("price", getPrice())
+                .append("poPrice", getPoPrice())
+                .append("rate", getRate())
+                .append("taxrate", getTaxrate())
+                .append("oamt", getOamt())
+                .append("otax", getOtax())
+                .append("amt", getAmt())
+                .append("tax", getTax())
+                .append("includeTax", getIncludeTax())
                 .append("materialCode", getMaterialCode())
                 .append("materialName", getMaterialName())
                 .append("specModel", getSpecModel())

@@ -1,13 +1,17 @@
 package com.bory.purchase.service.impl;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -28,9 +32,12 @@ import com.bory.purchase.service.IPurchaseAgreementService;
 import com.bory.supplier.domain.Supplier;
 import com.bory.supplier.service.ISupplierService;
 import com.bory.system.service.IBusinessCodeService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 厂商合约 Service 实现
@@ -38,6 +45,9 @@ import org.springframework.transaction.annotation.Transactional;
  * 单号与状态机是服务端独占的两件事：合约号由编码中心 AGREEMENT 规则发号（新增/修改均忽略入参），
  * 状态只允许按 DRAFT → PENDING_APPROVAL → APPROVED → ACTIVE（↔ PAUSED）→ TERMINATED 流转，
  * 每次流转都写一条 agreement_change 留痕。物料范围全量替换时保留物料编码/名称/规格快照。
+ * 版本链（BORY-12-0154）：新建显式 version_no=1、parent_id=null；草稿/待审核的实质条款变更
+ * 行内 version_no+1 并写条款级前后值留痕。「新增版本行 + parent_id 回链 + 旧行留档」
+ * 受 uk_agreement_no 单列唯一键限制需先调整唯一键（DDL），本批未实施，见修复记录留档结论。
  * </p>
  *
  * @author bory
@@ -70,6 +80,14 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
 
     private static final String DEFAULT_CURRENCY = "CNY";
 
+    /** agreement_change.change_reason 列宽 varchar(500)，写库前截断保护 */
+    private static final int REASON_MAX_LENGTH = 500;
+
+    /** 参与版本链留痕的条款字段：字段名 → 中文标签（留痕摘要用） */
+    private static final Map<String, String> CHANGE_LABELS = createChangeLabels();
+
+    private static final Logger log = LoggerFactory.getLogger(PurchaseAgreementServiceImpl.class);
+
     @Autowired
     private AgreementMapper agreementMapper;
 
@@ -87,6 +105,9 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
 
     @Autowired
     private IBusinessCodeService businessCodeService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Override
     public IPage<Agreement> selectAgreementPage(Page<Agreement> page, Agreement query)
@@ -145,16 +166,38 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
     @Transactional(rollbackFor = Exception.class)
     public void updateAgreement(Agreement agreement)
     {
+        updateAgreement(agreement, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateAgreement(Agreement agreement, String reason)
+    {
         Agreement exists = requireAgreement(agreement.getId());
         requireEditable(exists);
         validateAgreement(agreement);
         // 编号/状态/版本由服务端维护，不接受前端改写
         agreement.setAgreementNo(exists.getAgreementNo());
         agreement.setStatus(exists.getStatus());
-        agreement.setVersionNo(exists.getVersionNo());
         agreement.setParentId(exists.getParentId());
+        int versionFrom = exists.getVersionNo() == null ? 1 : exists.getVersionNo();
+        List<AgreementItem> oldItems = agreementItemMapper.selectList(
+                new LambdaQueryWrapper<AgreementItem>().eq(AgreementItem::getAgreementId, agreement.getId()));
+        Map<String, Object> beforeDiff = new LinkedHashMap<>();
+        Map<String, Object> afterDiff = new LinkedHashMap<>();
+        collectClauseDiff(exists, agreement, oldItems, beforeDiff, afterDiff);
+        boolean substantive = !afterDiff.isEmpty();
+        // 实质条款变更：版本链行内推进（同行为当前版本，历史条款值由 agreement_change 承载；
+        // 旧版本行留档需调整 uk_agreement_no，属 DDL 范围，本批不做）
+        agreement.setVersionNo(substantive ? versionFrom + 1 : versionFrom);
         agreementMapper.updateById(agreement);
         syncItems(agreement);
+        if (substantive)
+        {
+            beforeDiff.put("versionNo", versionFrom);
+            afterDiff.put("versionNo", versionFrom + 1);
+            writeContentChange(agreement, exists.getStatus(), beforeDiff, afterDiff, reason);
+        }
     }
 
     @Override
@@ -318,9 +361,9 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
         change.setChangeNo(businessCodeService.generate(RULE_CHANGE));
         change.setAgreementId(agreement.getId());
         change.setChangeType(changeTypeOf(action));
-        change.setBeforeData("{\"status\":\"" + from + "\"}");
-        change.setAfterData("{\"status\":\"" + to + "\"}");
-        change.setChangeReason(StringUtils.isNotEmpty(reason) ? reason : "状态流转：" + describe(action));
+        change.setBeforeData(toJson(clauseSnapshot(agreement, from)));
+        change.setAfterData(toJson(clauseSnapshot(agreement, to)));
+        change.setChangeReason(truncateReason(StringUtils.isNotEmpty(reason) ? reason : "状态流转：" + describe(action)));
         change.setStatus("APPROVED");
         if ("approve".equals(action))
         {
@@ -333,6 +376,210 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
             change.setApplyTime(new Date());
         }
         agreementChangeMapper.insert(change);
+    }
+
+    /**
+     * 状态流转留痕快照：除状态外带 version_no 与关键条款字段，保证「变更不只记状态」
+     */
+    private Map<String, Object> clauseSnapshot(Agreement agreement, String status)
+    {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("status", status);
+        snapshot.put("versionNo", agreement.getVersionNo() == null ? 1 : agreement.getVersionNo());
+        if (agreement.getEffectiveDate() != null)
+        {
+            snapshot.put("effectiveDate", agreement.getEffectiveDate().toString());
+        }
+        if (agreement.getExpiryDate() != null)
+        {
+            snapshot.put("expiryDate", agreement.getExpiryDate().toString());
+        }
+        if (StringUtils.isNotEmpty(agreement.getCurrency()))
+        {
+            snapshot.put("currency", agreement.getCurrency());
+        }
+        return snapshot;
+    }
+
+    /**
+     * 条款级变更留痕：before_data/after_data 只记被改字段（外加 status/versionNo），
+     * change_type 按 VALIDITY &gt; PAYMENT &gt; ITEMS &gt; TERMS 优先级归类
+     */
+    private void writeContentChange(Agreement agreement, String status, Map<String, Object> beforeDiff,
+            Map<String, Object> afterDiff, String reason)
+    {
+        AgreementChange change = new AgreementChange();
+        change.setChangeNo(businessCodeService.generate(RULE_CHANGE));
+        change.setAgreementId(agreement.getId());
+        change.setChangeType(classifyChangeType(afterDiff.keySet()));
+        change.setBeforeData(toJson(withStatus(beforeDiff, status)));
+        change.setAfterData(toJson(withStatus(afterDiff, status)));
+        String autoReason = "条款变更：" + describeChanges(afterDiff.keySet());
+        change.setChangeReason(truncateReason(StringUtils.isNotEmpty(reason) ? reason : autoReason));
+        change.setStatus("APPROVED");
+        change.setApplyBy(SecurityUtils.getUserId());
+        change.setApplyTime(new Date());
+        agreementChangeMapper.insert(change);
+    }
+
+    private Map<String, Object> withStatus(Map<String, Object> diff, String status)
+    {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("status", status);
+        payload.putAll(diff);
+        return payload;
+    }
+
+    /**
+     * 逐字段对比新旧条款（含物料范围指纹），差异写入 before/after 两个有序 Map。
+     * 与 MyBatis-Plus updateById 的 null 字段不更新语义一致：新值为 null 视为未提交、不算变更。
+     */
+    private void collectClauseDiff(Agreement before, Agreement after, List<AgreementItem> oldItems,
+            Map<String, Object> beforeDiff, Map<String, Object> afterDiff)
+    {
+        diffField(beforeDiff, afterDiff, "agreementName", before.getAgreementName(), after.getAgreementName());
+        diffField(beforeDiff, afterDiff, "agreementType", before.getAgreementType(), after.getAgreementType());
+        diffField(beforeDiff, afterDiff, "supplierId", before.getSupplierId(), after.getSupplierId());
+        diffField(beforeDiff, afterDiff, "externalContractNo", before.getExternalContractNo(), after.getExternalContractNo());
+        diffField(beforeDiff, afterDiff, "signedDate", before.getSignedDate(), after.getSignedDate());
+        diffField(beforeDiff, afterDiff, "effectiveDate", before.getEffectiveDate(), after.getEffectiveDate());
+        diffField(beforeDiff, afterDiff, "expiryDate", before.getExpiryDate(), after.getExpiryDate());
+        diffField(beforeDiff, afterDiff, "buyerUserId", before.getBuyerUserId(), after.getBuyerUserId());
+        diffField(beforeDiff, afterDiff, "currency", before.getCurrency(), after.getCurrency());
+        diffField(beforeDiff, afterDiff, "paymentTerms", before.getPaymentTerms(), after.getPaymentTerms());
+        diffField(beforeDiff, afterDiff, "freightPay", before.getFreightPay(), after.getFreightPay());
+        diffField(beforeDiff, afterDiff, "deliveryTerms", before.getDeliveryTerms(), after.getDeliveryTerms());
+        diffField(beforeDiff, afterDiff, "taxType", before.getTaxType(), after.getTaxType());
+        if (!sameDecimal(before.getTaxRate(), after.getTaxRate()))
+        {
+            beforeDiff.put("taxRate", before.getTaxRate());
+            afterDiff.put("taxRate", after.getTaxRate());
+        }
+        diffField(beforeDiff, afterDiff, "remark", before.getRemark(), after.getRemark());
+        diffField(beforeDiff, afterDiff, "items", itemsFingerprint(oldItems), itemsFingerprint(after.getItems()));
+    }
+
+    private void diffField(Map<String, Object> beforeDiff, Map<String, Object> afterDiff,
+            String key, Object oldValue, Object newValue)
+    {
+        if (newValue == null)
+        {
+            return;
+        }
+        if (!Objects.equals(oldValue, newValue))
+        {
+            beforeDiff.put(key, oldValue);
+            afterDiff.put(key, newValue);
+        }
+    }
+
+    private boolean sameDecimal(BigDecimal left, BigDecimal right)
+    {
+        if (left == null || right == null)
+        {
+            return left == right;
+        }
+        return left.compareTo(right) == 0;
+    }
+
+    /**
+     * 物料范围指纹：materialId:状态 排序拼接（行级有效期调整属低频，随头条款一并复核）
+     */
+    private String itemsFingerprint(List<AgreementItem> items)
+    {
+        if (items == null || items.isEmpty())
+        {
+            return "";
+        }
+        Set<String> keys = new TreeSet<>();
+        for (AgreementItem item : items)
+        {
+            String status = StringUtils.isNotEmpty(item.getItemStatus()) ? item.getItemStatus() : "ACTIVE";
+            keys.add(item.getMaterialId() + ":" + status);
+        }
+        return String.join(",", keys);
+    }
+
+    private String classifyChangeType(Set<String> changedKeys)
+    {
+        if (changedKeys.contains("effectiveDate") || changedKeys.contains("expiryDate"))
+        {
+            return "VALIDITY";
+        }
+        if (changedKeys.contains("currency") || changedKeys.contains("paymentTerms")
+                || changedKeys.contains("freightPay") || changedKeys.contains("taxType")
+                || changedKeys.contains("taxRate"))
+        {
+            return "PAYMENT";
+        }
+        if (changedKeys.contains("items"))
+        {
+            return "ITEMS";
+        }
+        return "TERMS";
+    }
+
+    private String describeChanges(Set<String> changedKeys)
+    {
+        List<String> labels = new ArrayList<>(changedKeys.size());
+        for (String key : changedKeys)
+        {
+            labels.add(CHANGE_LABELS.getOrDefault(key, key));
+        }
+        return String.join("、", labels);
+    }
+
+    private static Map<String, String> createChangeLabels()
+    {
+        Map<String, String> labels = new LinkedHashMap<>();
+        labels.put("agreementName", "合约名称");
+        labels.put("agreementType", "合约类型");
+        labels.put("supplierId", "供应商");
+        labels.put("externalContractNo", "商务合同号");
+        labels.put("signedDate", "签署日期");
+        labels.put("effectiveDate", "有效期起");
+        labels.put("expiryDate", "有效期止");
+        labels.put("buyerUserId", "采购负责人");
+        labels.put("currency", "币别");
+        labels.put("paymentTerms", "付款条件");
+        labels.put("freightPay", "运费承担");
+        labels.put("deliveryTerms", "交货条件");
+        labels.put("taxType", "税别");
+        labels.put("taxRate", "税率");
+        labels.put("remark", "备注");
+        labels.put("items", "物料范围");
+        labels.put("versionNo", "版本号");
+        return Map.copyOf(labels);
+    }
+
+    private static String truncateReason(String text)
+    {
+        if (text == null || text.length() <= REASON_MAX_LENGTH)
+        {
+            return text;
+        }
+        return text.substring(0, REASON_MAX_LENGTH);
+    }
+
+    /**
+     * 快照序列化：before_data/after_data 为 json 列，非法 JSON 会让留痕 insert 报错、
+     * 连带回滚业务操作——降级为空对象快照远好于丢一次业务成功。
+     * 非 Spring 上下文（如单测直接 new）无注入时用共享默认实例兜底。
+     */
+    private static final ObjectMapper DEFAULT_MAPPER = new ObjectMapper();
+
+    private String toJson(Map<String, Object> payload)
+    {
+        try
+        {
+            ObjectMapper mapper = objectMapper != null ? objectMapper : DEFAULT_MAPPER;
+            return mapper.writeValueAsString(payload);
+        }
+        catch (Exception e)
+        {
+            log.warn("合约变更留痕序列化失败，按空快照记录", e);
+            return "{}";
+        }
     }
 
     private String changeTypeOf(String action)

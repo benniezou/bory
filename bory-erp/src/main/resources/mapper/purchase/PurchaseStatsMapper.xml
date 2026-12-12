@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.purchase.mapper.PurchaseStatsMapper">
+
+    <!-- 金额趋势·下单侧：仅统计已生效（audit_status='2'）且未删除的订单，
+         按 order_date 归期；total_amount 为 NULL 的行不计入合计、单列计数（不静默当 0） -->
+    <select id="selectOrderAmountByPeriod" resultType="java.util.Map">
+        SELECT DATE_FORMAT(po.order_date, #{periodFormat}) AS period,
+               COALESCE(SUM(po.total_amount), 0) AS orderAmount,
+               COUNT(*) AS orderCount,
+               COALESCE(SUM(CASE WHEN po.total_amount IS NULL THEN 1 ELSE 0 END), 0) AS missingAmountRows
+        FROM purchase_order po
+        WHERE po.audit_status = '2'
+          AND po.del_flag = '0'
+          AND po.order_date &gt;= #{beginDate}
+          AND po.order_date &lt;= #{endDate}
+        <if test="supplierId != null">
+            AND po.supplier_id = #{supplierId}
+        </if>
+        GROUP BY DATE_FORMAT(po.order_date, #{periodFormat})
+        ORDER BY period
+    </select>
+
+    <!-- 金额趋势·收货侧：仅统计已入库（receipt_status='2'，剔除草稿/待质检/作废）
+         且未删除的收货单，按 receipt_date 归期，金额取本币价税合计 total_amount；
+         total_amount / exchange_rate 为 NULL 的行分别单列计数（BORY-12-0147 存量口径） -->
+    <select id="selectReceiptAmountByPeriod" resultType="java.util.Map">
+        SELECT DATE_FORMAT(pr.receipt_date, #{periodFormat}) AS period,
+               COALESCE(SUM(pr.total_amount), 0) AS receiptAmount,
+               COUNT(*) AS receiptCount,
+               COALESCE(SUM(CASE WHEN pr.total_amount IS NULL THEN 1 ELSE 0 END), 0) AS missingAmountRows,
+               COALESCE(SUM(CASE WHEN pr.exchange_rate IS NULL THEN 1 ELSE 0 END), 0) AS missingRateRows
+        FROM purchase_receipt pr
+        WHERE pr.receipt_status = '2'
+          AND pr.del_flag = '0'
+          AND pr.receipt_date &gt;= #{beginDate}
+          AND pr.receipt_date &lt;= #{endDate}
+        <if test="supplierId != null">
+            AND pr.supplier_id = #{supplierId}
+        </if>
+        GROUP BY DATE_FORMAT(pr.receipt_date, #{periodFormat})
+        ORDER BY period
+    </select>
+
+    <!-- 交付及时率：以已生效订单的明细行为基数（行数量>0、要求交期非空且落在窗口），
+         按 delivery_date 归期；完成判定用行累计 received_qty（收货时回写），
+         实际到货日取该行关联已入库收货单的最大收货日期（po_item_id 为空的历史收料
+         无法归行 → 完成行落入 unknownDone 桶，不入分母、单列可解释）；
+         已关闭行（line_status='3'）与未到期行不入分母；
+         超期部分到货与超期未到货均计入分母（计为不及时） -->
+    <select id="selectDeliveryOnTimeByPeriod" resultType="java.util.Map">
+        SELECT DATE_FORMAT(poi.delivery_date, #{periodFormat}) AS period,
+               COALESCE(SUM(CASE WHEN poi.line_status != '3'
+                                  AND COALESCE(poi.received_qty, 0) &gt;= poi.order_qty
+                                  AND ra.last_receipt_date IS NOT NULL
+                                  AND ra.last_receipt_date &lt;= poi.delivery_date
+                             THEN 1 ELSE 0 END), 0) AS onTimeLines,
+               COALESCE(SUM(CASE WHEN poi.line_status != '3'
+                                  AND COALESCE(poi.received_qty, 0) &gt;= poi.order_qty
+                                  AND ra.last_receipt_date IS NOT NULL
+                                  AND ra.last_receipt_date &gt; poi.delivery_date
+                             THEN 1 ELSE 0 END), 0) AS lateLines,
+               COALESCE(SUM(CASE WHEN poi.line_status != '3'
+                                  AND COALESCE(poi.received_qty, 0) &gt;= poi.order_qty
+                                  AND ra.last_receipt_date IS NULL
+                             THEN 1 ELSE 0 END), 0) AS unknownDoneLines,
+               COALESCE(SUM(CASE WHEN poi.line_status != '3'
+                                  AND COALESCE(poi.received_qty, 0) &lt; poi.order_qty
+                                  AND poi.delivery_date &lt; #{asOfDate}
+                                  AND COALESCE(poi.received_qty, 0) &gt; 0
+                             THEN 1 ELSE 0 END), 0) AS partialOpenLines,
+               COALESCE(SUM(CASE WHEN poi.line_status != '3'
+                                  AND COALESCE(poi.received_qty, 0) &lt; poi.order_qty
+                                  AND poi.delivery_date &lt; #{asOfDate}
+                                  AND COALESCE(poi.received_qty, 0) &lt;= 0
+                             THEN 1 ELSE 0 END), 0) AS overdueNoneLines,
+               COALESCE(SUM(CASE WHEN poi.line_status != '3'
+                                  AND COALESCE(poi.received_qty, 0) &lt; poi.order_qty
+                                  AND poi.delivery_date &gt;= #{asOfDate}
+                             THEN 1 ELSE 0 END), 0) AS notDueLines,
+               COALESCE(SUM(CASE WHEN poi.line_status = '3' THEN 1 ELSE 0 END), 0) AS closedLines
+        FROM purchase_order_item poi
+        JOIN purchase_order po ON po.id = poi.po_id
+        LEFT JOIN (
+            SELECT pri.po_item_id AS po_item_id, MAX(pr2.receipt_date) AS last_receipt_date
+            FROM purchase_receipt_item pri
+            JOIN purchase_receipt pr2 ON pr2.id = pri.receipt_id
+            WHERE pr2.receipt_status = '2'
+              AND pr2.del_flag = '0'
+              AND pri.po_item_id IS NOT NULL
+            GROUP BY pri.po_item_id
+        ) ra ON ra.po_item_id = poi.id
+        WHERE po.audit_status = '2'
+          AND po.del_flag = '0'
+          AND poi.order_qty &gt; 0
+          AND poi.delivery_date IS NOT NULL
+          AND poi.delivery_date &gt;= #{beginDate}
+          AND poi.delivery_date &lt;= #{endDate}
+        <if test="supplierId != null">
+            AND po.supplier_id = #{supplierId}
+        </if>
+        GROUP BY DATE_FORMAT(poi.delivery_date, #{periodFormat})
+        ORDER BY period
+    </select>
+
+    <!-- 价格序列取数：supplier_price 的 ACTIVE 价（价格主档为可信来源，订单行单价
+         含历史导入噪声），经 supplier_capability（SupplierMaterial 实体的物理表）
+         关联供应商/物料；expiry_date >= effective_date 剔除批 4 修复前的存量倒挂行；
+         按序列键（物料+供应商+币别）与生效日升序，服务层据此构造时点价与环比 -->
+    <select id="selectPriceEvents" resultType="java.util.Map">
+        SELECT sm.material_id AS materialId,
+               COALESCE(m.material_code, '') AS materialCode,
+               COALESCE(m.material_name, '') AS materialName,
+               sm.supplier_id AS supplierId,
+               COALESCE(s.supplier_name, '') AS supplierName,
+               sp.currency AS currency,
+               sp.price_type AS priceType,
+               sp.effective_date AS effectiveDate,
+               sp.price AS price,
+               sp.price_unit_qty AS priceUnitQty,
+               sp.tax_included AS taxIncluded
+        FROM supplier_price sp
+        JOIN supplier_capability sm ON sm.id = sp.supplier_material_id AND sm.del_flag = '0'
+        LEFT JOIN material m ON m.id = sm.material_id
+        LEFT JOIN supplier s ON s.id = sm.supplier_id
+        WHERE sp.del_flag = '0'
+          AND sp.price_status = 'ACTIVE'
+          AND sp.effective_date &lt;= #{endDate}
+          AND sp.expiry_date &gt;= sp.effective_date
+        <if test="supplierId != null">
+            AND sm.supplier_id = #{supplierId}
+        </if>
+        <if test="materialCode != null and materialCode != ''">
+            AND m.material_code LIKE CONCAT('%', #{materialCode}, '%')
+        </if>
+        ORDER BY sm.material_id, sm.supplier_id, sp.currency, sp.effective_date, sp.id
+    </select>
+
+</mapper>

@@ -20,6 +20,7 @@ import com.bory.asset.service.IAssetCapitalizationService;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
+import com.bory.exchange.service.IExchangeRateService;
 import com.bory.inventory.domain.dto.InboundCommand;
 import com.bory.inventory.domain.dto.InboundLine;
 import com.bory.inventory.service.IInventoryPostingService;
@@ -57,6 +58,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 再按原路扣回（含合格数量）；已转固的收货单拒绝作废，订单已关闭时也拒绝。
  * 数量校验四道：行内恒等式「合格 + 不合格 + 拒收 = 本次到货」、本次到货不超过剩余可收量、
  * 四类数量均不得为负、合格行仓储信息必填。
+ * 金额与汇率由服务端按订单行含税单价与税率重算落库（头/行同源，前端传入一律覆盖）：
+ * 币种取订单币种，本位币汇率恒 1，外币经汇率模块按收货日取值、缺档案整单拒绝（BORY-12-0147）。
  * </p>
  *
  * @author bory
@@ -91,6 +94,15 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
     /** 地点状态：启用 */
     private static final String SITE_ENABLED = "ENABLED";
 
+    /** 本位币（与 PurchaseOrderServiceImpl.DEFAULT_CURRENCY 同口径）：CNY 收货汇率恒为 1 */
+    private static final String BASE_CURRENCY = "CNY";
+
+    /** 单价含税标识：采购订单行 unit_price 口径即含税单价（DDL 注释「含税单价」） */
+    private static final String INCLUDE_TAX_YES = "Y";
+
+    /** 税点换算基数：taxrate 为 percent-number（13.00 表示 13%），口径见 deploy/runbooks/percentage-conventions.md */
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
     @Autowired
     private PurchaseReceiptMapper purchaseReceiptMapper;
 
@@ -123,6 +135,9 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
 
     @Autowired
     private IAssetCapitalizationService assetCapitalizationService;
+
+    @Autowired
+    private IExchangeRateService exchangeRateService;
 
     @Override
     public List<PurchaseReceipt> selectReceiptList(PurchaseReceipt query)
@@ -281,6 +296,9 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
         {
             receipt.setReceiptDate(LocalDate.now());
         }
+        // 金额/汇率服务端重算落库（BORY-12-0147）：前端传入的金额字段一律覆盖，
+        // 必须在头/行插入前完成，异常直接挡在落单前（整单拒绝，不落半张金额缺失的单）
+        applyAmounts(receipt, lines, order);
         purchaseReceiptMapper.insert(receipt);
 
         int lineNo = 10;
@@ -400,6 +418,100 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
         {
             inventoryPostingService.postInbound(command);
         }
+    }
+
+    /**
+     * 收货金额与汇率落库（BORY-12-0147）。
+     * <p>
+     * 口径与 {@code PurchaseOrderServiceImpl#normalize} 同源：行含税金额 = 本次到货数量 ×
+     * 订单行含税单价（2 位 HALF_UP），未税额 = 含税金额 ÷ (1 + 税点/100)（税点 percent-number，
+     * 除数 6 位、商 2 位 HALF_UP），税额 = 含税 − 未税。币种取订单币种（RMB 归一 CNY），
+     * 汇率经 bory-md 汇率模块统一入口取值：本位币恒 1 不落库调用；外币按收货日取，
+     * 取不到时由汇率模块抛业务异常整单拒绝，绝不静默落 0/1（对齐 PmCostServiceImpl#applyFxSnapshot）。
+     * 单价为空对齐订单侧 nvl 口径按 0 参与计算并显式落零；税点行缺省继承订单头，
+     * 两者皆空属数据完整性缺陷，整单拒绝。头金额 = 行金额逐行舍入后汇总，
+     * 本币价税合计恒等于「本币未税 + 本币税额」，保证与 FMS 应付边界对得上。
+     * </p>
+     */
+    private void applyAmounts(PurchaseReceipt receipt, List<ReceiptLine> lines, PurchaseOrder order)
+    {
+        String currency = normalizeCurrency(order.getCurrency());
+        BigDecimal rate = resolveExchangeRate(currency, receipt.getReceiptDate());
+        BigDecimal rateStored = rate.setScale(6, RoundingMode.HALF_UP);
+
+        BigDecimal origUntaxedSum = BigDecimal.ZERO;
+        BigDecimal origTaxSum = BigDecimal.ZERO;
+        BigDecimal baseUntaxedSum = BigDecimal.ZERO;
+        BigDecimal baseTaxSum = BigDecimal.ZERO;
+        for (int i = 0; i < lines.size(); i++)
+        {
+            ReceiptLine line = lines.get(i);
+            PurchaseReceiptItem item = line.item();
+            PurchaseOrderItem orderItem = line.orderItem();
+            BigDecimal unitPrice = nvl(orderItem.getUnitPrice()).setScale(6, RoundingMode.HALF_UP);
+            BigDecimal taxRate = orderItem.getTaxRate() != null ? orderItem.getTaxRate() : order.getTaxRate();
+            if (taxRate == null)
+            {
+                throw new ServiceException(String.format("第 %d 行与采购订单均未维护税率，无法计算收货金额", i + 1));
+            }
+            // 与订单 normalize 同式：含税行金额 → 未税 → 税额（PurchaseOrderServiceImpl:470-473）
+            BigDecimal lineTotal = line.arrival().multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal divisor = BigDecimal.ONE.add(taxRate.divide(HUNDRED, 6, RoundingMode.HALF_UP));
+            BigDecimal oamt = lineTotal.divide(divisor, 2, RoundingMode.HALF_UP);
+            BigDecimal otax = lineTotal.subtract(oamt);
+            BigDecimal amt = oamt.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal tax = otax.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+
+            item.setPrice(unitPrice);
+            item.setPoPrice(unitPrice);
+            item.setTaxrate(taxRate.setScale(2, RoundingMode.HALF_UP));
+            item.setRate(rateStored);
+            item.setOamt(oamt);
+            item.setOtax(otax);
+            item.setAmt(amt);
+            item.setTax(tax);
+            item.setIncludeTax(INCLUDE_TAX_YES);
+
+            origUntaxedSum = origUntaxedSum.add(oamt);
+            origTaxSum = origTaxSum.add(otax);
+            baseUntaxedSum = baseUntaxedSum.add(amt);
+            baseTaxSum = baseTaxSum.add(tax);
+        }
+
+        receipt.setCurrency(currency);
+        receipt.setExchangeRate(rateStored);
+        receipt.setTaxRate(order.getTaxRate() == null ? null : order.getTaxRate().setScale(2, RoundingMode.HALF_UP));
+        receipt.setOrigAmount(origUntaxedSum.setScale(2, RoundingMode.HALF_UP));
+        receipt.setOrigTaxAmount(origTaxSum.setScale(2, RoundingMode.HALF_UP));
+        receipt.setUntaxedAmount(baseUntaxedSum.setScale(2, RoundingMode.HALF_UP));
+        receipt.setTaxAmount(baseTaxSum.setScale(2, RoundingMode.HALF_UP));
+        receipt.setTotalAmount(baseUntaxedSum.add(baseTaxSum).setScale(2, RoundingMode.HALF_UP));
+        receipt.setIncludeTax(INCLUDE_TAX_YES);
+    }
+
+    /** 币种归一：空视为本位币；CNERP 历史币别 RMB 折算为 CNY（purchase_receipt.currency 注释口径） */
+    private String normalizeCurrency(String currency)
+    {
+        if (!StringUtils.isNotEmpty(currency))
+        {
+            return BASE_CURRENCY;
+        }
+        String normalized = currency.trim().toUpperCase();
+        return "RMB".equals(normalized) ? BASE_CURRENCY : normalized;
+    }
+
+    /**
+     * 汇率取值：本位币直接 1:1（不发外部查询，避免未来日等边界被汇率模块误伤）；
+     * 外币走 IExchangeRateService.getRate（本位币/汇率类型留默认），无档案时该服务
+     * 抛「未找到 … 汇率，请先同步汇率数据」，收货整单拒绝（PmCostServiceImpl:340-350 同风格）。
+     */
+    private BigDecimal resolveExchangeRate(String currency, LocalDate bizDate)
+    {
+        if (BASE_CURRENCY.equals(currency))
+        {
+            return BigDecimal.ONE;
+        }
+        return exchangeRateService.getRate(currency, null, null, bizDate, null);
     }
 
     private InboundCommand buildInboundCommand(PurchaseReceipt receipt, PurchaseOrder order, Long warehouseSiteId)

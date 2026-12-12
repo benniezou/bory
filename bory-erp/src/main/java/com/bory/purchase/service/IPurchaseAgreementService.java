@@ -31,9 +31,15 @@ public interface IPurchaseAgreementService
     Long createAgreement(Agreement agreement);
 
     /**
-     * 修改合约（仅草稿/待审核可改；条款变更走变更记录）
+     * 修改合约（仅草稿/待审核可改；实质条款变更写版本留痕）
      */
     void updateAgreement(Agreement agreement);
+
+    /**
+     * 修改合约并附变更原因（仅草稿/待审核可改；实质条款变更行内 version_no+1，
+     * 并向 agreement_change 写条款级前后值留痕，原因超长按列宽截断）
+     */
+    void updateAgreement(Agreement agreement, String reason);
 
     /**
      * 删除合约（仅草稿可删，级联逻辑删物料范围）

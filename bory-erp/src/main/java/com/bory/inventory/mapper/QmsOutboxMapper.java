@@ -1,5 +1,6 @@
 package com.bory.inventory.mapper;
 
+import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
 
@@ -27,7 +28,7 @@ public interface QmsOutboxMapper
                    payload_json AS payloadJson, publish_status AS publishStatus, retry_count AS retryCount
               FROM qm_integration_outbox
              WHERE target_system = 'ERP'
-               AND event_type IN ('QUALITY_HOLD', 'QUALITY_RELEASE')
+               AND event_type IN ('QUALITY_HOLD', 'QUALITY_RELEASE', 'INSPECTION_RESULT', 'NCR_CLOSED')
                AND (
                      (publish_status IN ('PENDING', 'FAILED')
                       AND retry_count < #{maxRetry}
@@ -65,6 +66,11 @@ public interface QmsOutboxMapper
     int markFailed(@Param("id") Long id, @Param("error") String error,
             @Param("nextRetryAt") Date nextRetryAt);
 
+    /**
+     * 同一冻结单已成功消费的 HOLD/RELEASE 事件（释放量守卫专用）。
+     * 有意仅认 QUALITY_HOLD/QUALITY_RELEASE：INSPECTION_RESULT/NCR_CLOSED 的 aggregate_id
+     * 属检验单/不合格单口径，混入会污染“已冻结量”对账。
+     */
     @Select("""
             SELECT id, event_key AS eventKey, event_type AS eventType, aggregate_id AS aggregateId,
                    payload_json AS payloadJson, publish_status AS publishStatus, retry_count AS retryCount
@@ -86,4 +92,27 @@ public interface QmsOutboxMapper
             """)
     long countAppliedTransition(@Param("holdId") Long holdId, @Param("holdNo") String holdNo,
             @Param("eventId") String eventId);
+
+    /**
+     * NCR 已完成处置的方式清单（NCR_CLOSED payload 不携带处置方式，直查 QMS 表补齐契约）。
+     * decision_status=COMPLETED 是 NCR 可关闭的前置（未完成处置不允许关闭）。
+     */
+    @Select("""
+            SELECT DISTINCT disposition_type
+              FROM qm_nonconformance_disposition
+             WHERE ncr_id = #{ncrId}
+               AND decision_status = 'COMPLETED'
+             ORDER BY disposition_type
+            """)
+    List<String> selectCompletedDispositionTypes(@Param("ncrId") Long ncrId);
+
+    /** NCR 已完成 SCRAP 处置的数量合计（无记录返回 0） */
+    @Select("""
+            SELECT COALESCE(SUM(disposition_qty), 0)
+              FROM qm_nonconformance_disposition
+             WHERE ncr_id = #{ncrId}
+               AND decision_status = 'COMPLETED'
+               AND disposition_type = 'SCRAP'
+            """)
+    BigDecimal selectCompletedScrapQty(@Param("ncrId") Long ncrId);
 }
