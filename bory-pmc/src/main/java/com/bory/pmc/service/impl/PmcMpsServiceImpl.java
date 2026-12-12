@@ -30,6 +30,7 @@ import com.bory.pmc.domain.vo.PmcMpsPlanVO;
 import com.bory.pmc.mapper.PmcMpsDemandRelMapper;
 import com.bory.pmc.mapper.PmcMpsLineMapper;
 import com.bory.pmc.mapper.PmcMpsPlanMapper;
+import com.bory.pmc.mapper.PmcScheduleTaskMapper;
 import com.bory.pmc.service.IPmcMpsService;
 import com.bory.pmc.service.engine.PmcSupplyPool;
 import com.bory.pmc.service.engine.PmcSupplyPoolBuilder;
@@ -60,11 +61,13 @@ import org.springframework.transaction.annotation.Transactional;
  * </p>
  * <p>
  * <b>pmc_demand_line.line_status 的唯一写入口</b>是本类（经
- * {@code PmcMpsDemandRelMapper#updateDemandLineStatus}）：OPEN → PARTIAL/PLANNED 按
- * 「该需求行在所有 MPS 计划里的挂钩量合计 vs 需求量」判定，与 DDL 中
+ * {@code PmcMpsDemandRelMapper#updateDemandLineStatus} 与 {@code #resetDemandLineStatus}）：
+ * OPEN → PARTIAL/PLANNED 按「该需求行在所有 MPS 计划里的挂钩量合计 vs 需求量」判定，与 DDL 中
  * 「已排产量 = SUM(pmc_mps_demand_rel.allocated_qty)」同口径。需求切片只写 OPEN（建行）
- * 与 CLOSED（人工关闭），本类 SQL 带 {@code line_status='OPEN'} 守卫，
- * 既不覆盖 CLOSED，也不会在重算时把 PLANNED 降级回 PARTIAL。
+ * 与 CLOSED（人工关闭），运算路径的 SQL 带 {@code line_status='OPEN'} 守卫，
+ * 既不覆盖 CLOSED，也不会在重算时把 PLANNED 降级回 PARTIAL；
+ * 取消计划（cancel）是唯一允许回落的入口，按删除挂钩后的剩余量把 PLANNED/PARTIAL 落回
+ * OPEN/PARTIAL，SQL 守卫 {@code line_status <> 'CLOSED'} 保证人工关闭行永不被改写。
  * </p>
  *
  * @author bory
@@ -79,6 +82,9 @@ public class PmcMpsServiceImpl implements IPmcMpsService
     /** 计划名称列宽（pmc_mps_plan.plan_name varchar(128)） */
     private static final int PLAN_NAME_LIMIT = 128;
 
+    /** 取消原因列宽（pmc_mps_plan.cancel_reason varchar(255)，见 Q093 迁移脚本） */
+    private static final int CANCEL_REASON_LIMIT = 255;
+
     /** IN 查询/批量写每批条数（与供应池、MRP 同值） */
     private static final int IN_BATCH = 500;
 
@@ -91,10 +97,18 @@ public class PmcMpsServiceImpl implements IPmcMpsService
     /** 期间类型：按月（月首起始，字典默认值） */
     private static final String PERIOD_MONTH = "MONTH";
 
-    /** 计划状态（字典 erp_pmc_mps_plan_status） */
+    /** 计划状态（字典 erp_pmc_mps_plan_status）：
+     * DRAFT→APPROVED（approve）→RELEASED（release）→CLOSED（close）；
+     * DRAFT/APPROVED/RELEASED 可 CANCELLED（cancel），字典 5 态全部有消费方 */
     private static final String PLAN_DRAFT = "DRAFT";
 
     private static final String PLAN_APPROVED = "APPROVED";
+
+    private static final String PLAN_RELEASED = "RELEASED";
+
+    private static final String PLAN_CLOSED = "CLOSED";
+
+    private static final String PLAN_CANCELLED = "CANCELLED";
 
     /** MPS 行状态（字典 erp_pmc_mps_line_status） */
     private static final String LINE_DRAFT = "DRAFT";
@@ -104,6 +118,8 @@ public class PmcMpsServiceImpl implements IPmcMpsService
     private static final String LINE_SCHEDULED = "SCHEDULED";
 
     private static final String LINE_ORDERED = "ORDERED";
+
+    private static final String LINE_CLOSED = "CLOSED";
 
     /** 需求行状态（字典 erp_pmc_demand_line_status） */
     private static final String DEMAND_LINE_OPEN = "OPEN";
@@ -123,6 +139,10 @@ public class PmcMpsServiceImpl implements IPmcMpsService
 
     @Autowired
     private PmcMpsDemandRelMapper relMapper;
+
+    /** 关闭/取消校验要读排程任务的「未建单」事实（同模块只增一条只读 SQL，见 PmcScheduleTaskMapper） */
+    @Autowired
+    private PmcScheduleTaskMapper taskMapper;
 
     @Autowired
     private PmcSupplyPoolBuilder poolBuilder;
@@ -568,6 +588,322 @@ public class PmcMpsServiceImpl implements IPmcMpsService
                 .set(PmcMpsLine::getLineStatus, LINE_APPROVED));
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void release(Long planId, String operator)
+    {
+        PmcMpsPlan plan = requirePlan(planId);
+        if (!PLAN_APPROVED.equals(plan.getStatus()))
+        {
+            throw new ServiceException("MPS 计划【" + plan.getPlanNo() + "】当前状态为 " + plan.getStatus()
+                    + "，只有已审核计划可下达（草稿先审核，已下达/已关闭/已取消计划不可重复下达）");
+        }
+        Long positive = lineMapper.selectCount(new LambdaQueryWrapper<PmcMpsLine>()
+                .eq(PmcMpsLine::getPlanId, planId)
+                .gt(PmcMpsLine::getPlanQty, BigDecimal.ZERO));
+        if (positive == null || positive == 0L)
+        {
+            throw new ServiceException("MPS 计划【" + plan.getPlanNo() + "】所有行计划数量均为 0，无执行义务，不需要下达");
+        }
+        // 行状态不动：排程切片按行 APPROVED 取数（见 PmcScheduleSourceMapper#selectApprovedMpsLines），
+        // 下达只是计划头进入执行期的确认动作，改行状态会把已审核计划从排程输入里抹掉
+        LocalDateTime now = LocalDateTime.now();
+        PmcMpsPlan patch = new PmcMpsPlan();
+        patch.setUpdateBy(operator);
+        planMapper.update(patch, new LambdaUpdateWrapper<PmcMpsPlan>()
+                .eq(PmcMpsPlan::getId, planId)
+                .eq(PmcMpsPlan::getStatus, PLAN_APPROVED)
+                .set(PmcMpsPlan::getStatus, PLAN_RELEASED)
+                .set(PmcMpsPlan::getReleasedBy, operator)
+                .set(PmcMpsPlan::getReleasedTime, now));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void close(Long planId, String operator)
+    {
+        PmcMpsPlan plan = requirePlan(planId);
+        if (!PLAN_RELEASED.equals(plan.getStatus()))
+        {
+            throw new ServiceException("MPS 计划【" + plan.getPlanNo() + "】当前状态为 " + plan.getStatus()
+                    + "，只有已下达计划可关闭（未下达即终止请走取消）");
+        }
+        // —— 关闭前校验「未建单行 / 排程任务」：计划层关闭即执行期结束，
+        //    还欠着排产义务（已审核未排、已排未建单的行，或挂在行上的未建单任务）不允许关门，
+        //    否则需求覆盖量与在途工单失去计划侧的追溯锚点 ——
+        List<PmcMpsLine> lines = lineMapper.selectList(new LambdaQueryWrapper<PmcMpsLine>()
+                .eq(PmcMpsLine::getPlanId, planId));
+        List<String> pendingNos = new ArrayList<>();
+        for (PmcMpsLine line : lines)
+        {
+            boolean unhandled = (LINE_APPROVED.equals(line.getLineStatus()) && scale6(line.getPlanQty()).signum() > 0)
+                    || LINE_SCHEDULED.equals(line.getLineStatus());
+            if (unhandled)
+            {
+                pendingNos.add(String.valueOf(line.getLineNo()));
+            }
+        }
+        if (!pendingNos.isEmpty())
+        {
+            throw new ServiceException("MPS 计划【" + plan.getPlanNo() + "】仍有 " + pendingNos.size()
+                    + " 行未建单（行号 " + String.join(",", pendingNos) + "），请完成排程建单或走计划变更后再关闭");
+        }
+        List<Long> lineIds = lines.stream().map(PmcMpsLine::getId).filter(Objects::nonNull).toList();
+        long unordered = countUnorderedTasks(lineIds);
+        if (unordered > 0)
+        {
+            throw new ServiceException("MPS 计划【" + plan.getPlanNo() + "】仍有 " + unordered
+                    + " 个未建单的排程任务，请先建单或取消任务后再关闭");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        // 零量残留行（供应已覆盖、planQty=0 的 APPROVED 行）永远等不到建单，随关闭一并置 CLOSED 终结；
+        // ORDERED 行保留原状态，工单侧事实由 production_order_id 追溯
+        PmcMpsLine linePatch = new PmcMpsLine();
+        linePatch.setUpdateBy(operator);
+        lineMapper.update(linePatch, new LambdaUpdateWrapper<PmcMpsLine>()
+                .eq(PmcMpsLine::getPlanId, planId)
+                .eq(PmcMpsLine::getLineStatus, LINE_APPROVED)
+                .and(w -> w.isNull(PmcMpsLine::getPlanQty).or().le(PmcMpsLine::getPlanQty, BigDecimal.ZERO))
+                .set(PmcMpsLine::getLineStatus, LINE_CLOSED));
+        PmcMpsPlan patch = new PmcMpsPlan();
+        patch.setUpdateBy(operator);
+        planMapper.update(patch, new LambdaUpdateWrapper<PmcMpsPlan>()
+                .eq(PmcMpsPlan::getId, planId)
+                .eq(PmcMpsPlan::getStatus, PLAN_RELEASED)
+                .set(PmcMpsPlan::getStatus, PLAN_CLOSED)
+                .set(PmcMpsPlan::getClosedBy, operator)
+                .set(PmcMpsPlan::getClosedTime, now));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancel(Long planId, String reason, String operator)
+    {
+        PmcMpsPlan plan = requirePlan(planId);
+        if (PLAN_CANCELLED.equals(plan.getStatus()))
+        {
+            throw new ServiceException("MPS 计划【" + plan.getPlanNo() + "】已是取消状态");
+        }
+        if (PLAN_CLOSED.equals(plan.getStatus()))
+        {
+            throw new ServiceException("MPS 计划【" + plan.getPlanNo() + "】已关闭，不能再取消");
+        }
+        // 与删除同守卫：已进排程/建单的行带着下游承诺，取消会制造无主任务/工单，必须先行处理
+        List<Long> blocked = listLineIds(planId, LINE_SCHEDULED, LINE_ORDERED);
+        if (!blocked.isEmpty())
+        {
+            throw new ServiceException("MPS 计划【" + plan.getPlanNo() + "】已有 " + blocked.size()
+                    + " 行进入排程或建单，不能取消，请先通过计划变更单处理");
+        }
+        String cancelReason = normalizeCancelReason(reason);
+        List<Long> lineIds = listLineIds(planId);
+        // —— pegging 释放：先把本计划行的挂钩关系采集下来再物理删除，
+        //    受影响需求行按「删除后的剩余挂钩量」回落 PLANNED/PARTIAL → PARTIAL/OPEN ——
+        List<PmcMpsDemandRel> rels = new ArrayList<>();
+        for (List<Long> batch : partition(lineIds))
+        {
+            rels.addAll(relMapper.selectList(new LambdaQueryWrapper<PmcMpsDemandRel>()
+                    .in(PmcMpsDemandRel::getMpsLineId, batch)));
+        }
+        deleteRels(lineIds);
+        releaseDemandLines(rels, operator);
+        PmcMpsLine linePatch = new PmcMpsLine();
+        linePatch.setUpdateBy(operator);
+        lineMapper.update(linePatch, new LambdaUpdateWrapper<PmcMpsLine>()
+                .eq(PmcMpsLine::getPlanId, planId)
+                .in(PmcMpsLine::getLineStatus, List.of(LINE_DRAFT, LINE_APPROVED))
+                .set(PmcMpsLine::getLineStatus, LINE_CLOSED));
+        LocalDateTime now = LocalDateTime.now();
+        PmcMpsPlan patch = new PmcMpsPlan();
+        patch.setUpdateBy(operator);
+        planMapper.update(patch, new LambdaUpdateWrapper<PmcMpsPlan>()
+                .eq(PmcMpsPlan::getId, planId)
+                .in(PmcMpsPlan::getStatus, List.of(PLAN_DRAFT, PLAN_APPROVED, PLAN_RELEASED))
+                .set(PmcMpsPlan::getStatus, PLAN_CANCELLED)
+                .set(PmcMpsPlan::getCancelledBy, operator)
+                .set(PmcMpsPlan::getCancelledTime, now)
+                .set(PmcMpsPlan::getCancelReason, cancelReason));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PmcMpsPlan split(Long planId, SplitRequest request, String operator)
+    {
+        PmcMpsPlan source = requirePlan(planId);
+        requireDraft(source);
+        if (request == null || request.getLineIds() == null || request.getLineIds().isEmpty())
+        {
+            throw new ServiceException("请选择要拆分的 MPS 明细行");
+        }
+        List<Long> lineIds = request.getLineIds().stream().filter(Objects::nonNull).distinct().toList();
+        if (lineIds.isEmpty())
+        {
+            throw new ServiceException("请选择要拆分的 MPS 明细行");
+        }
+        List<PmcMpsLine> moving = new ArrayList<>();
+        for (List<Long> batch : partition(lineIds))
+        {
+            moving.addAll(lineMapper.selectList(new LambdaQueryWrapper<PmcMpsLine>()
+                    .in(PmcMpsLine::getId, batch)));
+        }
+        if (moving.size() != lineIds.size())
+        {
+            throw new ServiceException("部分 MPS 行不存在或已删除，请刷新后重试");
+        }
+        for (PmcMpsLine line : moving)
+        {
+            if (!planId.equals(line.getPlanId()))
+            {
+                throw new ServiceException("MPS 行号 " + line.getLineNo() + " 不属于计划【"
+                        + source.getPlanNo() + "】，不能拆分");
+            }
+            if (!LINE_DRAFT.equals(line.getLineStatus()))
+            {
+                throw new ServiceException("MPS 行号 " + line.getLineNo() + " 状态为 " + line.getLineStatus()
+                        + "，只有草稿行可拆分；已审核行请走计划变更单");
+            }
+        }
+        String planName = StringUtils.hasText(request.getPlanName())
+                ? request.getPlanName().trim()
+                : source.getPlanName() + "-拆分";
+        validatePlanName(planName);
+
+        // 新计划期间口径一律沿用源计划：换期间边界等于重新运算，就不是「行迁移」而是「重做计划」了
+        PmcMpsPlan created = new PmcMpsPlan();
+        created.setPlanNo(businessCodeService.generate(RULE_PLAN));
+        created.setPlanName(planName);
+        created.setPeriodType(source.getPeriodType());
+        created.setHorizonStart(source.getHorizonStart());
+        created.setHorizonEnd(source.getHorizonEnd());
+        created.setStatus(PLAN_DRAFT);
+        created.setRemark(StringUtils.hasText(request.getRemark())
+                ? request.getRemark()
+                : "由 " + source.getPlanNo() + " 拆分而来");
+        created.setDelFlag("0");
+        created.setCreateBy(operator);
+        created.setUpdateBy(operator);
+        planMapper.insert(created);
+
+        // 行号在新计划内按「期间起点 → 原行号」重排（10 步进），pegging 关系按行ID挂，无需迁移
+        moving.sort(Comparator.comparing(PmcMpsLine::getPeriodStart)
+                .thenComparing(l -> l.getLineNo() == null ? 0 : l.getLineNo())
+                .thenComparing(PmcMpsLine::getId));
+        int lineNo = LINE_NO_STEP;
+        for (PmcMpsLine line : moving)
+        {
+            PmcMpsLine patch = new PmcMpsLine();
+            patch.setUpdateBy(operator);
+            int updated = lineMapper.update(patch, new LambdaUpdateWrapper<PmcMpsLine>()
+                    .eq(PmcMpsLine::getId, line.getId())
+                    .eq(PmcMpsLine::getPlanId, planId)
+                    .eq(PmcMpsLine::getLineStatus, LINE_DRAFT)
+                    .set(PmcMpsLine::getPlanId, created.getId())
+                    .set(PmcMpsLine::getLineNo, lineNo));
+            if (updated == 0)
+            {
+                throw new ServiceException("MPS 行并发变更，拆分已回滚，请重试");
+            }
+            lineNo += LINE_NO_STEP;
+        }
+        return created;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void merge(Long targetPlanId, MergeRequest request, String operator)
+    {
+        PmcMpsPlan target = requirePlan(targetPlanId);
+        requireDraft(target);
+        if (request == null || request.getSourcePlanIds() == null || request.getSourcePlanIds().isEmpty())
+        {
+            throw new ServiceException("请选择要合并的来源 MPS 计划");
+        }
+        List<Long> sourceIds = request.getSourcePlanIds().stream()
+                .filter(Objects::nonNull)
+                .filter(id -> !id.equals(targetPlanId))
+                .distinct()
+                .toList();
+        if (sourceIds.isEmpty())
+        {
+            throw new ServiceException("来源计划不能为空且不能与目标计划相同");
+        }
+        List<PmcMpsPlan> sources = new ArrayList<>();
+        for (Long id : sourceIds)
+        {
+            PmcMpsPlan source = requirePlan(id);
+            requireDraft(source);
+            // 期间边界不同口径（WEEK vs MONTH、展望期错位）合并在语义上是错的，保守拒绝
+            if (!Objects.equals(normalizePeriodType(source.getPeriodType()), normalizePeriodType(target.getPeriodType()))
+                    || !Objects.equals(source.getHorizonStart(), target.getHorizonStart())
+                    || !Objects.equals(source.getHorizonEnd(), target.getHorizonEnd()))
+            {
+                throw new ServiceException("来源计划【" + source.getPlanNo()
+                        + "】的期间类型/展望期与目标计划不一致，不能合并（请先用修改计划对齐口径）");
+            }
+            sources.add(source);
+        }
+        List<PmcMpsLine> targetLines = lineMapper.selectList(new LambdaQueryWrapper<PmcMpsLine>()
+                .eq(PmcMpsLine::getPlanId, targetPlanId));
+        Set<String> occupiedKeys = new LinkedHashSet<>();
+        int maxNo = 0;
+        for (PmcMpsLine line : targetLines)
+        {
+            occupiedKeys.add(periodKey(line));
+            maxNo = Math.max(maxNo, line.getLineNo() == null ? 0 : line.getLineNo());
+        }
+        List<PmcMpsLine> moving = new ArrayList<>();
+        for (List<Long> batch : partition(sourceIds))
+        {
+            moving.addAll(lineMapper.selectList(new LambdaQueryWrapper<PmcMpsLine>()
+                    .in(PmcMpsLine::getPlanId, batch)));
+        }
+        if (moving.isEmpty())
+        {
+            throw new ServiceException("来源计划均无明细行，请先运算或直接在目标计划上运算");
+        }
+        for (PmcMpsLine line : moving)
+        {
+            if (!LINE_DRAFT.equals(line.getLineStatus()))
+            {
+                throw new ServiceException("来源计划存在状态为 " + line.getLineStatus() + " 的行（行号 "
+                        + line.getLineNo() + "），只有草稿行可合并");
+            }
+            if (!occupiedKeys.add(periodKey(line)))
+            {
+                throw new ServiceException("目标计划已存在同物料同期间的行（物料 " + line.getMaterialCode()
+                        + "，期间 " + line.getPeriodStart() + "），同行合并口径待定，请先手工调整后再合并");
+            }
+        }
+        // 行号续排：按「来源计划 → 期间起点 → 原行号」稳定排序后从目标计划最大行号续 10 步进
+        moving.sort(Comparator.comparing(PmcMpsLine::getPlanId)
+                .thenComparing(PmcMpsLine::getPeriodStart)
+                .thenComparing(l -> l.getLineNo() == null ? 0 : l.getLineNo())
+                .thenComparing(PmcMpsLine::getId));
+        int lineNo = maxNo + LINE_NO_STEP;
+        for (PmcMpsLine line : moving)
+        {
+            PmcMpsLine patch = new PmcMpsLine();
+            patch.setUpdateBy(operator);
+            int updated = lineMapper.update(patch, new LambdaUpdateWrapper<PmcMpsLine>()
+                    .eq(PmcMpsLine::getId, line.getId())
+                    .eq(PmcMpsLine::getPlanId, line.getPlanId())
+                    .eq(PmcMpsLine::getLineStatus, LINE_DRAFT)
+                    .set(PmcMpsLine::getPlanId, targetPlanId)
+                    .set(PmcMpsLine::getLineNo, lineNo));
+            if (updated == 0)
+            {
+                throw new ServiceException("MPS 行并发变更，合并已回滚，请重试");
+            }
+            lineNo += LINE_NO_STEP;
+        }
+        // 来源计划已被迁空，按删除计划的同口径清键后逻辑删（plan_no 全局唯一，防重建撞 uk）
+        for (PmcMpsPlan source : sources)
+        {
+            planMapper.purgeDeletedPlanKeys(List.of(source.getId()));
+            planMapper.deleteById(source.getId());
+        }
+    }
+
     // ---------------------------------------------------------------- 运算内部
 
     /** 一个计划期间（闭区间） */
@@ -884,6 +1220,94 @@ public class PmcMpsServiceImpl implements IPmcMpsService
         return lineMapper.selectList(wrapper).stream().map(PmcMpsLine::getId).filter(Objects::nonNull).toList();
     }
 
+    /** 挂在这些 MPS 行上、未建单且未取消的排程任务数（每批 500，行ID为空直接 0） */
+    private long countUnorderedTasks(List<Long> mpsLineIds)
+    {
+        long total = 0;
+        for (List<Long> batch : partition(mpsLineIds))
+        {
+            total += taskMapper.countUnorderedTasksByMpsLineIds(batch);
+        }
+        return total;
+    }
+
+    /**
+     * 取消时的 pegging 释放回写：rel 已物理删除，按「剩余挂钩量 vs 需求量」把受影响需求行
+     * 从 PLANNED/PARTIAL 回落（0 → OPEN，不足 → PARTIAL，仍足 → PLANNED 不变但一并校准）。
+     * 只碰非 CLOSED 需求行（SQL 守卫），与需求切片的人工关闭互不越权。
+     */
+    private void releaseDemandLines(List<PmcMpsDemandRel> rels, String operator)
+    {
+        if (rels.isEmpty())
+        {
+            return;
+        }
+        List<Long> demandLineIds = rels.stream().map(PmcMpsDemandRel::getDemandLineId)
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, BigDecimal> remaining = loadCoveredQty(demandLineIds);
+        List<Long> openIds = new ArrayList<>();
+        List<Long> partialIds = new ArrayList<>();
+        List<Long> plannedIds = new ArrayList<>();
+        for (List<Long> batch : partition(demandLineIds))
+        {
+            for (PmcDemandLine line : lineMapper.selectDemandLinesByIds(batch))
+            {
+                if (!DEMAND_LINE_PARTIAL.equals(line.getLineStatus())
+                        && !DEMAND_LINE_PLANNED.equals(line.getLineStatus()))
+                {
+                    // OPEN（本轮未覆盖到位）/ PLANNING / CLOSED 等状态不由本回落逻辑触碰
+                    continue;
+                }
+                BigDecimal covered = scale6(remaining.get(line.getId()));
+                if (covered.signum() <= 0)
+                {
+                    openIds.add(line.getId());
+                }
+                else if (line.getDemandQty() != null && covered.compareTo(scale6(line.getDemandQty())) < 0)
+                {
+                    partialIds.add(line.getId());
+                }
+                else
+                {
+                    plannedIds.add(line.getId());
+                }
+            }
+        }
+        for (List<Long> batch : partition(openIds))
+        {
+            relMapper.resetDemandLineStatus(batch, DEMAND_LINE_OPEN, operator);
+        }
+        for (List<Long> batch : partition(partialIds))
+        {
+            relMapper.resetDemandLineStatus(batch, DEMAND_LINE_PARTIAL, operator);
+        }
+        for (List<Long> batch : partition(plannedIds))
+        {
+            relMapper.resetDemandLineStatus(batch, DEMAND_LINE_PLANNED, operator);
+        }
+    }
+
+    /** 取消原因：允许为空；超长直接拒绝而不是截断，避免静默丢审计信息 */
+    private static String normalizeCancelReason(String reason)
+    {
+        if (!StringUtils.hasText(reason))
+        {
+            return null;
+        }
+        String trimmed = reason.trim();
+        if (trimmed.length() > CANCEL_REASON_LIMIT)
+        {
+            throw new ServiceException("取消原因不能超过 " + CANCEL_REASON_LIMIT + " 个字符");
+        }
+        return trimmed;
+    }
+
+    /** 行唯一性判定键（与 uk_pmc_mps_line 的「计划 + 物料 + 期间」口径一致），拆分/合并冲突检测用 */
+    private static String periodKey(PmcMpsLine line)
+    {
+        return line.getMaterialId() + "|" + line.getPeriodStart() + "|" + line.getPeriodEnd();
+    }
+
     /**
      * 按 MPS 行ID整批物理删除 pegging 关系（每批 500）。
      * rel 表无 del_flag：关系随所属行作废，重算/删计划都必须物理清干净，
@@ -926,6 +1350,13 @@ public class PmcMpsServiceImpl implements IPmcMpsService
             vo.setStatus(plan.getStatus());
             vo.setApprovedBy(plan.getApprovedBy());
             vo.setApprovedTime(plan.getApprovedTime());
+            vo.setReleasedBy(plan.getReleasedBy());
+            vo.setReleasedTime(plan.getReleasedTime());
+            vo.setClosedBy(plan.getClosedBy());
+            vo.setClosedTime(plan.getClosedTime());
+            vo.setCancelledBy(plan.getCancelledBy());
+            vo.setCancelledTime(plan.getCancelledTime());
+            vo.setCancelReason(plan.getCancelReason());
             vo.setRemark(plan.getRemark());
             vo.setCreateBy(plan.getCreateBy());
             vo.setGmtCreate(plan.getGmtCreate());
