@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.material.domain.Material;
 import com.bory.material.domain.vo.MaterialCategoryOptionVO;
+import com.bory.material.domain.vo.MaterialDuplicateGroupVO;
 import com.bory.material.domain.vo.MaterialExcelVO;
 
 /**
@@ -105,4 +106,15 @@ public interface IMaterialService
      * @return 新增/更新/失败条数与失败明细的汇总文案
      */
     String importMaterial(List<MaterialExcelVO> list, boolean updateSupport);
+
+    /**
+     * 重复物料检测报告（Q053 / BORY-12-0126，只读）：
+     * 按 名称+规格+基本单位 聚合有效物料，返回组内条数大于 1 的重复组及成员明细。
+     * 存量重复仅出清单供主数据治理逐组裁定，系统不提供自动合并。
+     *
+     * @param page    分页参数（按重复组分页）
+     * @param keyword 物料名称模糊过滤，可空
+     * @return 重复分组分页结果
+     */
+    IPage<MaterialDuplicateGroupVO> selectDuplicateGroups(Page<MaterialDuplicateGroupVO> page, String keyword);
 }
