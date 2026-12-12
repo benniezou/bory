@@ -1,10 +1,10 @@
--- 20261223_q089_work_center.sql
+-- 20261213_q089_work_center.sql
 -- Q089 / BORY-12-0168：工作中心主档建表 + 工序报工引用列 + 统一编码中心 WORK_CENTER 规则 + 菜单权限登记。
 -- 执行库：aerps（主库 mysql 容器，127.0.0.1:3306）。
 --
 -- 备份（执行前必做，沿用 backups/ 目录惯例）：
 --   mysqldump --single-transaction aerps production_work_report sys_menu sys_number_rule \
---     | gzip > backups/20261223_q089_pre_tables.sql.gz
+--     | gzip > backups/20261213_q089_pre_tables.sql.gz
 --   （work_center 为新表，无存量备份需求；重放安全）
 --
 -- 原因：审计确认「无工作中心表；work_center 相关列仅存在于零代码/设备桥接表，
