@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.validation.Valid;
 
 /**
  * 数据源表登记 Controller
@@ -67,7 +68,7 @@ public class DispatchSourceTableController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:standard:add')")
     @Log(title = "数据标准-表", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody DispatchSourceTable sysSourceTable)
+    public AjaxResult add(@Valid @RequestBody DispatchSourceTable sysSourceTable)
     {
         return toAjax(sysSourceTableService.insertDispatchSourceTable(sysSourceTable));
     }
@@ -78,7 +79,7 @@ public class DispatchSourceTableController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:standard:edit')")
     @Log(title = "数据标准-表", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody DispatchSourceTable sysSourceTable)
+    public AjaxResult edit(@Valid @RequestBody DispatchSourceTable sysSourceTable)
     {
         return toAjax(sysSourceTableService.updateDispatchSourceTable(sysSourceTable));
     }

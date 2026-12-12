@@ -16,6 +16,8 @@ import org.apache.commons.lang3.builder.ToStringStyle;
 import com.bory.common.annotation.Excel;
 import com.bory.common.core.domain.BaseEntity;
 import com.bory.common.core.domain.entity.UserInfo;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 /**
  * 应用信息实体类，对应数据库表 auth_info
@@ -43,10 +45,14 @@ public class AuthInfo extends BaseEntity
 
     /** 应用名称 */
     @Excel(name = "应用名称")
+    @NotBlank(message = "应用名称不能为空")
+    @Size(max = 100, message = "应用名称不能超过100个字符")
     private String appName;
 
     /** 应用Key，用于标识应用的唯一凭证 */
     @Excel(name = "应用Key")
+    @NotBlank(message = "应用Key不能为空")
+    @Size(max = 100, message = "应用Key不能超过100个字符")
     private String appKey;
 
     /** 应用Secret：AES-256-GCM 密文落库，查询出参由服务层掩码；不参与 Excel 导出，JSON 只进不出 */
@@ -59,6 +65,7 @@ public class AuthInfo extends BaseEntity
 
     /** 加密方式，如 AES、RSA 等 */
     @Excel(name = "加密方式")
+    @Size(max = 32, message = "加密方式不能超过32个字符")
     private String encryptType;
 
     /** 扩展认证配置，JSON 格式的额外认证参数 */

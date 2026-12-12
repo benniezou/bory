@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.validation.Valid;
 
 /**
  * 接口参数Controller
@@ -78,7 +79,7 @@ public class AuthParamController extends BaseController
     @PreAuthorize("@ss.hasPermi('auth:param:add')")
     @Log(title = "接口参数", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody AuthParam apiParam)
+    public AjaxResult add(@Valid @RequestBody AuthParam apiParam)
     {
         return toAjax(apiParamService.insertApiParam(apiParam));
     }
@@ -89,7 +90,7 @@ public class AuthParamController extends BaseController
     @PreAuthorize("@ss.hasPermi('auth:param:edit')")
     @Log(title = "接口参数", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody AuthParam apiParam)
+    public AjaxResult edit(@Valid @RequestBody AuthParam apiParam)
     {
         return toAjax(apiParamService.updateApiParam(apiParam));
     }

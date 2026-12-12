@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.validation.Valid;
 
 /**
  * 数据标准 Controller（三级树第二级管理）
@@ -76,7 +77,7 @@ public class DispatchStandardController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:standard:add')")
     @Log(title = "数据标准", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody DispatchStandard diDataStandard)
+    public AjaxResult add(@Valid @RequestBody DispatchStandard diDataStandard)
     {
         return toAjax(diDataStandardService.insertDispatchStandard(diDataStandard));
     }
@@ -87,7 +88,7 @@ public class DispatchStandardController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:standard:edit')")
     @Log(title = "数据标准", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody DispatchStandard diDataStandard)
+    public AjaxResult edit(@Valid @RequestBody DispatchStandard diDataStandard)
     {
         return toAjax(diDataStandardService.updateDispatchStandard(diDataStandard));
     }

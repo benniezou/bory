@@ -42,10 +42,13 @@ public class AuthParam implements Serializable
 
     /** 参数名称 */
     @Excel(name = "参数名称")
+    @jakarta.validation.constraints.NotBlank(message = "参数名称不能为空")
+    @jakarta.validation.constraints.Size(max = 100, message = "参数名称不能超过100个字符")
     private String paramName;
 
     /** 参数位置，如 header、query、body 等 */
     @Excel(name = "参数位置")
+    @jakarta.validation.constraints.Size(max = 32, message = "参数位置不能超过32个字符")
     private String paramLocation;
 
     /** 参数默认值 */

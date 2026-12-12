@@ -8,6 +8,8 @@ import java.util.Date;
 import com.baomidou.mybatisplus.annotation.*;
 import com.bory.common.annotation.Excel;
 import com.bory.common.core.domain.BaseEntity;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 /**
  * SQL视图对象 dispatch_sql_view
@@ -28,6 +30,8 @@ public class DispatchSqlView extends BaseEntity
 
     /** 视图名称 */
     @Excel(name = "视图名称")
+    @NotBlank(message = "视图名称不能为空")
+    @Size(max = 100, message = "视图名称不能超过100个字符")
     private String name;
 
     /** 所属分组ID */
@@ -35,6 +39,7 @@ public class DispatchSqlView extends BaseEntity
 
     /** 数据源(master/slave/erp) */
     @Excel(name = "数据源")
+    @Size(max = 64, message = "数据源名称不能超过64个字符")
     private String sourceName;
 
     /** 数据库名 */

@@ -12,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.validation.Valid;
 
 /**
  * SQL模板Controller
@@ -52,7 +53,7 @@ public class DispatchSqlTemplateController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:sqldev:add')")
     @Log(title = "数据开发-模板", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody DispatchSqlTemplate template)
+    public AjaxResult add(@Valid @RequestBody DispatchSqlTemplate template)
     {
         return toAjax(sqlTemplateService.insertSqlTemplate(template));
     }
@@ -63,7 +64,7 @@ public class DispatchSqlTemplateController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:sqldev:edit')")
     @Log(title = "数据开发-模板", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody DispatchSqlTemplate template)
+    public AjaxResult edit(@Valid @RequestBody DispatchSqlTemplate template)
     {
         return toAjax(sqlTemplateService.updateSqlTemplate(template));
     }

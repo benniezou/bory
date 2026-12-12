@@ -8,6 +8,11 @@ import com.baomidou.mybatisplus.annotation.*;
 import com.bory.common.annotation.Excel;
 import com.bory.common.core.domain.BaseEntity;
 import com.bory.common.core.domain.entity.UserInfo;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
 import java.util.Date;
@@ -32,6 +37,7 @@ public class DispatchSourceTable extends BaseEntity
 
     /** 数据源ID */
     @Excel(name = "数据源ID")
+    @NotNull(message = "数据源不能为空")
     private Long sourceId;
 
     /** 目标数据源ID */
@@ -40,14 +46,19 @@ public class DispatchSourceTable extends BaseEntity
 
     /** 模块 */
     @Excel(name = "模块")
+    @NotBlank(message = "模块编码不能为空")
+    @Size(max = 64, message = "模块编码不能超过64个字符")
     private String code;
 
     /** 表显示名称 */
     @Excel(name = "表显示名称")
+    @NotBlank(message = "表显示名称不能为空")
+    @Size(max = 100, message = "表显示名称不能超过100个字符")
     private String name;
 
     /** 目标表名 */
     @Excel(name = "目标表名")
+    @Size(max = 128, message = "目标表名不能超过128个字符")
     private String targetTable;
 
     /** 是否启用同步 */
@@ -56,6 +67,7 @@ public class DispatchSourceTable extends BaseEntity
 
     /** 同步方向 */
     @Excel(name = "同步方向", readConverterExp = "I=导入,O=导出,B=双向")
+    @Pattern(regexp = "^(?i)(I|O|B)?$", message = "同步方向只支持 I(导入)/O(导出)/B(双向)")
     private String syncDirection;
 
     /** 过滤条件 */

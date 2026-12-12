@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.validation.Valid;
 
 /**
  * 应用信息Controller
@@ -79,7 +80,7 @@ public class AuthInfoController extends BaseController
     @PreAuthorize("@ss.hasPermi('auth:info:add')")
     @Log(title = "应用信息", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody AuthInfo apps)
+    public AjaxResult add(@Valid @RequestBody AuthInfo apps)
     {
         return toAjax(apiAppService.insertApiApp(apps));
     }
@@ -90,7 +91,7 @@ public class AuthInfoController extends BaseController
     @PreAuthorize("@ss.hasPermi('auth:info:edit')")
     @Log(title = "应用信息", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody AuthInfo apps)
+    public AjaxResult edit(@Valid @RequestBody AuthInfo apps)
     {
         return toAjax(apiAppService.updateApiApp(apps));
     }

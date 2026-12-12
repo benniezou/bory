@@ -13,6 +13,10 @@ import org.apache.commons.lang3.builder.ToStringStyle;
 import com.bory.common.annotation.Excel;
 import com.bory.common.core.domain.entity.UserInfo;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 /**
  * 接口定义实体类，对应数据库表 auth_definition
@@ -38,19 +42,24 @@ public class AuthDefinition implements Serializable
 
     /** 接口名称 */
     @Excel(name = "接口名称")
+    @NotBlank(message = "接口名称不能为空")
+    @Size(max = 100, message = "接口名称不能超过100个字符")
     private String apiName;
 
     /** 所属应用ID，关联 auth_info.id */
     @Excel(name = "所属应用ID")
     @JsonSerialize(using = ToStringSerializer.class)
+    @NotNull(message = "所属应用不能为空")
     private Long appId;
 
     /** 接口相对路径，拼接在公司的 baseUrl 之后 */
     @Excel(name = "相对路径")
+    @Size(max = 255, message = "相对路径不能超过255个字符")
     private String apiUrl;
 
     /** 请求方式，如 GET、POST、PUT、DELETE 等 */
     @Excel(name = "请求方式")
+    @Pattern(regexp = "^(?i)(GET|POST|PUT|DELETE|PATCH)?$", message = "请求方式只支持 GET/POST/PUT/DELETE/PATCH")
     private String requestMethod;
 
     /** 是否启用状态 */
@@ -92,9 +101,9 @@ public class AuthDefinition implements Serializable
     @TableField(exist = false)
     private UserInfo updateUser;
 
-    /** 接口参数列表，非数据库字段，查询时通过 apiId 关联查询填充 */
+    /** 接口参数列表，非数据库字段，查询时通过 apiId 关联查询填充；@Valid 级联校验每个参数项 */
     @TableField(exist = false)
-    private List<AuthParam> apiParamList;
+    private List<@jakarta.validation.Valid AuthParam> apiParamList;
 
     /** 设置主键ID */
     public void setId(Long id) { this.id = id; }

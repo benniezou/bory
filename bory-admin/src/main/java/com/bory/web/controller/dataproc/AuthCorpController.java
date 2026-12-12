@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import jakarta.validation.Valid;
 
 /**
  * 公司信息Controller
@@ -115,7 +116,7 @@ public class AuthCorpController extends BaseController
     @PreAuthorize("@ss.hasPermi('auth:corp:add')")
     @Log(title = "公司信息", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody AuthCorp corp)
+    public AjaxResult add(@Valid @RequestBody AuthCorp corp)
     {
         return toAjax(apiCorpService.insertApiCorp(corp));
     }
@@ -126,7 +127,7 @@ public class AuthCorpController extends BaseController
     @PreAuthorize("@ss.hasPermi('auth:corp:edit')")
     @Log(title = "公司信息", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody AuthCorp corp)
+    public AjaxResult edit(@Valid @RequestBody AuthCorp corp)
     {
         return toAjax(apiCorpService.updateApiCorp(corp));
     }
