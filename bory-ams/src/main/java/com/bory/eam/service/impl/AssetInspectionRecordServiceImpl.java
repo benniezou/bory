@@ -213,9 +213,15 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
             checkInspectionNoUnique(no, existing.getId());
             existing.setInspectionNo(no);
         }
-        if (StringUtils.hasText(incoming.getBusinessType())) existing.setBusinessType(incoming.getBusinessType().trim());
-        if (incoming.getBusinessId() != null) existing.setBusinessId(incoming.getBusinessId());
-        existing.setAssetId(incoming.getAssetId());
+        // 点检记录是设备历史证据：资产/关联设备不允许经编辑更换（与创建时的设备解析不变量对齐）
+        if ((incoming.getAssetId() != null && !Objects.equals(incoming.getAssetId(), existing.getAssetId()))
+                || (incoming.getBusinessId() != null
+                        && !Objects.equals(incoming.getBusinessId(), existing.getBusinessId())))
+        {
+            throw new ServiceException("点检记录不允许更换资产或关联设备，请重新创建点检单");
+        }
+        // business_type 与创建同口径由资产大类服务端推导，不接受客户端自报
+        existing.setBusinessType(mapBusinessType(existing.getAssetId()));
         if (incoming.getTemplateId() != null) existing.setTemplateId(incoming.getTemplateId());
         if (incoming.getTemplateVersion() != null) existing.setTemplateVersion(incoming.getTemplateVersion());
         if (incoming.getInspectionDate() != null) existing.setInspectionDate(incoming.getInspectionDate());

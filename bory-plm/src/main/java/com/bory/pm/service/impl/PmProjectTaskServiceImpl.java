@@ -229,13 +229,22 @@ public class PmProjectTaskServiceImpl implements IPmProjectTaskService
         }
         OptimisticLockUtils.requireVersion(dto.getVersion(), "任务");
         PmProjectTask task = requireTask(dto.getId());
+        if (PmConstants.TASK_COMPLETED.equals(task.getStatus())
+                || PmConstants.TASK_CANCELLED.equals(task.getStatus()))
+        {
+            throw new ServiceException("已完成或已取消的任务不允许修改");
+        }
         if (dto.getProjectId() != null && !Objects.equals(dto.getProjectId(), task.getProjectId()))
         {
             throw new ServiceException("任务不允许跨项目移动");
         }
         validateTaskContext(task.getProjectId(), dto.getPhaseId(), dto.getParentTaskId(), task.getId());
-        if (dto.getPlannedStartAt() != null && dto.getPlannedEndAt() != null
-                && dto.getPlannedEndAt().isBefore(dto.getPlannedStartAt()))
+        // 日期先后按合并态校验：单边提交不得绕过与库内另一端值的比较
+        LocalDateTime effectiveStart = dto.getPlannedStartAt() != null
+                ? dto.getPlannedStartAt() : task.getPlannedStartAt();
+        LocalDateTime effectiveEnd = dto.getPlannedEndAt() != null
+                ? dto.getPlannedEndAt() : task.getPlannedEndAt();
+        if (effectiveStart != null && effectiveEnd != null && effectiveEnd.isBefore(effectiveStart))
         {
             throw new ServiceException("计划结束时间不能早于计划开始时间");
         }

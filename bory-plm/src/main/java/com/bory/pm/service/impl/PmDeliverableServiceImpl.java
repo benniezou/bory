@@ -129,8 +129,8 @@ public class PmDeliverableServiceImpl implements IPmDeliverableService
         validatePhase(dto.getProjectId(), dto.getPhaseId());
         String type = StringUtils.hasText(dto.getDeliverableType()) ? dto.getDeliverableType() : DEFAULT_TYPE;
         requireDict(DELIVERABLE_TYPES, type, "交付物类型");
-        String reviewStatus = StringUtils.hasText(dto.getReviewStatus())
-                ? dto.getReviewStatus() : DEFAULT_REVIEW_STATUS;
+        // 审核状态只能经审核动作推进，新增固定为 PENDING（与交付状态同口径）
+        String reviewStatus = DEFAULT_REVIEW_STATUS;
         requireDict(REVIEW_STATUSES, reviewStatus, "审核状态");
         // 交付状态只能经审核/交付动作推进，新增固定为 PLANNED
         String deliveryStatus = StringUtils.hasText(dto.getDeliveryStatus())

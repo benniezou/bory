@@ -101,6 +101,15 @@ public class PrintTemplateServiceImpl implements IPrintTemplateService
         {
             throw new ServiceException("模板编码不可修改，改版请使用「复制新版本」");
         }
+        // 编辑通道整体覆盖字段：null=未修改（updateById 跳过），显式空白值落库前拦截
+        if (template.getTemplateName() != null)
+        {
+            requireNotEmpty(template.getTemplateName(), "模板名称不能为空");
+        }
+        if (template.getBizType() != null)
+        {
+            requireNotEmpty(template.getBizType(), "业务类型不能为空");
+        }
         draft.setTemplateName(template.getTemplateName());
         draft.setBizType(template.getBizType());
         draft.setTemplateType(PrintTemplate.normalizeType(template.getTemplateType()));
@@ -133,6 +142,9 @@ public class PrintTemplateServiceImpl implements IPrintTemplateService
     public int approve(Long id)
     {
         PrintTemplate draft = requireDraft(id);
+        // 存量草稿兜底：空名称/空业务类型不得流入已批准版本
+        requireNotEmpty(draft.getTemplateName(), "模板名称不能为空");
+        requireNotEmpty(draft.getBizType(), "业务类型不能为空");
         LambdaUpdateWrapper<PrintTemplate> obsolete = new LambdaUpdateWrapper<>();
         obsolete.eq(PrintTemplate::getTemplateCode, draft.getTemplateCode())
                 .eq(PrintTemplate::getStat, PrintTemplate.STAT_APPROVED)
@@ -184,13 +196,15 @@ public class PrintTemplateServiceImpl implements IPrintTemplateService
         {
             throw new ServiceException("模板编码不能为空");
         }
-        if (StringUtils.isEmpty(template.getTemplateName()))
+        requireNotEmpty(template.getTemplateName(), "模板名称不能为空");
+        requireNotEmpty(template.getBizType(), "业务类型不能为空");
+    }
+
+    private void requireNotEmpty(String value, String message)
+    {
+        if (StringUtils.isEmpty(value))
         {
-            throw new ServiceException("模板名称不能为空");
-        }
-        if (StringUtils.isEmpty(template.getBizType()))
-        {
-            throw new ServiceException("业务类型不能为空");
+            throw new ServiceException(message);
         }
     }
 
