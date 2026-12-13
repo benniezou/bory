@@ -20,6 +20,8 @@ import com.bory.inventory.mapper.InventoryBalanceMapper;
 import com.bory.inventory.mapper.InventoryReservationMapper;
 import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryPostingService;
+import com.bory.material.domain.Material;
+import com.bory.material.service.MaterialInfoFiller;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,6 +69,9 @@ public class InventoryAllocationServiceImpl implements IInventoryAllocationServi
     @Autowired
     private IInventoryPostingService postingService;
 
+    @Autowired
+    private MaterialInfoFiller materialInfoFiller;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ReserveFifoResult reserveFifo(ReserveFifoCommand command)
@@ -80,6 +85,10 @@ public class InventoryAllocationServiceImpl implements IInventoryAllocationServi
         BigDecimal remaining = nvl(command.getNeedQty());
         List<InventoryBalance> candidates = listAvailableBalancesFifo(command.getMaterialId(),
                 command.getWarehouseSiteId());
+        // 批次口径与收货/出库两侧一致（BORY-12-0118）：非批次物料只能绑定空批次余额行，
+        // 否则锁料绑到历史脏行后，出库按空批次解析余额必然对不上（settleReservation 报不一致）。
+        // 命令本身不带批次入参，FIFO 锁料没有「指定批次」语义，故按物料主档 is_batch 单向过滤。
+        candidates = retainLotCompatibleCandidates(command.getMaterialId(), candidates);
         for (InventoryBalance candidate : candidates)
         {
             if (remaining.signum() <= 0)
@@ -193,6 +202,35 @@ public class InventoryAllocationServiceImpl implements IInventoryAllocationServi
             result.add(row);
         }
         return result;
+    }
+
+    /**
+     * 批次口径过滤（BORY-12-0118 锁料侧）：非批次物料（主档 is_batch != "1"，含主档缺失）
+     * 只能绑定 lot_no 为空（null 或空串）的余额行，历史脏的带批次余额行一律不锁；
+     * 批次物料候选原样返回。判定与取主档写法对齐 PurchaseReceiptServiceImpl 入库侧与
+     * InventoryIssueServiceImpl 出库侧（均为 "1".equals(material.getIsBatch()) + MaterialInfoFiller）。
+     * reserveFifo 为单物料命令，主档只在循环外取一次，不产生 N+1。
+     */
+    private List<InventoryBalance> retainLotCompatibleCandidates(Long materialId, List<InventoryBalance> candidates)
+    {
+        if (candidates == null || candidates.isEmpty() || materialId == null)
+        {
+            return candidates;
+        }
+        Material material = materialInfoFiller.loadMaterials(List.of(materialId)).get(materialId);
+        if (material != null && "1".equals(material.getIsBatch()))
+        {
+            return candidates;
+        }
+        List<InventoryBalance> retained = new ArrayList<>(candidates.size());
+        for (InventoryBalance candidate : candidates)
+        {
+            if (candidate != null && !StringUtils.hasText(candidate.getLotNo()))
+            {
+                retained.add(candidate);
+            }
+        }
+        return retained;
     }
 
     private BigDecimal nvl(BigDecimal value)
