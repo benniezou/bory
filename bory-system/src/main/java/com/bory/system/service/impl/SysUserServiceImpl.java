@@ -8,6 +8,7 @@ import jakarta.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -51,6 +52,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
     /** 密码历史校验次数参数键（BORY-12-0070）：0 或未配置 = 关闭，开启前提是 sys_password_history 已建表 */
     private static final String CONFIG_KEY_PASSWORD_HISTORY_COUNT = "sys.account.passwordHistoryCount";
+
+    /** P4-030：登录名唯一索引（方案 A）与活动行生成列唯一索引（方案 B） */
+    private static final String UK_USER_NAME = "uk_sys_user_user_name";
+
+    private static final String UK_USER_NAME_ACTIVE = "uk_sys_user_user_name_active";
 
     @Autowired
     private SysUserMapper userMapper;
@@ -324,6 +330,20 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     }
 
     /**
+     * P4-030：数据库唯一键冲突转业务提示，避免把 SQL 原文返回前端。
+     */
+    private String duplicateUserMessage(DuplicateKeyException e)
+    {
+        String detail = e.getMostSpecificCause().getMessage();
+        if (detail != null
+                && (detail.contains(UK_USER_NAME) || detail.contains(UK_USER_NAME_ACTIVE)))
+        {
+            return "登录账号已存在，请更换后重试";
+        }
+        return "用户数据唯一性冲突，请检查登录账号或工号";
+    }
+
+    /**
      * 新增保存用户信息
      * 
      * @param user 用户信息
@@ -333,8 +353,17 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @Transactional
     public int insertUser(SysUser user)
     {
+        checkRoleAssignable(user.getRoleIds());
         // 新增用户信息
-        int rows = userMapper.insertUser(user);
+        int rows;
+        try
+        {
+            rows = userMapper.insertUser(user);
+        }
+        catch (DuplicateKeyException e)
+        {
+            throw new ServiceException(duplicateUserMessage(e), 409);
+        }
         // 新增用户岗位关联
         insertUserPost(user);
         // 新增用户与角色管理
@@ -351,7 +380,14 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @Override
     public boolean registerUser(SysUser user)
     {
-        return userMapper.insertUser(user) > 0;
+        try
+        {
+            return userMapper.insertUser(user) > 0;
+        }
+        catch (DuplicateKeyException e)
+        {
+            throw new ServiceException(duplicateUserMessage(e), 409);
+        }
     }
 
     /**
@@ -364,6 +400,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @Transactional
     public int updateUser(SysUser user)
     {
+        checkRoleAssignable(user.getRoleIds());
         Long userId = user.getUserId();
         // 删除用户与角色关联
         userRoleMapper.deleteUserRoleByUserId(userId);
@@ -386,6 +423,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @Transactional
     public void insertUserAuth(Long userId, Long[] roleIds)
     {
+        checkRoleAssignable(roleIds);
         userRoleMapper.deleteUserRoleByUserId(userId);
         insertUserRole(userId, roleIds);
     }
@@ -563,6 +601,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     {
         if (StringUtils.isNotEmpty(roleIds))
         {
+            checkRoleAssignable(roleIds);
             // 新增用户与角色管理
             List<SysUserRole> list = new ArrayList<SysUserRole>(roleIds.length);
             for (Long roleId : roleIds)
@@ -573,6 +612,24 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
                 list.add(ur);
             }
             userRoleMapper.batchUserRole(list);
+        }
+    }
+
+    /**
+     * P4-045：超级管理员角色只能由管理员分配，防止非管理员自授 admin 标识/dataScope。
+     */
+    private void checkRoleAssignable(Long[] roleIds)
+    {
+        if (roleIds == null)
+        {
+            return;
+        }
+        for (Long roleId : roleIds)
+        {
+            if (SysRole.isAdmin(roleId) && !SecurityUtils.isAdmin())
+            {
+                throw new ServiceException("不允许分配超级管理员角色", 403);
+            }
         }
     }
 
@@ -673,6 +730,13 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
                     failureMsg.append("<br/>" + failureNum + "、账号 " + user.getUserName() + " 已存在");
                 }
             }
+            catch (DuplicateKeyException e)
+            {
+                failureNum++;
+                failureMsg.append("<br/>" + failureNum + "、账号 " + user.getUserName()
+                        + " 导入失败：" + duplicateUserMessage(e));
+                log.warn("导入用户唯一键冲突，账号={}", user.getUserName(), e);
+            }
             catch (Exception e)
             {
                 failureNum++;
@@ -683,7 +747,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         }
         if (failureNum > 0)
         {
-            failureMsg.insert(0, "很抱歉，导入失败！共 " + failureNum + " 条数据格式不正确，错误如下：");
+            failureMsg.insert(0, "很抱歉，导入失败！共 " + failureNum + " 条数据处理失败，错误如下：");
             throw new ServiceException(failureMsg.toString());
         }
         else

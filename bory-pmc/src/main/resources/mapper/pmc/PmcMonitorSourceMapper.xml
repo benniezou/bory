@@ -137,11 +137,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                        sum(t.schedule_qty) over (partition by t.workshop_site_id, t.plan_end_date
                                                  order by t.sequence_no, t.id) as cumQty
                   from pmc_schedule_task t
-                  join pmc_schedule_calendar c
+                  join (select c.site_id, c.calendar_date, sum(c.capacity_qty) as capacity_qty
+                          from pmc_schedule_calendar c
+                         where c.del_flag = '0'
+                           and c.day_type = 'WORK'
+                         group by c.site_id, c.calendar_date) c
                     on c.site_id = t.workshop_site_id
                    and c.calendar_date = t.plan_end_date
-                   and c.del_flag = '0'
-                   and c.day_type = 'WORK'
                  where t.del_flag = '0'
                    and t.task_status not in ('COMPLETED', 'CANCELLED')
                ) y

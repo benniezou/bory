@@ -1,6 +1,9 @@
 package com.bory.web.controller.system;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.ArrayUtils;
@@ -145,7 +148,7 @@ public class SysUserController extends BaseController
         roleService.checkRoleDataScope(user.getRoleIds());
         if (!userService.checkUserNameUnique(user))
         {
-            return error("新增用户'" + user.getUserName() + "'失败，登录账号已存在");
+            return AjaxResult.error(409, "新增用户'" + user.getUserName() + "'失败，登录账号已存在");
         }
         else if (StringUtils.isNotEmpty(user.getPhoneNumber()) && !userService.checkPhoneUnique(user))
         {
@@ -181,7 +184,7 @@ public class SysUserController extends BaseController
         roleService.checkRoleDataScope(user.getRoleIds());
         if (!userService.checkUserNameUnique(user))
         {
-            return error("修改用户'" + user.getUserName() + "'失败，登录账号已存在");
+            return AjaxResult.error(409, "修改用户'" + user.getUserName() + "'失败，登录账号已存在");
         }
         else if (StringUtils.isNotEmpty(user.getPhoneNumber()) && !userService.checkPhoneUnique(user))
         {
@@ -199,8 +202,9 @@ public class SysUserController extends BaseController
         // 修改接口不承载改密语义：置空请求体口令，防止绕过 PasswordPolicy 向 password 列直写未散列明文（BORY-12-0070）。
         // 改密入口只有两个：管理员 resetPwd 与自助 updatePwd。
         user.setPassword(null);
+        SysUser existing = userService.selectUserById(user.getUserId());
         // 修改接口同样可写入停用状态（updateUser 动态 SQL 含 status），停用须吊销会话，避免绕过 changeStatus 的吊销路径
-        if (UserStatus.DISABLE.getCode().equals(user.getStatus()))
+        if (UserStatus.DISABLE.getCode().equals(user.getStatus()) || securityContextChanged(existing, user))
         {
             tokenService.delLoginUserByUserId(user.getUserId());
         }
@@ -302,7 +306,38 @@ public class SysUserController extends BaseController
         userService.checkUserDataScope(userId);
         roleService.checkRoleDataScope(roleIds);
         userService.insertUserAuth(userId, roleIds);
+        tokenService.delLoginUserByUserId(userId);
         return success();
+    }
+
+    private boolean securityContextChanged(SysUser existing, SysUser update)
+    {
+        if (existing == null)
+        {
+            return update.getRoleIds() != null || update.getDeptId() != null;
+        }
+        if (update.getDeptId() != null && !update.getDeptId().equals(existing.getDeptId()))
+        {
+            return true;
+        }
+        if (update.getRoleIds() == null)
+        {
+            return false;
+        }
+        Set<Long> oldRoleIds = new HashSet<>();
+        if (existing.getRoles() != null)
+        {
+            for (SysRole role : existing.getRoles())
+            {
+                if (role != null && role.getRoleId() != null)
+                {
+                    oldRoleIds.add(role.getRoleId());
+                }
+            }
+        }
+        Set<Long> newRoleIds = new HashSet<>(Arrays.asList(update.getRoleIds()));
+        newRoleIds.remove(null);
+        return !oldRoleIds.equals(newRoleIds);
     }
 
     /**

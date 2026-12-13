@@ -1,5 +1,6 @@
 package com.bory.system.service.impl;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -8,12 +9,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.bory.common.constant.CacheConstants;
 import com.bory.common.constant.UserConstants;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.core.text.Convert;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
+import com.bory.common.utils.TransactionUtils;
 import com.bory.system.domain.SysConfig;
 import com.bory.system.mapper.SysConfigMapper;
 import com.bory.system.service.ISysConfigService;
@@ -183,18 +186,29 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
      * @param configIds 需要删除的参数ID
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deleteConfigByIds(Long[] configIds)
     {
+        if (configIds == null || configIds.length == 0)
+        {
+            return;
+        }
+        List<String> cacheKeys = new ArrayList<>(configIds.length);
         for (Long configId : configIds)
         {
             SysConfig config = selectConfigById(configId);
+            if (config == null)
+            {
+                throw new ServiceException(String.format("参数配置不存在：%1$s", configId));
+            }
             if (StringUtils.equals(UserConstants.YES, config.getConfigType()))
             {
                 throw new ServiceException(String.format("内置参数【%1$s】不能删除 ", config.getConfigKey()));
             }
-            configMapper.deleteConfigById(configId);
-            redisCache.deleteObject(getCacheKey(config.getConfigKey()));
+            cacheKeys.add(getCacheKey(config.getConfigKey()));
         }
+        configMapper.deleteConfigByIds(configIds);
+        TransactionUtils.afterCommit(() -> cacheKeys.forEach(redisCache::deleteObject));
     }
 
     /**

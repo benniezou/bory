@@ -11,6 +11,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.constant.HttpStatus;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -266,6 +267,18 @@ public class PrintJobServiceImpl implements IPrintJobService
                 .orderByAsc(PrintJob::getGmtCreate)
                 .last("LIMIT " + capped);
         return printJobMapper.selectList(wrapper);
+    }
+
+    @Override
+    public PrintJob requireClaimedByAgent(Long id, String agentCode)
+    {
+        PrintJob job = requireJob(id);
+        if (StringUtils.isEmpty(agentCode) || StringUtils.isEmpty(job.getAgentCode())
+                || !agentCode.equals(job.getAgentCode()))
+        {
+            throw new ServiceException("任务未被当前代理认领", HttpStatus.FORBIDDEN);
+        }
+        return job;
     }
 
     @Override

@@ -42,30 +42,55 @@ public class IpUtils
         {
             return "unknown";
         }
-        String ip = request.getHeader("x-forwarded-for");
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip))
+        String remoteAddr = normalizeIp(request.getRemoteAddr());
+        String ip = null;
+        // 只信可信代理：直连地址为回环/私网时才读取转发头，防止客户端直连伪造
+        if (isTrustedProxy(remoteAddr))
         {
-            ip = request.getHeader("Proxy-Client-IP");
+            ip = normalizeIp(request.getHeader("X-Real-IP"));
+            // X-Real-IP 应为单值；出现逗号说明不是 nginx 覆盖写入，回退到 XFF 最右有效地址
+            if (isUnknown(ip) || ip.indexOf(',') >= 0)
+            {
+                ip = getMultistageReverseProxyIp(request.getHeader("X-Forwarded-For"));
+            }
         }
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip))
+        if (isUnknown(ip))
         {
-            ip = request.getHeader("X-Forwarded-For");
+            ip = remoteAddr;
         }
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip))
-        {
-            ip = request.getHeader("WL-Proxy-Client-IP");
-        }
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip))
-        {
-            ip = request.getHeader("X-Real-IP");
-        }
+        return isUnknown(ip) ? "unknown" : normalizeIp(ip);
+    }
 
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip))
+    private static String normalizeIp(String ip)
+    {
+        if (ip == null)
         {
-            ip = request.getRemoteAddr();
+            return null;
         }
+        String value = ip.trim();
+        if (value.length() == 0)
+        {
+            return null;
+        }
+        if ("0:0:0:0:0:0:0:1".equals(value))
+        {
+            return "127.0.0.1";
+        }
+        return StringUtils.substring(value, 0, 255);
+    }
 
-        return "0:0:0:0:0:0:0:1".equals(ip) ? "127.0.0.1" : getMultistageReverseProxyIp(ip);
+    private static boolean isTrustedProxy(String ip)
+    {
+        if (isUnknown(ip))
+        {
+            return false;
+        }
+        if ("127.0.0.1".equals(ip))
+        {
+            return true;
+        }
+        byte[] addr = textToNumericFormatV4(ip);
+        return addr != null && internalIp(addr);
     }
 
     /**
@@ -248,27 +273,32 @@ public class IpUtils
     }
 
     /**
-     * 从多级反向代理中获得第一个非unknown IP地址
+     * 从多级反向代理中取最右侧有效 IP（最近代理追加的地址，客户端不可伪造）
      *
      * @param ip 获得的IP地址
-     * @return 第一个非unknown IP地址
+     * @return 最右侧非unknown IP地址
      */
     public static String getMultistageReverseProxyIp(String ip)
     {
-        // 多级反向代理检测
-        if (ip != null && ip.indexOf(",") > 0)
+        if (ip == null)
         {
-            final String[] ips = ip.trim().split(",");
-            for (String subIp : ips)
+            return null;
+        }
+        String value = ip.trim();
+        if (value.length() == 0)
+        {
+            return null;
+        }
+        String[] ips = value.split(",");
+        for (int i = ips.length - 1; i >= 0; i--)
+        {
+            String candidate = ips[i].trim();
+            if (false == isUnknown(candidate))
             {
-                if (false == isUnknown(subIp))
-                {
-                    ip = subIp;
-                    break;
-                }
+                return StringUtils.substring(candidate, 0, 255);
             }
         }
-        return StringUtils.substring(ip, 0, 255);
+        return null;
     }
 
     /**

@@ -8,6 +8,7 @@ import com.bory.common.constant.UserConstants;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.domain.model.RegisterBody;
 import com.bory.common.core.redis.RedisCache;
+import com.bory.common.exception.ServiceException;
 import com.bory.common.exception.user.CaptchaException;
 import com.bory.common.exception.user.CaptchaExpireException;
 import com.bory.common.utils.DateUtils;
@@ -73,7 +74,7 @@ public class SysRegisterService
         }
         else if (!userService.checkUserNameUnique(sysUser))
         {
-            msg = "保存用户'" + username + "'失败，注册账号已存在";
+            throw new ServiceException("注册账号已存在，请更换后重试", 409);
         }
         else
         {

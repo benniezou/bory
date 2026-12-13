@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.util.Collections;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.bory.common.core.domain.entity.SysRole;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.enums.UserStatus;
@@ -140,6 +142,78 @@ class SysUserControllerSessionRevocationTest
 
         verify(tokenService, never()).delLoginUserByUserId(anyLong());
         verify(userService).updateUser(user);
+    }
+
+    @Test
+    void editWithRoleChangeRevokesSessionsBeforeUpdate()
+    {
+        SysUser existing = new SysUser();
+        existing.setUserId(2L);
+        SysRole oldRole = new SysRole();
+        oldRole.setRoleId(9L);
+        existing.setRoles(List.of(oldRole));
+        when(userService.selectUserById(2L)).thenReturn(existing);
+
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setStatus(UserStatus.OK.getCode());
+        user.setRoleIds(new Long[] { 10L });
+        when(userService.checkUserNameUnique(user)).thenReturn(true);
+
+        controller.edit(user);
+
+        InOrder order = inOrder(tokenService, userService);
+        order.verify(tokenService).delLoginUserByUserId(2L);
+        order.verify(userService).updateUser(user);
+    }
+
+    @Test
+    void editWithUnchangedRolesKeepsSessions()
+    {
+        SysUser existing = new SysUser();
+        existing.setUserId(2L);
+        SysRole oldRole = new SysRole();
+        oldRole.setRoleId(9L);
+        existing.setRoles(List.of(oldRole));
+        when(userService.selectUserById(2L)).thenReturn(existing);
+
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setStatus(UserStatus.OK.getCode());
+        user.setRoleIds(new Long[] { 9L });
+        when(userService.checkUserNameUnique(user)).thenReturn(true);
+
+        controller.edit(user);
+
+        verify(tokenService, never()).delLoginUserByUserId(anyLong());
+        verify(userService).updateUser(user);
+    }
+
+    @Test
+    void editWithDeptChangeRevokesSessions()
+    {
+        SysUser existing = new SysUser();
+        existing.setUserId(2L);
+        existing.setDeptId(100L);
+        when(userService.selectUserById(2L)).thenReturn(existing);
+
+        SysUser user = new SysUser();
+        user.setUserId(2L);
+        user.setStatus(UserStatus.OK.getCode());
+        user.setDeptId(200L);
+        when(userService.checkUserNameUnique(user)).thenReturn(true);
+
+        controller.edit(user);
+
+        verify(tokenService).delLoginUserByUserId(2L);
+    }
+
+    @Test
+    void grantingRolesRevokesTargetUserSessions()
+    {
+        controller.insertAuthRole(2L, new Long[] { 9L });
+
+        verify(tokenService).delLoginUserByUserId(2L);
     }
 
     private void loginAs(long userId)

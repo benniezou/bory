@@ -20,6 +20,8 @@ import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.domain.entity.SysMenu;
 import com.bory.common.enums.BusinessType;
 import com.bory.common.utils.StringUtils;
+import com.bory.framework.web.service.SysPermissionService;
+import com.bory.framework.web.service.TokenService;
 import com.bory.system.service.ISysMenuService;
 
 /**
@@ -33,6 +35,12 @@ public class SysMenuController extends BaseController
 {
     @Autowired
     private ISysMenuService menuService;
+
+    @Autowired
+    private TokenService tokenService;
+
+    @Autowired
+    private SysPermissionService permissionService;
 
     /**
      * 获取菜单列表
@@ -128,7 +136,13 @@ public class SysMenuController extends BaseController
             return error("修改菜单'" + menu.getMenuName() + "'失败，路由名称或地址已存在");
         }
         menu.setUpdateBy(getUsername());
-        return toAjax(menuService.updateMenu(menu));
+        int rows = menuService.updateMenu(menu);
+        if (rows > 0)
+        {
+            // 菜单权限串缓存在在线会话中，编辑后立即重算全部非管理员会话权限
+            tokenService.refreshAllPermissions(permissionService);
+        }
+        return toAjax(rows);
     }
 
     /**

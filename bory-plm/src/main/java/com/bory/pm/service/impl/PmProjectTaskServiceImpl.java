@@ -123,6 +123,7 @@ public class PmProjectTaskServiceImpl implements IPmProjectTaskService
     public PmTaskDetailVO getTaskDetail(Long id)
     {
         PmProjectTask task = requireTask(id);
+        projectService.requireProjectReadAccess(task.getProjectId());
         PmTaskDetailVO vo = new PmTaskDetailVO();
         vo.setTask(task);
         LambdaQueryWrapper<PmProjectTaskMember> memberWrapper = Wrappers.lambdaQuery();

@@ -10,11 +10,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.bory.common.constant.CacheConstants;
+import com.bory.common.constant.Constants;
+import com.bory.common.core.domain.entity.SysRole;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.core.redis.RedisCache;
@@ -82,16 +85,59 @@ class TokenServiceRevocationTest
         assertThrows(RuntimeException.class, () -> tokenService.delLoginUserByUserId(1L));
     }
 
+    @Test
+    void revokesOnlyNonAdminSessionsHoldingRole()
+    {
+        redisCache.put("a", 2L, 9L);
+        redisCache.put("b", 2L, 10L);
+        redisCache.put("admin", Constants.ADMIN_USER_ID, 9L);
+
+        int revoked = tokenService.delLoginUsersByRoleId(9L);
+
+        assertEquals(1, revoked);
+        assertEquals(List.of(key("a")), redisCache.deleted);
+        assertTrue(redisCache.sessions.containsKey(key("b")));
+        assertTrue(redisCache.sessions.containsKey(key("admin")));
+    }
+
+    @Test
+    void refreshAllPermissionsUpdatesNonAdminSessions()
+    {
+        redisCache.put("a", 2L);
+        redisCache.put("admin", Constants.ADMIN_USER_ID);
+        StubPermissionService permissionService = new StubPermissionService();
+
+        int refreshed = tokenService.refreshAllPermissions(permissionService);
+
+        assertEquals(1, refreshed);
+        assertEquals(1, permissionService.calls);
+        assertEquals(Set.of("system:user:list"), redisCache.sessions.get(key("a")).getPermissions());
+        assertTrue(redisCache.sessions.get(key("admin")).getPermissions().isEmpty());
+    }
+
     private TokenService newTokenService()
     {
         TokenService service = new TokenService();
         ReflectionTestUtils.setField(service, "redisCache", redisCache);
+        ReflectionTestUtils.setField(service, "expireTime", 30);
         return service;
     }
 
     private static String key(String uuid)
     {
         return CacheConstants.LOGIN_TOKEN_KEY + uuid;
+    }
+
+    private static class StubPermissionService extends SysPermissionService
+    {
+        private int calls;
+
+        @Override
+        public Set<String> getMenuPermission(SysUser user)
+        {
+            calls++;
+            return Set.of("system:user:list");
+        }
     }
 
     private static class FakeRedisCache extends RedisCache
@@ -102,13 +148,30 @@ class TokenServiceRevocationTest
 
         private boolean failScan;
 
-        void put(String uuid, Long userId)
+        void put(String uuid, Long userId, Long... roleIds)
         {
             SysUser user = new SysUser();
             user.setUserId(userId);
+            if (roleIds.length > 0)
+            {
+                List<SysRole> roles = new ArrayList<>();
+                for (Long roleId : roleIds)
+                {
+                    SysRole role = new SysRole();
+                    role.setRoleId(roleId);
+                    roles.add(role);
+                }
+                user.setRoles(roles);
+            }
             LoginUser loginUser = new LoginUser(userId, 100L, user, Set.of());
             loginUser.setToken(uuid);
             sessions.put(key(uuid), loginUser);
+        }
+
+        @Override
+        public <T> void setCacheObject(final String key, final T value, final Integer timeout, final TimeUnit timeUnit)
+        {
+            sessions.put(key, (LoginUser) value);
         }
 
         @Override

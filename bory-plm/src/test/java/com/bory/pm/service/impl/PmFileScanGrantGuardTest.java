@@ -4,11 +4,16 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.constant.HttpStatus;
+import com.bory.common.constant.UserConstants;
+import com.bory.common.core.domain.entity.SysDept;
+import com.bory.common.core.domain.entity.SysRole;
+import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.pm.domain.PmFileAccessLog;
 import com.bory.pm.domain.PmFileObject;
 import com.bory.pm.domain.PmFilePermission;
+import com.bory.pm.domain.PmFileRelation;
 import com.bory.pm.domain.PmFileVersion;
 import com.bory.pm.domain.dto.PmFilePermissionDTO;
 import com.bory.pm.domain.dto.PmFileScanResultDTO;
@@ -21,6 +26,8 @@ import com.bory.pm.mapper.PmFileVersionMapper;
 import com.bory.pm.service.IPmProjectService;
 import com.bory.pm.service.PmFileStorage;
 import com.bory.system.service.ISysRoleService;
+import com.bory.system.service.ISysUserService;
+import com.bory.system.service.ISysDeptService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,14 +60,22 @@ class PmFileScanGrantGuardTest
     private static final Long FILE_ID = 100L;
     private static final Long VERSION_ID = 200L;
     private static final Long PERMISSION_ID = 300L;
+    private static final Long RELATION_ID = 400L;
     private static final Long UPLOADER = 11L;
     private static final Long SCANNER = 22L;
+    private static final Long TARGET_USER = 33L;
+    private static final Long TARGET_DEPT = 44L;
+    private static final Long TARGET_ROLE = 55L;
 
     private PmFileObjectMapper objectMapper;
     private PmFileVersionMapper versionMapper;
     private PmFilePermissionMapper permissionMapper;
+    private PmFileRelationMapper relationMapper;
     private PmFileAccessLogMapper accessLogMapper;
     private IPmProjectService projectService;
+    private ISysRoleService roleService;
+    private ISysUserService userService;
+    private ISysDeptService deptService;
     private PmFileServiceImpl fileService;
 
     @BeforeEach
@@ -74,11 +89,16 @@ class PmFileScanGrantGuardTest
         objectMapper = mock(PmFileObjectMapper.class);
         versionMapper = mock(PmFileVersionMapper.class);
         permissionMapper = mock(PmFilePermissionMapper.class);
+        relationMapper = mock(PmFileRelationMapper.class);
         accessLogMapper = mock(PmFileAccessLogMapper.class);
         projectService = mock(IPmProjectService.class);
+        roleService = mock(ISysRoleService.class);
+        userService = mock(ISysUserService.class);
+        deptService = mock(ISysDeptService.class);
         fileService = new PmFileServiceImpl(mock(PmFileFolderMapper.class), objectMapper,
-                versionMapper, permissionMapper, mock(PmFileRelationMapper.class),
-                accessLogMapper, mock(PmFileStorage.class), projectService, mock(ISysRoleService.class));
+                versionMapper, permissionMapper, relationMapper,
+                accessLogMapper, mock(PmFileStorage.class), projectService, roleService,
+                userService, deptService);
     }
 
     /* ================= 桩装配 ================= */
@@ -106,11 +126,38 @@ class PmFileScanGrantGuardTest
         PmFilePermissionDTO dto = new PmFilePermissionDTO();
         dto.setProjectId(PROJECT_ID);
         dto.setTargetType("USER");
-        dto.setTargetId(SCANNER);
+        dto.setTargetId(TARGET_USER);
         dto.setResourceType("FILE");
         dto.setResourceId(FILE_ID);
         dto.setPermissionCode("DOWNLOAD");
         return dto;
+    }
+
+    private static SysUser user(Long userId, String status)
+    {
+        SysUser user = new SysUser();
+        user.setUserId(userId);
+        user.setStatus(status);
+        user.setIsDeleted("0");
+        return user;
+    }
+
+    private static SysDept dept(Long deptId, String status)
+    {
+        SysDept dept = new SysDept();
+        dept.setDeptId(deptId);
+        dept.setStatus(status);
+        dept.setDelFlag("0");
+        return dept;
+    }
+
+    private static SysRole role(Long roleId, String status)
+    {
+        SysRole role = new SysRole();
+        role.setRoleId(roleId);
+        role.setStatus(status);
+        role.setDelFlag("0");
+        return role;
     }
 
     private PmFilePermission grantedPermission()
@@ -196,6 +243,7 @@ class PmFileScanGrantGuardTest
     {
         when(objectMapper.selectById(FILE_ID)).thenReturn(fileObject(UPLOADER));
         when(permissionMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
+        when(userService.selectUserById(TARGET_USER)).thenReturn(user(TARGET_USER, UserConstants.NORMAL));
         try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class))
         {
             mocked.when(SecurityUtils::getUserId).thenReturn(SCANNER);
@@ -206,6 +254,59 @@ class PmFileScanGrantGuardTest
         verify(permissionMapper).insert(captor.capture());
         assertEquals(SCANNER, captor.getValue().getGrantedBy());
         assertNotNull(captor.getValue().getGrantedAt());
+    }
+
+    @Test
+    void grantRejectsSelfTarget()
+    {
+        PmFilePermissionDTO dto = grantDto();
+        dto.setTargetId(SCANNER);
+        when(userService.selectUserById(SCANNER)).thenReturn(user(SCANNER, UserConstants.NORMAL));
+        try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class))
+        {
+            mocked.when(SecurityUtils::getUserId).thenReturn(SCANNER);
+            ServiceException ex = assertThrows(ServiceException.class,
+                    () -> fileService.grantPermission(dto));
+            assertEquals(HttpStatus.FORBIDDEN, ex.getCode().intValue());
+            assertEquals("不允许向本人授予文件权限", ex.getMessage());
+        }
+        verify(permissionMapper, never()).insert(any(PmFilePermission.class));
+    }
+
+    @Test
+    void grantRejectsDisabledUser()
+    {
+        when(userService.selectUserById(TARGET_USER))
+                .thenReturn(user(TARGET_USER, UserConstants.USER_DISABLE));
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> fileService.grantPermission(grantDto()));
+        assertEquals("授权用户已停用", ex.getMessage());
+        verify(permissionMapper, never()).insert(any(PmFilePermission.class));
+    }
+
+    @Test
+    void grantRejectsUnknownDept()
+    {
+        PmFilePermissionDTO dto = grantDto();
+        dto.setTargetType("DEPT");
+        dto.setTargetId(TARGET_DEPT);
+        when(deptService.selectDeptById(TARGET_DEPT)).thenReturn(null);
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> fileService.grantPermission(dto));
+        assertEquals("授权部门不存在", ex.getMessage());
+    }
+
+    @Test
+    void grantRejectsDisabledRole()
+    {
+        PmFilePermissionDTO dto = grantDto();
+        dto.setTargetType("ROLE");
+        dto.setTargetId(TARGET_ROLE);
+        when(roleService.selectRoleById(TARGET_ROLE))
+                .thenReturn(role(TARGET_ROLE, UserConstants.ROLE_DISABLE));
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> fileService.grantPermission(dto));
+        assertEquals("授权角色已停用", ex.getMessage());
     }
 
     /* ================= revokePermission ================= */
@@ -262,5 +363,36 @@ class PmFileScanGrantGuardTest
             assertThrows(ServiceException.class, () -> fileService.revokePermission(PERMISSION_ID));
         }
         verify(permissionMapper, never()).deleteById(PERMISSION_ID);
+    }
+
+    /* ================= removeRelation ================= */
+
+    @Test
+    void removeRelationRejectsNonMemberOfProject()
+    {
+        PmFileRelation relation = new PmFileRelation();
+        relation.setId(RELATION_ID);
+        relation.setProjectId(PROJECT_ID);
+        when(relationMapper.selectById(RELATION_ID)).thenReturn(relation);
+        doThrow(new ServiceException("无权操作该项目", HttpStatus.FORBIDDEN))
+                .when(projectService).requireProjectWriteAccess(PROJECT_ID);
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> fileService.removeRelation(RELATION_ID));
+        assertEquals("无权操作该项目", ex.getMessage());
+        verify(relationMapper, never()).deleteById(RELATION_ID);
+    }
+
+    @Test
+    void removeRelationDeletesForProjectWriter()
+    {
+        PmFileRelation relation = new PmFileRelation();
+        relation.setId(RELATION_ID);
+        relation.setProjectId(PROJECT_ID);
+        when(relationMapper.selectById(RELATION_ID)).thenReturn(relation);
+
+        assertEquals(true, fileService.removeRelation(RELATION_ID));
+        verify(projectService).requireProjectWriteAccess(PROJECT_ID);
+        verify(relationMapper).deleteById(RELATION_ID);
     }
 }

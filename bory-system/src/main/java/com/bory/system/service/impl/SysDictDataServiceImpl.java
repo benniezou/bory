@@ -1,14 +1,21 @@
 package com.bory.system.service.impl;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.bory.common.constant.UserConstants;
 import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.DictUtils;
 import com.bory.common.utils.StringUtils;
+import com.bory.common.utils.TransactionUtils;
 import com.bory.system.mapper.SysDictDataMapper;
 import com.bory.system.service.ISysDictDataService;
 
@@ -94,15 +101,30 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      * @param dictCodes 需要删除的字典数据ID
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deleteDictDataByIds(Long[] dictCodes)
     {
+        if (dictCodes == null || dictCodes.length == 0)
+        {
+            return;
+        }
+        Set<String> dictTypes = new LinkedHashSet<>();
         for (Long dictCode : dictCodes)
         {
             SysDictData data = selectDictDataById(dictCode);
-            dictDataMapper.deleteDictDataById(dictCode);
-            List<SysDictData> dictDatas = dictDataMapper.selectDictDataByType(data.getDictType());
-            DictUtils.setDictCache(data.getDictType(), dictDatas);
+            if (data == null)
+            {
+                throw new ServiceException(String.format("字典数据不存在：%1$s", dictCode));
+            }
+            dictTypes.add(data.getDictType());
         }
+        dictDataMapper.deleteDictDataByIds(dictCodes);
+        Map<String, List<SysDictData>> cacheUpdates = new LinkedHashMap<>();
+        for (String dictType : dictTypes)
+        {
+            cacheUpdates.put(dictType, dictDataMapper.selectDictDataByType(dictType));
+        }
+        TransactionUtils.afterCommit(() -> cacheUpdates.forEach(DictUtils::setDictCache));
     }
 
     /**
@@ -112,13 +134,14 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      * @return 结果
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int insertDictData(SysDictData data)
     {
         int row = dictDataMapper.insertDictData(data);
         if (row > 0)
         {
             List<SysDictData> dictDatas = dictDataMapper.selectDictDataByType(data.getDictType());
-            DictUtils.setDictCache(data.getDictType(), dictDatas);
+            TransactionUtils.afterCommit(() -> DictUtils.setDictCache(data.getDictType(), dictDatas));
         }
         return row;
     }
@@ -130,13 +153,28 @@ public class SysDictDataServiceImpl extends ServiceImpl<SysDictDataMapper, SysDi
      * @return 结果
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int updateDictData(SysDictData data)
     {
+        SysDictData oldData = data.getDictCode() == null ? null : dictDataMapper.selectDictDataById(data.getDictCode());
         int row = dictDataMapper.updateDictData(data);
         if (row > 0)
         {
-            List<SysDictData> dictDatas = dictDataMapper.selectDictDataByType(data.getDictType());
-            DictUtils.setDictCache(data.getDictType(), dictDatas);
+            Set<String> dictTypes = new LinkedHashSet<>();
+            if (oldData != null)
+            {
+                dictTypes.add(oldData.getDictType());
+            }
+            if (data.getDictType() != null)
+            {
+                dictTypes.add(data.getDictType());
+            }
+            Map<String, List<SysDictData>> cacheUpdates = new LinkedHashMap<>();
+            for (String dictType : dictTypes)
+            {
+                cacheUpdates.put(dictType, dictDataMapper.selectDictDataByType(dictType));
+            }
+            TransactionUtils.afterCommit(() -> cacheUpdates.forEach(DictUtils::setDictCache));
         }
         return row;
     }

@@ -132,6 +132,7 @@ public class PmCostServiceImpl implements IPmCostService
         {
             throw new ServiceException("成本记录不存在或已删除");
         }
+        projectService.requireProjectReadAccess(cost.getProjectId());
         return cost;
     }
 

@@ -11,11 +11,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.bory.common.annotation.Anonymous;
-import com.bory.common.constant.HttpStatus;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
-import com.bory.common.exception.ServiceException;
-import com.bory.common.utils.StringUtils;
 import com.bory.print.domain.PrintJob;
 import com.bory.print.domain.dto.PrintReportRequest;
 import com.bory.print.service.IPrintAgentService;
@@ -81,15 +78,7 @@ public class PrintAgentController extends BaseController
             @RequestParam String agentCode)
     {
         checkToken(token, agentCode);
-        PrintJob job = printJobService.selectJobById(id);
-        if (job == null)
-        {
-            throw new ServiceException("打印任务不存在或已删除");
-        }
-        if (StringUtils.isNotEmpty(job.getAgentCode()) && !agentCode.equals(job.getAgentCode()))
-        {
-            throw new ServiceException("任务已被其他代理认领", HttpStatus.FORBIDDEN);
-        }
+        PrintJob job = printJobService.requireClaimedByAgent(id, agentCode);
         byte[] pdf = printRenderService.loadPdf(id, "agent:" + agentCode);
         return PrintJobController.pdfResponse(job.getJobNo(), pdf);
     }
@@ -104,6 +93,7 @@ public class PrintAgentController extends BaseController
             @RequestBody PrintReportRequest request)
     {
         checkToken(token, agentCode);
+        printJobService.requireClaimedByAgent(id, agentCode);
         return toAjax(printJobService.reportResult(id, request, "agent:" + agentCode));
     }
 

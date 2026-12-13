@@ -1,8 +1,10 @@
 package com.bory.system.service.impl;
 
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +19,7 @@ import com.bory.common.core.service.DictDataReadThrough;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.DictUtils;
 import com.bory.common.utils.StringUtils;
+import com.bory.common.utils.TransactionUtils;
 import com.bory.system.mapper.SysDictDataMapper;
 import com.bory.system.mapper.SysDictTypeMapper;
 import com.bory.system.service.ISysDictTypeService;
@@ -130,18 +133,29 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      * @param dictIds 需要删除的字典ID
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deleteDictTypeByIds(Long[] dictIds)
     {
+        if (dictIds == null || dictIds.length == 0)
+        {
+            return;
+        }
+        Set<String> dictTypes = new LinkedHashSet<>();
         for (Long dictId : dictIds)
         {
             SysDictType dictType = selectDictTypeById(dictId);
+            if (dictType == null)
+            {
+                throw new ServiceException(String.format("字典类型不存在：%1$s", dictId));
+            }
             if (dictDataMapper.countDictDataByType(dictType.getDictType()) > 0)
             {
                 throw new ServiceException(String.format("%1$s已分配,不能删除", dictType.getDictName()));
             }
-            dictTypeMapper.deleteDictTypeById(dictId);
-            DictUtils.removeDictCache(dictType.getDictType());
+            dictTypes.add(dictType.getDictType());
         }
+        dictTypeMapper.deleteDictTypeByIds(dictIds);
+        TransactionUtils.afterCommit(() -> dictTypes.forEach(DictUtils::removeDictCache));
     }
 
     /**
@@ -202,16 +216,25 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
      * @return 结果
      */
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int updateDictType(SysDictType dict)
     {
         SysDictType oldDict = dictTypeMapper.selectDictTypeById(dict.getDictId());
-        dictDataMapper.updateDictDataType(oldDict.getDictType(), dict.getDictType());
+        String oldDictType = oldDict.getDictType();
+        String newDictType = dict.getDictType();
+        dictDataMapper.updateDictDataType(oldDictType, newDictType);
         int row = dictTypeMapper.updateDictType(dict);
         if (row > 0)
         {
-            List<SysDictData> dictDatas = dictDataMapper.selectDictDataByType(dict.getDictType());
-            DictUtils.setDictCache(dict.getDictType(), dictDatas);
+            List<SysDictData> dictDatas = dictDataMapper.selectDictDataByType(newDictType);
+            TransactionUtils.afterCommit(() ->
+            {
+                if (!StringUtils.equals(oldDictType, newDictType))
+                {
+                    DictUtils.removeDictCache(oldDictType);
+                }
+                DictUtils.setDictCache(newDictType, dictDatas);
+            });
         }
         return row;
     }

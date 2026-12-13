@@ -7,6 +7,10 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.constant.HttpStatus;
+import com.bory.common.constant.UserConstants;
+import com.bory.common.core.domain.entity.SysDept;
+import com.bory.common.core.domain.entity.SysRole;
+import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.common.utils.ip.IpUtils;
@@ -33,6 +37,8 @@ import com.bory.pm.service.IPmFileService;
 import com.bory.pm.service.IPmProjectService;
 import com.bory.pm.service.PmFileStorage;
 import com.bory.system.service.ISysRoleService;
+import com.bory.system.service.ISysUserService;
+import com.bory.system.service.ISysDeptService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -125,6 +131,8 @@ public class PmFileServiceImpl implements IPmFileService
     private final PmFileStorage fileStorage;
     private final IPmProjectService projectService;
     private final ISysRoleService roleService;
+    private final ISysUserService userService;
+    private final ISysDeptService deptService;
 
     public PmFileServiceImpl(PmFileFolderMapper folderMapper,
                              PmFileObjectMapper objectMapper,
@@ -134,7 +142,9 @@ public class PmFileServiceImpl implements IPmFileService
                              PmFileAccessLogMapper accessLogMapper,
                              PmFileStorage fileStorage,
                              IPmProjectService projectService,
-                             ISysRoleService roleService)
+                             ISysRoleService roleService,
+                             ISysUserService userService,
+                             ISysDeptService deptService)
     {
         this.folderMapper = folderMapper;
         this.objectMapper = objectMapper;
@@ -145,6 +155,8 @@ public class PmFileServiceImpl implements IPmFileService
         this.fileStorage = fileStorage;
         this.projectService = projectService;
         this.roleService = roleService;
+        this.userService = userService;
+        this.deptService = deptService;
     }
 
     /* ==================== 目录 ==================== */
@@ -566,6 +578,50 @@ public class PmFileServiceImpl implements IPmFileService
 
     /* ==================== 权限 ==================== */
 
+    private void validateGrantTarget(PmFilePermissionDTO dto)
+    {
+        if ("USER".equals(dto.getTargetType()))
+        {
+            SysUser user = userService.selectUserById(dto.getTargetId());
+            if (user == null || "2".equals(user.getIsDeleted()))
+            {
+                throw new ServiceException("授权用户不存在");
+            }
+            if (!UserConstants.NORMAL.equals(user.getStatus()))
+            {
+                throw new ServiceException("授权用户已停用");
+            }
+            if (Objects.equals(dto.getTargetId(), SecurityUtils.getUserId()))
+            {
+                throw new ServiceException("不允许向本人授予文件权限", HttpStatus.FORBIDDEN);
+            }
+        }
+        else if ("DEPT".equals(dto.getTargetType()))
+        {
+            SysDept dept = deptService.selectDeptById(dto.getTargetId());
+            if (dept == null || "2".equals(dept.getDelFlag()))
+            {
+                throw new ServiceException("授权部门不存在");
+            }
+            if (!UserConstants.DEPT_NORMAL.equals(dept.getStatus()))
+            {
+                throw new ServiceException("授权部门已停用");
+            }
+        }
+        else if ("ROLE".equals(dto.getTargetType()))
+        {
+            SysRole role = roleService.selectRoleById(dto.getTargetId());
+            if (role == null || "2".equals(role.getDelFlag()))
+            {
+                throw new ServiceException("授权角色不存在");
+            }
+            if (!UserConstants.ROLE_NORMAL.equals(role.getStatus()))
+            {
+                throw new ServiceException("授权角色已停用");
+            }
+        }
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PmFilePermission grantPermission(PmFilePermissionDTO dto)
@@ -578,6 +634,7 @@ public class PmFileServiceImpl implements IPmFileService
         // 堵住"持有 pm:file:permission 即可为任意项目授权"
         projectService.getProjectById(dto.getProjectId());
         projectService.requireProjectWriteAccess(dto.getProjectId());
+        validateGrantTarget(dto);
         if (!TARGET_TYPES.contains(dto.getTargetType()))
         {
             throw new ServiceException("不支持的授权对象类型：" + dto.getTargetType());
@@ -728,6 +785,7 @@ public class PmFileServiceImpl implements IPmFileService
         {
             throw new ServiceException("文件关联不存在或已解除");
         }
+        projectService.requireProjectWriteAccess(relation.getProjectId());
         relationMapper.deleteById(id);
         return true;
     }

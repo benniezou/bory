@@ -183,6 +183,59 @@ public class TokenService
     }
 
     /**
+     * 吊销持有指定角色的全部会话（管理员会话除外，管理员权限不依赖角色缓存）
+     *
+     * @param roleId 角色ID
+     * @return 吊销的会话数
+     */
+    public int delLoginUsersByRoleId(Long roleId)
+    {
+        int revoked = 0;
+        for (String userKey : redisCache.scanKeys(CacheConstants.LOGIN_TOKEN_KEY + "*"))
+        {
+            LoginUser loginUser = redisCache.getCacheObject(userKey);
+            if (loginUser == null || loginUser.getUser() == null || loginUser.getUser().isAdmin())
+            {
+                continue;
+            }
+            if (hasRole(loginUser.getUser(), roleId) && redisCache.deleteObject(userKey))
+            {
+                revoked++;
+            }
+        }
+        return revoked;
+    }
+
+    /**
+     * 菜单权限变更后刷新全部在线用户的权限缓存
+     *
+     * @param permissionService 权限服务
+     * @return 刷新的会话数
+     */
+    public int refreshAllPermissions(SysPermissionService permissionService)
+    {
+        int refreshed = 0;
+        for (String userKey : redisCache.scanKeys(CacheConstants.LOGIN_TOKEN_KEY + "*"))
+        {
+            LoginUser loginUser = redisCache.getCacheObject(userKey);
+            if (loginUser == null || loginUser.getUser() == null || loginUser.getUser().isAdmin())
+            {
+                continue;
+            }
+            loginUser.setPermissions(permissionService.getMenuPermission(loginUser.getUser()));
+            refreshToken(loginUser);
+            refreshed++;
+        }
+        return refreshed;
+    }
+
+    private boolean hasRole(SysUser user, Long roleId)
+    {
+        return user.getRoles() != null && user.getRoles().stream()
+                .anyMatch(role -> role != null && roleId.equals(role.getRoleId()));
+    }
+
+    /**
      * 校验令牌密钥强度，不满足时启动失败，避免弱密钥签发的令牌可被离线爆破。
      * <p>
      * Q031/BORY-12-0073：token.secret 无默认值（application.yml 直接引用 {@code ${TOKEN_SECRET}}），
@@ -427,7 +480,7 @@ public class TokenService
     {
         // 扫描所有在线 token
         String pattern = CacheConstants.LOGIN_TOKEN_KEY + "*";
-        Collection<String> keys = redisCache.keys(pattern);
+        Collection<String> keys = redisCache.scanKeys(pattern);
         if (keys == null || keys.isEmpty())
         {
             return;
@@ -441,9 +494,7 @@ public class TokenService
                 continue;
             }
             // 判断该用户是否拥有此角色
-            boolean hasRole = loginUser.getUser().getRoles() != null
-                    && loginUser.getUser().getRoles().stream().anyMatch(r -> roleId.equals(r.getRoleId()));
-            if (!hasRole)
+            if (!hasRole(loginUser.getUser(), roleId))
             {
                 continue;
             }

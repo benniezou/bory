@@ -59,6 +59,11 @@ public interface IPrintJobService
     PrintJob claimJob(Long id, String agentCode);
 
     /**
+     * 代理通道任务归属守卫（P4-047）：任务必须已被当前代理认领，未认领或认领方不符返回 403
+     */
+    PrintJob requireClaimedByAgent(Long id, String agentCode);
+
+    /**
      * 手动重派：已发送 → 待打印（原子更新，清除认领代理与 claimed_at；
      * 仅管理员或本人可操作，用于代理掉线后不等回收周期立即改派，BORY-12-0327）
      */

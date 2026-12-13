@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bory.common.annotation.DataScope;
 import com.bory.common.constant.UserConstants;
 import com.bory.common.core.domain.entity.SysRole;
+import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -25,6 +26,7 @@ import com.bory.system.mapper.SysRoleMapper;
 import com.bory.system.mapper.SysRoleMenuMapper;
 import com.bory.system.mapper.SysUserRoleMapper;
 import com.bory.system.service.ISysRoleService;
+import com.bory.system.service.ISysUserService;
 
 /**
  * 角色 业务层处理
@@ -45,6 +47,9 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
 
     @Autowired
     private SysRoleDeptMapper roleDeptMapper;
+
+    @Autowired
+    private ISysUserService userService;
 
     /**
      * 根据条件分页查询角色数据
@@ -402,6 +407,9 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     @Override
     public int deleteAuthUser(SysUserRole userRole)
     {
+        checkRoleAssignable(userRole.getRoleId());
+        checkRoleDataScope(userRole.getRoleId());
+        checkUsersInScope(new Long[] { userRole.getUserId() });
         return userRoleMapper.deleteUserRoleInfo(userRole);
     }
 
@@ -415,6 +423,9 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     @Override
     public int deleteAuthUsers(Long roleId, Long[] userIds)
     {
+        checkRoleAssignable(roleId);
+        checkRoleDataScope(roleId);
+        checkUsersInScope(userIds);
         return userRoleMapper.deleteUserRoleInfos(roleId, userIds);
     }
 
@@ -428,6 +439,9 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     @Override
     public int insertAuthUsers(Long roleId, Long[] userIds)
     {
+        checkRoleAssignable(roleId);
+        checkRoleDataScope(roleId);
+        checkUsersInScope(userIds);
         // 新增用户与角色管理
         List<SysUserRole> list = new ArrayList<SysUserRole>();
         for (Long userId : userIds)
@@ -438,5 +452,35 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
             list.add(ur);
         }
         return userRoleMapper.batchUserRole(list);
+    }
+
+    /**
+     * P4-045/P4-051：超级管理员角色只能由管理员操作；批量授权/取消逐个用户校验数据范围。
+     */
+    private void checkRoleAssignable(Long roleId)
+    {
+        if (SysRole.isAdmin(roleId) && !SecurityUtils.isAdmin())
+        {
+            throw new ServiceException("不允许操作超级管理员角色", 403);
+        }
+    }
+
+    private void checkUsersInScope(Long[] userIds)
+    {
+        if (userIds == null)
+        {
+            return;
+        }
+        for (Long userId : userIds)
+        {
+            if (userId == null)
+            {
+                continue;
+            }
+            SysUser user = new SysUser();
+            user.setUserId(userId);
+            userService.checkUserAllowed(user);
+            userService.checkUserDataScope(userId);
+        }
     }
 }

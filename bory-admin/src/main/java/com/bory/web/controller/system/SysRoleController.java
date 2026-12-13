@@ -125,11 +125,21 @@ public class SysRoleController extends BaseController
             return error("修改角色'" + role.getRoleName() + "'失败，角色权限已存在");
         }
         role.setUpdateBy(getUsername());
-        
+        SysRole oldRole = roleService.selectRoleById(role.getRoleId());
         if (roleService.updateRole(role) > 0)
         {
-            // 刷新所有持有该角色的在线用户权限
-            tokenService.refreshPermissionByRoleId(role.getRoleId(), permissionService);
+            // 角色状态/标识缓存在会话中，变更后必须让持有者重新登录；仅菜单权限变化时可原位刷新
+            boolean securityContextChanged = oldRole == null
+                    || (role.getStatus() != null && !role.getStatus().equals(oldRole.getStatus()))
+                    || (role.getRoleKey() != null && !role.getRoleKey().equals(oldRole.getRoleKey()));
+            if (securityContextChanged)
+            {
+                tokenService.delLoginUsersByRoleId(role.getRoleId());
+            }
+            else
+            {
+                tokenService.refreshPermissionByRoleId(role.getRoleId(), permissionService);
+            }
             return success();
         }
         return error("修改角色'" + role.getRoleName() + "'失败，请联系管理员");
@@ -145,7 +155,13 @@ public class SysRoleController extends BaseController
     {
         roleService.checkRoleAllowed(role);
         roleService.checkRoleDataScope(role.getRoleId());
-        return toAjax(roleService.authDataScope(role));
+        int rows = roleService.authDataScope(role);
+        if (rows > 0)
+        {
+            // 数据范围缓存在会话角色中，变更后必须让持有者重新登录才能生效
+            tokenService.delLoginUsersByRoleId(role.getRoleId());
+        }
+        return toAjax(rows);
     }
 
     /**
@@ -159,7 +175,12 @@ public class SysRoleController extends BaseController
         roleService.checkRoleAllowed(role);
         roleService.checkRoleDataScope(role.getRoleId());
         role.setUpdateBy(getUsername());
-        return toAjax(roleService.updateRoleStatus(role));
+        int rows = roleService.updateRoleStatus(role);
+        if (rows > 0)
+        {
+            tokenService.delLoginUsersByRoleId(role.getRoleId());
+        }
+        return toAjax(rows);
     }
 
     /**
@@ -213,7 +234,12 @@ public class SysRoleController extends BaseController
     @PutMapping("/authUser/cancel")
     public AjaxResult cancelAuthUser(@RequestBody SysUserRole userRole)
     {
-        return toAjax(roleService.deleteAuthUser(userRole));
+        int rows = roleService.deleteAuthUser(userRole);
+        if (rows > 0)
+        {
+            tokenService.delLoginUserByUserId(userRole.getUserId());
+        }
+        return toAjax(rows);
     }
 
     /**
@@ -224,7 +250,12 @@ public class SysRoleController extends BaseController
     @PutMapping("/authUser/cancelAll")
     public AjaxResult cancelAuthUserAll(Long roleId, Long[] userIds)
     {
-        return toAjax(roleService.deleteAuthUsers(roleId, userIds));
+        int rows = roleService.deleteAuthUsers(roleId, userIds);
+        if (rows > 0)
+        {
+            revokeUserSessions(userIds);
+        }
+        return toAjax(rows);
     }
 
     /**
@@ -236,7 +267,12 @@ public class SysRoleController extends BaseController
     public AjaxResult selectAuthUserAll(Long roleId, Long[] userIds)
     {
         roleService.checkRoleDataScope(roleId);
-        return toAjax(roleService.insertAuthUsers(roleId, userIds));
+        int rows = roleService.insertAuthUsers(roleId, userIds);
+        if (rows > 0)
+        {
+            revokeUserSessions(userIds);
+        }
+        return toAjax(rows);
     }
 
     /**
@@ -250,5 +286,20 @@ public class SysRoleController extends BaseController
         ajax.put("checkedKeys", deptService.selectDeptListByRoleId(roleId));
         ajax.put("depts", deptService.selectDeptTreeList(new SysDept()));
         return ajax;
+    }
+
+    private void revokeUserSessions(Long[] userIds)
+    {
+        if (userIds == null)
+        {
+            return;
+        }
+        for (Long userId : userIds)
+        {
+            if (userId != null)
+            {
+                tokenService.delLoginUserByUserId(userId);
+            }
+        }
     }
 }
