@@ -145,7 +145,8 @@ class FmArInvoiceServiceImplTest
         FmArInvoice invoice = reviewedInvoice();
         when(invoiceMapper.selectForUpdate(6L)).thenReturn(invoice);
         when(arVoucherSupport.postBusinessVoucher(eq(FmsConstants.SOURCE_TYPE_AR_INVOICE), eq(6L),
-                eq("AR-202612-00006"), eq(LocalDate.of(2026, 12, 5)), anyString(), anyMap()))
+                eq("AR-202612-00006"), eq(LocalDate.of(2026, 12, 5)), anyString(), anyMap(),
+                eq(new BigDecimal("226.000000"))))
                 .thenReturn(900L);
         when(invoiceMapper.update(any(), any())).thenReturn(1);
 
@@ -155,7 +156,8 @@ class FmArInvoiceServiceImplTest
         ArgumentCaptor<Map<String, BigDecimal>> variablesCaptor = ArgumentCaptor.forClass(Map.class);
         verify(arVoucherSupport).postBusinessVoucher(eq(FmsConstants.SOURCE_TYPE_AR_INVOICE), eq(6L),
                 eq("AR-202612-00006"), eq(LocalDate.of(2026, 12, 5)),
-                org.mockito.ArgumentMatchers.contains("应收发票"), variablesCaptor.capture());
+                org.mockito.ArgumentMatchers.contains("应收发票"), variablesCaptor.capture(),
+                eq(new BigDecimal("226.000000")));
         Map<String, BigDecimal> variables = variablesCaptor.getValue();
         assertTrue(AmountUtils.equals(new BigDecimal("200"), variables.get("exclTax")));
         assertTrue(AmountUtils.equals(new BigDecimal("26"), variables.get("taxAmount")));
@@ -168,7 +170,7 @@ class FmArInvoiceServiceImplTest
     {
         when(invoiceMapper.selectForUpdate(6L)).thenReturn(reviewedInvoice());
         when(arVoucherSupport.postBusinessVoucher(eq(FmsConstants.SOURCE_TYPE_AR_INVOICE), eq(6L),
-                eq("AR-202612-00006"), eq(LocalDate.of(2026, 12, 5)), anyString(), anyMap()))
+                eq("AR-202612-00006"), eq(LocalDate.of(2026, 12, 5)), anyString(), anyMap(), any()))
                 .thenReturn(900L);
         when(invoiceMapper.update(any(), any())).thenReturn(0);
 
@@ -188,7 +190,7 @@ class FmArInvoiceServiceImplTest
 
         assertTrue(exception.getMessage().contains("只有已审核发票可以过账"));
         verify(arVoucherSupport, never()).postBusinessVoucher(anyString(), any(), anyString(), any(),
-                anyString(), anyMap());
+                anyString(), anyMap(), any());
     }
 
     @Test

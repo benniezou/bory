@@ -15,6 +15,7 @@ import com.bory.fms.domain.FmGlSubject;
 import com.bory.fms.domain.FmGlSubjectAuxRule;
 import com.bory.fms.domain.FmGlVoucher;
 import com.bory.fms.domain.FmGlVoucherLine;
+import com.bory.fms.domain.FmGlVoucherSource;
 import com.bory.fms.domain.dto.VoucherDetail;
 import com.bory.fms.domain.dto.VoucherSaveRequest;
 import com.bory.fms.mapper.FmAuxiliaryItemMapper;
@@ -371,6 +372,133 @@ class FmVoucherServiceImplTest
         line.setDebitAmount(debit);
         line.setCreditAmount(credit);
         return line;
+    }
+
+    private VoucherSaveRequest.VoucherSourceRequest source(String sourceSystem, String sourceType,
+            Long sourceId, String sourceNo, String sourceKey)
+    {
+        VoucherSaveRequest.VoucherSourceRequest source = new VoucherSaveRequest.VoucherSourceRequest();
+        source.setSourceSystem(sourceSystem);
+        source.setSourceType(sourceType);
+        source.setSourceId(sourceId);
+        source.setSourceNo(sourceNo);
+        source.setSourceKey(sourceKey);
+        return source;
+    }
+
+    /** 走通 createVoucher 的两个最小桩：凭证号与主键回填 */
+    private void stubDraftCreate()
+    {
+        when(businessNumberService.generate(eq(FmsConstants.NUMBER_VOUCHER), anyMap()))
+                .thenReturn("PV-202602-00009");
+        doAnswer(invocation -> {
+            FmGlVoucher voucher = invocation.getArgument(0);
+            voucher.setId(900L);
+            return 1;
+        }).when(voucherMapper).insert(any(FmGlVoucher.class));
+        List<Long> lineIds = List.of(910L, 911L);
+        doAnswer(invocation -> {
+            FmGlVoucherLine line = invocation.getArgument(0);
+            line.setId(lineIds.get(line.getLineNo() - 1));
+            return 1;
+        }).when(lineMapper).insert(any(FmGlVoucherLine.class));
+    }
+
+    @Test
+    void manualSaveRejectsManagedBusinessSourceType()
+    {
+        stubDraftCreate();
+        VoucherSaveRequest request = request(
+                line(1, 1001L, new BigDecimal("100"), BigDecimal.ZERO),
+                line(2, 2201L, BigDecimal.ZERO, new BigDecimal("100")));
+        request.setSource(source(null, FmsConstants.SOURCE_TYPE_AR_INVOICE, 5L, "AR-202612-00001", null));
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.save(request));
+
+        assertTrue(exception.getMessage().contains("手工凭证不能登记业务单据来源"));
+        assertTrue(exception.getMessage().contains("FMS:AR_INVOICE"));
+        verify(sourceMapper, never()).insert(any(FmGlVoucherSource.class));
+    }
+
+    @Test
+    void manualSaveRejectsForeignSourceSystem()
+    {
+        stubDraftCreate();
+        VoucherSaveRequest request = request(
+                line(1, 1001L, new BigDecimal("100"), BigDecimal.ZERO),
+                line(2, 2201L, BigDecimal.ZERO, new BigDecimal("100")));
+        request.setSource(source("ERP", "STOCK_IN", 5L, "SI-2026-001", null));
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.save(request));
+
+        assertTrue(exception.getMessage().contains("手工凭证不能登记业务单据来源"));
+        verify(sourceMapper, never()).insert(any(FmGlVoucherSource.class));
+    }
+
+    @Test
+    void manualSaveRejectsIncompleteSource()
+    {
+        stubDraftCreate();
+        VoucherSaveRequest request = request(
+                line(1, 1001L, new BigDecimal("100"), BigDecimal.ZERO),
+                line(2, 2201L, BigDecimal.ZERO, new BigDecimal("100")));
+        request.setSource(source(null, "MANUAL", 5L, null, null));
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.save(request));
+
+        assertTrue(exception.getMessage().contains("必须同时填写"));
+        verify(sourceMapper, never()).insert(any(FmGlVoucherSource.class));
+    }
+
+    @Test
+    void manualSaveGeneratesSourceKeyOnServerSide()
+    {
+        stubDraftCreate();
+        VoucherSaveRequest request = request(
+                line(1, 1001L, new BigDecimal("100"), BigDecimal.ZERO),
+                line(2, 2201L, BigDecimal.ZERO, new BigDecimal("100")));
+        request.setSource(source(null, "MANUAL", 5L, "MN-2026-001", null));
+
+        service.save(request);
+
+        ArgumentCaptor<FmGlVoucherSource> captor = ArgumentCaptor.forClass(FmGlVoucherSource.class);
+        verify(sourceMapper).insert(captor.capture());
+        FmGlVoucherSource saved = captor.getValue();
+        assertEquals(FmsConstants.SOURCE_SYSTEM, saved.getSourceSystem());
+        assertEquals("FMS:MANUAL:MN-2026-001", saved.getSourceKey());
+        assertEquals(900L, saved.getVoucherId());
+    }
+
+    @Test
+    void manualSaveRejectsClientSourceKeyNotMatchingDocument()
+    {
+        stubDraftCreate();
+        VoucherSaveRequest request = request(
+                line(1, 1001L, new BigDecimal("100"), BigDecimal.ZERO),
+                line(2, 2201L, BigDecimal.ZERO, new BigDecimal("100")));
+        request.setSource(source(null, "MANUAL", 5L, "MN-2026-001", "FMS:AR_INVOICE:AR-202612-00002"));
+
+        ServiceException exception = assertThrows(ServiceException.class, () -> service.save(request));
+
+        assertTrue(exception.getMessage().contains("来源唯一键由服务端生成"));
+        verify(sourceMapper, never()).insert(any(FmGlVoucherSource.class));
+    }
+
+    @Test
+    void businessSaveAcceptsManagedSourceKeyGeneratedOnServerSide()
+    {
+        stubDraftCreate();
+        VoucherSaveRequest request = request(
+                line(1, 1001L, new BigDecimal("100"), BigDecimal.ZERO),
+                line(2, 2201L, BigDecimal.ZERO, new BigDecimal("100")));
+        request.setSource(source(FmsConstants.SOURCE_SYSTEM, FmsConstants.SOURCE_TYPE_AP_INVOICE,
+                7L, "AP-202612-00007", null));
+
+        service.saveBusinessVoucher(request);
+
+        ArgumentCaptor<FmGlVoucherSource> captor = ArgumentCaptor.forClass(FmGlVoucherSource.class);
+        verify(sourceMapper).insert(captor.capture());
+        assertEquals("FMS:AP_INVOICE:AP-202612-00007", captor.getValue().getSourceKey());
     }
 
 }

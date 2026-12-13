@@ -25,8 +25,9 @@ import com.bory.fms.service.IFmVoucherGenerateService;
  * 因此"启用模板存在性"同时是开关和风险承诺：先配好模板再启用，别在生产上拿它做灰度。</p>
  *
  * <p>幂等：上游只在 written &gt; 0 时发布事件，幂等重放不会重复投递；生成侧还有
- * sourceSystem:sourceType:sourceNo 唯一键二次兜底；冲销事件的 sourceType 带 {@code :REVERSE}
- * 后缀，与原始凭证的来源键天然不同。</p>
+ * sourceSystem:sourceType:sourceNo 唯一键二次兜底，且命中他人预植的来源键时报「来源键冲突」
+ * 而非静默复用（BORY-12-0338），因此本监听器无需消费 generate 的返回值也不会漏建凭证；
+ * 冲销事件的 sourceType 带 {@code :REVERSE} 后缀，与原始凭证的来源键天然不同。</p>
  *
  * @author bory
  * @date 2026-12-11

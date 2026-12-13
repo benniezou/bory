@@ -126,10 +126,9 @@ public class ApVoucherSupport
         source.setSourceType(FmsConstants.SOURCE_TYPE_AP_INVOICE);
         source.setSourceId(invoice.getId());
         source.setSourceNo(invoice.getInvoiceNo());
-        source.setSourceKey(invoiceSourceKey(invoice.getInvoiceNo()));
         request.setSource(source);
 
-        Long voucherId = voucherService.save(request);
+        Long voucherId = voucherService.saveBusinessVoucher(request);
         voucherService.review(voucherId);
         voucherService.post(voucherId);
         return voucherId;
@@ -149,6 +148,7 @@ public class ApVoucherSupport
         Map<String, BigDecimal> variables = new HashMap<>();
         variables.put("amount", AmountUtils.scale(amount));
         command.setVariables(variables);
+        command.setExpectedAmount(AmountUtils.scale(amount));
         Long voucherId = voucherGenerateService.generate(command);
         voucherService.review(voucherId);
         voucherService.post(voucherId);
@@ -335,11 +335,6 @@ public class ApVoucherSupport
             throw new ServiceException(String.format("科目 %s 不存在，无法生成应付凭证", subjectCode));
         }
         return subjects.get(0).getId();
-    }
-
-    private String invoiceSourceKey(String invoiceNo)
-    {
-        return FmsConstants.SOURCE_SYSTEM + ":" + FmsConstants.SOURCE_TYPE_AP_INVOICE + ":" + invoiceNo;
     }
 
     private String truncate(String text)

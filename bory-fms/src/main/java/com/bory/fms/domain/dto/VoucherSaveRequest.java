@@ -1,5 +1,6 @@
 package com.bory.fms.domain.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -27,6 +28,7 @@ public class VoucherSaveRequest
     @Size(min = 2, message = "凭证至少需要两条分录")
     private List<VoucherLineRequest> lines;
 
+    @Valid
     private VoucherSourceRequest source;
 
     public Long getId()
@@ -237,18 +239,23 @@ public class VoucherSaveRequest
         }
     }
 
+    /** 来源单据登记：sourceKey 由服务端按 来源系统:来源类型:来源单号 生成，提交值仅允许与之一致 */
     public static class VoucherSourceRequest
     {
+        @Size(max = 50, message = "来源系统不能超过 50 字")
         private String sourceSystem;
 
+        @Size(max = 50, message = "来源业务类型不能超过 50 字")
         private String sourceType;
 
         private Long sourceId;
 
         private Long sourceLineId;
 
+        @Size(max = 100, message = "来源单据编号不能超过 100 字")
         private String sourceNo;
 
+        @Size(max = 180, message = "来源唯一键不能超过 180 字")
         private String sourceKey;
 
         public String getSourceSystem()

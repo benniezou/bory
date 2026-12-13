@@ -47,7 +47,7 @@ class ArVoucherSupportTest
 
         Long voucherId = support.postBusinessVoucher(FmsConstants.SOURCE_TYPE_AR_INVOICE, 1L,
                 "AR-202612-00001", LocalDate.of(2026, 12, 5), "应收发票 AR-202612-00001 客户A",
-                Map.of("inclTax", new BigDecimal("226")));
+                Map.of("inclTax", new BigDecimal("226")), new BigDecimal("226.00"));
 
         assertEquals(77L, voucherId);
         InOrder order = inOrder(voucherGenerateService, voucherService);
@@ -64,6 +64,7 @@ class ArVoucherSupportTest
         assertEquals(LocalDate.of(2026, 12, 5), command.getVoucherDate());
         assertTrue(command.getSummary().contains("应收发票"));
         assertEquals(0, command.getVariables().get("inclTax").compareTo(new BigDecimal("226")));
+        assertEquals(0, command.getExpectedAmount().compareTo(new BigDecimal("226")));
     }
 
     @Test

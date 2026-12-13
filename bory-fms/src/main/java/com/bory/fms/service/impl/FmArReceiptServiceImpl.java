@@ -145,7 +145,8 @@ public class FmArReceiptServiceImpl implements IFmArReceiptService
         variables.put("amount", AmountUtils.scale(receipt.getAmount()));
         String summary = "应收收款 " + receipt.getReceiptNo() + " " + receipt.getCustomerName();
         Long voucherId = arVoucherSupport.postBusinessVoucher(FmsConstants.SOURCE_TYPE_AR_RECEIPT,
-                receipt.getId(), receipt.getReceiptNo(), receipt.getReceiptDate(), summary, variables);
+                receipt.getId(), receipt.getReceiptNo(), receipt.getReceiptDate(), summary, variables,
+                receipt.getAmount());
         int updated = receiptMapper.update(null, Wrappers.<FmArReceipt>lambdaUpdate()
                 .eq(FmArReceipt::getId, id)
                 .eq(FmArReceipt::getStatus, FmsConstants.VOUCHER_REVIEWED)

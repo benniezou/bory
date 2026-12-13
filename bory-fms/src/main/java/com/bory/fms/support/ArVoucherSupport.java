@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
  * 业务单据过账的凭证通道：生成 DRAFT → 审核 → 过账，全程复用既有凭证口径
  * （模板匹配、期间行锁、以前期间已结账、借贷平衡），不绕过任何校验。
  * <p>
- * 幂等：凭证生成的 sourceKey（sourceSystem:sourceType:sourceNo）由生成器保证；
- * 单据层重复过账由 AR 服务的行锁 + 状态 CAS 拦截。
+ * 幂等：凭证生成的 sourceKey（sourceSystem:sourceType:sourceNo）由生成器保证，
+ * 且只有归属与金额都与本单一致的命中才复用；单据层重复过账由 AR 服务的行锁 + 状态 CAS 拦截。
  */
 @Component
 public class ArVoucherSupport
@@ -32,7 +32,8 @@ public class ArVoucherSupport
     }
 
     public Long postBusinessVoucher(String sourceType, Long sourceId, String sourceNo,
-            LocalDate voucherDate, String summary, Map<String, BigDecimal> variables)
+            LocalDate voucherDate, String summary, Map<String, BigDecimal> variables,
+            BigDecimal expectedAmount)
     {
         VoucherGenerateCommand command = new VoucherGenerateCommand();
         command.setSourceSystem(FmsConstants.SOURCE_SYSTEM);
@@ -42,6 +43,8 @@ public class ArVoucherSupport
         command.setVoucherDate(voucherDate);
         command.setSummary(summary);
         command.setVariables(variables);
+        command.setExpectedAmount(expectedAmount == null ? null : AmountUtils.scale(expectedAmount));
+        // 来源键归属、凭证状态与单据金额一致性由 generate 兜底，不一致直接抛错，本方法不再背书
         Long voucherId = voucherGenerateService.generate(command);
         voucherService.review(voucherId);
         voucherService.post(voucherId);

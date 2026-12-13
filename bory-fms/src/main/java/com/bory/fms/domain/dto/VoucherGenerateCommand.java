@@ -39,6 +39,22 @@ public class VoucherGenerateCommand
     /** 模板取数变量：变量名 -> 金额，表达式与摘要占位都从这里取值 */
     private Map<String, BigDecimal> variables;
 
+    /**
+     * 单据金额（借方合计口径）：调用方已知业务单据金额时传入，生成与幂等命中都按它复核，
+     * 防止返回的凭证与本单金额脱节（BORY-12-0338）。为空表示不校验。
+     */
+    private BigDecimal expectedAmount;
+
+    public BigDecimal getExpectedAmount()
+    {
+        return expectedAmount;
+    }
+
+    public void setExpectedAmount(BigDecimal expectedAmount)
+    {
+        this.expectedAmount = expectedAmount;
+    }
+
     public String getSourceSystem()
     {
         return sourceSystem;
