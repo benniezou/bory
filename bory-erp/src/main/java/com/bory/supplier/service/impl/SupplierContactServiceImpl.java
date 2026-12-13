@@ -18,6 +18,7 @@ import com.bory.supplier.domain.SupplierContact;
 import com.bory.supplier.mapper.SupplierContactMapper;
 import com.bory.supplier.mapper.SupplierMapper;
 import com.bory.supplier.service.ISupplierContactService;
+import com.bory.supplier.support.SupplierMaskUtils;
 
 /**
  * 供应商联系人Service业务层处理
@@ -50,19 +51,29 @@ public class SupplierContactServiceImpl implements ISupplierContactService
     private SupplierMapper supplierMapper;
 
     @Override
-    public List<SupplierContact> selectContactListBySupplierId(Long supplierId)
+    public List<SupplierContact> selectContactListBySupplierId(Long supplierId, boolean unmask)
     {
         requireSupplierId(supplierId);
-        return contactMapper.selectList(new LambdaQueryWrapper<SupplierContact>()
+        List<SupplierContact> contacts = contactMapper.selectList(new LambdaQueryWrapper<SupplierContact>()
                 .eq(SupplierContact::getSupplierId, supplierId)
                 .orderByDesc(SupplierContact::getIsPrimary)
                 .orderByAsc(SupplierContact::getGmtCreate));
+        if (!unmask)
+        {
+            contacts.forEach(SupplierMaskUtils::maskSensitive);
+        }
+        return contacts;
     }
 
     @Override
-    public SupplierContact selectContactById(Long id)
+    public SupplierContact selectContactById(Long id, boolean unmask)
     {
-        return contactMapper.selectById(id);
+        SupplierContact contact = contactMapper.selectById(id);
+        if (contact != null && !unmask)
+        {
+            SupplierMaskUtils.maskSensitive(contact);
+        }
+        return contact;
     }
 
     @Override
@@ -115,6 +126,18 @@ public class SupplierContactServiceImpl implements ISupplierContactService
         if (existing == null)
         {
             throw new ServiceException("联系人不存在或已删除");
+        }
+        // 无明文权限的前端把列表/详情里的掩码原样回传时不得覆盖库中真实值：
+        // 提交值与现库掩码形态完全一致即视为「未修改」，置空后 updateById 跳过该列
+        if (contact.getMobile() != null
+                && contact.getMobile().equals(SupplierMaskUtils.maskMobile(existing.getMobile())))
+        {
+            contact.setMobile(null);
+        }
+        if (contact.getEmail() != null
+                && contact.getEmail().equals(SupplierMaskUtils.maskEmail(existing.getEmail())))
+        {
+            contact.setEmail(null);
         }
         // 归属供应商不允许通过修改接口变更
         contact.setSupplierId(existing.getSupplierId());

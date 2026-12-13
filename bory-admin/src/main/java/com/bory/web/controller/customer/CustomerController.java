@@ -1,18 +1,23 @@
 package com.bory.web.controller.customer;
 
 import java.util.List;
+import java.util.Map;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.constant.HttpStatus;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.poi.ExcelUtil;
 import com.bory.customer.domain.Customer;
 import com.bory.customer.domain.CustomerChangeLog;
 import com.bory.customer.service.ICustomerChangeLogService;
 import com.bory.customer.service.ICustomerService;
 import com.bory.customer.service.ICustomerTagService;
+import com.bory.web.core.audit.SensitiveDataAudit;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,6 +65,9 @@ public class CustomerController extends BaseController
     @Autowired
     private ICustomerTagService tagService;
 
+    @Autowired
+    private SensitiveDataAudit sensitiveDataAudit;
+
     /**
      * 查询客户列表（分页）
      */
@@ -87,13 +95,28 @@ public class CustomerController extends BaseController
     /**
      * 获取客户详情（聚合联系人、地址、银行、负责人履历、标签、外部编码）
      *
-     * @param unmask 1 表示返回联系人手机号明文，默认 0 掩码；银行账号始终只出末四位
+     * @param unmask 1 表示返回联系人手机号明文，默认 0 掩码；银行账号始终只出末四位。
+     *               明文另需独立权限 customer:info:unmask，且每次明文查看落操作审计。
      */
     @PreAuthorize("@ss.hasPermi('customer:info:query')")
     @GetMapping("/{id}")
     public AjaxResult getInfo(@PathVariable Long id, @RequestParam(defaultValue = "0") int unmask)
     {
-        return success(customerService.selectCustomerDetailById(id, unmask == 1));
+        boolean plaintext = unmask == 1;
+        // 普通查询权限只管看档案，不授予敏感明文；否则任何持 query 的账号可在 URL
+        // 追加 ?unmask=1 并遍历 id 批量拉取联系人手机号
+        if (plaintext && !SecurityUtils.hasPermi("customer:info:unmask"))
+        {
+            throw new ServiceException("无客户联系人手机号明文查看权限", HttpStatus.FORBIDDEN);
+        }
+        Object detail = customerService.selectCustomerDetailById(id, plaintext);
+        if (plaintext && detail != null)
+        {
+            sensitiveDataAudit.recordPlaintextView("客户联系人明文查看",
+                    "com.bory.web.controller.customer.CustomerController.getInfo()",
+                    Map.of("customerId", id, "fields", List.of("contacts.mobile")));
+        }
+        return success(detail);
     }
 
     /**

@@ -20,17 +20,19 @@ public interface ISupplierContactService
      * 查询指定供应商的联系人列表（主要联系人排前）
      *
      * @param supplierId 供应商主键ID
+     * @param unmask     是否返回手机号/邮箱明文；false 时由服务层统一脱敏
      * @return 联系人集合
      */
-    List<SupplierContact> selectContactListBySupplierId(Long supplierId);
+    List<SupplierContact> selectContactListBySupplierId(Long supplierId, boolean unmask);
 
     /**
      * 根据ID查询联系人
      *
-     * @param id 联系人主键ID
+     * @param id     联系人主键ID
+     * @param unmask 是否返回手机号/邮箱明文；false 时由服务层统一脱敏
      * @return 联系人信息，不存在或已删除时返回 null
      */
-    SupplierContact selectContactById(Long id);
+    SupplierContact selectContactById(Long id, boolean unmask);
 
     /**
      * 新增联系人

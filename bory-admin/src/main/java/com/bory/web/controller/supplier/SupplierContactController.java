@@ -1,12 +1,19 @@
 package com.bory.web.controller.supplier;
 
+import java.util.List;
+import java.util.Map;
+
 import com.bory.common.annotation.Log;
+import com.bory.common.constant.HttpStatus;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.SecurityUtils;
 import com.bory.supplier.domain.SupplierContact;
 import com.bory.supplier.service.ISupplierContactService;
+import com.bory.web.core.audit.SensitiveDataAudit;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -41,24 +48,61 @@ public class SupplierContactController extends BaseController
     @Autowired
     private ISupplierContactService contactService;
 
+    @Autowired
+    private SensitiveDataAudit sensitiveDataAudit;
+
     /**
      * 查询指定供应商的联系人列表（不分页：单供应商联系人数量有限）
+     *
+     * @param unmask 1 表示返回手机号/邮箱明文，默认 0 掩码；明文另需独立权限
+     *               supplier:contact:unmask，且每次明文查看落操作审计
      */
     @PreAuthorize("@ss.hasPermi('supplier:contact:list')")
     @GetMapping("/list")
-    public TableDataInfo list(@RequestParam Long supplierId)
+    public TableDataInfo list(@RequestParam Long supplierId,
+                              @RequestParam(defaultValue = "0") int unmask)
     {
-        return getPlainTable(contactService.selectContactListBySupplierId(supplierId));
+        boolean plaintext = unmask == 1;
+        requireUnmaskPermission(plaintext);
+        TableDataInfo table = getPlainTable(contactService.selectContactListBySupplierId(supplierId, plaintext));
+        if (plaintext)
+        {
+            sensitiveDataAudit.recordPlaintextView("供应商联系人明文查看",
+                    "com.bory.web.controller.supplier.SupplierContactController.list()",
+                    Map.of("supplierId", supplierId, "fields", List.of("mobile", "email")));
+        }
+        return table;
     }
 
     /**
      * 获取联系人详情
+     *
+     * @param unmask 1 表示返回手机号/邮箱明文，默认 0 掩码
      */
     @PreAuthorize("@ss.hasPermi('supplier:contact:query')")
     @GetMapping("/{id}")
-    public AjaxResult getInfo(@PathVariable Long id)
+    public AjaxResult getInfo(@PathVariable Long id,
+                              @RequestParam(defaultValue = "0") int unmask)
     {
-        return success(contactService.selectContactById(id));
+        boolean plaintext = unmask == 1;
+        requireUnmaskPermission(plaintext);
+        SupplierContact contact = contactService.selectContactById(id, plaintext);
+        if (plaintext && contact != null)
+        {
+            sensitiveDataAudit.recordPlaintextView("供应商联系人明文查看",
+                    "com.bory.web.controller.supplier.SupplierContactController.getInfo()",
+                    Map.of("contactId", id, "fields", List.of("mobile", "email")));
+        }
+        return success(contact);
+    }
+
+    /** 明文联系方式必须持有独立权限点；list/query 只管看档案，不授予敏感明文 */
+    private void requireUnmaskPermission(boolean plaintext)
+    {
+        if (plaintext && !SecurityUtils.hasPermi("supplier:contact:unmask"))
+        {
+            throw new ServiceException("无供应商联系人联系方式明文查看权限", HttpStatus.FORBIDDEN);
+        }
     }
 
     /**
