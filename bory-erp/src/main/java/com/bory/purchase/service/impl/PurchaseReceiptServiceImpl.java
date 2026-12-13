@@ -366,6 +366,8 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
 
         Map<Long, InboundCommand> commands = new LinkedHashMap<>();
         Map<Long, Site> siteCache = new HashMap<>();
+        // 入库成本摊税的单头兜底税率（Q151 裁定 ①）：行税率优先，缺失时取收货单头、再缺取订单头
+        BigDecimal inboundHeaderTaxRate = receipt.getTaxRate() != null ? receipt.getTaxRate() : order.getTaxRate();
         for (ReceiptLine line : qualifiedLines)
         {
             PurchaseReceiptItem item = line.item();
@@ -403,9 +405,9 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
             inboundLine.setQty(line.qualified());
             inboundLine.setZoneSiteId(zoneId);
             inboundLine.setLocationSiteId(item.getLocationId());
-            // 入库成本随单价传递（BORY-12-0117）：此前过账行不带单价，RECEIPT 流水全 0、
-            // 余额移动加权永远拿不到采购成本；取价口径见 resolveInboundUnitCost
-            inboundLine.setUnitCost(resolveInboundUnitCost(receipt.getReceiptNo(), item));
+            // 入库成本随单价传递（BORY-12-0117）并摊掉进项税（Q151 裁定 ①）：此前过账行不带单价，
+            // RECEIPT 流水全 0、余额移动加权永远拿不到采购成本；取价与摊税口径全在 resolveInboundUnitCost
+            inboundLine.setUnitCost(resolveInboundUnitCost(receipt.getReceiptNo(), item, inboundHeaderTaxRate));
             // 批次管控以物料主档 is_batch 为准，与出库同口径；不管控物料批次号清空，保证余额维度一致
             if (material != null && "1".equals(material.getIsBatch()))
             {
@@ -424,26 +426,45 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
     }
 
     /**
-     * 收货入库成本单价（BORY-12-0117）：优先订单单价 poPrice，缺失或 ≤0 回退实收单价 price；
-     * 两者皆不可用按 0 过账并 warn 留痕——绝不静默伪造成本、也不拿余额移动均价兜底。
-     * 传 0 时由库存引擎 resolveInboundCost 沿用余额现有成本（不把成本冲成 0），流水与告警均可溯源。
-     * 单价精度沿用引擎口径（6 位），此处不再舍入；包内可见仅为单测锁定取价优先级。
+     * 收货入库成本单价（BORY-12-0117 + Q151 裁定 ①）：收货行 {@code price}/{@code po_price} 存的是
+     * <b>含税单价</b>，库存成本一律摊掉可抵扣进项税，即
+     * {@code unit_cost = ROUND(含税单价 / (1 + taxrate/100), 6)}，与 {@link #applyAmounts} 的未税额同式。
+     * <p>
+     * 取价优先级：订单单价 poPrice → 实收单价 price；两者皆不可用按 0 过账并 warn 留痕——
+     * 绝不静默伪造成本、也不拿余额移动均价兜底。传 0 时由库存引擎 resolveInboundCost 沿用余额现有成本
+     * （不把成本冲成 0），流水与告警均可溯源。
+     * <p>
+     * 税率沿用 {@link #applyAmounts} 的既定来源：行税率优先，缺失时由调用方传入单据头兜底税率；
+     * 行与头均未维护时<b>不得把含税单价冒充不含税成本</b>，同样按 0 传价并 warn。
+     * 零税率摊税结果即含税单价本身（除数 1），属明确处理而非混合口径。
+     * 摊税只在本方法完成一次，调用方不得再次摊税或覆盖返回值；包内可见仅为单测锁定取价与摊税优先级。
      */
-    BigDecimal resolveInboundUnitCost(String receiptNo, PurchaseReceiptItem item)
+    BigDecimal resolveInboundUnitCost(String receiptNo, PurchaseReceiptItem item, BigDecimal headerTaxRate)
     {
-        BigDecimal poPrice = item.getPoPrice();
-        if (poPrice != null && poPrice.signum() > 0)
+        BigDecimal inclusive = item.getPoPrice();
+        if (inclusive == null || inclusive.signum() <= 0)
         {
-            return poPrice;
+            inclusive = item.getPrice();
         }
-        BigDecimal price = item.getPrice();
-        if (price != null && price.signum() > 0)
+        if (inclusive == null || inclusive.signum() <= 0)
         {
-            return price;
+            log.warn("收货单[{}]行号 {} 订单单价与实收单价均缺失或非正，入库过账按 0 传价并由引擎沿用余额成本，"
+                    + "请核对采购订单行价格维护（BORY-12-0117）", receiptNo, item.getLineNo());
+            return BigDecimal.ZERO;
         }
-        log.warn("收货单[{}]行号 {} 订单单价与实收单价均缺失或非正，入库过账按 0 传价并由引擎沿用余额成本，"
-                + "请核对采购订单行价格维护（BORY-12-0117）", receiptNo, item.getLineNo());
-        return BigDecimal.ZERO;
+        BigDecimal taxrate = item.getTaxrate() != null ? item.getTaxrate() : headerTaxRate;
+        if (taxrate == null)
+        {
+            log.warn("收货单[{}]行号 {} 行税率与单据头税率均未维护，无法摊税，入库过账按 0 传价并由引擎沿用余额成本，"
+                    + "不得以含税单价 {} 冒充不含税成本（Q151 裁定 ①）", receiptNo, item.getLineNo(), inclusive);
+            return BigDecimal.ZERO;
+        }
+        if (taxrate.signum() == 0)
+        {
+            return inclusive.setScale(6, RoundingMode.HALF_UP);
+        }
+        BigDecimal divisor = BigDecimal.ONE.add(taxrate.divide(HUNDRED, 6, RoundingMode.HALF_UP));
+        return inclusive.divide(divisor, 6, RoundingMode.HALF_UP);
     }
 
     /**
