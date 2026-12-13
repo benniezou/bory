@@ -71,6 +71,9 @@ import com.bory.production.mapper.WorkCenterMapper;
 import com.bory.production.service.IProductionOrderService;
 import com.bory.production.service.MrpLinkedRecalcService;
 import com.bory.production.service.ProductionOrderStateLogWriter;
+import com.bory.qms.constant.QmsStatus;
+import com.bory.qms.domain.QmQualityHold;
+import com.bory.qms.service.IQualityHoldService;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
 import com.bory.system.mapper.SysUserMapper;
@@ -110,6 +113,19 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     private static final String MO_COMPLETED = "COMPLETED";
 
     private static final String MO_CANCELLED = "CANCELLED";
+
+    /** 暂停（Q096）：保留预占与齐套状态，恢复时按实况回到 RELEASED/IN_PROGRESS/PARTIAL_COMPLETED */
+    private static final String MO_PAUSED = "PAUSED";
+
+    /** 关闭（Q096）：终止未完数量并释放残留预占，属终态 */
+    private static final String MO_CLOSED = "CLOSED";
+
+    /** 暂停/关闭原因长度上限：超出直接拒绝，避免超长文本灌入状态日志扩展字段 */
+    private static final int REASON_MAX_LENGTH = 200;
+
+    /** 有效质量冻结状态（Q096 关闭前校验：完全冻结与部分释放均仍锁着产出） */
+    private static final List<String> ACTIVE_QUALITY_HOLD_STATUSES = List.of(
+            QmsStatus.HoldStatus.HELD, QmsStatus.HoldStatus.PARTIAL_RELEASE);
 
     /** 齐套状态（字典 erp_mo_reserve_status） */
     private static final String KIT_UNRESERVED = "UNRESERVED";
@@ -278,6 +294,10 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     @Autowired
     private MrpProductionSuggestionMapper productionSuggestionMapper;
+
+    /** 质量冻结事实源（Q096 关闭前校验：按产出物料 + 批次查有效冻结） */
+    @Autowired
+    private IQualityHoldService qualityHoldService;
 
     /** 状态变更事件发布器（Q094：联动 PMC 排程任务状态回写；裸构造的单测环境可为空） */
     @Autowired(required = false)
@@ -1265,6 +1285,190 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         // 作废释放了预占/需求，且下推建议已回滚，需补算一轮让供需重新平衡
         linkedRecalcService.triggerAfterCommit(MrpLinkedRecalcService.TRIGGER_MO_VOID,
                 mo.getMoNo(), affectedItemsOf(mo, lines));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void pauseMo(Long moId, String reason, String operator)
+    {
+        ProductionOrder mo = lockMo(moId);
+        // 暂停只在已下达后的在途区间生效：草稿尚未启动、完工/作废/关闭已是终态
+        assertStatusIn(mo, "暂停", MO_RELEASED, MO_IN_PROGRESS, MO_PARTIAL);
+        String pauseReason = normalizeReason(reason, "暂停原因");
+
+        ProductionOrder update = new ProductionOrder();
+        update.setId(mo.getId());
+        update.setMoStatus(MO_PAUSED);
+        update.setUpdateBy(operator);
+        moMapper.updateById(update);
+
+        // 暂停不动物理账面：预占、已领数量、齐套状态原样保留，恢复后可直接续产
+        stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_PAUSE, mo.getMoStatus(), MO_PAUSED,
+                mo.getMaterialReserveStatus(), mo.getMaterialReserveStatus(), 0, mo.getMrpBatchNo(),
+                reasonPayload(pauseReason), operator);
+        publishMoStatusEvent(mo.getId(), mo.getMoNo(), ProductionOrderStatusEvent.EVENT_PAUSE,
+                mo.getMoStatus(), MO_PAUSED, operator);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void resumeMo(Long moId, String operator)
+    {
+        ProductionOrder mo = lockMo(moId);
+        assertStatusIn(mo, "恢复", MO_PAUSED);
+        String toMoStatus = deriveResumeStatus(mo);
+
+        ProductionOrder update = new ProductionOrder();
+        update.setId(mo.getId());
+        update.setMoStatus(toMoStatus);
+        update.setUpdateBy(operator);
+        moMapper.updateById(update);
+
+        stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_RESUME, MO_PAUSED, toMoStatus,
+                mo.getMaterialReserveStatus(), mo.getMaterialReserveStatus(), 0, mo.getMrpBatchNo(),
+                null, operator);
+        publishMoStatusEvent(mo.getId(), mo.getMoNo(), ProductionOrderStatusEvent.EVENT_RESUME,
+                MO_PAUSED, toMoStatus, operator);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void closeMo(Long moId, String reason, String operator)
+    {
+        ProductionOrder mo = lockMo(moId);
+        // 草稿未启动、作废/关闭已终态，均无「关闭」语义；已完工工单允许关闭以清理残留预占
+        assertStatusIn(mo, "关闭", MO_RELEASED, MO_IN_PROGRESS, MO_PARTIAL, MO_PAUSED, MO_COMPLETED);
+        String closeReason = normalizeReason(reason, "关闭原因");
+
+        // a) 未完结报工：已报工的合格数量必须先入库或核减报工，不能随关闭一起消失
+        BigDecimal reportedQualified = sumReportedQualified(mo.getId());
+        if (reportedQualified.compareTo(nvl(mo.getCompletedQty())) > 0)
+        {
+            throw new ServiceException(String.format(
+                    "工单【%s】存在已报工未完工入库的数量（累计合格报工 %s，已完工 %s），请先完成入库或核减报工",
+                    mo.getMoNo(), plain(reportedQualified), plain(nvl(mo.getCompletedQty()))));
+        }
+
+        // b) 质量冻结：产出物料（启用批次时限定本工单批次）仍被冻结则不允许关闭
+        assertNoActiveQualityHold(mo);
+
+        // c) 在途采购建议：缺口尚未处置就关闭会让 MRP 需求与采购动作脱节
+        if (!openSuggestions(mo.getId()).isEmpty())
+        {
+            throw new ServiceException("工单【" + mo.getMoNo() + "】存在未处理的 MRP 采购建议，请先处理采购建议再关闭");
+        }
+
+        // d) 残留预占释放口径与完工/作废一致，行上锁定数量同步归零；齐套状态收敛为已释放
+        releaseReservations(mo, operator);
+        for (ProductionOrderMaterial line : loadLines(mo.getId()))
+        {
+            if (nvl(line.getReservedQty()).signum() > 0)
+            {
+                ProductionOrderMaterial lineUpdate = new ProductionOrderMaterial();
+                lineUpdate.setId(line.getId());
+                lineUpdate.setReservedQty(ZERO_QTY);
+                lineUpdate.setUpdateBy(operator);
+                moMaterialMapper.updateById(lineUpdate);
+            }
+        }
+        ProductionOrder update = new ProductionOrder();
+        update.setId(mo.getId());
+        update.setMoStatus(MO_CLOSED);
+        update.setMaterialReserveStatus(KIT_RELEASED);
+        if (mo.getActualEndTime() == null)
+        {
+            // 未走到完工的工单以关闭时间作为实际结束，车间负荷与达成率按此归期
+            update.setActualEndTime(LocalDateTime.now());
+        }
+        update.setUpdateBy(operator);
+        moMapper.updateById(update);
+
+        stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_CLOSE, mo.getMoStatus(), MO_CLOSED,
+                mo.getMaterialReserveStatus(), KIT_RELEASED, 0, mo.getMrpBatchNo(),
+                reasonPayload(closeReason), operator);
+        publishMoStatusEvent(mo.getId(), mo.getMoNo(), ProductionOrderStatusEvent.EVENT_CLOSE,
+                mo.getMoStatus(), MO_CLOSED, operator);
+    }
+
+    /**
+     * 恢复目标状态按实况推导：已有完工入库 → 部分完工；已开工（首报工/首领料回填过实际开工）
+     * → 生产中；否则回到已下达。暂停不改动账面，故这里只读工单自身事实列。
+     */
+    private String deriveResumeStatus(ProductionOrder mo)
+    {
+        if (nvl(mo.getCompletedQty()).signum() > 0)
+        {
+            return MO_PARTIAL;
+        }
+        return mo.getActualStartTime() != null ? MO_IN_PROGRESS : MO_RELEASED;
+    }
+
+    /** 累计合格报工量（逻辑删除由 @TableLogic 过滤，仅统计存续报工） */
+    private BigDecimal sumReportedQualified(Long moId)
+    {
+        List<ProductionWorkReport> rows = reportMapper.selectList(new LambdaQueryWrapper<ProductionWorkReport>()
+                .eq(ProductionWorkReport::getMoId, moId));
+        BigDecimal total = ZERO_QTY;
+        if (rows != null)
+        {
+            for (ProductionWorkReport row : rows)
+            {
+                total = total.add(nvl(row.getQualifiedQty()));
+            }
+        }
+        return total;
+    }
+
+    /**
+     * 关闭前质量冻结守卫：产出物料存在 HELD / PARTIAL_RELEASE 冻结即拦截。
+     * 产品启用批次管理时，本工单产出批次为 moNo（与 completeMo 默认批次口径一致），
+     * 只校验该批次；未启用批次则按物料全量校验。
+     */
+    private void assertNoActiveQualityHold(ProductionOrder mo)
+    {
+        Material product = loadMaterial(mo.getProductId(), "产出物料");
+        boolean batchManaged = YES.equals(product.getIsBatch());
+        for (String holdStatus : ACTIVE_QUALITY_HOLD_STATUSES)
+        {
+            QmQualityHold query = new QmQualityHold();
+            query.setMaterialId(mo.getProductId());
+            query.setHoldStatus(holdStatus);
+            if (batchManaged)
+            {
+                query.setBatchNo(mo.getMoNo());
+            }
+            IPage<QmQualityHold> holds = qualityHoldService.selectPage(new Page<>(1, 1), query);
+            if (holds != null && holds.getRecords() != null && !holds.getRecords().isEmpty())
+            {
+                throw new ServiceException("工单【" + mo.getMoNo() + "】产出物料/批次存在有效质量冻结（"
+                        + holdStatus + "），请先解除冻结再关闭");
+            }
+        }
+    }
+
+    /** 原因归一：空串视同未填，超长直接拒绝（不静默截断） */
+    private String normalizeReason(String reason, String label)
+    {
+        if (!StringUtils.hasText(reason))
+        {
+            return null;
+        }
+        String trimmed = reason.trim();
+        if (trimmed.length() > REASON_MAX_LENGTH)
+        {
+            throw new ServiceException(label + "不能超过 " + REASON_MAX_LENGTH + " 个字符");
+        }
+        return trimmed;
+    }
+
+    /** 原因落状态日志 ext_payload：{"reason":"..."}，未填原因写 null 而非空对象 */
+    private String reasonPayload(String reason)
+    {
+        if (!StringUtils.hasText(reason))
+        {
+            return null;
+        }
+        return "{\"reason\":\"" + reason.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}";
     }
 
     @Override

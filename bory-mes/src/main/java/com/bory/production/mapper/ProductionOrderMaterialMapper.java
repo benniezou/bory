@@ -12,7 +12,8 @@ import org.apache.ibatis.annotations.Param;
  * 生产工单用料 Mapper
  * <p>
  * 两条自定义聚合供 MRP 使用：未结案工单的物料毛需求与参与运算的工单数。
- * 未结案 = RELEASED / IN_PROGRESS / PARTIAL_COMPLETED，草稿与已完工/已作废不计，
+ * 未结案 = RELEASED / IN_PROGRESS / PARTIAL_COMPLETED / PAUSED（暂停仍占需求，Q096），
+ * 草稿与已完工/已关闭/已作废不计，
  * 口径与全量净需求一致；聚合为普通快照读（不加 FOR UPDATE），避免长时间锁住用料表，
  * 重复建议由「扣除已占用建议量与有效预占量」兜底。
  * </p>

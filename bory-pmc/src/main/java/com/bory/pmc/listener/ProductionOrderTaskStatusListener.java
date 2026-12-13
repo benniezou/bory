@@ -14,8 +14,9 @@ import com.bory.pmc.mapper.PmcScheduleTaskMapper;
  * 生产工单状态事件 → 排程任务状态回写监听器（BORY-12-0173 / Q094）。
  *
  * <p>MES 工单在 下达（DRAFT→RELEASED）/ 首次报工（RELEASED→IN_PROGRESS）/
- * 完工入库（→PARTIAL_COMPLETED、COMPLETED）/ 作废（→CANCELLED）真实状态变更后，
- * 同事务同步发布 {@link ProductionOrderStatusEvent}；本监听器按
+ * 完工入库（→PARTIAL_COMPLETED、COMPLETED）/ 作废（→CANCELLED）/
+ * 暂停恢复（RELEASED/IN_PROGRESS/PARTIAL_COMPLETED↔PAUSED）/ 关闭（→CLOSED）
+ * 真实状态变更后，同事务同步发布 {@link ProductionOrderStatusEvent}；本监听器按
  * {@link PmcScheduleExecRules#deriveExecStatus} 的同一映射把
  * pmc_schedule_task.task_status 推进到对应字典值，使建单后不再停在 ORDERED。</p>
  *

@@ -16,8 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * 物料业务引用守卫（生产侧）：存在未完结工单用料（草稿/已下达/生产中/部分完工）即阻断。
- * 已完工/已取消工单不阻断——历史单据可追溯，物料删除不应被历史数据永久锁死。
+ * 物料业务引用守卫（生产侧）：存在未完结工单用料（草稿/已下达/生产中/部分完工/已暂停）即阻断。
+ * 已完工/已关闭/已取消工单不阻断——历史单据可追溯，物料删除不应被历史数据永久锁死。
  *
  * @author bory
  * @date 2026-12-12
@@ -25,9 +25,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class ProductionMaterialReferenceGuard implements MaterialReferenceGuard
 {
-    /** 未完结工单状态 */
+    /** 未完结工单状态（Q096：PAUSED 仍持有用料需求，同样阻断物料变更） */
     private static final Set<String> OPEN_MO_STATUS =
-            Set.of("DRAFT", "RELEASED", "IN_PROGRESS", "PARTIAL_COMPLETED");
+            Set.of("DRAFT", "RELEASED", "IN_PROGRESS", "PARTIAL_COMPLETED", "PAUSED");
 
     @Autowired
     private ProductionOrderMaterialMapper materialMapper;

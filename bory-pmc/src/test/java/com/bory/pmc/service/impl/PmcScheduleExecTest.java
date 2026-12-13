@@ -131,6 +131,28 @@ class PmcScheduleExecTest
     }
 
     @Test
+    void pausedMapsToInProgress()
+    {
+        // Q096：PAUSED 生产未结束，字典无暂停档，归在途（恢复后回到对应在途状态）
+        PmcScheduleExecVO row = fact(10L, "PAUSED");
+        PmcScheduleExecRules.applyDerived(row, TODAY);
+
+        assertEquals(PmcScheduleExecRules.EXEC_IN_PROGRESS, row.getExecStatus());
+        assertFalse(row.getPartialCompleted());
+    }
+
+    @Test
+    void closedMapsToCompleted()
+    {
+        // Q096：短关闭沿用完工口径收口；字典无 CLOSED 档，未完工量由 MES 工单侧承载
+        PmcScheduleExecVO row = fact(10L, "CLOSED");
+        PmcScheduleExecRules.applyDerived(row, TODAY);
+
+        assertEquals(PmcScheduleExecRules.EXEC_COMPLETED, row.getExecStatus());
+        assertFalse(row.getOverdue()); // 已定局不判超期
+    }
+
+    @Test
     void danglingOrderLinkIsFlaggedNotSilent()
     {
         // 有 production_order_id 但关联不到有效工单（软删/丢失）：状态缺失 ≠ DRAFT

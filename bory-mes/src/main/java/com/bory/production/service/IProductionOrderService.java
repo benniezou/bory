@@ -16,8 +16,10 @@ import com.bory.production.domain.vo.WorkshopLoadVO;
  * 生产工单服务
  * <p>
  * 状态机：DRAFT →（下达锁料）RELEASED →（首次领料/报工）IN_PROGRESS
- * →（完工入库）PARTIAL_COMPLETED / COMPLETED；DRAFT/RELEASED 可 CANCELLED，
- * 一旦领料或完工入账即禁止作废（需先处理库存单据）。
+ * →（完工入库）PARTIAL_COMPLETED / COMPLETED；在途区间（RELEASED/IN_PROGRESS/
+ * PARTIAL_COMPLETED）可暂停为 PAUSED 并恢复；已下达后可关闭为 CLOSED（终止未完数量、
+ * 释放残留预占，关闭前校验未完结报工/质量冻结/在途采购建议）。
+ * DRAFT/RELEASED 可 CANCELLED，一旦领料或完工入账即禁止作废（需先处理库存单据）。
  * 库存动作全部委托 bory-inventory：锁料写 inv_reservation，领料走 PRODUCTION_PICK 出库单，
  * 完工入库走 PRODUCTION 入库单，本服务只维护工单自身数量与状态。
  * </p>
@@ -101,6 +103,40 @@ public interface IProductionOrderService
      * 作废工单：释放全部有效预占，本工单的 OPEN 建议置为 IGNORED。
      */
     void cancelMo(Long moId, String operator);
+
+    /**
+     * 暂停工单：仅 RELEASED / IN_PROGRESS / PARTIAL_COMPLETED 可暂停（→PAUSED）。
+     * <p>
+     * 暂停不改动预占、已领数量与齐套状态，暂停期间领料/报工/完工/再下达由状态校验拦截；
+     * 原因可空，仅记录在状态日志扩展字段，不单独落列。
+     * </p>
+     *
+     * @param moId     工单ID
+     * @param reason   暂停原因（可空，≤200 字符）
+     * @param operator 操作人
+     */
+    void pauseMo(Long moId, String reason, String operator);
+
+    /**
+     * 恢复工单：仅 PAUSED 可恢复，目标状态按实况推导——
+     * 已有完工入库回 PARTIAL_COMPLETED，已开工回 IN_PROGRESS，否则回 RELEASED。
+     */
+    void resumeMo(Long moId, String operator);
+
+    /**
+     * 关闭工单（PAUSED/RELEASED/IN_PROGRESS/PARTIAL_COMPLETED/COMPLETED → CLOSED）。
+     * <p>
+     * 关闭前依次校验：累计合格报工不得超过已完工数量（未入库的报工必须先完工或核减）、
+     * 产出物料/批次不存在有效质量冻结（HELD/PARTIAL_RELEASE）、不存在 OPEN 的 MRP 采购建议；
+     * 通过后释放残留预占、齐套状态置 RELEASED，实际完工时间缺省回填当前时间。
+     * DRAFT / CANCELLED / CLOSED 拒绝。
+     * </p>
+     *
+     * @param moId     工单ID
+     * @param reason   关闭原因（可空，≤200 字符）
+     * @param operator 操作人
+     */
+    void closeMo(Long moId, String reason, String operator);
 
     /**
      * 车间负荷汇总
