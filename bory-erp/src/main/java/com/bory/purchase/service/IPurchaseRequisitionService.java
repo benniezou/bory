@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.purchase.domain.PurchaseApprovalRecord;
 import com.bory.purchase.domain.PurchaseRequisition;
+import com.bory.purchase.domain.dto.BatchDeleteResult;
 import com.bory.purchase.domain.dto.PurchaseConvertDTO;
 
 import java.util.List;
@@ -65,9 +66,9 @@ public interface IPurchaseRequisitionService
      * 批量删除申请（逻辑删除）：仅草稿/已驳回且未发生转单
      *
      * @param ids 申请ID数组
-     * @return 处理条数
+     * @return 实际删除与被跳过的ID明细
      */
-    int deleteRequisitionByIds(Long[] ids);
+    BatchDeleteResult deleteRequisitionByIds(Long[] ids);
 
     /**
      * 审批通过：audit_status 置为 2（本模块不接多级审批流，通过即可转单）；

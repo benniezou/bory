@@ -175,8 +175,9 @@ public class SysProfileController extends BaseController
         {
             // 记录历史密码散列，供后续改密比对（历史校验关闭时空操作）
             userService.recordPasswordHistory(userId, newPassword);
-            // 更新缓存用户的密码最后更新时间
+            // 更新缓存用户的密码最后更新时间，并清除首次改密标记（P4-046）
             loginUser.getUser().setPwdUpdateDate(DateUtils.getNowDate());
+            loginUser.getUser().setPwdChangeRequired("0");
             tokenService.setLoginUser(loginUser);
             return success();
         }

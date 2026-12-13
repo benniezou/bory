@@ -142,6 +142,9 @@ public class SysUser extends BaseEntity
     /** 密码最后更新时间 */
     private Date pwdUpdateDate;
 
+    /** 首次登录须改密（0否 1是）：导入/管理员重置等临时密码场景置 1，自助改密清零（P4-046） */
+    private String pwdChangeRequired;
+
     /** 部门对象 */
     @Excels({
             @Excel(name = "部门名称", targetAttr = "name", type = Type.EXPORT),
@@ -278,6 +281,14 @@ public class SysUser extends BaseEntity
 
     public void setPwdUpdateDate(Date pwdUpdateDate) {
         this.pwdUpdateDate = pwdUpdateDate;
+    }
+
+    public String getPwdChangeRequired() {
+        return pwdChangeRequired;
+    }
+
+    public void setPwdChangeRequired(String pwdChangeRequired) {
+        this.pwdChangeRequired = pwdChangeRequired;
     }
 
     public SysDept getDept() {

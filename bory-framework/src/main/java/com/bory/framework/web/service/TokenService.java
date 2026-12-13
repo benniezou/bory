@@ -120,6 +120,30 @@ public class TokenService
     }
 
     /**
+     * 根据令牌获取用户身份信息（登录响应等尚无请求头的场景）
+     *
+     * @param token 令牌
+     * @return 用户信息
+     */
+    public LoginUser getLoginUser(String token)
+    {
+        if (StringUtils.isNotEmpty(token))
+        {
+            try
+            {
+                Claims claims = parseToken(token);
+                String uuid = (String) claims.get(Constants.LOGIN_USER_KEY);
+                return redisCache.getCacheObject(getTokenKey(uuid));
+            }
+            catch (Exception e)
+            {
+                log.error("获取用户信息异常'{}'", e.getMessage());
+            }
+        }
+        return null;
+    }
+
+    /**
      * 设置用户身份信息
      */
     public void setLoginUser(LoginUser loginUser)

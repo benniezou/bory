@@ -24,6 +24,7 @@ import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseOrderItem;
 import com.bory.purchase.domain.PurchaseRequisition;
 import com.bory.purchase.domain.PurchaseRequisitionItem;
+import com.bory.purchase.domain.dto.BatchDeleteResult;
 import com.bory.purchase.domain.dto.PurchaseConvertDTO;
 import com.bory.purchase.mapper.PurchaseApprovalRecordMapper;
 import com.bory.purchase.mapper.PurchaseRequisitionItemMapper;
@@ -265,17 +266,20 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int deleteRequisitionByIds(Long[] ids)
+    public BatchDeleteResult deleteRequisitionByIds(Long[] ids)
     {
         if (ids == null || ids.length == 0)
         {
             throw new ServiceException("采购申请ID不能为空");
         }
+        List<Long> deletedIds = new ArrayList<>();
+        List<Long> skippedIds = new ArrayList<>();
         for (Long id : ids)
         {
             PurchaseRequisition requisition = purchaseRequisitionMapper.selectByIdForUpdate(id);
             if (requisition == null)
             {
+                skippedIds.add(id);
                 continue;
             }
             if (!AUDIT_DRAFT.equals(requisition.getAuditStatus()) && !AUDIT_REJECTED.equals(requisition.getAuditStatus()))
@@ -295,8 +299,9 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
             purchaseRequisitionItemMapper.delete(new LambdaQueryWrapper<PurchaseRequisitionItem>()
                     .eq(PurchaseRequisitionItem::getPrId, id));
             purchaseRequisitionMapper.deleteById(id);
+            deletedIds.add(id);
         }
-        return ids.length;
+        return new BatchDeleteResult(deletedIds, skippedIds);
     }
 
     @Override

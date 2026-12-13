@@ -140,9 +140,11 @@ public interface SysMenuMapper extends BaseMapper<SysMenu>
      *
      * @param menuName 菜单名称
      * @param parentId 父菜单ID
+     * @param menuId 自身菜单ID（新增时传 -1L，编辑时排除自身）
      * @return 结果
      */
-    public SysMenu checkMenuNameUnique(@Param("menuName") String menuName, @Param("parentId") Long parentId);
+    public SysMenu checkMenuNameUnique(@Param("menuName") String menuName, @Param("parentId") Long parentId,
+            @Param("menuId") Long menuId);
 
     /**
      * 根据路由路径或名称查询菜单信息（用于唯一性校验）

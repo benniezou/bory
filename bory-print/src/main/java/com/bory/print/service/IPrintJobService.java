@@ -39,6 +39,12 @@ public interface IPrintJobService
     PrintJob createJob(PrintJob job);
 
     /**
+     * 来源单据读权限守卫（P4-054）：bizType 已登记映射时要求当前用户持有来源单据 query 权限，
+     * 未登记的业务类型（通用/标签打印）不做校验，管理员放行
+     */
+    void requireSourceDocumentPermission(PrintJob job);
+
+    /**
      * 取消任务（待打印/已发送均可取消，原子更新防与回报竞争；仅管理员或本人可操作，BORY-12-0326/0327）
      */
     int cancelJob(Long id, String reason);

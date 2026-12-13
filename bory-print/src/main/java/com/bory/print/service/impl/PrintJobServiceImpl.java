@@ -25,6 +25,7 @@ import com.bory.print.service.IPrintJobService;
 import com.bory.print.service.IPrintPrinterService;
 import com.bory.print.service.IPrintTemplateService;
 import com.bory.print.util.PrintArchivePaths;
+import com.bory.print.util.PrintBizPermissions;
 import com.bory.system.service.IBusinessCodeService;
 
 /**
@@ -120,6 +121,8 @@ public class PrintJobServiceImpl implements IPrintJobService
         job.setTemplateCode(template.getTemplateCode());
         job.setTemplateVersion(template.getVersion());
         job.setBizType(StringUtils.isNotEmpty(job.getBizType()) ? job.getBizType() : template.getBizType());
+        // P4-054：业务打印必须持有来源单据查询权限（管理员经 *:*:* 放行）
+        requireSourceDocumentPermission(job);
         job.setCopies(job.getCopies() == null || job.getCopies() < 1 ? 1 : job.getCopies());
         job.setStatus(PrintJob.STAT_QUEUED);
         job.setReprintFlag(PrintJob.REPRINT_NO);
@@ -365,6 +368,8 @@ public class PrintJobServiceImpl implements IPrintJobService
     {
         PrintJob origin = requireJob(id);
         requireAccessible(origin);
+        // P4-054：重打会复制来源单据参数快照，同样要求来源单据查询权限
+        requireSourceDocumentPermission(origin);
         if (PrintJob.STAT_QUEUED.equals(origin.getStatus()) || PrintJob.STAT_SENT.equals(origin.getStatus()))
         {
             throw new ServiceException("任务尚未结束，不能重打");
@@ -391,6 +396,20 @@ public class PrintJobServiceImpl implements IPrintJobService
         job.setUpdateBy(SecurityUtils.getUsername());
         printJobMapper.insert(job);
         return job;
+    }
+
+    @Override
+    public void requireSourceDocumentPermission(PrintJob job)
+    {
+        if (job == null || SecurityUtils.isAdmin())
+        {
+            return;
+        }
+        String permission = PrintBizPermissions.queryPermission(job.getBizType());
+        if (StringUtils.isNotEmpty(permission) && !SecurityUtils.hasPermi(permission))
+        {
+            throw new ServiceException("无来源单据查询权限，不允许操作该打印单据", 403);
+        }
     }
 
     /**

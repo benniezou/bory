@@ -2001,6 +2001,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             catch (Exception ignore)
             {
                 // JSON 解析失败会在后面 executeDataMapping 里报出来，此处不重复
+                log.warn("[字段映射] 试跑校验解析字段规则失败(调度 {}): {}", mapping.getId(), ignore.getMessage());
             }
             // 必填列没人映射：试跑不写库，所以不拦流程，但「实跑必整批 1364」要在试跑结果里先摊出来
             try
@@ -2017,6 +2018,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             catch (Exception ignore)
             {
                 // 同上：元数据取不到就不报，判不了不等于有问题
+                log.warn("[字段映射] 试跑校验读取目标表必填列失败(调度 {}): {}", mapping.getId(), ignore.getMessage());
             }
             // 源字段名写错不会报错、只会静默把目标列写成空值：试跑阶段就当错误摊出来，实跑前能改
             // 同一份源列清单反着再用一次：源端有、目标表也有同名列、映射却没引用 ⇒ 只提示，不判失败
@@ -2034,6 +2036,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             catch (Exception ignore)
             {
                 // 源列信息拿不到(离线/超时)不影响试跑其余校验
+                log.warn("[字段映射] 试跑校验读取源列信息失败(调度 {}): {}", mapping.getId(), ignore.getMessage());
             }
             try
             {
@@ -2048,6 +2051,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             catch (Exception ignore)
             {
                 // 目标表元数据取不到就跳过这条提示
+                log.warn("[字段映射] 试跑校验读取目标表列信息失败(调度 {}): {}", mapping.getId(), ignore.getMessage());
             }
             // 封顶的全量不登记水位列(见 applySyncStrategy)，所以"跑完而同步位置不动"是设计；
             // 但按第一列截断的前 N 行重跑还是同一批，这一条用户必须知道——只提示，不判失败。

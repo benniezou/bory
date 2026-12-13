@@ -90,7 +90,7 @@ public class PurchaseOrderController extends BaseController
     @DeleteMapping("/{ids}")
     public AjaxResult remove(@PathVariable Long[] ids)
     {
-        return toAjax(purchaseOrderService.deleteOrderByIds(ids));
+        return AjaxResult.success(purchaseOrderService.deleteOrderByIds(ids));
     }
 
     /**

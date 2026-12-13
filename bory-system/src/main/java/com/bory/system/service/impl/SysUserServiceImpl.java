@@ -22,6 +22,7 @@ import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.core.text.Convert;
 import com.bory.common.utils.DateUtils;
+import com.bory.common.utils.PasswordGenerator;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.bean.BeanValidators;
@@ -479,28 +480,40 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     }
 
     /**
-     * 重置用户密码
+     * 重置用户密码（管理员入口）：临时密码下次登录必须修改（P4-046）
      * 
      * @param user 用户信息
      * @return 结果
      */
     @Override
+    @Transactional
     public int resetPwd(SysUser user)
     {
-        return userMapper.resetUserPwd(user.getUserId(), user.getPassword());
+        int rows = userMapper.resetUserPwd(user.getUserId(), user.getPassword());
+        if (rows > 0)
+        {
+            userMapper.updatePwdChangeRequired(user.getUserId(), "1");
+        }
+        return rows;
     }
 
     /**
-     * 重置用户密码
+     * 重置用户密码（本人改密入口）：改密成功后清除首次改密标记（P4-046）
      * 
      * @param userId 用户ID
      * @param password 密码
      * @return 结果
      */
     @Override
+    @Transactional
     public int resetUserPwd(Long userId, String password)
     {
-        return userMapper.resetUserPwd(userId, password);
+        int rows = userMapper.resetUserPwd(userId, password);
+        if (rows > 0)
+        {
+            userMapper.updatePwdChangeRequired(userId, "0");
+        }
+        return rows;
     }
 
     /**
@@ -704,12 +717,15 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
                 {
                     BeanValidators.validateWithException(validator, user);
                     deptService.checkDeptDataScope(user.getDeptId());
-                    String password = configService.selectConfigByKey("sys.user.initPassword");
+                    // P4-046：一次性随机初始密码（满足 PasswordPolicy），首次登录强制改密
+                    String password = PasswordGenerator.generate();
                     user.setPassword(SecurityUtils.encryptPassword(password));
+                    user.setPwdChangeRequired("1");
                     user.setCreateBy(operName);
                     userMapper.insertUser(user);
                     successNum++;
-                    successMsg.append("<br/>" + successNum + "、账号 " + user.getUserName() + " 导入成功");
+                    successMsg.append("<br/>" + successNum + "、账号 " + user.getUserName()
+                            + " 导入成功，初始密码：" + password + "（首次登录须修改）");
                 }
                 else if (isUpdateSupport)
                 {

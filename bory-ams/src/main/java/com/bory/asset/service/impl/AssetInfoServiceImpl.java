@@ -75,6 +75,7 @@ import com.bory.asset.service.impl.support.AssetDeviceCodeSupport;
 import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.material.domain.Material;
 import com.bory.material.mapper.MaterialMapper;
@@ -1076,11 +1077,16 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         {
             timeline.add(line("REPAIR", record.getBusinessNo(), "维修工单", record.getSummary(), record.getOccurredAt()));
         }
-        for (AssetDepreciationDetail detail : depreciationDetailMapper.selectList(new LambdaQueryWrapper<AssetDepreciationDetail>()
-                .eq(AssetDepreciationDetail::getAssetId, id)))
+        // 折旧明细是独立子资源权限：只有 asset:info:query 的账号不得顺带读到计提数据，
+        // 无权限时连折旧表也不查
+        if (SecurityUtils.hasPermi("asset:depreciation:query"))
         {
-            String content = "计提期间 " + detail.getPeriodMonth() + "，本月折旧 " + detail.getMonthDepreciationAmount();
-            timeline.add(line("DEPRECIATION", detail.getPeriodMonth(), "计提折旧", content, toLocalDateTime(detail.getGmtCreate())));
+            for (AssetDepreciationDetail detail : depreciationDetailMapper.selectList(new LambdaQueryWrapper<AssetDepreciationDetail>()
+                    .eq(AssetDepreciationDetail::getAssetId, id)))
+            {
+                String content = "计提期间 " + detail.getPeriodMonth() + "，本月折旧 " + detail.getMonthDepreciationAmount();
+                timeline.add(line("DEPRECIATION", detail.getPeriodMonth(), "计提折旧", content, toLocalDateTime(detail.getGmtCreate())));
+            }
         }
         for (AssetScrapRecord record : scrapRecordMapper.selectList(new LambdaQueryWrapper<AssetScrapRecord>()
                 .eq(AssetScrapRecord::getAssetId, id)))

@@ -61,6 +61,10 @@ public class SysLoginController
         String token = loginService.login(loginBody.getUsername(), loginBody.getPassword(), loginBody.getCode(),
                 loginBody.getUuid());
         ajax.put(Constants.TOKEN, token);
+        // P4-046：临时初始密码登录后须先改密，前端据此提示
+        LoginUser loginUser = tokenService.getLoginUser(token);
+        ajax.put("pwdChangeRequired", loginUser != null
+                && "1".equals(loginUser.getUser().getPwdChangeRequired()));
         return ajax;
     }
 
@@ -90,6 +94,8 @@ public class SysLoginController
         ajax.put("pwdChrtype", getSysAccountChrtype());
         ajax.put("isDefaultModifyPwd", initPasswordIsModify(user.getPwdUpdateDate()));
         ajax.put("isPasswordExpired", passwordIsExpiration(user.getPwdUpdateDate()));
+        // P4-046：首次登录须改密标记
+        ajax.put("pwdChangeRequired", "1".equals(user.getPwdChangeRequired()));
         return ajax;
     }
 

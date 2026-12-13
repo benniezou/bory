@@ -27,6 +27,7 @@ import com.bory.purchase.domain.PurchaseApprovalRecord;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseOrderItem;
 import com.bory.purchase.domain.PurchaseReceipt;
+import com.bory.purchase.domain.dto.BatchDeleteResult;
 import com.bory.purchase.domain.vo.PurchaseOrderOptionVO;
 import com.bory.purchase.mapper.PurchaseApprovalRecordMapper;
 import com.bory.purchase.mapper.PurchaseOrderItemMapper;
@@ -289,18 +290,21 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int deleteOrderByIds(Long[] ids)
+    public BatchDeleteResult deleteOrderByIds(Long[] ids)
     {
         if (ids == null || ids.length == 0)
         {
             throw new ServiceException("采购订单ID不能为空");
         }
+        List<Long> deletedIds = new ArrayList<>();
+        List<Long> skippedIds = new ArrayList<>();
         for (Long id : ids)
         {
             // 删除前锁订单头：与收货/审批串行，杜绝「查无收货单→并发落了一张收货单→订单被删」
             PurchaseOrder order = purchaseOrderMapper.selectByIdForUpdate(id);
             if (order == null)
             {
+                skippedIds.add(id);
                 continue;
             }
             if (!AUDIT_DRAFT.equals(order.getAuditStatus()) && !AUDIT_REJECTED.equals(order.getAuditStatus()))
@@ -327,8 +331,9 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
             purchaseOrderItemMapper.delete(new LambdaQueryWrapper<PurchaseOrderItem>()
                     .eq(PurchaseOrderItem::getPoId, id));
             purchaseOrderMapper.deleteById(id);
+            deletedIds.add(id);
         }
-        return ids.length;
+        return new BatchDeleteResult(deletedIds, skippedIds);
     }
 
     @Override

@@ -60,6 +60,7 @@ class SysProfileControllerUpdatePwdTest
         SysUser cached = new SysUser();
         cached.setUserId(5L);
         cached.setUserName("tester");
+        cached.setPwdChangeRequired("1");
         loginUser = new LoginUser(5L, 100L, cached, Collections.emptySet());
         loginUser.setToken("current-token");
         SecurityContextHolder.getContext().setAuthentication(
@@ -91,6 +92,7 @@ class SysProfileControllerUpdatePwdTest
         order.verify(userService).resetUserPwd(eq(5L), anyString());
         assertNull(loginUser.getUser().getPassword(), "缓存会话不得写回新密码散列");
         assertNotNull(loginUser.getUser().getPwdUpdateDate());
+        assertEquals("0", loginUser.getUser().getPwdChangeRequired(), "改密后必须清除首次改密标记");
         verify(tokenService).setLoginUser(loginUser);
     }
 

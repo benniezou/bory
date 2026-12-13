@@ -140,6 +140,8 @@ public class PrintJobController extends BaseController
     public ResponseEntity<byte[]> pdf(@PathVariable Long id)
     {
         PrintJob job = printJobService.selectAccessibleJobById(id);
+        // P4-054：PDF 下载按来源单据读权限校验，无权限不返回内容
+        printJobService.requireSourceDocumentPermission(job);
         byte[] pdf = printRenderService.loadPdf(id, SecurityUtils.getUsername());
         return pdfResponse(job.getJobNo(), pdf);
     }

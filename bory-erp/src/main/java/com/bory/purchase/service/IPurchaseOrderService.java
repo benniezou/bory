@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.purchase.domain.PurchaseApprovalRecord;
 import com.bory.purchase.domain.PurchaseOrder;
+import com.bory.purchase.domain.dto.BatchDeleteResult;
 import com.bory.purchase.domain.vo.PurchaseOrderOptionVO;
 
 import java.util.List;
@@ -65,9 +66,9 @@ public interface IPurchaseOrderService
      * 批量删除订单（逻辑删除）：仅草稿/已驳回且无收货记录
      *
      * @param ids 订单ID数组
-     * @return 处理条数
+     * @return 实际删除与被跳过的ID明细
      */
-    int deleteOrderByIds(Long[] ids);
+    BatchDeleteResult deleteOrderByIds(Long[] ids);
 
     /**
      * 审批生效：audit_status 置为 2，之后才允许收货；落审批人/时间/意见并写流水

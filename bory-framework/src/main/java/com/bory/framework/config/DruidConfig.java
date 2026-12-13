@@ -26,6 +26,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * druid 配置多数据源
@@ -35,6 +37,8 @@ import jakarta.servlet.ServletResponse;
 @Configuration
 public class DruidConfig
 {
+    private static final Logger log = LoggerFactory.getLogger(DruidConfig.class);
+
     /** 监控台开关：SecurityConfig 对 /druid/** 放行，口令是唯一闸门，空口令必须拒绝启动 */
     @Value("${spring.datasource.druid.statViewServlet.enabled:false}")
     private boolean statViewServletEnabled;
@@ -97,6 +101,7 @@ public class DruidConfig
         catch (Exception e)
         {
             // 从数据源可选：未配置时跳过，主库照常启动
+            log.warn("从数据源 [{}] 不可用（未配置或初始化失败），已跳过: {}", beanName, e.getMessage());
         }
     }
 

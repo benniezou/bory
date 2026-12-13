@@ -25,6 +25,8 @@ import com.bory.production.service.MrpRunRecorder;
 import com.bory.production.service.MrpWriteGuard;
 import com.bory.system.service.IBusinessCodeService;
 import com.bory.system.service.ISysDeleteLogService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -44,6 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MrpPlanServiceImpl implements IMrpPlanService
 {
+    private static final Logger log = LoggerFactory.getLogger(MrpPlanServiceImpl.class);
+
     /** 计划状态：启用 */
     private static final String PLAN_ACTIVE = "ACTIVE";
 
@@ -285,6 +289,8 @@ public class MrpPlanServiceImpl implements IMrpPlanService
             {
                 // 收尾失败不覆盖原始异常：闸门占用会在下次运算时因 running_run_id 非空被拒绝，
                 // 需要人工把该计划的 running_run_id 清空（排查线索是批次仍为 RUNNING）
+                log.error("MRP 失败收尾写入失败，批次可能残留 RUNNING 并占用闸门 runId={}: {}",
+                        run.getId(), ignored.getMessage(), ignored);
             }
             if (e instanceof ServiceException serviceException)
             {

@@ -148,6 +148,15 @@ public interface SysUserMapper extends BaseMapper<SysUser>
     public int resetUserPwd(@Param("userId") Long userId, @Param("password") String password);
 
     /**
+     * 更新首次登录改密标记（P4-046）
+     *
+     * @param userId 用户ID
+     * @param required 0否 1是
+     * @return 结果
+     */
+    public int updatePwdChangeRequired(@Param("userId") Long userId, @Param("required") String required);
+
+    /**
      * 通过用户ID删除用户
      * 
      * @param userId 用户ID
