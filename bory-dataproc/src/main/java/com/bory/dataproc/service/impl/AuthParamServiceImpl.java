@@ -3,6 +3,8 @@ package com.bory.dataproc.service.impl;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.bory.common.exception.ServiceException;
 import com.bory.dataproc.mapper.AuthParamMapper;
 import com.bory.dataproc.domain.AuthParam;
 import com.bory.dataproc.service.IAuthParamService;
@@ -81,18 +83,37 @@ public class AuthParamServiceImpl implements IAuthParamService
     @Override
     public int insertApiParam(AuthParam apiParam)
     {
+        if (apiParam == null || apiParam.getApiId() == null)
+        {
+            throw new ServiceException("所属接口ID不能为空");
+        }
         return apiParamMapper.insert(apiParam);
     }
 
     /**
      * 修改接口参数
-     * 
+     * <p>历史实现为「物理删除 + 重插」：删除前必须校验 id 存在，否则 id 传错会
+     * 静默插出一行重复参数；delete+insert 需整体事务，避免插入失败丢失参数行。</p>
+     *
      * @param apiParam 接口参数
      * @return 受影响的行数
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int updateApiParam(AuthParam apiParam)
     {
+        if (apiParam == null || apiParam.getId() == null)
+        {
+            throw new ServiceException("参数ID不能为空");
+        }
+        if (apiParam.getApiId() == null)
+        {
+            throw new ServiceException("所属接口ID不能为空");
+        }
+        if (apiParamMapper.selectById(apiParam.getId()) == null)
+        {
+            throw new ServiceException("接口参数不存在或已删除");
+        }
         apiParamMapper.physicalDeleteById(apiParam.getId());
         apiParam.setId(null);
         return apiParamMapper.insert(apiParam);
