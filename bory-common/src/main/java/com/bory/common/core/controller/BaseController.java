@@ -119,6 +119,9 @@ public class BaseController
     protected <T> Page<T> startExport()
     {
         Page<T> page = new Page<>(1L, exportMaxRows + 1L);
+        // Page 级上限优先于拦截器的全局 MAX_PAGE_SIZE=500，否则 50001 行会被夹回 500 行，
+        // checkExportRows 的探针永远够不到上限，导出静默缺行（BORY-12-0365）。
+        page.setMaxLimit((long) exportMaxRows + 1L);
         page.setSearchCount(false);
         return page;
     }
