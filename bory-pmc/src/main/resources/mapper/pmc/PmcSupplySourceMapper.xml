@@ -44,7 +44,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                min(o.plan_end_date) as availableDate, count(*) as sourceCount
           from production_order o
          where o.del_flag = '0'
-           and o.mo_status in ('DRAFT','RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+           and o.mo_status in ('DRAFT','RELEASED','IN_PROGRESS','PARTIAL_COMPLETED','PAUSED')
            and o.product_id in
            <foreach collection='materialIds' item='mid' open='(' separator=',' close=')'>#{mid}</foreach>
          group by o.product_id

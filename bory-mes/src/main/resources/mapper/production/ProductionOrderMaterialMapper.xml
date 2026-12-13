@@ -21,7 +21,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                count(distinct o.id) as moCount
           from production_order_material m
           join production_order o on o.id = m.mo_id and o.del_flag = '0'
-               and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+               and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED','PAUSED')
          where m.del_flag = '0'
          group by m.material_id
         having sum(greatest(m.required_qty - m.issued_qty + m.returned_qty, 0)) > 0
@@ -41,7 +41,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                min(o.plan_end_date) as requiredDate
           from production_order_material m
           join production_order o on o.id = m.mo_id and o.del_flag = '0'
-               and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+               and o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED','PAUSED')
          where m.del_flag = '0'
          group by m.mo_id, o.mo_no, m.material_id
         having sum(greatest(m.required_qty - m.issued_qty + m.returned_qty, 0)) > 0
@@ -51,7 +51,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <!-- 参与 MRP 运算的未结案工单数 -->
     <select id="countOpenOrders" resultType="int">
         select count(*) from production_order
-        where del_flag = '0' and mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+        where del_flag = '0' and mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED','PAUSED')
     </select>
 
 </mapper>

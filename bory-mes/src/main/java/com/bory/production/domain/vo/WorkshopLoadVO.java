@@ -26,7 +26,7 @@ public class WorkshopLoadVO
     /** 工单总数（不含已删除） */
     private Integer moCount;
 
-    /** 在制工单数（RELEASED/IN_PROGRESS/PARTIAL_COMPLETED） */
+    /** 在制工单数（RELEASED/IN_PROGRESS/PARTIAL_COMPLETED/PAUSED） */
     private Integer openMoCount;
 
     /** 计划数量合计 */

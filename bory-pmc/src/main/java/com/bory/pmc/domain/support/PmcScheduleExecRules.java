@@ -16,6 +16,11 @@ import com.bory.pmc.domain.vo.PmcScheduleExecVO;
  * 故归入 IN_PROGRESS 并以 partialCompleted 标记单列，不发明第七个状态码。
  * </p>
  * <p>
+ * Q096 新增两态沿用同一纪律：PAUSED 归 IN_PROGRESS（生产未结束、只是挂起，
+ * 恢复后回到在途类目）；CLOSED 归 COMPLETED（短关闭口径，PMC 任务状态字典无
+ * CLOSED 档位，按下发完成收口，未完工量由 MES 工单侧闭环承载）。
+ * </p>
+ * <p>
  * 空值纪律：未建单/关联工单缺失/分母 0 的比率为 null，绝不静默当 0；
  * mo_status 出现字典外值时派生状态为 null（未知单列），供漏斗按独立桶呈现。
  * </p>
@@ -42,7 +47,9 @@ public final class PmcScheduleExecRules
     static final String MO_RELEASED = "RELEASED";
     static final String MO_IN_PROGRESS = "IN_PROGRESS";
     static final String MO_PARTIAL_COMPLETED = "PARTIAL_COMPLETED";
+    static final String MO_PAUSED = "PAUSED";
     static final String MO_COMPLETED = "COMPLETED";
+    static final String MO_CLOSED = "CLOSED";
     static final String MO_CANCELLED = "CANCELLED";
 
     /** 数量统一 6 位小数（对齐 PmcMonitorServiceImpl QTY_SCALE 与 decimal(18,6) 约定） */
@@ -81,8 +88,12 @@ public final class PmcScheduleExecRules
                 return EXEC_RELEASED;
             case MO_IN_PROGRESS:
             case MO_PARTIAL_COMPLETED:
+            // Q096 暂停：生产未结束，字典无 PAUSED 档，归在途类目等恢复
+            case MO_PAUSED:
                 return EXEC_IN_PROGRESS;
             case MO_COMPLETED:
+            // Q096 关闭：字典无 CLOSED 档，按短关闭沿用完工口径收口
+            case MO_CLOSED:
                 return EXEC_COMPLETED;
             case MO_CANCELLED:
                 return EXEC_CANCELLED;

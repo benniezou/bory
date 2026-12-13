@@ -34,10 +34,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         and mo_status not in ('COMPLETED','CANCELLED')
     </select>
 
-    <!-- 未结案工单ID清单：与 MRP 运算口径一致 -->
+    <!-- 未结案工单ID清单：与 MRP 运算口径一致（PAUSED 仍占用预占与需求，Q096） -->
     <select id="selectOpenOrderIds" resultType="java.lang.Long">
         select id from production_order
-        where del_flag = '0' and mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED')
+        where del_flag = '0' and mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED','PAUSED')
     </select>
 
     <!-- 向上递归查祖先链（含自身，当前工单在首位） -->
@@ -69,7 +69,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                o.workshop_site_code as workshopSiteCode,
                o.workshop_site_name as workshopSiteName,
                count(*) as moCount,
-               sum(case when o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED') then 1 else 0 end) as openMoCount,
+               sum(case when o.mo_status in ('RELEASED','IN_PROGRESS','PARTIAL_COMPLETED','PAUSED') then 1 else 0 end) as openMoCount,
                coalesce(sum(o.plan_qty), 0) as planQty,
                coalesce(sum(o.completed_qty), 0) as completedQty,
                coalesce(sum(o.scrap_qty), 0) as scrapQty

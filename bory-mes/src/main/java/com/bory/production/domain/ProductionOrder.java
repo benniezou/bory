@@ -164,7 +164,7 @@ public class ProductionOrder extends BaseEntity
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime actualEndTime;
 
-    /** 工单状态：字典 erp_mo_status（DRAFT/RELEASED/IN_PROGRESS/PARTIAL_COMPLETED/COMPLETED/CANCELLED） */
+    /** 工单状态：字典 erp_mo_status（DRAFT/RELEASED/IN_PROGRESS/PARTIAL_COMPLETED/PAUSED/COMPLETED/CLOSED/CANCELLED） */
     private String moStatus;
 
     /** 用料齐套状态：字典 erp_mo_reserve_status（UNRESERVED/PARTIAL/RESERVED/RELEASED） */

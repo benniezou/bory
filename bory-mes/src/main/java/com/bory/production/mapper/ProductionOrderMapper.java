@@ -53,7 +53,7 @@ public interface ProductionOrderMapper extends BaseMapper<ProductionOrder>
     int countActiveChildOrders(@Param("parentOrderId") Long parentOrderId);
 
     /**
-     * 未结案工单ID清单：与 MRP 运算口径一致（RELEASED / IN_PROGRESS / PARTIAL_COMPLETED）。
+     * 未结案工单ID清单：与 MRP 运算口径一致（RELEASED / IN_PROGRESS / PARTIAL_COMPLETED / PAUSED）。
      * <p>
      * 供库存分配服务按来源单据集合汇总有效预占量，避免 MES 直连 inv_reservation。
      * </p>
@@ -78,7 +78,7 @@ public interface ProductionOrderMapper extends BaseMapper<ProductionOrder>
     /**
      * 车间负荷汇总：按生产车间分组统计工单数与数量，未指定车间时返回全部车间。
      * <p>
-     * 只统计未删除工单；在制口径为 RELEASED / IN_PROGRESS / PARTIAL_COMPLETED。
+     * 只统计未删除工单；在制口径为 RELEASED / IN_PROGRESS / PARTIAL_COMPLETED / PAUSED。
      * </p>
      */
     List<WorkshopLoadVO> selectWorkshopLoadSummary(@Param("workshopSiteId") Long workshopSiteId,

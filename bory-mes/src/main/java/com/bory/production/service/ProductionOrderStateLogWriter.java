@@ -35,6 +35,15 @@ public class ProductionOrderStateLogWriter
 
     public static final String EVENT_VOID = "VOID";
 
+    /** 暂停（Q096：在途工单 → PAUSED，原因落 ext_payload） */
+    public static final String EVENT_PAUSE = "PAUSE";
+
+    /** 恢复（Q096：PAUSED → 按实况推导的在途状态） */
+    public static final String EVENT_RESUME = "RESUME";
+
+    /** 关闭（Q096：→ CLOSED，原因落 ext_payload） */
+    public static final String EVENT_CLOSE = "CLOSE";
+
     public static final String EVENT_MRP_PUSH_CREATE = "MRP_PUSH_CREATE";
 
     public static final String EVENT_MRP_RECALC = "MRP_RECALC_TRIGGER";

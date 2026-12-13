@@ -9,6 +9,7 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.exception.ServiceException;
 import com.bory.production.domain.ProductionOrder;
 import com.bory.production.domain.ProductionWorkReport;
 import com.bory.production.domain.dto.MoCompleteRequest;
@@ -19,6 +20,7 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,6 +35,8 @@ import org.springframework.web.bind.annotation.RestController;
  * 生产工单Controller
  * <p>
  * 单据动线：建单（BOM 展开）→ 下达锁料 → 领料 → 报工 → 完工入库，任一步可作废（未领料时）。
+ * 已下达后在途区间可暂停/恢复；领料或报工后不再允许作废时，走关闭端点终止未完数量
+ * （关闭前校验未完结报工、质量冻结与在途采购建议）。
  * 库存侧只通过 bory-inventory 的预占/出库/入库单据落地，本控制器不暴露库存细节，
  * 下达返回齐套结论与缺口建议，领料与完工返回生成的库存单号/单据ID。
  * </p>
@@ -44,6 +48,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/production/order")
 public class ProductionOrderController extends BaseController
 {
+    /** 暂停/关闭原因长度上限（与 service 侧一致） */
+    private static final int REASON_MAX_LENGTH = 200;
+
     @Autowired
     private IProductionOrderService moService;
 
@@ -186,6 +193,42 @@ public class ProductionOrderController extends BaseController
     }
 
     /**
+     * 暂停工单：在途工单（已下达/生产中/部分完工）挂起为已暂停，预占与齐套状态保持不变
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:pause')")
+    @Log(title = "生产工单暂停", businessType = BusinessType.UPDATE)
+    @PutMapping("/pause/{id}")
+    public AjaxResult pause(@PathVariable Long id, @RequestParam(required = false) String reason)
+    {
+        moService.pauseMo(id, normalizeReason(reason), getUsername());
+        return success();
+    }
+
+    /**
+     * 恢复工单：已暂停工单按实况回到已下达/生产中/部分完工
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:resume')")
+    @Log(title = "生产工单恢复", businessType = BusinessType.UPDATE)
+    @PutMapping("/resume/{id}")
+    public AjaxResult resume(@PathVariable Long id)
+    {
+        moService.resumeMo(id, getUsername());
+        return success();
+    }
+
+    /**
+     * 关闭工单：校验未完结报工/质量冻结/在途采购建议后终止未完数量并释放残留预占
+     */
+    @PreAuthorize("@ss.hasPermi('production:order:close')")
+    @Log(title = "生产工单关闭", businessType = BusinessType.UPDATE)
+    @PutMapping("/close/{id}")
+    public AjaxResult close(@PathVariable Long id, @RequestParam(required = false) String reason)
+    {
+        moService.closeMo(id, normalizeReason(reason), getUsername());
+        return success();
+    }
+
+    /**
      * 车间负荷汇总（按计划日期区间过滤，返回完成率）
      */
     @PreAuthorize("@ss.hasPermi('production:order:list')")
@@ -195,5 +238,20 @@ public class ProductionOrderController extends BaseController
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate)
     {
         return success(moService.selectWorkshopLoadSummary(workshopSiteId, beginDate, endDate));
+    }
+
+    /** 暂停/关闭原因归一：空白视同未填，超长直接拒绝（防止超长文本灌入操作日志与状态日志） */
+    private static String normalizeReason(String reason)
+    {
+        if (!StringUtils.hasText(reason))
+        {
+            return null;
+        }
+        String trimmed = reason.trim();
+        if (trimmed.length() > REASON_MAX_LENGTH)
+        {
+            throw new ServiceException("操作原因不能超过 " + REASON_MAX_LENGTH + " 个字符");
+        }
+        return trimmed;
     }
 }
