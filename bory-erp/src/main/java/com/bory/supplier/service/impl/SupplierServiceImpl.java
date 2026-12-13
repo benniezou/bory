@@ -32,6 +32,7 @@ import com.bory.supplier.mapper.SupplierBankAccountMapper;
 import com.bory.supplier.mapper.SupplierContactMapper;
 import com.bory.supplier.mapper.SupplierMapper;
 import com.bory.supplier.service.ISupplierService;
+import com.bory.supplier.support.SupplierMaskUtils;
 import com.bory.system.service.IBusinessCodeService;
 import com.bory.system.service.ISysDeleteLogService;
 
@@ -121,17 +122,22 @@ public class SupplierServiceImpl implements ISupplierService
     }
 
     @Override
-    public Supplier selectSupplierDetailById(Long id)
+    public Supplier selectSupplierDetailById(Long id, boolean unmask)
     {
         Supplier supplier = supplierMapper.selectById(id);
         if (supplier == null)
         {
             return null;
         }
-        supplier.setContacts(contactMapper.selectList(new LambdaQueryWrapper<SupplierContact>()
+        List<SupplierContact> contacts = contactMapper.selectList(new LambdaQueryWrapper<SupplierContact>()
                 .eq(SupplierContact::getSupplierId, id)
                 .orderByDesc(SupplierContact::getIsPrimary)
-                .orderByAsc(SupplierContact::getGmtCreate)));
+                .orderByAsc(SupplierContact::getGmtCreate));
+        if (!unmask)
+        {
+            contacts.forEach(SupplierMaskUtils::maskSensitive);
+        }
+        supplier.setContacts(contacts);
         supplier.setBankAccounts(bankAccountMapper.selectList(new LambdaQueryWrapper<SupplierBankAccount>()
                 .eq(SupplierBankAccount::getSupplierId, id)
                 .orderByDesc(SupplierBankAccount::getIsDefault)

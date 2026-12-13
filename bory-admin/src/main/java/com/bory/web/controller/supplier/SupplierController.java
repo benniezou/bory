@@ -1,16 +1,21 @@
 package com.bory.web.controller.supplier;
 
 import java.util.List;
+import java.util.Map;
 
 import com.bory.common.annotation.Log;
 import com.bory.common.annotation.RepeatSubmit;
+import com.bory.common.constant.HttpStatus;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.poi.ExcelUtil;
 import com.bory.supplier.domain.Supplier;
 import com.bory.supplier.service.ISupplierService;
+import com.bory.web.core.audit.SensitiveDataAudit;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +53,9 @@ public class SupplierController extends BaseController
     @Autowired
     private ISupplierService supplierService;
 
+    @Autowired
+    private SensitiveDataAudit sensitiveDataAudit;
+
     /**
      * 查询供应商列表（分页）
      */
@@ -74,12 +82,27 @@ public class SupplierController extends BaseController
 
     /**
      * 获取供应商详情（含联系人、银行账户）
+     *
+     * @param unmask 1 表示返回联系人手机号/邮箱明文，默认 0 掩码；银行账号始终只出末四位。
+     *               明文另需独立权限 supplier:contact:unmask，且每次明文查看落操作审计。
      */
     @PreAuthorize("@ss.hasPermi('supplier:info:query')")
     @GetMapping("/{id}")
-    public AjaxResult getInfo(@PathVariable Long id)
+    public AjaxResult getInfo(@PathVariable Long id, @RequestParam(defaultValue = "0") int unmask)
     {
-        return success(supplierService.selectSupplierDetailById(id));
+        boolean plaintext = unmask == 1;
+        if (plaintext && !SecurityUtils.hasPermi("supplier:contact:unmask"))
+        {
+            throw new ServiceException("无供应商联系人明文查看权限", HttpStatus.FORBIDDEN);
+        }
+        Supplier detail = supplierService.selectSupplierDetailById(id, plaintext);
+        if (plaintext && detail != null)
+        {
+            sensitiveDataAudit.recordPlaintextView("供应商联系人明文查看",
+                    "com.bory.web.controller.supplier.SupplierController.getInfo()",
+                    Map.of("supplierId", id, "fields", List.of("contacts.mobile", "contacts.email")));
+        }
+        return success(detail);
     }
 
     /**

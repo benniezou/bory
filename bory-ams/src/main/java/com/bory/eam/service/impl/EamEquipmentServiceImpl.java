@@ -17,6 +17,7 @@ import com.bory.eam.mapper.EamCalibrationRecordMapper;
 import com.bory.eam.mapper.EamMaintenanceTaskMapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
+import com.bory.common.utils.SecurityUtils;
 import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.dto.AssetImportQuery;
 import com.bory.eam.domain.vo.AssetImportCandidateVO;
@@ -300,19 +301,28 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         }
         EamEquipmentDetailVO vo = new EamEquipmentDetailVO();
         vo.setEquipment(eq);
-        vo.setAsset(assetInfoMapper.selectById(eq.getAssetId()));
-        vo.setRecentRepairs(assetRepairRecordMapper.selectList(new LambdaQueryWrapper<AssetRepairRecord>()
-                .eq(AssetRepairRecord::getAssetId, eq.getAssetId())
-                .orderByDesc(AssetRepairRecord::getGmtCreate)
-                .last("LIMIT 5")));
-        vo.setRecentMaintenances(maintenanceTaskMapper.selectList(new LambdaQueryWrapper<EamMaintenanceTask>()
-                .eq(EamMaintenanceTask::getEquipId, eq.getId())
-                .orderByDesc(EamMaintenanceTask::getGmtCreate)
-                .last("LIMIT 5")));
-        vo.setRecentCalibrations(calibrationRecordMapper.selectList(new LambdaQueryWrapper<EamCalibrationRecord>()
-                .eq(EamCalibrationRecord::getEquipId, eq.getId())
-                .orderByDesc(EamCalibrationRecord::getGmtCreate)
-                .last("LIMIT 5")));
+        // 聚合块按子资源权限裁剪：仅有 eam:equipment:query 的账号不得顺带读到
+        // 来源资产、维修、保养、校准；无权限时连子查询也不发起
+        vo.setAsset(SecurityUtils.hasPermi("asset:info:query")
+                ? assetInfoMapper.selectById(eq.getAssetId()) : null);
+        vo.setRecentRepairs(SecurityUtils.hasPermi("eam:repair:query")
+                ? assetRepairRecordMapper.selectList(new LambdaQueryWrapper<AssetRepairRecord>()
+                        .eq(AssetRepairRecord::getAssetId, eq.getAssetId())
+                        .orderByDesc(AssetRepairRecord::getGmtCreate)
+                        .last("LIMIT 5"))
+                : Collections.emptyList());
+        vo.setRecentMaintenances(SecurityUtils.hasPermi("eam:maintenance:query")
+                ? maintenanceTaskMapper.selectList(new LambdaQueryWrapper<EamMaintenanceTask>()
+                        .eq(EamMaintenanceTask::getEquipId, eq.getId())
+                        .orderByDesc(EamMaintenanceTask::getGmtCreate)
+                        .last("LIMIT 5"))
+                : Collections.emptyList());
+        vo.setRecentCalibrations(SecurityUtils.hasPermi("eam:calibration:query")
+                ? calibrationRecordMapper.selectList(new LambdaQueryWrapper<EamCalibrationRecord>()
+                        .eq(EamCalibrationRecord::getEquipId, eq.getId())
+                        .orderByDesc(EamCalibrationRecord::getGmtCreate)
+                        .last("LIMIT 5"))
+                : Collections.emptyList());
         return vo;
     }
 

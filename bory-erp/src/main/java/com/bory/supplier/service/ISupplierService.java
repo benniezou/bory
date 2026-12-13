@@ -41,7 +41,7 @@ public interface ISupplierService
      * @param id 供应商主键ID
      * @return 供应商详情，不存在或已删除时返回 null
      */
-    Supplier selectSupplierDetailById(Long id);
+    Supplier selectSupplierDetailById(Long id, boolean unmask);
 
     /**
      * 查询供应商列表
