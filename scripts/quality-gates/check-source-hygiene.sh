@@ -144,10 +144,11 @@ if [ "$MULTI" -gt 0 ]; then
   fail
 fi
 
+# 变量紧邻全角标点时必须加花括号：/bin/bash 3.2 在 UTF-8 locale 下会把后一个多字节字符并入变量名，set -u 直接报 unbound
 if [ "$JAVA_ONLY" = "1" ]; then
   echo "扫描：java $JAVA_N 个（检查 B）"
 else
-  echo "扫描：文件 $TOTAL 个 / java $JAVA_N 个 / 副本 $COPIES 个（源树 $SRC_N、构建产物 $BUILD_N）"
+  echo "扫描：文件 $TOTAL 个 / java $JAVA_N 个 / 副本 $COPIES 个（源树 ${SRC_N}、构建产物 ${BUILD_N}）"
 fi
 
 if [ "$rc" -eq 0 ]; then

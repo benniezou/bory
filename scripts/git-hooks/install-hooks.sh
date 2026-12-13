@@ -28,16 +28,16 @@ for name in pre-commit pre-push; do
     echo "  备份已有 $name → $name.bak-$ts"
     backed=$((backed + 1))
   elif [ -f "$dst" ] && cmp -s "$src" "$dst"; then
-    echo "  $name：已是最新版本，跳过"
+    echo "  ${name}：已是最新版本，跳过"
     skipped=$((skipped + 1))
     continue
   fi
   cp "$src" "$dst"
   chmod +x "$dst"
   # 复制后校验可执行位与内容一致，避免半途失败留下不可执行 hook
-  [ -x "$dst" ] || { echo "  $name：可执行位设置失败" >&2; exit 1; }
-  cmp -s "$src" "$dst" || { echo "  $name：内容校验不一致" >&2; exit 1; }
-  echo "  $name：已安装（$dst）"
+  [ -x "$dst" ] || { echo "  ${name}：可执行位设置失败" >&2; exit 1; }
+  cmp -s "$src" "$dst" || { echo "  ${name}：内容校验不一致" >&2; exit 1; }
+  echo "  ${name}：已安装（${dst}）"
   installed=$((installed + 1))
 done
 

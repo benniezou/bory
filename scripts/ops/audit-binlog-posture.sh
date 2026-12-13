@@ -61,7 +61,7 @@ for C in $CONTAINERS; do
   [ "$MB" -gt 10240 ] && warn "binlog 总量 ${MB} MB > 10G，评估缩短过期窗口或加快归档外送"
   NEWEST=$(printf '%s\n' "$inv" | tail -1 | awk '{print $1}')
   OLDEST=$(printf '%s\n' "$inv" | head -1 | awk '{print $1}')
-  echo "  序列: $OLDEST .. $NEWEST（序号差 ≈ $((${NEWEST##*.} - ${OLDEST##*.})) 个轮转窗口）"
+  echo "  序列: $OLDEST .. ${NEWEST}（序号差 ≈ $((${NEWEST##*.} - ${OLDEST##*.})) 个轮转窗口）"
   docker exec "$C" df -P /var/lib/mysql | awk 'NR==2{print "  卷内使用: "$3" used / "$4" avail / "$5" 使用率"}'
 
   echo "== [$C] B4 PITR 锚点在位性（最新备份起点文件是否未被 purge） =="
@@ -70,7 +70,7 @@ for C in $CONTAINERS; do
     if [ -n "$LATEST_POS" ]; then
       ANCHOR=$(sed -n "s/.*LOG_FILE='\([^']*\)'.*/\1/p" "$LATEST_POS" | head -1)
       if printf '%s\n' "$inv" | awk '{print $1}' | grep -qx "$ANCHOR"; then
-        pass "锚点 $ANCHOR（$(basename "$LATEST_POS")）仍在 SHOW BINARY LOGS 中，可重放"
+        pass "锚点 ${ANCHOR}（$(basename "$LATEST_POS")）仍在 SHOW BINARY LOGS 中，可重放"
       else
         fail "锚点 $ANCHOR 已被 purge：$(basename "$LATEST_POS") 的备份无法再 PITR，需重做备份或从归档重建"
       fi

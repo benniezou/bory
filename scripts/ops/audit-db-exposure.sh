@@ -23,7 +23,7 @@ for c in mysql bory-mysql bory-redis bory-erp-redis; do
   docker inspect "$c" >/dev/null 2>&1 || { warn "$c 不存在，跳过"; continue; }
   bindings=$(docker inspect -f '{{range $p, $b := .HostConfig.PortBindings}}{{range $b}}{{if or (eq .HostIp "") (eq .HostIp "0.0.0.0")}}EXPOSED {{$p}}:{{.HostPort}}{{end}}{{end}}{{end}}' "$c")
   if [ -n "$bindings" ]; then
-    fail "$c 对外网卡映射: $bindings（应改 127.0.0.1:）"
+    fail "$c 对外网卡映射: ${bindings}（应改 127.0.0.1:）"
   else
     pass "$c 仅回环绑定"
   fi
@@ -67,13 +67,13 @@ check_strength(){ # $1=来源描述 $2=值
   if echo " $WEAK_LIST " | grep -qF " $lv "; then fail "$src 命中弱口令字典"; return; fi
   echo "$v" | grep -q '[a-z]' && cls=$((cls+1)); echo "$v" | grep -q '[A-Z]' && cls=$((cls+1))
   echo "$v" | grep -q '[0-9]' && cls=$((cls+1)); echo "$v" | grep -q '[^a-zA-Z0-9]' && cls=$((cls+1))
-  if [ ${#v} -lt 12 ] || [ "$cls" -le 1 ]; then fail "$src 弱（len=${#v} classes=$cls）"
-  else pass "$src 强度合格（len=${#v} classes=$cls）"; fi
+  if [ ${#v} -lt 12 ] || [ "$cls" -le 1 ]; then fail "$src 弱（len=${#v} classes=${cls}）"
+  else pass "$src 强度合格（len=${#v} classes=${cls}）"; fi
 }
 for f in "$DEPLOY_DIR"'/secrets/mysql_accounts.env' "$DEPLOY_DIR${DEPLOY_DIR:+/}.env"; do
   [ -n "${DEPLOY_DIR:-}" ] && [ -f "$f" ] || continue
   perms=$(stat -f '%Lp' "$f" 2>/dev/null || stat -c '%a' "$f" 2>/dev/null)
-  [ "$perms" = "600" ] || [ "$perms" = "400" ] || warn "$f 权限 $perms（建议 600）"
+  [ "$perms" = "600" ] || [ "$perms" = "400" ] || warn "$f 权限 ${perms}（建议 600）"
   while IFS='=' read -r k v; do
     case "$k" in *PASSWORD*|*SECRET*) v=$(echo "$v" | tr -d '"'"'"' \r'); check_strength "$f:$(basename "$k")" "$v";; esac
   done < <(grep -vE '^\s*(#|$)' "$f")
