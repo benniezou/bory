@@ -15,8 +15,14 @@ public interface IFmVoucherService
 
     VoucherDetail selectDetail(Long id);
 
-    /** 新建或更新草稿凭证，返回凭证ID */
+    /** 新建或更新草稿凭证，返回凭证ID。手工录入面：来源键由服务端生成，且不得占用业务域命名空间 */
     Long save(VoucherSaveRequest request);
+
+    /**
+     * 内部业务链路建证（如应付发票装配凭证）：允许写入 {@code FmsConstants.MANAGED_SOURCE_TYPES}
+     * 的业务来源键。不得暴露给 REST 面，否则等同把 BORY-12-0338 的来源键预植口子放开。
+     */
+    Long saveBusinessVoucher(VoucherSaveRequest request);
 
     /** 删除草稿凭证（已审核/已过账不可删） */
     void delete(Long id);

@@ -46,6 +46,18 @@ public final class FmsConstants
     /** 期末结转凭证来源类型（账结法：损益余额结转至本年利润） */
     public static final String SOURCE_TYPE_CLOSE_CARRY = "CLOSE_CARRY";
 
+    /**
+     * 自动过账链占用的业务来源类型（BORY-12-0338）：这些来源键
+     * （{@code sourceSystem:sourceType:sourceNo}）只能由业务单据自身的过账写入，
+     * 手工录入面占用即等于替该单据预植一张凭证。
+     */
+    public static final Set<String> MANAGED_SOURCE_TYPES = Set.of(
+            SOURCE_TYPE_AR_INVOICE, SOURCE_TYPE_AR_RECEIPT, SOURCE_TYPE_AP_INVOICE,
+            SOURCE_TYPE_AP_PAYMENT, SOURCE_TYPE_CLOSE_CARRY);
+
+    /** 来源唯一键列宽（fm_gl_voucher_source.source_key） */
+    public static final int SOURCE_KEY_MAX_LENGTH = 180;
+
     /** 本年利润科目编码 */
     public static final String SUBJECT_CODE_CURRENT_YEAR_PROFIT = "4103";
 

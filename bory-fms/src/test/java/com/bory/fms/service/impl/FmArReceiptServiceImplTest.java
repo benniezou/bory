@@ -94,7 +94,8 @@ class FmArReceiptServiceImplTest
         FmArReceipt receipt = posted("REVIEWED");
         when(receiptMapper.selectForUpdate(9L)).thenReturn(receipt);
         when(arVoucherSupport.postBusinessVoucher(eq(FmsConstants.SOURCE_TYPE_AR_RECEIPT), eq(9L),
-                eq("RC-202612-00009"), eq(LocalDate.of(2026, 12, 8)), anyString(), anyMap()))
+                eq("RC-202612-00009"), eq(LocalDate.of(2026, 12, 8)), anyString(), anyMap(),
+                eq(new BigDecimal("500.000000"))))
                 .thenReturn(902L);
         when(receiptMapper.update(any(), any())).thenReturn(1);
 
@@ -104,7 +105,8 @@ class FmArReceiptServiceImplTest
         ArgumentCaptor<Map<String, BigDecimal>> variablesCaptor = ArgumentCaptor.forClass(Map.class);
         verify(arVoucherSupport).postBusinessVoucher(eq(FmsConstants.SOURCE_TYPE_AR_RECEIPT), eq(9L),
                 eq("RC-202612-00009"), eq(LocalDate.of(2026, 12, 8)),
-                org.mockito.ArgumentMatchers.contains("应收收款"), variablesCaptor.capture());
+                org.mockito.ArgumentMatchers.contains("应收收款"), variablesCaptor.capture(),
+                eq(new BigDecimal("500.000000")));
         assertTrue(AmountUtils.equals(new BigDecimal("500"), variablesCaptor.getValue().get("amount")));
     }
 

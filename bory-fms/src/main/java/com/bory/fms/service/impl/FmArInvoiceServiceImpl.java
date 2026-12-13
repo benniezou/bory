@@ -160,7 +160,8 @@ public class FmArInvoiceServiceImpl implements IFmArInvoiceService
         variables.put("inclTax", AmountUtils.scale(invoice.getAmountInclTax()));
         String summary = "应收发票 " + invoice.getInvoiceNo() + " " + invoice.getCustomerName();
         Long voucherId = arVoucherSupport.postBusinessVoucher(FmsConstants.SOURCE_TYPE_AR_INVOICE,
-                invoice.getId(), invoice.getInvoiceNo(), invoice.getInvoiceDate(), summary, variables);
+                invoice.getId(), invoice.getInvoiceNo(), invoice.getInvoiceDate(), summary, variables,
+                invoice.getAmountInclTax());
         int updated = invoiceMapper.update(null, Wrappers.<FmArInvoice>lambdaUpdate()
                 .eq(FmArInvoice::getId, id)
                 .eq(FmArInvoice::getStatus, FmsConstants.VOUCHER_REVIEWED)

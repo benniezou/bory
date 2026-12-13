@@ -70,7 +70,7 @@ class ApVoucherSupportTest
                 .thenReturn(List.of(subject(900L, FmsConstants.SUBJECT_CODE_INPUT_TAX)))
                 .thenReturn(List.of(subject(901L, FmsConstants.SUBJECT_CODE_AP_PAYABLE)));
         stubSupplierAuxCreated();
-        when(voucherService.save(any(VoucherSaveRequest.class))).thenReturn(77L);
+        when(voucherService.saveBusinessVoucher(any(VoucherSaveRequest.class))).thenReturn(77L);
 
         Long voucherId = support.postInvoiceVoucher(invoice(),
                 List.of(line(101L, "100", "13", "113"), line(101L, "50", "6.5", "56.5"),
@@ -79,7 +79,7 @@ class ApVoucherSupportTest
         assertEquals(77L, voucherId);
         InOrder order = inOrder(voucherService);
         ArgumentCaptor<VoucherSaveRequest> captor = ArgumentCaptor.forClass(VoucherSaveRequest.class);
-        order.verify(voucherService).save(captor.capture());
+        order.verify(voucherService).saveBusinessVoucher(captor.capture());
         order.verify(voucherService).review(77L);
         order.verify(voucherService).post(77L);
 
@@ -110,7 +110,8 @@ class ApVoucherSupportTest
         assertEquals(FmsConstants.SOURCE_TYPE_AP_INVOICE, request.getSource().getSourceType());
         assertEquals(7L, request.getSource().getSourceId());
         assertEquals("AP-202612-00007", request.getSource().getSourceNo());
-        assertEquals("FMS:AP_INVOICE:AP-202612-00007", request.getSource().getSourceKey());
+        // BORY-12-0338：sourceKey 由凭证服务按 来源系统:来源类型:来源单号 生成，调用方不再自报
+        assertNull(request.getSource().getSourceKey());
         assertTrue(request.getSummary().contains("应付发票"));
     }
 
@@ -124,12 +125,12 @@ class ApVoucherSupportTest
                 .thenReturn(List.of(auxType(500L, 1)));
         when(auxiliaryItemMapper.selectList(any()))
                 .thenReturn(List.of(auxItem(600L, 1)));
-        when(voucherService.save(any(VoucherSaveRequest.class))).thenReturn(77L);
+        when(voucherService.saveBusinessVoucher(any(VoucherSaveRequest.class))).thenReturn(77L);
 
         support.postInvoiceVoucher(invoice(), List.of(line(101L, "100", "13", "113")));
 
         ArgumentCaptor<VoucherSaveRequest> captor = ArgumentCaptor.forClass(VoucherSaveRequest.class);
-        verify(voucherService).save(captor.capture());
+        verify(voucherService).saveBusinessVoucher(captor.capture());
         VoucherSaveRequest.VoucherLineRequest creditLine =
                 captor.getValue().getLines().get(captor.getValue().getLines().size() - 1);
         assertEquals(600L, creditLine.getAuxList().get(0).getAuxiliaryItemId());
@@ -151,7 +152,7 @@ class ApVoucherSupportTest
                 () -> support.postInvoiceVoucher(invoice(), List.of(line(101L, "100", "13", "113"))));
 
         assertTrue(exception.getMessage().contains("辅助核算档案已停用"));
-        verify(voucherService, never()).save(any(VoucherSaveRequest.class));
+        verify(voucherService, never()).saveBusinessVoucher(any(VoucherSaveRequest.class));
     }
 
     @Test
@@ -160,12 +161,12 @@ class ApVoucherSupportTest
         when(subjectMapper.selectList(any()))
                 .thenReturn(List.of(subject(901L, FmsConstants.SUBJECT_CODE_AP_PAYABLE)));
         stubSupplierAuxCreated();
-        when(voucherService.save(any(VoucherSaveRequest.class))).thenReturn(77L);
+        when(voucherService.saveBusinessVoucher(any(VoucherSaveRequest.class))).thenReturn(77L);
 
         support.postInvoiceVoucher(invoice(), List.of(line(101L, "100", "0", "100")));
 
         ArgumentCaptor<VoucherSaveRequest> captor = ArgumentCaptor.forClass(VoucherSaveRequest.class);
-        verify(voucherService).save(captor.capture());
+        verify(voucherService).saveBusinessVoucher(captor.capture());
         assertEquals(2, captor.getValue().getLines().size());
         assertTrue(AmountUtils.equals(new BigDecimal("100"),
                 captor.getValue().getLines().get(0).getDebitAmount()));
@@ -207,7 +208,7 @@ class ApVoucherSupportTest
             item.setId(601L);
             return 1;
         });
-        when(voucherService.save(any(VoucherSaveRequest.class))).thenReturn(77L);
+        when(voucherService.saveBusinessVoucher(any(VoucherSaveRequest.class))).thenReturn(77L);
 
         FmApInvoice invoice = invoice();
         invoice.setSupplierId(null);
@@ -221,7 +222,7 @@ class ApVoucherSupportTest
         assertEquals("SUPPLIER", itemCaptor.getValue().getSourceType());
         assertNull(itemCaptor.getValue().getSourceId());
         ArgumentCaptor<VoucherSaveRequest> captor = ArgumentCaptor.forClass(VoucherSaveRequest.class);
-        verify(voucherService).save(captor.capture());
+        verify(voucherService).saveBusinessVoucher(captor.capture());
         VoucherSaveRequest.VoucherLineRequest creditLine =
                 captor.getValue().getLines().get(captor.getValue().getLines().size() - 1);
         assertEquals(601L, creditLine.getAuxList().get(0).getAuxiliaryItemId());

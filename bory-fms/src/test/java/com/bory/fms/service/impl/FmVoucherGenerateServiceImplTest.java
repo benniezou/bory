@@ -192,12 +192,10 @@ class FmVoucherGenerateServiceImplTest
     }
 
     @Test
-    void generateReturnsExistingVoucherOnDuplicatedSourceKey()
+    void generateReturnsExistingVoucherWhenSourceKeyBelongsToSameDocument()
     {
-        FmGlVoucherSource existing = new FmGlVoucherSource();
-        existing.setVoucherId(999L);
-        existing.setSourceKey(SOURCE_KEY);
-        when(sourceMapper.selectOne(any())).thenReturn(existing);
+        when(sourceMapper.selectOne(any())).thenReturn(ownedSource(999L));
+        when(voucherMapper.selectById(999L)).thenReturn(ownedVoucher(999L, FmsConstants.VOUCHER_DRAFT, "100"));
 
         Long voucherId = service.generate(command(new BigDecimal("100")));
 
@@ -206,6 +204,139 @@ class FmVoucherGenerateServiceImplTest
         verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
         verify(sourceMapper, never()).insert(any(FmGlVoucherSource.class));
         verify(businessNumberService, never()).generate(anyString(), anyMap());
+    }
+
+    @Test
+    void generateRejectsSourceKeyOwnedByAnotherDocument()
+    {
+        FmGlVoucherSource foreign = ownedSource(999L);
+        foreign.setSourceId(12345L);
+        when(sourceMapper.selectOne(any())).thenReturn(foreign);
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.generate(command(new BigDecimal("100"))));
+
+        assertTrue(exception.getMessage().contains("来源单据ID"));
+        verify(templateMapper, never()).selectList(any());
+        verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
+    }
+
+    @Test
+    void generateRejectsSourceKeyFromAnotherBusinessType()
+    {
+        FmGlVoucherSource foreign = ownedSource(999L);
+        foreign.setSourceSystem("FMS");
+        foreign.setSourceType("AR_INVOICE");
+        when(sourceMapper.selectOne(any())).thenReturn(foreign);
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.generate(command(new BigDecimal("100"))));
+
+        assertTrue(exception.getMessage().contains("FMS:AR_INVOICE"));
+        verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
+    }
+
+    @Test
+    void generateRejectsSourceKeyWithoutLinkedVoucher()
+    {
+        when(sourceMapper.selectOne(any())).thenReturn(ownedSource(999L));
+        when(voucherMapper.selectById(999L)).thenReturn(null);
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.generate(command(new BigDecimal("100"))));
+
+        assertTrue(exception.getMessage().contains("已不存在"));
+        verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
+    }
+
+    @Test
+    void generateRejectsSourceKeyLinkedToPostedVoucher()
+    {
+        when(sourceMapper.selectOne(any())).thenReturn(ownedSource(999L));
+        when(voucherMapper.selectById(999L))
+                .thenReturn(ownedVoucher(999L, FmsConstants.VOUCHER_POSTED, "100"));
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.generate(command(new BigDecimal("100"))));
+
+        assertTrue(exception.getMessage().contains("不是可背书的草稿"));
+        verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
+    }
+
+    @Test
+    void generateRejectsSourceKeyWhoseHeaderPointsToAnotherDocument()
+    {
+        when(sourceMapper.selectOne(any())).thenReturn(ownedSource(999L));
+        FmGlVoucher voucher = ownedVoucher(999L, FmsConstants.VOUCHER_REVIEWED, "100");
+        voucher.setSourceId(4242L);
+        when(voucherMapper.selectById(999L)).thenReturn(voucher);
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.generate(command(new BigDecimal("100"))));
+
+        assertTrue(exception.getMessage().contains("凭证头来源"));
+        verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
+    }
+
+    @Test
+    void generateRejectsSourceKeyWhoseAmountDiffersFromDocument()
+    {
+        when(sourceMapper.selectOne(any())).thenReturn(ownedSource(999L));
+        when(voucherMapper.selectById(999L)).thenReturn(ownedVoucher(999L, FmsConstants.VOUCHER_DRAFT, "0.01"));
+        VoucherGenerateCommand withAmount = command(new BigDecimal("100"));
+        withAmount.setExpectedAmount(new BigDecimal("100"));
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.generate(withAmount));
+
+        assertTrue(exception.getMessage().contains("单据金额"));
+        verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
+    }
+
+    @Test
+    void generateRejectsCreatedVoucherNotMatchingDocumentAmount()
+    {
+        when(templateMapper.selectList(any())).thenReturn(List.of(template));
+        when(ruleMapper.selectList(any())).thenReturn(List.of(
+                rule(1, STOCK_SUBJECT_ID, FmsConstants.DIRECTION_DEBIT, "amount", null),
+                rule(2, PAYABLE_SUBJECT_ID, FmsConstants.DIRECTION_CREDIT, "amount", null)));
+        when(businessNumberService.generate(eq(FmsConstants.NUMBER_VOUCHER), anyMap()))
+                .thenReturn("PV-202602-00001");
+        VoucherGenerateCommand withAmount = command(new BigDecimal("100"));
+        withAmount.setExpectedAmount(new BigDecimal("88"));
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> service.generate(withAmount));
+
+        assertTrue(exception.getMessage().contains("来源单据金额"));
+        verify(voucherMapper, never()).insert(any(FmGlVoucher.class));
+        verify(businessNumberService, never()).generate(anyString(), anyMap());
+    }
+
+    private FmGlVoucherSource ownedSource(Long voucherId)
+    {
+        FmGlVoucherSource source = new FmGlVoucherSource();
+        source.setVoucherId(voucherId);
+        source.setSourceSystem("ERP");
+        source.setSourceType("STOCK_IN");
+        source.setSourceId(99L);
+        source.setSourceNo("SI-2026-001");
+        source.setSourceKey(SOURCE_KEY);
+        source.setIsDeleted(0);
+        return source;
+    }
+
+    private FmGlVoucher ownedVoucher(Long voucherId, String status, String totalDebit)
+    {
+        FmGlVoucher voucher = new FmGlVoucher();
+        voucher.setId(voucherId);
+        voucher.setStatus(status);
+        voucher.setSourceType("STOCK_IN");
+        voucher.setSourceId(99L);
+        voucher.setTotalDebit(new BigDecimal(totalDebit));
+        voucher.setTotalCredit(new BigDecimal(totalDebit));
+        voucher.setIsDeleted(0);
+        return voucher;
     }
 
     @Test

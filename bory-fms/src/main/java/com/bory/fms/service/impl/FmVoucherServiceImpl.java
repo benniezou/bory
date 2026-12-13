@@ -135,6 +135,18 @@ public class FmVoucherServiceImpl implements IFmVoucherService
     @Transactional(rollbackFor = Exception.class)
     public Long save(VoucherSaveRequest request)
     {
+        return saveInternal(request, false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long saveBusinessVoucher(VoucherSaveRequest request)
+    {
+        return saveInternal(request, true);
+    }
+
+    private Long saveInternal(VoucherSaveRequest request, boolean businessSource)
+    {
         validateHeader(request);
         FmGlPeriod period = periodService.findByDate(request.getVoucherDate());
         if (!FmsConstants.PERIOD_OPEN.equals(period.getPeriodStatus()))
@@ -145,9 +157,9 @@ public class FmVoucherServiceImpl implements IFmVoucherService
         PreparedVoucher prepared = prepareLines(request);
         if (request.getId() == null)
         {
-            return createVoucher(request, period, prepared);
+            return createVoucher(request, period, prepared, businessSource);
         }
-        updateVoucher(request, period, prepared);
+        updateVoucher(request, period, prepared, businessSource);
         return request.getId();
     }
 
@@ -343,7 +355,8 @@ public class FmVoucherServiceImpl implements IFmVoucherService
         return reversal.getId();
     }
 
-    private Long createVoucher(VoucherSaveRequest request, FmGlPeriod period, PreparedVoucher prepared)
+    private Long createVoucher(VoucherSaveRequest request, FmGlPeriod period, PreparedVoucher prepared,
+            boolean businessSource)
     {
         Map<String, Object> numberContext = new HashMap<>();
         numberContext.put("businessDate", request.getVoucherDate());
@@ -358,11 +371,12 @@ public class FmVoucherServiceImpl implements IFmVoucherService
         voucherMapper.insert(voucher);
 
         insertLines(voucher.getId(), prepared.lines);
-        insertSource(voucher.getId(), request.getSource(), null);
+        insertSource(voucher.getId(), request.getSource(), null, businessSource);
         return voucher.getId();
     }
 
-    private void updateVoucher(VoucherSaveRequest request, FmGlPeriod period, PreparedVoucher prepared)
+    private void updateVoucher(VoucherSaveRequest request, FmGlPeriod period, PreparedVoucher prepared,
+            boolean businessSource)
     {
         FmGlVoucher existing = requireVoucher(request.getId());
         if (!FmsConstants.VOUCHER_DRAFT.equals(existing.getStatus()))
@@ -390,7 +404,7 @@ public class FmVoucherServiceImpl implements IFmVoucherService
         insertLines(existing.getId(), prepared.lines);
         sourceMapper.delete(new LambdaQueryWrapper<FmGlVoucherSource>()
                 .eq(FmGlVoucherSource::getVoucherId, existing.getId()));
-        insertSource(existing.getId(), request.getSource(), existing.getId());
+        insertSource(existing.getId(), request.getSource(), existing.getId(), businessSource);
     }
 
     private void applyHeader(FmGlVoucher voucher, VoucherSaveRequest request, FmGlPeriod period,
@@ -426,33 +440,62 @@ public class FmVoucherServiceImpl implements IFmVoucherService
         }
     }
 
-    private void insertSource(Long voucherId, VoucherSaveRequest.VoucherSourceRequest request, Long currentVoucherId)
+    /**
+     * 登记来源关系。sourceKey 一律由服务端按 {@code sourceSystem:sourceType:sourceNo} 生成，
+     * 客户端提交的键只允许与生成结果一致（BORY-12-0338：否则持 fms:voucher:add 者可用
+     * 即将发号的业务单号预植一张金额造假的来源键，真实单据过账时被幂等命中并审核过账）。
+     * 手工录入面（businessSource=false）还不得占用业务域来源类型与非 FMS 来源系统。
+     */
+    private void insertSource(Long voucherId, VoucherSaveRequest.VoucherSourceRequest request,
+            Long currentVoucherId, boolean businessSource)
     {
         if (request == null)
         {
             return;
         }
-        if (StringUtils.isEmpty(request.getSourceKey()))
+        String sourceSystem = StringUtils.isEmpty(request.getSourceSystem())
+                ? FmsConstants.SOURCE_SYSTEM : request.getSourceSystem().trim();
+        String sourceType = request.getSourceType() == null ? null : request.getSourceType().trim();
+        String sourceNo = request.getSourceNo() == null ? null : request.getSourceNo().trim();
+        if (StringUtils.isEmpty(sourceType) || StringUtils.isEmpty(sourceNo) || request.getSourceId() == null)
         {
-            throw new ServiceException("自动凭证缺少来源唯一键 sourceKey");
+            throw new ServiceException("登记来源单据必须同时填写来源业务类型、来源单据编号与来源单据ID");
+        }
+        if (!businessSource && (!FmsConstants.SOURCE_SYSTEM.equals(sourceSystem)
+                || FmsConstants.MANAGED_SOURCE_TYPES.contains(sourceType)))
+        {
+            throw new ServiceException(String.format(
+                    "手工凭证不能登记业务单据来源【%s:%s】，该来源键只能由业务单据过账自动生成",
+                    sourceSystem, sourceType));
+        }
+        String sourceKey = sourceSystem + ":" + sourceType + ":" + sourceNo;
+        if (sourceKey.length() > FmsConstants.SOURCE_KEY_MAX_LENGTH)
+        {
+            throw new ServiceException(String.format("来源唯一键【%s】超过 %d 个字符，请缩短来源单号",
+                    sourceKey, FmsConstants.SOURCE_KEY_MAX_LENGTH));
+        }
+        if (StringUtils.isNotEmpty(request.getSourceKey())
+                && !sourceKey.equals(request.getSourceKey().trim()))
+        {
+            throw new ServiceException(String.format(
+                    "来源唯一键由服务端生成，提交值【%s】与来源单据【%s】不一致",
+                    request.getSourceKey().trim(), sourceKey));
         }
         Long duplicated = sourceMapper.selectCount(new LambdaQueryWrapper<FmGlVoucherSource>()
-                .eq(FmGlVoucherSource::getSourceKey, request.getSourceKey().trim())
+                .eq(FmGlVoucherSource::getSourceKey, sourceKey)
                 .ne(currentVoucherId != null, FmGlVoucherSource::getVoucherId, currentVoucherId));
         if (duplicated != null && duplicated > 0)
         {
-            throw new ServiceException(String.format("来源单据【%s】已生成过凭证，不能重复生成",
-                    request.getSourceKey()));
+            throw new ServiceException(String.format("来源单据【%s】已生成过凭证，不能重复生成", sourceKey));
         }
         FmGlVoucherSource source = new FmGlVoucherSource();
         source.setVoucherId(voucherId);
-        source.setSourceSystem(StringUtils.isEmpty(request.getSourceSystem())
-                ? FmsConstants.SOURCE_SYSTEM : request.getSourceSystem());
-        source.setSourceType(request.getSourceType());
+        source.setSourceSystem(sourceSystem);
+        source.setSourceType(sourceType);
         source.setSourceId(request.getSourceId());
         source.setSourceLineId(request.getSourceLineId());
-        source.setSourceNo(request.getSourceNo());
-        source.setSourceKey(request.getSourceKey().trim());
+        source.setSourceNo(sourceNo);
+        source.setSourceKey(sourceKey);
         source.setIsDeleted(0);
         FmsAuditSupport.stampCreate(source);
         sourceMapper.insert(source);

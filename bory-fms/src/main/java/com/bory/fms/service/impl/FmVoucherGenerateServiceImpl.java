@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,6 +38,8 @@ import com.bory.fms.support.FmsAuditSupport;
 import com.bory.fms.support.FmsPeriodUtils;
 import com.bory.fms.support.SafeAmountExpression;
 import com.bory.system.number.service.BusinessNumberService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,15 +51,19 @@ import org.springframework.transaction.annotation.Transactional;
  * 审计列用 FmsAuditSupport。生成结果为 DRAFT，审核/过账仍由既有凭证服务负责。
  * <p>
  * 幂等键 sourceKey 默认为 {@code sourceSystem:sourceType:sourceNo}：先查 fm_gl_voucher_source，
- * 命中直接返回已关联凭证ID；并发竞态由唯一键 uk_voucher_source_key 兜底（撞键时整笔事务回滚，
- * 调用方重试即命中幂等分支，不会留下半张凭证）。
+ * 命中且归属与状态都与本次命令一致时返回已关联凭证ID；并发竞态由唯一键 uk_voucher_source_key
+ * 兜底（撞键时整笔事务回滚，调用方重试即命中幂等分支，不会留下半张凭证）。
+ * <p>
+ * 命中≠命中自己那张凭证：来源行与凭证行的归属不一致（BORY-12-0338，该键被手工凭证或别的单据
+ * 预植）时抛「来源键冲突」并留 warn 证据，绝不静默复用，否则调用方会把伪造凭证审核过账。
  */
 @Service
 public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
 {
+    private static final Logger log = LoggerFactory.getLogger(FmVoucherGenerateServiceImpl.class);
+
     private static final String SOURCE_KEY_SEPARATOR = ":";
     private static final int SUMMARY_MAX_LENGTH = 500;
-    private static final int SOURCE_KEY_MAX_LENGTH = 180;
     private static final Pattern SUMMARY_PLACEHOLDER = Pattern.compile("\\{([A-Za-z_][A-Za-z0-9_]*)\\}");
 
     private final FmGlVoucherTemplateMapper templateMapper;
@@ -92,10 +99,10 @@ public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
     {
         validate(command);
         String sourceKey = resolveSourceKey(command);
-        Long existingVoucherId = findVoucherIdBySourceKey(sourceKey);
-        if (existingVoucherId != null)
+        FmGlVoucherSource existing = findSourceBySourceKey(sourceKey);
+        if (existing != null)
         {
-            return existingVoucherId;
+            return requireOwnedVoucher(existing, command, sourceKey);
         }
 
         FmGlVoucherTemplate template = requireTemplate(command.getSourceSystem().trim(),
@@ -133,6 +140,7 @@ public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
             throw new ServiceException(String.format("凭证模板【%s】生成的借贷合计不相等：借方 %s，贷方 %s",
                     template.getTemplateCode(), totalDebit.toPlainString(), totalCredit.toPlainString()));
         }
+        requireExpectedAmount(command, totalDebit);
 
         Map<String, Object> numberContext = new HashMap<>();
         numberContext.put("businessDate", command.getVoucherDate());
@@ -174,10 +182,10 @@ public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
         }
         String sourceKey = command.getSourceSystem().trim() + SOURCE_KEY_SEPARATOR
                 + command.getSourceType().trim() + SOURCE_KEY_SEPARATOR + command.getSourceNo().trim();
-        if (sourceKey.length() > SOURCE_KEY_MAX_LENGTH)
+        if (sourceKey.length() > FmsConstants.SOURCE_KEY_MAX_LENGTH)
         {
             throw new ServiceException(String.format("来源唯一键【%s】超过 %d 个字符，请缩短来源单号",
-                    sourceKey, SOURCE_KEY_MAX_LENGTH));
+                    sourceKey, FmsConstants.SOURCE_KEY_MAX_LENGTH));
         }
         return sourceKey;
     }
@@ -214,12 +222,95 @@ public class FmVoucherGenerateServiceImpl implements IFmVoucherGenerateService
         }
     }
 
-    private Long findVoucherIdBySourceKey(String sourceKey)
+    private FmGlVoucherSource findSourceBySourceKey(String sourceKey)
     {
-        FmGlVoucherSource existing = sourceMapper.selectOne(new LambdaQueryWrapper<FmGlVoucherSource>()
+        return sourceMapper.selectOne(new LambdaQueryWrapper<FmGlVoucherSource>()
                 .eq(FmGlVoucherSource::getSourceKey, sourceKey)
                 .last("LIMIT 1"));
-        return existing == null ? null : existing.getVoucherId();
+    }
+
+    /**
+     * 幂等命中的凭证必须就是本次单据的那张：来源行归属、凭证头来源、可背书状态、
+     * 单据金额四项全过才返回，否则报「来源键冲突」并留 warn 证据（BORY-12-0338）——
+     * 静默复用会让调用方把他人预植的凭证审核过账，真金额分毫未进总账。
+     */
+    private Long requireOwnedVoucher(FmGlVoucherSource existing, VoucherGenerateCommand command, String sourceKey)
+    {
+        String mismatch = sourceOwnershipMismatch(existing, command);
+        FmGlVoucher voucher = null;
+        if (mismatch == null)
+        {
+            voucher = voucherMapper.selectById(existing.getVoucherId());
+            if (voucher == null)
+            {
+                mismatch = "关联凭证 " + existing.getVoucherId() + " 已不存在";
+            }
+            else if (!FmsConstants.VOUCHER_DRAFT.equals(voucher.getStatus())
+                    && !FmsConstants.VOUCHER_REVIEWED.equals(voucher.getStatus()))
+            {
+                mismatch = "关联凭证状态为 " + voucher.getStatus() + "，不是可背书的草稿/已审核凭证";
+            }
+            else if (!equalsTrim(voucher.getSourceType(), command.getSourceType())
+                    || !Objects.equals(voucher.getSourceId(), command.getSourceId()))
+            {
+                mismatch = String.format("凭证头来源为 %s/%s，与本次单据不一致",
+                        voucher.getSourceType(), voucher.getSourceId());
+            }
+            else if (command.getExpectedAmount() != null
+                    && !AmountUtils.equals(voucher.getTotalDebit(), command.getExpectedAmount()))
+            {
+                mismatch = String.format("关联凭证借方合计 %s 与单据金额 %s 不一致",
+                        AmountUtils.scale(voucher.getTotalDebit()).toPlainString(),
+                        AmountUtils.scale(command.getExpectedAmount()).toPlainString());
+            }
+        }
+        if (mismatch != null)
+        {
+            log.warn("来源键冲突：来源键【{}】本次单据 {}/{}（sourceId={}），已登记 {}",
+                    sourceKey, command.getSourceType(), command.getSourceNo(), command.getSourceId(), mismatch);
+            throw new ServiceException(String.format("来源单据【%s】已关联凭证 %s：%s，请核对该来源键的凭证",
+                    sourceKey, existing.getVoucherId(), mismatch));
+        }
+        return voucher.getId();
+    }
+
+    /** 来源行归属校验：来源系统/类型/单号/单据ID 必须与本次命令一致，不一致返回原因 */
+    private String sourceOwnershipMismatch(FmGlVoucherSource existing, VoucherGenerateCommand command)
+    {
+        if (!equalsTrim(existing.getSourceSystem(), command.getSourceSystem())
+                || !equalsTrim(existing.getSourceType(), command.getSourceType()))
+        {
+            return String.format("已登记的来源为 %s:%s", existing.getSourceSystem(), existing.getSourceType());
+        }
+        if (!equalsTrim(existing.getSourceNo(), command.getSourceNo()))
+        {
+            return "已登记的来源单号与本单不一致";
+        }
+        if (!Objects.equals(existing.getSourceId(), command.getSourceId()))
+        {
+            return String.format("已登记的来源单据ID为 %s，与本次 %s 不一致",
+                    existing.getSourceId(), command.getSourceId());
+        }
+        return null;
+    }
+
+    private boolean equalsTrim(String left, String right)
+    {
+        String trimmedLeft = left == null ? null : left.trim();
+        String trimmedRight = right == null ? null : right.trim();
+        return trimmedLeft == null ? trimmedRight == null : trimmedLeft.equals(trimmedRight);
+    }
+
+    /** 调用方给出单据金额时，生成的借方合计必须与之一致（BORY-12-0338） */
+    private void requireExpectedAmount(VoucherGenerateCommand command, BigDecimal totalDebit)
+    {
+        if (command.getExpectedAmount() != null
+                && !AmountUtils.equals(totalDebit, command.getExpectedAmount()))
+        {
+            throw new ServiceException(String.format("凭证借方合计 %s 与来源单据金额 %s 不一致，请检查模板取数配置",
+                    AmountUtils.scale(totalDebit).toPlainString(),
+                    AmountUtils.scale(command.getExpectedAmount()).toPlainString()));
+        }
     }
 
     /** 启用模板按 templateCode 升序取第一条：同一来源类型命中多模板时取编码最小者，保证结果确定 */
