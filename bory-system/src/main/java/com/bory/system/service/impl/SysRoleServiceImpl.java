@@ -285,6 +285,12 @@ public class SysRoleServiceImpl extends ServiceImpl<SysRoleMapper, SysRole> impl
     @Override
     public int updateRoleStatus(SysRole role)
     {
+        // 动作端点无 bean @Valid，目标状态必须收敛在 0/1，非法值不得直写库
+        String status = role.getStatus();
+        if (!UserConstants.ROLE_NORMAL.equals(status) && !UserConstants.ROLE_DISABLE.equals(status))
+        {
+            throw new ServiceException("角色状态只能是0（正常）或1（停用）");
+        }
         return roleMapper.updateRole(role);
     }
 

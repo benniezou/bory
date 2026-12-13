@@ -1,6 +1,7 @@
 package com.bory.web.controller.dataproc;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.constant.ScheduleConstants;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.enums.BusinessType;
@@ -112,7 +113,14 @@ public class DispatchSettingController extends BaseController
         {
             return error("DI 调度任务不存在");
         }
-        db.setStatus(job.getStatus());
+        // 只接受 0（恢复）/1（暂停）：其它取值若不拦，changeStatus 会静默 0 行并报成功
+        String status = job.getStatus();
+        if (!ScheduleConstants.Status.NORMAL.getValue().equals(status)
+                && !ScheduleConstants.Status.PAUSE.getValue().equals(status))
+        {
+            return error("非法的任务状态: " + status);
+        }
+        db.setStatus(status);
         try
         {
             jobService.changeStatus(db);

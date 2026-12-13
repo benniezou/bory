@@ -3,6 +3,7 @@ package com.bory.customer.service.impl;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -49,6 +50,9 @@ public class CustomerContactServiceImpl extends ServiceImpl<CustomerContactMappe
 
     /** 联系人状态默认值：0（启用） */
     private static final String DEFAULT_STATUS = "0";
+
+    /** 邮箱格式（部分更新不触发 bean @Valid，服务层兜底） */
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     private static final String MODULE_CONTACT = "CONTACT";
 
@@ -143,6 +147,29 @@ public class CustomerContactServiceImpl extends ServiceImpl<CustomerContactMappe
         if (contact.getMobile() != null && StringUtils.isBlank(contact.getMobile()))
         {
             throw new ServiceException("手机号/座机不能为空");
+        }
+        // 部分更新不触发 bean @Valid：email 格式/长度、isDefault/status 枚举在此兜底
+        if (contact.getEmail() != null && StringUtils.isNotBlank(contact.getEmail()))
+        {
+            String email = contact.getEmail().trim();
+            if (email.length() > 128)
+            {
+                throw new ServiceException("邮箱长度不能超过128个字符");
+            }
+            if (!EMAIL_PATTERN.matcher(email).matches())
+            {
+                throw new ServiceException("邮箱格式不正确");
+            }
+        }
+        if (contact.getIsDefault() != null
+                && !FLAG_YES.equals(contact.getIsDefault()) && !FLAG_NO.equals(contact.getIsDefault()))
+        {
+            throw new ServiceException("是否首要联系人只能是0（否）或1（是）");
+        }
+        if (contact.getStatus() != null
+                && !FLAG_YES.equals(contact.getStatus()) && !FLAG_NO.equals(contact.getStatus()))
+        {
+            throw new ServiceException("联系人状态只能是0（启用）或1（停用）");
         }
         // 空串 = 显式清空：必须在 normalizeFields 把空串吞成 null 之前记下来（DEF-019）
         boolean clearRemark = UpdateFieldUtils.isClearIntent(contact.getRemark());

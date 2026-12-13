@@ -438,7 +438,13 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @Override
     public int updateUserStatus(SysUser user)
     {
-        return userMapper.updateUserStatus(user.getUserId(), user.getStatus());
+        // 动作端点无 bean @Valid，目标状态必须收敛在 0/1，非法值不得直写库
+        String status = user.getStatus();
+        if (!UserConstants.NORMAL.equals(status) && !UserConstants.USER_DISABLE.equals(status))
+        {
+            throw new ServiceException("用户状态只能是0（正常）或1（停用）");
+        }
+        return userMapper.updateUserStatus(user.getUserId(), status);
     }
 
     /**

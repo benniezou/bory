@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -43,6 +44,9 @@ public class MaterialDrawingServiceImpl extends ServiceImpl<MaterialDrawingMappe
 
     /** 当前版本标志：否 */
     private static final String CURRENT_NO = "0";
+
+    /** 图纸类型白名单（部分更新不触发 bean @Valid，服务层兜底） */
+    private static final Set<String> DRAWING_TYPES = Set.of("1", "2", "3", "4");
 
     /** 图纸状态：草稿 */
     private static final String STATUS_DRAFT = "0";
@@ -185,6 +189,10 @@ public class MaterialDrawingServiceImpl extends ServiceImpl<MaterialDrawingMappe
         }
         if (drawing.getDrawingType() != null)
         {
+            if (!DRAWING_TYPES.contains(drawing.getDrawingType()))
+            {
+                throw new ServiceException("图纸类型只能是1（二维工程图）、2（三维模型图）、3（装配图）或4（规格书/检具图）");
+            }
             update.setDrawingType(drawing.getDrawingType());
         }
         if (drawing.getDrawingVersion() != null)

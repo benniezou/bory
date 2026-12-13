@@ -1,6 +1,7 @@
 package com.bory.supplier.service.impl;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -43,6 +44,9 @@ public class SupplierContactServiceImpl implements ISupplierContactService
 
     /** 是否标记：否 */
     private static final Integer FLAG_NO = 0;
+
+    /** 邮箱格式（与 SysProfile 校验口径一致；部分更新不触发 bean @Valid，服务层兜底） */
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     @Autowired
     private SupplierContactMapper contactMapper;
@@ -146,6 +150,19 @@ public class SupplierContactServiceImpl implements ISupplierContactService
         if (contact.getContactName() != null && StringUtils.isBlank(contact.getContactName()))
         {
             throw new ServiceException("联系人姓名不能为空");
+        }
+        // email 掩码回传已在上方置空；空白串是清空意图，不拦。显式新值须过长度与格式
+        if (contact.getEmail() != null && StringUtils.isNotBlank(contact.getEmail()))
+        {
+            String email = contact.getEmail().trim();
+            if (email.length() > 120)
+            {
+                throw new ServiceException("邮箱长度不能超过120个字符");
+            }
+            if (!EMAIL_PATTERN.matcher(email).matches())
+            {
+                throw new ServiceException("邮箱格式不正确");
+            }
         }
         // 空串 = 显式清空：必须在下面 trimToNull 把空串吞成 null 之前记下来（DEF-019）
         boolean clearRemark = UpdateFieldUtils.isClearIntent(contact.getRemark());

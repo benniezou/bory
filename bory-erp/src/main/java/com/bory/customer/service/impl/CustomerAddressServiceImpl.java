@@ -153,6 +153,17 @@ public class CustomerAddressServiceImpl extends ServiceImpl<CustomerAddressMappe
         {
             throw new ServiceException("详细地址不能为空");
         }
+        // 部分更新不触发 bean @Valid：status/isDefault 枚举在此兜底
+        if (address.getStatus() != null
+                && !FLAG_YES.equals(address.getStatus()) && !FLAG_NO.equals(address.getStatus()))
+        {
+            throw new ServiceException("地址状态只能是0（启用）或1（停用）");
+        }
+        if (address.getIsDefault() != null
+                && !FLAG_YES.equals(address.getIsDefault()) && !FLAG_NO.equals(address.getIsDefault()))
+        {
+            throw new ServiceException("是否默认地址只能是0（否）或1（是）");
+        }
         // 空串 = 显式清空：必须在 normalizeFields 把空串吞成 null 之前记下来（DEF-019）
         boolean clearRemark = UpdateFieldUtils.isClearIntent(address.getRemark());
         normalizeFields(address);
