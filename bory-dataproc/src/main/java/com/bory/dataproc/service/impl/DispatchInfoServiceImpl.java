@@ -2435,7 +2435,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.warn("加载字段处理函数库失败: {}", e.getMessage());
+            // 返回空映射会让所有 FUNCTION 规则按原值透传、整轮报成功——宁可失败也不写错数据
+            throw new ServiceException("加载字段处理函数库失败: " + e.getMessage());
         }
         return map;
     }
@@ -2495,7 +2496,9 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         DispatchFunction func = ctx.functionMap != null ? ctx.functionMap.get(rule.getFunctionId()) : diFieldFunctionService.selectDispatchFunctionById(rule.getFunctionId());
         if (func == null)
         {
-            return value;
+            // 函数被停用/删除后规则仍在引用：原值透传会写错数据且整轮报成功，必须显式失败
+            throw new ServiceException("处理函数不存在或已停用(函数ID " + rule.getFunctionId() + ")，字段 "
+                    + rule.getTargetField() + " 无法完成转换");
         }
         if (FUNC_LOOKUP.equalsIgnoreCase(func.getFuncType()))
         {
