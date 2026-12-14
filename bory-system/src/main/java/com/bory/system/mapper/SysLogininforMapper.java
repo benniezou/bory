@@ -49,9 +49,11 @@ public interface SysLogininforMapper
     public int deleteLogininforByIds(Long[] infoIds);
 
     /**
-     * 清空系统登录日志
-     * 
-     * @return 结果
+     * 删除保留期之前的登录日志（单批上限 limit，供服务层循环分批）
+     *
+     * @param cutoffDays 保留天数（只删该天数之前的行）
+     * @param limit 单批删除上限
+     * @return 删除行数
      */
-    public int cleanLogininfor();
+    public int cleanLogininforBefore(@Param("cutoffDays") int cutoffDays, @Param("limit") int limit);
 }

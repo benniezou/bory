@@ -1,9 +1,12 @@
 package com.bory.quartz.service.impl;
 
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.bory.common.exception.ServiceException;
 import com.bory.quartz.domain.SysJobLog;
 import com.bory.quartz.mapper.SysJobLogMapper;
 import com.bory.quartz.service.ISysJobLogService;
@@ -21,6 +24,17 @@ import com.bory.quartz.service.ISysJobLogService;
 @Service
 public class SysJobLogServiceImpl implements ISysJobLogService
 {
+    /** 日志留存天数下限，防止误清空 */
+    private static final int MIN_RETENTION_DAYS = 30;
+    /** 日志留存天数上限 */
+    private static final int MAX_RETENTION_DAYS = 3650;
+    /** 单批删除行数，避免长事务锁表 */
+    private static final int CLEAN_BATCH_SIZE = 5000;
+    /** 单请求最多批数，防止无限删除 */
+    private static final int MAX_CLEAN_ROUNDS = 200;
+
+    private static final Logger log = LoggerFactory.getLogger(SysJobLogServiceImpl.class);
+
     @Autowired
     private SysJobLogMapper jobLogMapper;
 
@@ -93,11 +107,26 @@ public class SysJobLogServiceImpl implements ISysJobLogService
     }
 
     /**
-     * 清空任务日志
+     * 清理保留期之前的调度日志（分批删除，只删不整表清空）
      */
     @Override
-    public void cleanJobLog()
+    public int cleanJobLog(int retentionDays)
     {
-        jobLogMapper.cleanJobLog();
+        if (retentionDays < MIN_RETENTION_DAYS || retentionDays > MAX_RETENTION_DAYS)
+        {
+            throw new ServiceException("日志留存天数必须在 " + MIN_RETENTION_DAYS + "~" + MAX_RETENTION_DAYS + " 天之间");
+        }
+        int total = 0;
+        for (int round = 0; round < MAX_CLEAN_ROUNDS; round++)
+        {
+            int deleted = jobLogMapper.cleanJobLogBefore(retentionDays, CLEAN_BATCH_SIZE);
+            if (deleted <= 0)
+            {
+                break;
+            }
+            total += deleted;
+        }
+        log.info("调度日志按期清理完成：retentionDays={}，deletedRows={}", retentionDays, total);
+        return total;
     }
 }

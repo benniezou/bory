@@ -73,7 +73,11 @@ public interface SysJobLogMapper
     public int deleteJobLogById(Long jobId);
 
     /**
-     * 清空任务日志
+     * 删除保留期之前的调度日志（单批上限 limit，供服务层循环分批）
+     *
+     * @param cutoffDays 保留天数（只删该天数之前的行）
+     * @param limit 单批删除上限
+     * @return 删除行数
      */
-    public void cleanJobLog();
+    public int cleanJobLogBefore(@Param("cutoffDays") int cutoffDays, @Param("limit") int limit);
 }

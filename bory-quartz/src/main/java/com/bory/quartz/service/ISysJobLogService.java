@@ -56,7 +56,10 @@ public interface ISysJobLogService
     public int deleteJobLogById(Long jobId);
 
     /**
-     * 清空任务日志
+     * 清理保留期之前的调度日志（分批删除）
+     *
+     * @param retentionDays 保留天数（30~3650）
+     * @return 删除行数
      */
-    public void cleanJobLog();
+    public int cleanJobLog(int retentionDays);
 }

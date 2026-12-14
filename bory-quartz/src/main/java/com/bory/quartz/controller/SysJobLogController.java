@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
@@ -79,14 +80,13 @@ public class SysJobLogController extends BaseController
     }
 
     /**
-     * 清空定时任务调度日志
+     * 清理保留期之前的定时任务调度日志（只删不整表清空，默认保留 180 天）
      */
     @PreAuthorize("@ss.hasPermi('monitor:job:remove')")
     @Log(title = "调度日志", businessType = BusinessType.CLEAN)
     @DeleteMapping("/clean")
-    public AjaxResult clean()
+    public AjaxResult clean(@RequestParam(value = "days", defaultValue = "180") Integer days)
     {
-        jobLogService.cleanJobLog();
-        return success();
+        return AjaxResult.success(jobLogService.cleanJobLog(days));
     }
 }

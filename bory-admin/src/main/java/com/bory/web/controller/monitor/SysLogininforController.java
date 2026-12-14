@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
@@ -65,10 +66,9 @@ public class SysLogininforController extends BaseController
     @PreAuthorize("@ss.hasPermi('monitor:logininfor:remove')")
     @Log(title = "登录日志", businessType = BusinessType.CLEAN)
     @DeleteMapping("/clean")
-    public AjaxResult clean()
+    public AjaxResult clean(@RequestParam(value = "days", defaultValue = "180") Integer days)
     {
-        logininforService.cleanLogininfor();
-        return success();
+        return AjaxResult.success(logininforService.cleanLogininfor(days));
     }
 
     @PreAuthorize("@ss.hasPermi('monitor:logininfor:unlock')")

@@ -39,6 +39,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 @Service
 public class AuthDefinitionServiceImpl implements IAuthDefinitionService
 {
+    /** 单个接口定义的参数数量上限 */
+    private static final int MAX_PARAMS_PER_DEFINITION = 1000;
+
+    /** 批量插入参数的单批行数上限 */
+    private static final int INSERT_BATCH_CHUNK_SIZE = 200;
+
     /** 接口定义Mapper */
     @Autowired
     private AuthDefinitionMapper definitionMapper;
@@ -366,13 +372,23 @@ public class AuthDefinitionServiceImpl implements IAuthDefinitionService
         List<AuthParam> apiParamList = definition.getApiParamList();
         if (StringUtils.isNotNull(apiParamList))
         {
+            // 单定义参数上限拦截：删除旧参数前拒绝，避免超长请求撑大 INSERT 包与锁范围
+            if (apiParamList.size() > MAX_PARAMS_PER_DEFINITION)
+            {
+                throw new ServiceException("接口参数数量超出上限：" + MAX_PARAMS_PER_DEFINITION);
+            }
             for (AuthParam apiParam : apiParamList)
             {
                 apiParam.setId(null);
                 apiParam.setApiId(definition.getId());
             }
             apiParamMapper.deleteByDefinitionId(definition.getId());
-            apiParamMapper.insertBatch(apiParamList);
+            // 按固定行数分批插入，控制单条 INSERT 的 SQL 包大小
+            for (int from = 0; from < apiParamList.size(); from += INSERT_BATCH_CHUNK_SIZE)
+            {
+                int to = Math.min(from + INSERT_BATCH_CHUNK_SIZE, apiParamList.size());
+                apiParamMapper.insertBatch(apiParamList.subList(from, to));
+            }
         }
     }
 }

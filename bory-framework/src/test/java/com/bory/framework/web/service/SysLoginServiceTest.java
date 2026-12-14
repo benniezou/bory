@@ -224,8 +224,9 @@ class SysLoginServiceTest
         }
 
         @Override
-        public void cleanLogininfor()
+        public int cleanLogininfor(int retentionDays)
         {
+            return 0;
         }
     }
 }

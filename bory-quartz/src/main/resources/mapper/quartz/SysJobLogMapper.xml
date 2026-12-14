@@ -95,9 +95,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         </foreach> 
  	</delete>
  	
- 	<update id="cleanJobLog">
-        truncate table sys_job_log
-    </update>
+ 	<delete id="cleanJobLogBefore">
+        delete from sys_job_log where create_time &lt; date_sub(now(), interval #{cutoffDays} day) limit #{limit}
+    </delete>
  	
  	<insert id="insertJobLog" parameterType="SysJobLog">
  		insert into sys_job_log(

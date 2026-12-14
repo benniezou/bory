@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
@@ -61,9 +62,8 @@ public class SysOperlogController extends BaseController
     @Log(title = "操作日志", businessType = BusinessType.CLEAN)
     @PreAuthorize("@ss.hasPermi('monitor:operlog:remove')")
     @DeleteMapping("/clean")
-    public AjaxResult clean()
+    public AjaxResult clean(@RequestParam(value = "days", defaultValue = "180") Integer days)
     {
-        operLogService.cleanOperLog();
-        return success();
+        return AjaxResult.success(operLogService.cleanOperLog(days));
     }
 }

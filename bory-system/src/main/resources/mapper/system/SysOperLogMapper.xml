@@ -118,8 +118,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		where oper_id = #{operId}
 	</select>
 	
-	<update id="cleanOperLog">
-        truncate table sys_oper_log
-    </update>
+	<delete id="cleanOperLogBefore">
+        delete from sys_oper_log where oper_time &lt; date_sub(now(), interval #{cutoffDays} day) limit #{limit}
+    </delete>
 
 </mapper> 

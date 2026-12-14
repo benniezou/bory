@@ -48,7 +48,10 @@ public interface ISysOperLogService
     public SysOperLog selectOperLogById(Long operId);
 
     /**
-     * 清空操作日志
+     * 清理保留期之前的操作日志（分批删除）
+     *
+     * @param retentionDays 保留天数（30~3650）
+     * @return 删除行数
      */
-    public void cleanOperLog();
+    public int cleanOperLog(int retentionDays);
 }

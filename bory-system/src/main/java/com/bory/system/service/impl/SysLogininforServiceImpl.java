@@ -1,9 +1,12 @@
 package com.bory.system.service.impl;
 
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.bory.common.exception.ServiceException;
 import com.bory.system.domain.SysLogininfor;
 import com.bory.system.mapper.SysLogininforMapper;
 import com.bory.system.service.ISysLogininforService;
@@ -21,6 +24,16 @@ import com.bory.system.service.ISysLogininforService;
 @Service
 public class SysLogininforServiceImpl implements ISysLogininforService
 {
+    /** 日志留存天数下限，防止误清空 */
+    private static final int MIN_RETENTION_DAYS = 30;
+    /** 日志留存天数上限 */
+    private static final int MAX_RETENTION_DAYS = 3650;
+    /** 单批删除行数，避免长事务锁表 */
+    private static final int CLEAN_BATCH_SIZE = 5000;
+    /** 单请求最多批数，防止无限删除 */
+    private static final int MAX_CLEAN_ROUNDS = 200;
+
+    private static final Logger log = LoggerFactory.getLogger(SysLogininforServiceImpl.class);
 
     @Autowired
     private SysLogininforMapper logininforMapper;
@@ -71,11 +84,26 @@ public class SysLogininforServiceImpl implements ISysLogininforService
     }
 
     /**
-     * 清空系统登录日志
+     * 清理保留期之前的登录日志（分批删除，只删不整表清空）
      */
     @Override
-    public void cleanLogininfor()
+    public int cleanLogininfor(int retentionDays)
     {
-        logininforMapper.cleanLogininfor();
+        if (retentionDays < MIN_RETENTION_DAYS || retentionDays > MAX_RETENTION_DAYS)
+        {
+            throw new ServiceException("日志留存天数必须在 " + MIN_RETENTION_DAYS + "~" + MAX_RETENTION_DAYS + " 天之间");
+        }
+        int total = 0;
+        for (int round = 0; round < MAX_CLEAN_ROUNDS; round++)
+        {
+            int deleted = logininforMapper.cleanLogininforBefore(retentionDays, CLEAN_BATCH_SIZE);
+            if (deleted <= 0)
+            {
+                break;
+            }
+            total += deleted;
+        }
+        log.info("登录日志按期清理完成：retentionDays={}，deletedRows={}", retentionDays, total);
+        return total;
     }
 }

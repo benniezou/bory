@@ -40,7 +40,10 @@ public interface ISysLogininforService
     public int deleteLogininforByIds(Long[] infoIds);
 
     /**
-     * 清空系统登录日志
+     * 清理保留期之前的登录日志（分批删除）
+     *
+     * @param retentionDays 保留天数（30~3650）
+     * @return 删除行数
      */
-    public void cleanLogininfor();
+    public int cleanLogininfor(int retentionDays);
 }

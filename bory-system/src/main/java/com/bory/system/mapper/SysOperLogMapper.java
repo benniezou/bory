@@ -57,7 +57,11 @@ public interface SysOperLogMapper
     public SysOperLog selectOperLogById(Long operId);
 
     /**
-     * 清空操作日志
+     * 删除保留期之前的操作日志（单批上限 limit，供服务层循环分批）
+     *
+     * @param cutoffDays 保留天数（只删该天数之前的行）
+     * @param limit 单批删除上限
+     * @return 删除行数
      */
-    public void cleanOperLog();
+    public int cleanOperLogBefore(@Param("cutoffDays") int cutoffDays, @Param("limit") int limit);
 }
