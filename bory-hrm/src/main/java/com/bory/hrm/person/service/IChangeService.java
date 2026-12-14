@@ -10,10 +10,12 @@ import com.bory.hrm.person.dto.HrmPersonDtos.ChangeSaveDTO;
  * change_type ∈ {TRANSFER, PROMOTION, DEMOTION, TERMINATION, OTHER}；
  * create 落 DRAFT + PENDING（change_no 服务端生成 "CH"+雪花ID）；
  * approve 以条件更新 DRAFT/PENDING → APPROVED（rows!=1 即「不可审批」）；
- * execute 仅 APPROVED + PENDING 可执行，执行语义：
+ * execute 仅 APPROVED + PENDING/FAILED 可执行（FAILED 可重试；入口 FOR UPDATE 行锁 +
+ * markExecuted CAS 防并发双执行），执行语义：
  * <ul>
- *   <li>TRANSFER/PROMOTION/DEMOTION：解析 after_snapshot.assignment → 校验用工关系 ACTIVE 且员工匹配 →
- *       PRIMARY 同期无其他 ACTIVE 主职 → closePrimary（end_date=生效日前一天）→
+ *   <li>TRANSFER/PROMOTION/DEMOTION：解析 after_snapshot.assignment（startDate 必填且=生效日）→
+ *       校验组织 ACTIVE + 本公司 → 校验用工关系 ACTIVE 且员工匹配 →
+ *       PRIMARY 同期无其他 ACTIVE 主职 → closePrimary（end_date=生效日前一天，rows!=1 即拒绝）→
  *       写 before_snapshot（旧任职 JSON）→ 插入新任职（change_id 关联）</li>
  *   <li>TERMINATION：结束该员工 ACTIVE 用工关系（SET end_date=生效日，条件更新），不物理删除</li>
  *   <li>OTHER：仅记录快照</li>

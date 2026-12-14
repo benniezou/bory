@@ -18,9 +18,10 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
  * <p>
  * assignment_type ∈ {PRIMARY, PART_TIME, TEMPORARY}（ck_assignment_type）；
  * end_date IS NULL OR end_date &gt;= start_date（ck_assignment_period）。end_date 为<b>含</b>日，
- * 异动执行关闭旧主职时置为「生效日前一天」（closePrimary 三参，Ruling B）。
- * 同一员工同期至多一条 ACTIVE PRIMARY：服务层以 selectActivePrimary / countPrimaryOverlap
- * 做半开区间 [start, end) 重叠校验，本表无 DB 唯一键可表达该约束。
+ * 异动执行关闭旧主职时置为「生效日前一天」（closePrimary 四参：id/companyId/endDate/operatorId）。
+ * 同一员工同期至多一条 ACTIVE PRIMARY：服务层以 countPrimaryOverlap
+ * 做半开区间 [start, end) 重叠校验（selectActivePrimary 仅供异动执行定位旧主职），
+ * 本表无 DB 唯一键可表达该约束。
  * 该表<b>有 del_flag</b>（逻辑删除，BORY 口径 0/2）；<b>无 remark 列</b>：
  * 重写父类 remark 并声明 exist=false，避免 MP 生成不存在的列。
  * </p>

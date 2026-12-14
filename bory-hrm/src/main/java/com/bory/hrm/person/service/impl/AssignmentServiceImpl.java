@@ -28,13 +28,14 @@ import com.bory.hrm.support.HrmCompanyContext;
  * 组织任职服务实现（spec §4.2，PRIMARY 同期唯一）。
  * <p>
  * 唯一性口径：同一员工同期至多一条 ACTIVE PRIMARY。DB 无唯一键可表达，
- * 由 selectActivePrimary（当前主职）与 countPrimaryOverlap（半开区间重叠统计，
- * 支持 excludeId 排除自身）在服务层兜底。
+ * 由 countPrimaryOverlap（半开区间重叠统计，支持 excludeId 排除自身）在服务层兜底；
+ * selectActivePrimary 仅用于异动执行定位旧主职，不参与直建/更新校验。
  * create 校验顺序（先全部校验、后写库）：用工关系存在+本公司+ACTIVE+员工匹配 →
  * 类型白名单 → 日期合法 → PRIMARY 同期重叠 → 组织存在+ACTIVE+本公司 → 落库（默认 ACTIVE）。
  * update 冻结 employee_id/employment_id/change_id/start_date（稀疏 patch 绝不进 SET），
- * 只允许改 orgId/positionId/endDate/assignmentStatus；改 endDate 且仍为 ACTIVE PRIMARY 时
- * 以 excludeId=自身 重跑重叠校验；以带 id+company_id 条件的更新落库（rows!=1 即拒绝）。
+ * 只允许改 orgId/positionId/endDate/assignmentStatus；结果态为 ACTIVE PRIMARY 时
+ * （含 CLOSED→ACTIVE 重开）一律以 excludeId=自身 重跑重叠校验；
+ * 以带 id+company_id 条件的更新落库（rows!=1 即拒绝）。
  * remove 逻辑删除（del_flag=2）并落审计，不物理删除。
  * 审计口径（Ruling L）：BIGINT 审计列显式落 String.valueOf(operatorId)，operatorId 为空即拒绝。
  * </p>
@@ -144,14 +145,13 @@ public class AssignmentServiceImpl implements IAssignmentService
         {
             throw new ServiceException("结束日期不能早于开始日期");
         }
-        // 4. PRIMARY 同期唯一：新 [start,end) 与旧 [oldStart,oldEnd or ∞) 重叠即拒绝
-        if (TYPE_PRIMARY.equals(dto.getAssignmentType()))
+        // 4. PRIMARY 同期唯一：countPrimaryOverlap 全量半开区间统计（不漏多条不相交主职），
+        //    直建任职不应存在自身排除，excludeId=null
+        if (TYPE_PRIMARY.equals(dto.getAssignmentType())
+                && assignmentMapper.countPrimaryOverlap(companyId, dto.getEmployeeId(),
+                        startDate, endDate, null) > 0)
         {
-            HrEmployeeAssignment activePrimary = assignmentMapper.selectActivePrimary(companyId, dto.getEmployeeId());
-            if (activePrimary != null && overlaps(activePrimary, startDate, endDate))
-            {
-                throw new ServiceException("该员工同期已存在主要任职");
-            }
+            throw new ServiceException("该员工同期已存在主要任职");
         }
         // 5. 组织：存在 + ACTIVE + 本公司
         HrOrg org = dto.getOrgId() == null ? null : orgMapper.selectById(dto.getOrgId());
@@ -215,9 +215,9 @@ public class AssignmentServiceImpl implements IAssignmentService
         {
             throw new ServiceException("结束日期不能早于开始日期");
         }
-        // 改 endDate 且仍为 ACTIVE PRIMARY：以 excludeId=自身 重跑同期重叠校验
-        boolean datesChanged = !Objects.equals(endDate, existing.getEndDate());
-        if (TYPE_PRIMARY.equals(existing.getAssignmentType()) && STATUS_ACTIVE.equals(status) && datesChanged
+        // 结果态为 ACTIVE PRIMARY：一律以 excludeId=自身 重跑同期重叠校验
+        //（含 CLOSED→ACTIVE 重开与仅改日期两种入口，避免跳过校验产生第二条同期 ACTIVE PRIMARY）
+        if (TYPE_PRIMARY.equals(existing.getAssignmentType()) && STATUS_ACTIVE.equals(status)
                 && assignmentMapper.countPrimaryOverlap(companyId, existing.getEmployeeId(),
                         existing.getStartDate(), endDate, existing.getId()) > 0)
         {
@@ -274,21 +274,6 @@ public class AssignmentServiceImpl implements IAssignmentService
         del.setUpdateBy(operator);
         del.setGmtModified(new Date());
         assignmentMapper.deleteById(del);
-    }
-
-    /**
-     * 半开区间重叠判定：新 [start, end) 与旧 [oldStart, oldEnd or ∞) 重叠即 true。
-     * end/oldEnd 为 null 视为长期有效；旧 startDate 异常为空时按重叠处理（宁可误拒不放行）。
-     */
-    private static boolean overlaps(HrEmployeeAssignment primary, LocalDate startDate, LocalDate endDate)
-    {
-        if (primary.getStartDate() == null)
-        {
-            return true;
-        }
-        boolean oldStartsBeforeNewEnd = endDate == null || primary.getStartDate().isBefore(endDate);
-        boolean newStartsBeforeOldEnd = primary.getEndDate() == null || startDate.isBefore(primary.getEndDate());
-        return oldStartsBeforeNewEnd && newStartsBeforeOldEnd;
     }
 
     /**

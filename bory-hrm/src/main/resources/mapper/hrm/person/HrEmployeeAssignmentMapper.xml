@@ -32,14 +32,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <!--
-      关闭旧主职（Ruling B 三参）：状态置 CLOSED、end_date=生效日前一天（含），
-      显式推进 update_time / update_by（BIGINT 审记列落数字型操作人）。
+      关闭旧主职（四参）：状态置 CLOSED、end_date=生效日前一天（含），
+      显式推进 update_time / update_by（BIGINT 审计列落数字型操作人）；
+      WHERE 带 company_id 守卫，调用方断言 rows==1（0 行即「关闭原主职失败」）。
     -->
     <update id="closePrimary">
         UPDATE hr_employee_assignment
         SET assignment_status = 'CLOSED', end_date = #{endDate},
             update_time = NOW(), update_by = #{operatorId}
         WHERE id = #{id}
+          AND company_id = #{companyId}
     </update>
 
 </mapper>

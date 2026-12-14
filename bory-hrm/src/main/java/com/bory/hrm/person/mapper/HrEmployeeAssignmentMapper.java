@@ -13,9 +13,10 @@ import org.apache.ibatis.annotations.Param;
  * <p>
  * 单表读写（分页/按ID/逻辑删除/条件更新）由 MyBatis-Plus BaseMapper + LambdaQueryWrapper 完成；
  * XML 仅承载三条无法用 wrapper 表达的语句：
- * selectActivePrimary（取当前 ACTIVE PRIMARY）、countPrimaryOverlap（半开区间重叠统计，
- * 支持 excludeId 排除自身）与 closePrimary（关闭旧主职，三参 Ruling B：id/endDate/operatorId，
- * end_date 置为生效日前一天）。PRIMARY 唯一性在 DB 层无唯一键可表达，由服务层这两条查询兜底。
+ * selectActivePrimary（取当前 ACTIVE PRIMARY，供异动执行定位旧主职）、
+ * countPrimaryOverlap（半开区间重叠统计，支持 excludeId 排除自身，create/update 唯一性口径）
+ * 与 closePrimary（关闭旧主职，四参：id/companyId/endDate/operatorId，company_id 守卫 +
+ * rows!=1 即拒绝）。PRIMARY 唯一性在 DB 层无唯一键可表达，由 countPrimaryOverlap 兜底。
  * </p>
  *
  * @author bory
@@ -51,14 +52,17 @@ public interface HrEmployeeAssignmentMapper extends BaseMapper<HrEmployeeAssignm
             @Param("excludeId") Long excludeId);
 
     /**
-     * 关闭旧主职（Ruling B 三参）：assignment_status='CLOSED'、end_date=生效日前一天，
-     * 同时推进 update_by/update_time。
+     * 关闭旧主职（四参）：assignment_status='CLOSED'、end_date=生效日前一天，
+     * 同时推进 update_by/update_time；WHERE 带 company_id 守卫，调用方断言 rows==1。
      *
      * @param id         任职ID
+     * @param companyId  公司ID（跨公司/已删除行不可关闭）
      * @param endDate    关闭日（含；= 异动生效日前一天）
      * @param operatorId 操作人（BIGINT 审计列）
+     * @return 影响行数（!=1 即「关闭原主职失败」）
      */
-    void closePrimary(@Param("id") Long id,
+    int closePrimary(@Param("id") Long id,
+            @Param("companyId") Long companyId,
             @Param("endDate") LocalDate endDate,
             @Param("operatorId") Long operatorId);
 }

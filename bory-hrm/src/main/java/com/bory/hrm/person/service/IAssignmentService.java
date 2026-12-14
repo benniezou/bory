@@ -9,12 +9,12 @@ import com.bory.hrm.person.dto.HrmPersonDtos.AssignmentUpdateDTO;
  * 组织任职服务（spec §4.2 hr_employee_assignment）。
  * <p>
  * 唯一性口径：同一员工同期至多一条 ACTIVE PRIMARY（半开区间重叠校验，
- * 服务层 selectActivePrimary / countPrimaryOverlap 兜底，DB 无唯一键）。
+ * 服务层 countPrimaryOverlap 兜底，DB 无唯一键）。
  * create 校验顺序：用工关系存在+本公司+ACTIVE+员工匹配 → 类型白名单 →
  * 日期合法 → PRIMARY 同期重叠 → 组织存在+ACTIVE+本公司 → 落库。
  * update 冻结 employeeId/employmentId/changeId/startDate，只允许改
- * orgId/positionId/endDate/assignmentStatus；改 endDate 且仍为 ACTIVE PRIMARY 时
- * 以 excludeId=自身 重跑重叠校验。remove 为逻辑删除并落审计。
+ * orgId/positionId/endDate/assignmentStatus；结果态为 ACTIVE PRIMARY 时
+ * （含 CLOSED→ACTIVE 重开）一律以 excludeId=自身 重跑重叠校验。remove 为逻辑删除并落审计。
  * 审计口径（Ruling L）：BIGINT 审计列显式落 String.valueOf(operatorId)，operatorId 为空即拒绝。
  * </p>
  *
