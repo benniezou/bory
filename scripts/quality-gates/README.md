@@ -46,7 +46,7 @@ CI 不接入的原因见 `.github/workflows/quality-gates.yml` 注释——干�
 - JDK：优先沿用调用方 `JAVA_HOME`；macOS 上无 `JAVA_HOME` 时按 `java.version=25` 选择；其它平台交给 `mvn` 自行解析。
 - 默认 `MVN_FLAGS=-o`（本机仓库已有离线依赖缓存）；CI 与首次拉取依赖的环境置 `MVN_FLAGS=''`。
 - G2 的串行守卫分两级：命令行 `mvn`/surefire 判为冲突并拒绝（exit 2）；IDE 常驻 Maven Server（argv 含 `-Didea.version=`）只提示不阻断，否则开着 IDE 就永远无法构建。需要一并硬拦时设 `STRICT_SERIAL=1`。
-- G1–G4 门禁脚本不读密钥、不连数据库、不引用 `deploy/` 下的任何材料；输出只有文件名与计数，不含内容片段。（S1/S2 专用执行器按上表前置例外：自建随机口令、只连非生产实例。）
+- G1–G5 门禁脚本不读密钥、不连数据库、不引用 `deploy/` 下的任何材料；输出只有文件名与计数，不含内容片段。（S1/S2 专用执行器按上表前置例外：自建随机口令、只连非生产实例。）
 
 ## 未纳入版本库的检查
 
