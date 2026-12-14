@@ -35,6 +35,9 @@ import com.bory.hrm.support.HrmNoSequenceService;
  * 期间重叠：同公司同人 ACTIVE 用工关系按半开区间 [start, end) 互斥（countOverlap），
  * update 改日期时以 excludeId=自身 重跑。
  * 生命周期：create → ACTIVE；endEmployment → ENDED（不物理删除，不得改回 ACTIVE）。
+ * 并发口径（fix 轮 1）：update/endEmployment 一律「稀疏 patch 实体 + 带
+ * employment_status='ACTIVE' 条件的 update」，冻结列绝不进 SET，状态迁移以条件更新的
+ * 影响行数为准（rows != 1 即拒绝），杜绝并发 ENDED→ACTIVE 回写；SELECT 预检仅用于校验消息。
  * 审计口径（Ruling L）：BIGINT 审计列显式落 String.valueOf(operatorId)，
  * update/endEmployment 显式推进 update_time。
  * </p>
@@ -128,19 +131,25 @@ public class EmploymentServiceImpl implements IEmploymentService
         }
         // 2. 类型/来源/结算对象类型白名单（E1/E2）
         validateWhitelists(dto.getEmploymentType(), dto.getSourceType(), dto.getSettlementPartyType());
+        // 0I-1：跨模块调用面不以 DTO @NotNull 兜底，结算对象在联动规则前显式判空
+        if (dto.getSettlementPartyId() == null)
+        {
+            throw new ServiceException("结算对象不能为空");
+        }
         // 3. AGENCY/PERSON 结算联动
         validateSettlement(dto.getSourceType(), dto.getProviderId(),
                 dto.getSettlementPartyType(), dto.getSettlementPartyId(), dto.getEmployeeId());
-        // 4. 日期合法性 + 期间重叠（半开区间，create 不排除任何行）
+        // 4. 日期合法性（零长度/倒置一律拒绝）+ 期间重叠（半开区间，create 不排除任何行）
         LocalDate startDate = dto.getStartDate();
         if (startDate == null)
         {
             throw new ServiceException("开始日期不能为空");
         }
         LocalDate endDate = dto.getEndDate();
-        if (endDate != null && endDate.isBefore(startDate))
+        if (endDate != null && !endDate.isAfter(startDate))
         {
-            throw new ServiceException("结束日期早于开始日期");
+            // 0I-3：endDate == startDate 的零长度期间与 endDate < startDate 统一拒绝
+            throw new ServiceException("结束日期必须晚于开始日期");
         }
         if (employmentMapper.countOverlap(companyId, dto.getEmployeeId(), startDate, endDate, null) > 0)
         {
@@ -190,6 +199,16 @@ public class EmploymentServiceImpl implements IEmploymentService
         {
             throw new ServiceException("用工关系不存在");
         }
+        // 0I-2：ENDED 不可编辑（并发窗口由下方带状态条件的更新兜底）
+        if (!STATUS_ACTIVE.equals(existing.getEmploymentStatus()))
+        {
+            throw new ServiceException("仅生效中的用工关系可编辑");
+        }
+        // 0I-1：跨模块调用面不以 DTO @NotNull 兜底，结算对象在联动规则前显式判空
+        if (dto.getSettlementPartyId() == null)
+        {
+            throw new ServiceException("结算对象不能为空");
+        }
         // 结算规则复验：sourceType/employeeId/providerId 沿用库值，settlement 用新入参
         if (!SETTLEMENT_TYPES.contains(dto.getSettlementPartyType()))
         {
@@ -204,9 +223,10 @@ public class EmploymentServiceImpl implements IEmploymentService
         {
             throw new ServiceException("开始日期不能为空");
         }
-        if (endDate != null && endDate.isBefore(startDate))
+        if (endDate != null && !endDate.isAfter(startDate))
         {
-            throw new ServiceException("结束日期早于开始日期");
+            // 0I-3：与 create 同口径，零长度/倒置期间统一拒绝
+            throw new ServiceException("结束日期必须晚于开始日期");
         }
         // 改日期才重跑重叠校验（excludeId=自身），未改则沿用原结论
         boolean datesChanged = !Objects.equals(startDate, existing.getStartDate())
@@ -217,15 +237,32 @@ public class EmploymentServiceImpl implements IEmploymentService
         {
             throw new ServiceException("该期间与既有用工关系重叠");
         }
+        // I1：稀疏 patch 条件更新。SET 仅 startDate/endDate/settlementPartyType/settlementPartyId
+        // + updateBy + gmtModified；employeeId/employmentNo/employmentType/sourceType/providerId/
+        // employmentStatus 等冻结列绝不进 SET，状态以 WHERE 条件守护（杜绝 ENDED→ACTIVE 回写）
+        HrEmployment patch = new HrEmployment();
+        patch.setId(existing.getId());
+        patch.setStartDate(startDate);
+        patch.setEndDate(endDate);
+        patch.setSettlementPartyType(dto.getSettlementPartyType());
+        patch.setSettlementPartyId(dto.getSettlementPartyId());
+        patch.setUpdateBy(operator);
+        patch.setGmtModified(new Date());
+        int rows = employmentMapper.update(patch, Wrappers.<HrEmployment>lambdaUpdate()
+                .eq(HrEmployment::getId, existing.getId())
+                .eq(HrEmployment::getCompanyId, companyId)
+                .eq(HrEmployment::getEmploymentStatus, STATUS_ACTIVE));
+        if (rows != 1)
+        {
+            throw new ServiceException("仅生效中的用工关系可编辑");
+        }
+        // 出参以预检实体装配新值返回，免额外回查
         existing.setStartDate(startDate);
         existing.setEndDate(endDate);
         existing.setSettlementPartyType(dto.getSettlementPartyType());
         existing.setSettlementPartyId(dto.getSettlementPartyId());
-        // 状态只经 endEmployment 流转：不读入参、沿用库值（ENDED 不得改回 ACTIVE）
-        // Ruling L：update 路径只写 update_by 并显式推进 update_time
         existing.setUpdateBy(operator);
-        existing.setGmtModified(new Date());
-        employmentMapper.updateById(existing);
+        existing.setGmtModified(patch.getGmtModified());
         return existing;
     }
 
@@ -249,17 +286,29 @@ public class EmploymentServiceImpl implements IEmploymentService
         {
             throw new ServiceException("结束日期不能为空");
         }
-        if (existing.getStartDate() != null && endDate.isBefore(existing.getStartDate()))
+        // 0I-3：零长度期间（endDate == startDate）与倒置期间统一拒绝
+        if (existing.getStartDate() != null && !endDate.isAfter(existing.getStartDate()))
         {
-            throw new ServiceException("结束日期早于开始日期");
+            throw new ServiceException("结束日期必须晚于开始日期");
         }
-        // 置 ENDED（不物理删除）；end_date/termination_reason 留存结束轨迹
-        existing.setEmploymentStatus(STATUS_ENDED);
-        existing.setEndDate(endDate);
-        existing.setTerminationReason(reason);
-        existing.setUpdateBy(operator);
-        existing.setGmtModified(new Date());
-        employmentMapper.updateById(existing);
+        // I1：条件更新迁移 ACTIVE → ENDED（不物理删除）。SET 仅 employmentStatus=ENDED/
+        // endDate/terminationReason + updateBy + gmtModified；WHERE 携带 companyId +
+        // employment_status='ACTIVE'，并发下影响行数 != 1 即拒绝，杜绝 ENDED→ACTIVE 回写
+        HrEmployment patch = new HrEmployment();
+        patch.setId(employmentId);
+        patch.setEmploymentStatus(STATUS_ENDED);
+        patch.setEndDate(endDate);
+        patch.setTerminationReason(reason);
+        patch.setUpdateBy(operator);
+        patch.setGmtModified(new Date());
+        int rows = employmentMapper.update(patch, Wrappers.<HrEmployment>lambdaUpdate()
+                .eq(HrEmployment::getId, employmentId)
+                .eq(HrEmployment::getCompanyId, companyId)
+                .eq(HrEmployment::getEmploymentStatus, STATUS_ACTIVE));
+        if (rows != 1)
+        {
+            throw new ServiceException("仅生效中的用工关系可结束");
+        }
     }
 
     @Override

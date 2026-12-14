@@ -475,7 +475,7 @@ public final class HrmPersonDtos
         @NotNull(message = "用工关系ID不能为空")
         private Long employmentId;
 
-        /** 结束日期（含），不得早于开始日期 */
+        /** 结束日期（不含），必须晚于开始日期（零长度期间不允许） */
         @NotNull(message = "结束日期不能为空")
         private LocalDate endDate;
 

@@ -40,8 +40,9 @@ public interface IEmploymentService
     HrEmployment update(EmploymentSaveDTO dto, Long operatorId);
 
     /**
-     * 结束用工关系：仅 ACTIVE 可结束，endDate ≥ startDate；置 ENDED + end_date +
-     * termination_reason（不物理删除）。
+     * 结束用工关系：仅 ACTIVE 可结束，endDate 必须晚于 startDate（零长度不允许）；
+     * 置 ENDED + end_date + termination_reason（不物理删除），
+     * 以带 employment_status='ACTIVE' 条件的更新原子迁移状态。
      */
     void endEmployment(Long employmentId, LocalDate endDate, String reason, Long operatorId);
 

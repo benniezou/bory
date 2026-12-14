@@ -25,6 +25,8 @@ import com.bory.hrm.support.HrmNoSequenceService;
  * <p>
  * countOverlap 按 Ruling 4 为 5 参（companyId, employeeId, startDate, endDate, excludeId），
  * create 路径 excludeId 恒为 null（isNull() 桩）。
+ * fix 轮 1（I1）补 endEmployment 已结束拒绝例：预检拒绝后不得触达
+ * update(entity, wrapper) 写路径；涉及条件更新成功路径的用例需 stub 行数（thenReturn(1)）。
  * </p>
  */
 @ExtendWith(MockitoExtension.class)
@@ -76,6 +78,22 @@ class EmploymentServiceImplTest {
                         && "ACTIVE".equals(e.getEmploymentStatus())
                         && "9".equals(e.getCreateBy())
                         && e.getCompanyId() == 1L));
+    }
+
+    @Test
+    void endEmployment_whenAlreadyEnded_shouldReject() {
+        // I1：已 ENDED 的关系不可再次结束；预检拒绝后不得触达写路径（状态迁移只走条件更新）
+        when(companyContext.getCompanyId()).thenReturn(1L);
+        HrEmployment ended = new HrEmployment();
+        ended.setId(100L); ended.setCompanyId(1L); ended.setEmployeeId(7L);
+        ended.setEmploymentStatus("ENDED");
+        ended.setStartDate(LocalDate.of(2026, 12, 1));
+        ended.setEndDate(LocalDate.of(2026, 12, 31));
+        when(employmentMapper.selectById(100L)).thenReturn(ended);
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> service.endEmployment(100L, LocalDate.of(2027, 1, 1), "个人原因", 9L));
+        assertTrue(ex.getMessage().contains("可结束"));
+        verify(employmentMapper, never()).update(any(HrEmployment.class), any());
     }
 
     private HrEmployee activeEmployee() {
