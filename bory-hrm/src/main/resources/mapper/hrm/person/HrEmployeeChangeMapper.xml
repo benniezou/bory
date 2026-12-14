@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.hrm.person.mapper.HrEmployeeChangeMapper">
+
+    <!--
+      审批通过：条件更新 DRAFT/PENDING → APPROVED（company_id 守卫跨公司单据）。
+      rows != 1 即状态不可审批（已审批/已驳回/不存在均同一句提示，不泄露存在性）。
+    -->
+    <update id="approve">
+        UPDATE hr_employee_change
+        SET approval_status = 'APPROVED',
+            approved_by = #{operatorId},
+            approved_time = NOW(),
+            update_by = #{operatorId},
+            update_time = NOW()
+        WHERE id = #{changeId}
+          AND company_id = #{companyId}
+          AND approval_status IN ('DRAFT', 'PENDING')
+    </update>
+
+    <!--
+      回写执行结果（Ruling X 四参）：execute_status=#{status}、execute_remark=#{remark}（成功传 null）。
+      本表审计列仅有 update_by/update_time（冻结 DDL 无 execute_time 列）。
+    -->
+    <update id="markExecuted">
+        UPDATE hr_employee_change
+        SET execute_status = #{status},
+            execute_remark = #{remark},
+            update_time = NOW(),
+            update_by = #{operatorId}
+        WHERE id = #{changeId}
+    </update>
+
+</mapper>

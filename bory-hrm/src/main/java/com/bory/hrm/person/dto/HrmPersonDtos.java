@@ -513,4 +513,261 @@ public final class HrmPersonDtos
             this.reason = reason;
         }
     }
+
+    /** 组织任职新增入参（PRIMARY 同期唯一由服务层校验，无 DB 唯一键） */
+    public static class AssignmentSaveDTO
+    {
+        /** 员工ID（须与用工关系所属员工一致） */
+        @NotNull(message = "员工ID不能为空")
+        private Long employeeId;
+
+        /** 用工关系ID（须存在、本公司且 ACTIVE） */
+        @NotNull(message = "用工关系ID不能为空")
+        private Long employmentId;
+
+        /** 组织ID（须存在、本公司且 ACTIVE） */
+        @NotNull(message = "组织ID不能为空")
+        private Long orgId;
+
+        /** 岗位ID（可空） */
+        private Long positionId;
+
+        /** 任职类型：PRIMARY/PART_TIME/TEMPORARY */
+        @NotBlank(message = "任职类型不能为空")
+        private String assignmentType;
+
+        /** 开始日期（含） */
+        @NotNull(message = "开始日期不能为空")
+        private LocalDate startDate;
+
+        /** 结束日期（含），null = 长期有效 */
+        private LocalDate endDate;
+
+        public Long getEmployeeId()
+        {
+            return employeeId;
+        }
+
+        public void setEmployeeId(Long employeeId)
+        {
+            this.employeeId = employeeId;
+        }
+
+        public Long getEmploymentId()
+        {
+            return employmentId;
+        }
+
+        public void setEmploymentId(Long employmentId)
+        {
+            this.employmentId = employmentId;
+        }
+
+        public Long getOrgId()
+        {
+            return orgId;
+        }
+
+        public void setOrgId(Long orgId)
+        {
+            this.orgId = orgId;
+        }
+
+        public Long getPositionId()
+        {
+            return positionId;
+        }
+
+        public void setPositionId(Long positionId)
+        {
+            this.positionId = positionId;
+        }
+
+        public String getAssignmentType()
+        {
+            return assignmentType;
+        }
+
+        public void setAssignmentType(String assignmentType)
+        {
+            this.assignmentType = assignmentType;
+        }
+
+        public LocalDate getStartDate()
+        {
+            return startDate;
+        }
+
+        public void setStartDate(LocalDate startDate)
+        {
+            this.startDate = startDate;
+        }
+
+        public LocalDate getEndDate()
+        {
+            return endDate;
+        }
+
+        public void setEndDate(LocalDate endDate)
+        {
+            this.endDate = endDate;
+        }
+    }
+
+    /** 组织任职修改入参：employeeId/employmentId/changeId/startDate 冻结，禁改 */
+    public static class AssignmentUpdateDTO
+    {
+        /** 任职记录ID */
+        @NotNull(message = "任职记录ID不能为空")
+        private Long id;
+
+        /** 组织ID（null = 沿用库值；变更时须存在、本公司且 ACTIVE） */
+        private Long orgId;
+
+        /** 岗位ID（null = 沿用库值） */
+        private Long positionId;
+
+        /** 结束日期（含），null = 清空为长期有效；不得早于开始日期 */
+        private LocalDate endDate;
+
+        /** 任职状态：ACTIVE/CLOSED（null = 沿用库值） */
+        @Pattern(regexp = "ACTIVE|CLOSED", message = "任职状态只能为 ACTIVE 或 CLOSED")
+        private String assignmentStatus;
+
+        public Long getId()
+        {
+            return id;
+        }
+
+        public void setId(Long id)
+        {
+            this.id = id;
+        }
+
+        public Long getOrgId()
+        {
+            return orgId;
+        }
+
+        public void setOrgId(Long orgId)
+        {
+            this.orgId = orgId;
+        }
+
+        public Long getPositionId()
+        {
+            return positionId;
+        }
+
+        public void setPositionId(Long positionId)
+        {
+            this.positionId = positionId;
+        }
+
+        public LocalDate getEndDate()
+        {
+            return endDate;
+        }
+
+        public void setEndDate(LocalDate endDate)
+        {
+            this.endDate = endDate;
+        }
+
+        public String getAssignmentStatus()
+        {
+            return assignmentStatus;
+        }
+
+        public void setAssignmentStatus(String assignmentStatus)
+        {
+            this.assignmentStatus = assignmentStatus;
+        }
+    }
+
+    /** 人事异动新增入参（审批/执行双轨：create 落 DRAFT + PENDING） */
+    public static class ChangeSaveDTO
+    {
+        /** 异动员工ID */
+        @NotNull(message = "员工ID不能为空")
+        private Long employeeId;
+
+        /** 关联用工关系ID（任职/终止类型执行时校验 ACTIVE） */
+        private Long employmentId;
+
+        /** 异动类型：TRANSFER/PROMOTION/DEMOTION/TERMINATION/OTHER */
+        @NotBlank(message = "异动类型不能为空")
+        private String changeType;
+
+        /** 生效日期 */
+        @NotNull(message = "生效日期不能为空")
+        private LocalDate effectiveDate;
+
+        /** 异动原因（VARCHAR(1000)） */
+        @Size(max = 1000, message = "异动原因长度不能超过1000个字符")
+        private String reason;
+
+        /** 目标快照（JSON 文本；任职异动须含 assignment 节点：orgId/positionId/assignmentType[/startDate]） */
+        private String afterSnapshot;
+
+        public Long getEmployeeId()
+        {
+            return employeeId;
+        }
+
+        public void setEmployeeId(Long employeeId)
+        {
+            this.employeeId = employeeId;
+        }
+
+        public Long getEmploymentId()
+        {
+            return employmentId;
+        }
+
+        public void setEmploymentId(Long employmentId)
+        {
+            this.employmentId = employmentId;
+        }
+
+        public String getChangeType()
+        {
+            return changeType;
+        }
+
+        public void setChangeType(String changeType)
+        {
+            this.changeType = changeType;
+        }
+
+        public LocalDate getEffectiveDate()
+        {
+            return effectiveDate;
+        }
+
+        public void setEffectiveDate(LocalDate effectiveDate)
+        {
+            this.effectiveDate = effectiveDate;
+        }
+
+        public String getReason()
+        {
+            return reason;
+        }
+
+        public void setReason(String reason)
+        {
+            this.reason = reason;
+        }
+
+        public String getAfterSnapshot()
+        {
+            return afterSnapshot;
+        }
+
+        public void setAfterSnapshot(String afterSnapshot)
+        {
+            this.afterSnapshot = afterSnapshot;
+        }
+    }
 }

@@ -21,6 +21,7 @@ import com.bory.hrm.organization.domain.HrOrgStructureLock;
 import com.bory.hrm.organization.mapper.*;
 import com.bory.hrm.organization.service.impl.OrganizationServiceImpl;
 import com.bory.hrm.organization.support.OrgClosureSupport.ClosureRow;
+import com.bory.hrm.person.mapper.HrEmployeeAssignmentMapper;
 import com.bory.hrm.support.HrmCompanyContext;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,6 +31,7 @@ class OrganizationServiceImplTest {
     @Mock HrOrgClosureMapper closureMapper;
     @Mock HrOrgStructureLockMapper lockMapper;
     @Mock HrOrgChangeLogMapper changeLogMapper;
+    @Mock HrEmployeeAssignmentMapper assignmentMapper;
     @Mock HrmCompanyContext companyContext;
     @InjectMocks OrganizationServiceImpl service;
 
@@ -176,6 +178,23 @@ class OrganizationServiceImplTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.delete(50L, 9L));
         assertTrue(ex.getMessage().contains("子组织"));
+        verify(orgMapper, never()).deleteById(any(HrOrg.class));
+    }
+
+    @Test
+    void delete_whenHasActiveAssignment_shouldReject() {
+        // T9 回补（Ruling I）：子组织校验通过后，仍有 ACTIVE 任职记录的组织禁止删除
+        when(companyContext.getCompanyId()).thenReturn(1L);
+        when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 100L));
+        HrOrg target = new HrOrg();
+        target.setId(50L);
+        target.setCompanyId(1L);
+        when(orgMapper.selectById(50L)).thenReturn(target);
+        when(orgMapper.selectCount(any())).thenReturn(0L);
+        when(assignmentMapper.selectCount(any())).thenReturn(1L);
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.delete(50L, 9L));
+        assertTrue(ex.getMessage().contains("任职"));
         verify(orgMapper, never()).deleteById(any(HrOrg.class));
     }
 

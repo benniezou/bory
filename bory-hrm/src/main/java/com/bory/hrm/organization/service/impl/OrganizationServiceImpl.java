@@ -29,6 +29,8 @@ import com.bory.hrm.organization.mapper.HrOrgStructureLockMapper;
 import com.bory.hrm.organization.service.IOrganizationService;
 import com.bory.hrm.organization.support.OrgClosureSupport;
 import com.bory.hrm.organization.support.OrgClosureSupport.ClosureRow;
+import com.bory.hrm.person.domain.HrEmployeeAssignment;
+import com.bory.hrm.person.mapper.HrEmployeeAssignmentMapper;
 import com.bory.hrm.support.HrmCompanyContext;
 
 import tools.jackson.databind.ObjectMapper;
@@ -73,18 +75,22 @@ public class OrganizationServiceImpl implements IOrganizationService
 
     private final HrOrgChangeLogMapper changeLogMapper;
 
+    private final HrEmployeeAssignmentMapper assignmentMapper;
+
     private final HrmCompanyContext companyContext;
 
     public OrganizationServiceImpl(HrOrgMapper orgMapper,
                                    HrOrgClosureMapper closureMapper,
                                    HrOrgStructureLockMapper lockMapper,
                                    HrOrgChangeLogMapper changeLogMapper,
+                                   HrEmployeeAssignmentMapper assignmentMapper,
                                    HrmCompanyContext companyContext)
     {
         this.orgMapper = orgMapper;
         this.closureMapper = closureMapper;
         this.lockMapper = lockMapper;
         this.changeLogMapper = changeLogMapper;
+        this.assignmentMapper = assignmentMapper;
         this.companyContext = companyContext;
     }
 
@@ -353,7 +359,14 @@ public class OrganizationServiceImpl implements IOrganizationService
         {
             throw new ServiceException("存在子组织，禁止删除");
         }
-        // Task 9 回补：在职任职记录校验（assignmentMapper），本任务按 Ruling I 暂不引入
+        // Ruling I（T9 回补）：存在 ACTIVE 任职记录的组织禁止删除（@TableLogic 自动附加 del_flag='0'）
+        if (assignmentMapper.selectCount(Wrappers.<HrEmployeeAssignment>lambdaQuery()
+                .eq(HrEmployeeAssignment::getCompanyId, companyId)
+                .eq(HrEmployeeAssignment::getOrgId, orgId)
+                .eq(HrEmployeeAssignment::getAssignmentStatus, "ACTIVE")) > 0)
+        {
+            throw new ServiceException("存在在职任职记录，禁止删除");
+        }
         String beforeSnapshot = toJsonOrNull(existing);
         // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
         HrOrg del = new HrOrg();
