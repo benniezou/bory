@@ -2,6 +2,7 @@ package com.bory.web.controller.hrm;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -16,9 +17,9 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
-import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.hrm.person.domain.HrEmployeeNoSequence;
+import com.bory.hrm.person.dto.HrmEmployeeNoSequenceDtos;
 import com.bory.hrm.person.mapper.HrEmployeeNoSequenceMapper;
 import com.bory.hrm.support.HrmCompanyContext;
 
@@ -26,13 +27,14 @@ import com.bory.hrm.support.HrmCompanyContext;
  * 分类工号序列Controller（spec §5.1）。
  * <p>
  * 公司归属由服务端上下文决定，写入口不接受前端 companyId；number_type 建行后不可变更，
- * 编辑只允许改 number_prefix/number_width/status，其余字段一律回填库中原行。
+ * 编辑只允许改 number_prefix/number_width/status，采用稀疏补丁（仅 SET 这三个字段）。
  * current_value 不开放编辑（只能由 HrmNoSequenceService 取号推进）。
  * </p>
  *
  * @author bory
  * @date 2026-12-14
  */
+@Validated
 @RestController
 @RequestMapping("/hrm/employee-no-sequence")
 public class HrmEmployeeNoSequenceController extends BaseController
@@ -68,24 +70,25 @@ public class HrmEmployeeNoSequenceController extends BaseController
     @PreAuthorize("@ss.hasPermi('hrm:employee-no-sequence:edit')")
     @Log(title = "工号序列", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody HrEmployeeNoSequence body)
+    public AjaxResult edit(@Validated @RequestBody HrmEmployeeNoSequenceDtos.UpdateDTO dto)
     {
-        HrEmployeeNoSequence existing = selectByCompany(body.getId());
+        HrEmployeeNoSequence existing = selectByCompany(dto.getId());
         if (existing == null)
         {
-            throw new ServiceException("工号序列不存在: " + body.getId());
+            return AjaxResult.error("序列不存在");
         }
-        if (body.getNumberPrefix() == null && body.getNumberWidth() == null && body.getStatus() == null)
+        // 稀疏补丁：SET 仅含可编辑三字段（status 未传则跳过），不回写 current_value/company_id/
+        // number_type 旧值，避免整行更新覆盖并发取号推进的 current_value；update_time 由
+        // DB ON UPDATE CURRENT_TIMESTAMP 自动维护
+        HrEmployeeNoSequence patch = new HrEmployeeNoSequence();
+        patch.setId(dto.getId());
+        patch.setNumberPrefix(dto.getNumberPrefix());
+        patch.setNumberWidth(dto.getNumberWidth());
+        if (dto.getStatus() != null)
         {
-            throw new ServiceException("没有可更新的字段（仅允许修改 numberPrefix/numberWidth/status）");
+            patch.setStatus(dto.getStatus());
         }
-        // 只接受可编辑三字段；id/companyId/numberType/currentValue 一律用库中原行
-        existing.setNumberPrefix(body.getNumberPrefix() != null ? body.getNumberPrefix() : existing.getNumberPrefix());
-        existing.setNumberWidth(body.getNumberWidth() != null ? body.getNumberWidth() : existing.getNumberWidth());
-        existing.setStatus(body.getStatus() != null ? body.getStatus() : existing.getStatus());
-        // update_time 由 DB ON UPDATE CURRENT_TIMESTAMP 维护，回填旧值会阻断自动刷新
-        existing.setUpdateTime(null);
-        sequenceMapper.updateById(existing);
+        sequenceMapper.updateById(patch);
         return success();
     }
 

@@ -68,7 +68,11 @@ public class HrmNoSequenceService
                 throw new ServiceException("工号序列初始化失败: " + numberType);
             }
         }
-        sequenceMapper.bumpValue(companyId, numberType);
+        // 行锁内推进必然命中 1 行；否则说明锁读与推进之间序列行被删/被改，宁可失败也不发旧号
+        if (sequenceMapper.bumpValue(companyId, numberType) != 1)
+        {
+            throw new ServiceException("工号序列推进失败: " + numberType);
+        }
         long next = (row.getCurrentValue() == null ? 0L : row.getCurrentValue()) + 1;
         int width = row.getNumberWidth() == null ? DEFAULT_WIDTH : row.getNumberWidth();
         return row.getNumberPrefix() + String.format("%0" + width + "d", next);
