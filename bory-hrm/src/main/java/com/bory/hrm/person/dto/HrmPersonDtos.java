@@ -1,0 +1,343 @@
+package com.bory.hrm.person.dto;
+
+import java.time.LocalDate;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/**
+ * 人员域出入参 DTO（静态内嵌类，与 HrmOrgDtos 惯例一致）。
+ * <p>
+ * 员工 DTO <b>不携带任何账号字段</b>：工号由服务端按 personCategory 取号，
+ * 公司归属来自 HrmCompanyContext，证件号 HMAC 由服务端计算，前端均不可输入。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-12-14
+ */
+public final class HrmPersonDtos
+{
+    private HrmPersonDtos()
+    {
+    }
+
+    /** 员工新增/修改入参 */
+    public static class EmployeeSaveDTO
+    {
+        /** 员工ID（修改时必填，新增时忽略） */
+        private Long id;
+
+        /** 姓名（列宽 VARCHAR(100)） */
+        @NotBlank(message = "姓名不能为空")
+        @Size(max = 100, message = "姓名长度不能超过100个字符")
+        private String employeeName;
+
+        /** 人员类别：EMPLOYEE/LABOR（update 时服务端沿用库中原值，禁改） */
+        @NotBlank(message = "人员类别不能为空")
+        @Pattern(regexp = "EMPLOYEE|LABOR", message = "人员类别只能为 EMPLOYEE 或 LABOR")
+        private String personCategory;
+
+        /** 性别 */
+        @Size(max = 10, message = "性别长度不能超过10个字符")
+        private String gender;
+
+        /** 生日 */
+        private LocalDate birthday;
+
+        /** 手机号 */
+        @Size(max = 30, message = "手机号长度不能超过30个字符")
+        private String mobile;
+
+        /** 邮箱 */
+        @Email(message = "邮箱格式不正确")
+        @Size(max = 100, message = "邮箱长度不能超过100个字符")
+        private String email;
+
+        /** 证件类型 */
+        @Size(max = 20, message = "证件类型长度不能超过20个字符")
+        private String idType;
+
+        /** 证件号（服务端计算 HMAC 防重；修改时为空表示不修改证件相关列） */
+        @Size(max = 512, message = "证件号长度不能超过512个字符")
+        private String idNo;
+
+        /** 国籍 */
+        @Size(max = 50, message = "国籍长度不能超过50个字符")
+        private String nationality;
+
+        /** 员工状态：ACTIVE/INACTIVE（修改时可选，新增默认 ACTIVE） */
+        @Pattern(regexp = "ACTIVE|INACTIVE", message = "员工状态只能为 ACTIVE 或 INACTIVE")
+        private String employeeStatus;
+
+        /** 备注 */
+        @Size(max = 500, message = "备注长度不能超过500个字符")
+        private String remark;
+
+        public Long getId()
+        {
+            return id;
+        }
+
+        public void setId(Long id)
+        {
+            this.id = id;
+        }
+
+        public String getEmployeeName()
+        {
+            return employeeName;
+        }
+
+        public void setEmployeeName(String employeeName)
+        {
+            this.employeeName = employeeName;
+        }
+
+        public String getPersonCategory()
+        {
+            return personCategory;
+        }
+
+        public void setPersonCategory(String personCategory)
+        {
+            this.personCategory = personCategory;
+        }
+
+        public String getGender()
+        {
+            return gender;
+        }
+
+        public void setGender(String gender)
+        {
+            this.gender = gender;
+        }
+
+        public LocalDate getBirthday()
+        {
+            return birthday;
+        }
+
+        public void setBirthday(LocalDate birthday)
+        {
+            this.birthday = birthday;
+        }
+
+        public String getMobile()
+        {
+            return mobile;
+        }
+
+        public void setMobile(String mobile)
+        {
+            this.mobile = mobile;
+        }
+
+        public String getEmail()
+        {
+            return email;
+        }
+
+        public void setEmail(String email)
+        {
+            this.email = email;
+        }
+
+        public String getIdType()
+        {
+            return idType;
+        }
+
+        public void setIdType(String idType)
+        {
+            this.idType = idType;
+        }
+
+        public String getIdNo()
+        {
+            return idNo;
+        }
+
+        public void setIdNo(String idNo)
+        {
+            this.idNo = idNo;
+        }
+
+        public String getNationality()
+        {
+            return nationality;
+        }
+
+        public void setNationality(String nationality)
+        {
+            this.nationality = nationality;
+        }
+
+        public String getEmployeeStatus()
+        {
+            return employeeStatus;
+        }
+
+        public void setEmployeeStatus(String employeeStatus)
+        {
+            this.employeeStatus = employeeStatus;
+        }
+
+        public String getRemark()
+        {
+            return remark;
+        }
+
+        public void setRemark(String remark)
+        {
+            this.remark = remark;
+        }
+    }
+
+    /** 员工扩展信息保存入参（按 employeeId upsert，uk_employee_extension(employee_id)） */
+    public static class EmployeeExtensionSaveDTO
+    {
+        /** 员工ID（必填，upsert 依据） */
+        @NotNull(message = "员工ID不能为空")
+        private Long employeeId;
+
+        /** 学历 */
+        @Size(max = 30, message = "学历长度不能超过30个字符")
+        private String educationLevel;
+
+        /** 毕业院校 */
+        @Size(max = 200, message = "毕业院校长度不能超过200个字符")
+        private String graduateSchool;
+
+        /** 专业 */
+        @Size(max = 100, message = "专业长度不能超过100个字符")
+        private String major;
+
+        /** 住址 */
+        @Size(max = 500, message = "住址长度不能超过500个字符")
+        private String address;
+
+        /** 紧急联系人 */
+        @Size(max = 100, message = "紧急联系人长度不能超过100个字符")
+        private String emergencyContact;
+
+        /** 紧急联系电话 */
+        @Size(max = 30, message = "紧急联系电话长度不能超过30个字符")
+        private String emergencyPhone;
+
+        /** 银行账号（列名沿用加密升级点，V1 原样存储） */
+        @Size(max = 512, message = "银行账号长度不能超过512个字符")
+        private String bankAccountEncrypted;
+
+        /** 开户行 */
+        @Size(max = 100, message = "开户行长度不能超过100个字符")
+        private String bankName;
+
+        /** 备注 */
+        @Size(max = 500, message = "备注长度不能超过500个字符")
+        private String remark;
+
+        public Long getEmployeeId()
+        {
+            return employeeId;
+        }
+
+        public void setEmployeeId(Long employeeId)
+        {
+            this.employeeId = employeeId;
+        }
+
+        public String getEducationLevel()
+        {
+            return educationLevel;
+        }
+
+        public void setEducationLevel(String educationLevel)
+        {
+            this.educationLevel = educationLevel;
+        }
+
+        public String getGraduateSchool()
+        {
+            return graduateSchool;
+        }
+
+        public void setGraduateSchool(String graduateSchool)
+        {
+            this.graduateSchool = graduateSchool;
+        }
+
+        public String getMajor()
+        {
+            return major;
+        }
+
+        public void setMajor(String major)
+        {
+            this.major = major;
+        }
+
+        public String getAddress()
+        {
+            return address;
+        }
+
+        public void setAddress(String address)
+        {
+            this.address = address;
+        }
+
+        public String getEmergencyContact()
+        {
+            return emergencyContact;
+        }
+
+        public void setEmergencyContact(String emergencyContact)
+        {
+            this.emergencyContact = emergencyContact;
+        }
+
+        public String getEmergencyPhone()
+        {
+            return emergencyPhone;
+        }
+
+        public void setEmergencyPhone(String emergencyPhone)
+        {
+            this.emergencyPhone = emergencyPhone;
+        }
+
+        public String getBankAccountEncrypted()
+        {
+            return bankAccountEncrypted;
+        }
+
+        public void setBankAccountEncrypted(String bankAccountEncrypted)
+        {
+            this.bankAccountEncrypted = bankAccountEncrypted;
+        }
+
+        public String getBankName()
+        {
+            return bankName;
+        }
+
+        public void setBankName(String bankName)
+        {
+            this.bankName = bankName;
+        }
+
+        public String getRemark()
+        {
+            return remark;
+        }
+
+        public void setRemark(String remark)
+        {
+            this.remark = remark;
+        }
+    }
+}
