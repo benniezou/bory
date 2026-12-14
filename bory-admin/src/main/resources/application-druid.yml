@@ -35,6 +35,21 @@ spring:
             connectTimeout: 30000
             # 配置网络超时时间
             socketTimeout: 60000
+            # 泄漏回收（Q314）：借出超过 removeAbandonedTimeout 秒的连接强制回收并打印借出堆栈。
+            # 权衡：超过 300s 的长事务/批处理连接也会被回收，事务随后会以
+            # "connection has been abandoned" 失败——这是有意取舍（宁可失败挂死占池）；
+            # 现网确证存在 >300s 的合法长任务时再按压测结果上调该值。
+            removeAbandoned: true
+            removeAbandonedTimeout: 300
+            logAbandoned: true
+            # 保活（Q314）：空闲连接按 keepAliveBetweenTimeMillis 周期性探活，防 DB 侧 idle 断连。
+            # 60000 与 timeBetweenEvictionRunsMillis 同档，属保守默认，按压测后续调
+            # （需 >= timeBetweenEvictionRunsMillis，且依赖 testWhileIdle=true 才生效）。
+            keepAlive: true
+            keepAliveBetweenTimeMillis: 60000
+            # 物理连接最大使用次数（Q314）：超过即淘汰重建，防连接参数/状态随复用漂移。
+            # 10000 为经验默认值，按压测后续调。
+            phyMaxUseCount: 10000
             # 配置间隔多久才进行一次检测，检测需要关闭的空闲连接，单位是毫秒
             timeBetweenEvictionRunsMillis: 60000
             # 配置一个连接在池中最小生存的时间，单位是毫秒
