@@ -55,7 +55,7 @@ public class HrmEmployeeController extends BaseController
     }
 
     @PreAuthorize("@ss.hasPermi('hrm:employee:add')")
-    @Log(title = "员工主档", businessType = BusinessType.INSERT)
+    @Log(title = "员工主档", businessType = BusinessType.INSERT, excludeParamNames = {"idNo"})
     @PostMapping
     public AjaxResult add(@Validated @RequestBody HrmPersonDtos.EmployeeSaveDTO dto)
     {
@@ -63,7 +63,7 @@ public class HrmEmployeeController extends BaseController
     }
 
     @PreAuthorize("@ss.hasPermi('hrm:employee:edit')")
-    @Log(title = "员工主档", businessType = BusinessType.UPDATE)
+    @Log(title = "员工主档", businessType = BusinessType.UPDATE, excludeParamNames = {"idNo"})
     @PutMapping
     public AjaxResult edit(@Validated @RequestBody HrmPersonDtos.EmployeeSaveDTO dto)
     {

@@ -44,7 +44,7 @@ public class HrmEmployeeExtensionController extends BaseController
     }
 
     @PreAuthorize("@ss.hasPermi('hrm:employee-extension:edit')")
-    @Log(title = "员工扩展信息", businessType = BusinessType.UPDATE)
+    @Log(title = "员工扩展信息", businessType = BusinessType.UPDATE, excludeParamNames = {"bankAccountEncrypted"}, isSaveResponseData = false)
     @PutMapping
     public AjaxResult save(@Validated @RequestBody HrmPersonDtos.EmployeeExtensionSaveDTO dto)
     {
