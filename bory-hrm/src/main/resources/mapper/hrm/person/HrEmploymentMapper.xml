@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.hrm.person.mapper.HrEmploymentMapper">
+
+    <!--
+      期间重叠统计（半开区间 [start, end)）：start1 < end2 且 end1 > start2；
+      end 为 NULL 视为长期有效（'9999-12-31'）；仅统计 ACTIVE 且未逻辑删除的行。
+      excludeId 非空时排除自身（update 场景），create 传 null 即不排除。
+    -->
+    <select id="countOverlap" resultType="long">
+        SELECT COUNT(*) FROM hr_employment
+        WHERE company_id = #{companyId} AND employee_id = #{employeeId}
+          AND employment_status = 'ACTIVE' AND del_flag = '0'
+          AND start_date &lt; IFNULL(#{endDate}, '9999-12-31')
+          AND IFNULL(end_date, '9999-12-31') &gt; #{startDate}
+          AND (#{excludeId} IS NULL OR id &lt;&gt; #{excludeId})
+    </select>
+
+</mapper>

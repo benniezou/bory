@@ -340,4 +340,177 @@ public final class HrmPersonDtos
             this.remark = remark;
         }
     }
+
+    /** 用工关系新增/修改入参（E1~E4：类型/来源/结算对象白名单，服务端复验） */
+    public static class EmploymentSaveDTO
+    {
+        /** 用工关系ID（修改时必填，新增时忽略） */
+        private Long id;
+
+        /** 员工ID（员工须存在、本公司且 ACTIVE；创建后冻结） */
+        @NotNull(message = "员工ID不能为空")
+        private Long employeeId;
+
+        /** 用工类型：LABOR_CONTRACT/SERVICE_AGREEMENT/DISPATCH/OTHER（创建后冻结） */
+        @NotBlank(message = "用工类型不能为空")
+        private String employmentType;
+
+        /** 用工来源：DIRECT/AGENCY（创建后冻结） */
+        @NotBlank(message = "用工来源不能为空")
+        private String sourceType;
+
+        /** 劳务供应商ID（AGENCY 时必填且等于结算对象ID；创建后冻结） */
+        private Long providerId;
+
+        /** 结算对象类型：PERSON/SUPPLIER */
+        @NotBlank(message = "结算对象类型不能为空")
+        private String settlementPartyType;
+
+        /** 结算对象ID：PERSON 时须为员工本人；SUPPLIER 时为 BORY supplier_id */
+        @NotNull(message = "结算对象ID不能为空")
+        private Long settlementPartyId;
+
+        /** 开始日期（含） */
+        @NotNull(message = "开始日期不能为空")
+        private LocalDate startDate;
+
+        /** 结束日期（不含），null = 长期有效 */
+        private LocalDate endDate;
+
+        public Long getId()
+        {
+            return id;
+        }
+
+        public void setId(Long id)
+        {
+            this.id = id;
+        }
+
+        public Long getEmployeeId()
+        {
+            return employeeId;
+        }
+
+        public void setEmployeeId(Long employeeId)
+        {
+            this.employeeId = employeeId;
+        }
+
+        public String getEmploymentType()
+        {
+            return employmentType;
+        }
+
+        public void setEmploymentType(String employmentType)
+        {
+            this.employmentType = employmentType;
+        }
+
+        public String getSourceType()
+        {
+            return sourceType;
+        }
+
+        public void setSourceType(String sourceType)
+        {
+            this.sourceType = sourceType;
+        }
+
+        public Long getProviderId()
+        {
+            return providerId;
+        }
+
+        public void setProviderId(Long providerId)
+        {
+            this.providerId = providerId;
+        }
+
+        public String getSettlementPartyType()
+        {
+            return settlementPartyType;
+        }
+
+        public void setSettlementPartyType(String settlementPartyType)
+        {
+            this.settlementPartyType = settlementPartyType;
+        }
+
+        public Long getSettlementPartyId()
+        {
+            return settlementPartyId;
+        }
+
+        public void setSettlementPartyId(Long settlementPartyId)
+        {
+            this.settlementPartyId = settlementPartyId;
+        }
+
+        public LocalDate getStartDate()
+        {
+            return startDate;
+        }
+
+        public void setStartDate(LocalDate startDate)
+        {
+            this.startDate = startDate;
+        }
+
+        public LocalDate getEndDate()
+        {
+            return endDate;
+        }
+
+        public void setEndDate(LocalDate endDate)
+        {
+            this.endDate = endDate;
+        }
+    }
+
+    /** 用工关系结束入参（只置 ENDED，不做物理删除） */
+    public static class EmploymentEndDTO
+    {
+        /** 用工关系ID */
+        @NotNull(message = "用工关系ID不能为空")
+        private Long employmentId;
+
+        /** 结束日期（含），不得早于开始日期 */
+        @NotNull(message = "结束日期不能为空")
+        private LocalDate endDate;
+
+        /** 结束原因 */
+        @Size(max = 500, message = "结束原因长度不能超过500个字符")
+        private String reason;
+
+        public Long getEmploymentId()
+        {
+            return employmentId;
+        }
+
+        public void setEmploymentId(Long employmentId)
+        {
+            this.employmentId = employmentId;
+        }
+
+        public LocalDate getEndDate()
+        {
+            return endDate;
+        }
+
+        public void setEndDate(LocalDate endDate)
+        {
+            this.endDate = endDate;
+        }
+
+        public String getReason()
+        {
+            return reason;
+        }
+
+        public void setReason(String reason)
+        {
+            this.reason = reason;
+        }
+    }
 }

@@ -15,6 +15,7 @@ import com.bory.common.exception.ServiceException;
 import com.bory.hrm.person.domain.HrEmployee;
 import com.bory.hrm.person.dto.HrmPersonDtos.EmployeeSaveDTO;
 import com.bory.hrm.person.mapper.HrEmployeeMapper;
+import com.bory.hrm.person.mapper.HrEmploymentMapper;
 import com.bory.hrm.person.service.impl.EmployeeServiceImpl;
 import com.bory.hrm.support.HrmCompanyContext;
 import com.bory.hrm.support.HrmIdHmacSupport;
@@ -24,6 +25,8 @@ import com.bory.hrm.support.HrmNoSequenceService;
 class EmployeeServiceImplTest {
 
     @Mock HrEmployeeMapper employeeMapper;
+    // Task 8 回补：remove 的在职用工校验依赖该 Mapper，注入保持构造器完整（既有用例不触达 remove）
+    @Mock HrEmploymentMapper employmentMapper;
     @Mock HrmCompanyContext companyContext;
     @Mock HrmNoSequenceService noSequenceService;
     @Mock HrmIdHmacSupport hmacSupport;

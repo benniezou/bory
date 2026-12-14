@@ -13,8 +13,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.hrm.person.domain.HrEmployee;
+import com.bory.hrm.person.domain.HrEmployment;
 import com.bory.hrm.person.dto.HrmPersonDtos.EmployeeSaveDTO;
 import com.bory.hrm.person.mapper.HrEmployeeMapper;
+import com.bory.hrm.person.mapper.HrEmploymentMapper;
 import com.bory.hrm.person.service.IEmployeeService;
 import com.bory.hrm.person.vo.EmployeeVo;
 import com.bory.hrm.support.HrmCompanyContext;
@@ -45,6 +47,8 @@ public class EmployeeServiceImpl implements IEmployeeService
 
     private final HrEmployeeMapper employeeMapper;
 
+    private final HrEmploymentMapper employmentMapper;
+
     private final HrmCompanyContext companyContext;
 
     private final HrmNoSequenceService noSequenceService;
@@ -52,11 +56,13 @@ public class EmployeeServiceImpl implements IEmployeeService
     private final HrmIdHmacSupport hmacSupport;
 
     public EmployeeServiceImpl(HrEmployeeMapper employeeMapper,
+                               HrEmploymentMapper employmentMapper,
                                HrmCompanyContext companyContext,
                                HrmNoSequenceService noSequenceService,
                                HrmIdHmacSupport hmacSupport)
     {
         this.employeeMapper = employeeMapper;
+        this.employmentMapper = employmentMapper;
         this.companyContext = companyContext;
         this.noSequenceService = noSequenceService;
         this.hmacSupport = hmacSupport;
@@ -199,7 +205,15 @@ public class EmployeeServiceImpl implements IEmployeeService
         {
             throw new ServiceException("员工不存在");
         }
-        // Task 8 回补：「无 ACTIVE 用工关系」校验（待 HrEmploymentMapper 引入后显式补入，Ruling R）
+        // Task 8 回补（Ruling R/W）：存在 ACTIVE 用工关系时禁止删除主档（先结束用工关系）
+        Long activeEmployments = employmentMapper.selectCount(Wrappers.<HrEmployment>lambdaQuery()
+                .eq(HrEmployment::getCompanyId, companyId)
+                .eq(HrEmployment::getEmployeeId, id)
+                .eq(HrEmployment::getEmploymentStatus, "ACTIVE"));
+        if (activeEmployments != null && activeEmployments > 0)
+        {
+            throw new ServiceException("存在在职用工关系，禁止删除");
+        }
         // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
         HrEmployee del = new HrEmployee();
         del.setId(id);

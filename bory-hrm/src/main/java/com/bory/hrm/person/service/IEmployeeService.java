@@ -33,7 +33,7 @@ public interface IEmployeeService
 
     /**
      * 逻辑删除（仅删除主档本身）。
-     * <p>「无 ACTIVE 用工关系」校验由 Task 8 引入 HrEmploymentMapper 后显式回补（Ruling R）。</p>
+     * <p>存在 ACTIVE 用工关系时拒绝删除（先经 endEmployment 结束用工关系）——Task 8 回补。</p>
      */
     void remove(Long id, Long operatorId);
 }
