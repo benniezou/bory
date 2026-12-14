@@ -4,6 +4,9 @@ import java.time.LocalDate;
 
 import com.bory.hrm.organization.domain.HrOrg;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
 /**
  * 组织域出入参 DTO（静态内嵌类，避免每表一组文件）。
  * <p>
@@ -30,10 +33,13 @@ public final class HrmOrgDtos
         /** 父组织ID（新增时必填；修改时忽略，移动走 /move） */
         private Long parentId;
 
-        /** 组织名称 */
+        /** 组织名称（列宽 VARCHAR(64)） */
+        @NotBlank(message = "组织名称不能为空")
+        @Size(max = 64, message = "组织名称长度不能超过64个字符")
         private String orgName;
 
-        /** 组织类型：COMPANY/FACTORY/DEPT/TEAM/WORKSHOP */
+        /** 组织类型：COMPANY/FACTORY/DEPT/TEAM/WORKSHOP（update 时服务端沿用库中原值） */
+        @NotBlank(message = "组织类型不能为空")
         private String orgType;
 
         /** 负责人员工ID */

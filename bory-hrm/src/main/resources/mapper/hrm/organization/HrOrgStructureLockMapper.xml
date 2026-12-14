@@ -12,6 +12,13 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         FOR UPDATE
     </select>
 
+    <!-- 普通读取（无 FOR UPDATE，只读版本查询用；显式列） -->
+    <select id="selectByCompany" resultType="com.bory.hrm.organization.domain.HrOrgStructureLock">
+        SELECT company_id, version, root_org_id, update_by, update_time
+        FROM hr_org_structure_lock
+        WHERE company_id = #{companyId}
+    </select>
+
     <!-- 惰性建行：公司首个结构操作前调用，已存在则静默跳过 -->
     <insert id="insertIgnore">
         INSERT IGNORE INTO hr_org_structure_lock (company_id, version)

@@ -3,6 +3,7 @@ package com.bory.hrm.organization.domain;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -51,8 +52,9 @@ public class HrOrg extends BaseEntity
     /** 组织类型：COMPANY/FACTORY/DEPT/TEAM/WORKSHOP */
     private String orgType;
 
-    /** 负责人员工ID（逻辑引用人员中心，不建外键） */
+    /** 负责人员工ID（逻辑引用人员中心，不建外键）；ALWAYS 允许 update 清空 */
     @JsonSerialize(using = ToStringSerializer.class)
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long managerEmployeeId;
 
     /** 同级排序 */
@@ -61,11 +63,19 @@ public class HrOrg extends BaseEntity
     /** 生效日期（含） */
     private LocalDate effectiveStart;
 
-    /** 失效日期（不含），NULL = 长期有效 */
+    /** 失效日期（不含），NULL = 长期有效；ALWAYS 允许 update 清空 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private LocalDate effectiveEnd;
 
     /** 状态：ACTIVE/INACTIVE，停用≠删除 */
     private String status;
+
+    /**
+     * 备注：重写父类 BaseEntity 的同名字段（MyBatis-Plus 按字段名排除父类重载属性），
+     * 以便单独声明 updateStrategy=ALWAYS 支持清空；读写得走下方重写的 getter/setter。
+     */
+    @TableField(value = "remark", updateStrategy = FieldStrategy.ALWAYS)
+    private String remark;
 
     /** 删除标志（0正常 2已删除，BORY 逻辑删除值） */
     @TableLogic(value = "0", delval = "2")
@@ -173,6 +183,18 @@ public class HrOrg extends BaseEntity
     public void setEffectiveEnd(LocalDate effectiveEnd)
     {
         this.effectiveEnd = effectiveEnd;
+    }
+
+    @Override
+    public String getRemark()
+    {
+        return remark;
+    }
+
+    @Override
+    public void setRemark(String remark)
+    {
+        this.remark = remark;
     }
 
     public String getStatus()

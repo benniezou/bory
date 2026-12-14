@@ -33,7 +33,7 @@ public interface IOrganizationService
     /** 新建组织（父须存在且 ACTIVE，编码服务端生成）。 */
     HrOrg create(HrOrg org, Long expectedVersion, Long operatorId);
 
-    /** 修改组织属性（orgCode 不可改；纯属性修改不递增结构版本）。 */
+    /** 修改组织属性（orgCode/orgType 不可改，沿用库中值；成功后结构版本 +1，spec §5.1）。 */
     HrOrg update(HrOrg org, Long expectedVersion, Long operatorId);
 
     /** 移动组织（自身/根/自身子树内不可移动），闭包行整体重建。 */

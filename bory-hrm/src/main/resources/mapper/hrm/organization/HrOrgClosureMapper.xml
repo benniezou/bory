@@ -27,20 +27,22 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <!--
-      移动前摘除子树的外部祖先关系：ancestor != orgId 且 descendant ∈ subtree(orgId)。
-      子树自身行（ancestor=orgId）保留，稍后与新父祖先集交叉积重建。
+      移动前摘除「子树成员在子树外的祖先链」：
+        descendant_id ∈ subtree(orgId)  AND  ancestor_id ∉ subtree(orgId)。
+      子树内部行（ancestor、descendant 均 ∈ subtree，如 (8,8,0)/(8,12,1)）必须保留——
+      它们描述子树自身的层级，不随移动失效；稍后与新父祖先集交叉积补齐子树外祖先。
       注意：MySQL 禁止在同层 DELETE 的子查询里直接读目标表（ERROR 1093），
-      因此子树 descendant_id 先落派生表（subtree）再被外层引用。
+      两处子树成员子查询都必须先落派生表（m1/m2）再被外层引用。
     -->
     <delete id="deleteAncestorLinks">
         DELETE FROM hr_org_closure
-        WHERE company_id = #{companyId} AND ancestor_id &lt;&gt; #{orgId}
-          AND descendant_id IN (
-              SELECT descendant_id FROM (
-                  SELECT descendant_id FROM hr_org_closure
-                  WHERE company_id = #{companyId} AND ancestor_id = #{orgId}
-              ) subtree
-          )
+        WHERE company_id = #{companyId}
+          AND descendant_id IN (SELECT member_id FROM (
+                SELECT descendant_id AS member_id FROM hr_org_closure
+                WHERE company_id = #{companyId} AND ancestor_id = #{orgId}) m1)
+          AND ancestor_id NOT IN (SELECT member_id FROM (
+                SELECT descendant_id AS member_id FROM hr_org_closure
+                WHERE company_id = #{companyId} AND ancestor_id = #{orgId}) m2)
     </delete>
 
     <!-- 批量写入闭包行；rows 由 OrgClosureSupport 纯函数产出，至少 1 行（自身 depth 0） -->

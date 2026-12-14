@@ -2,6 +2,7 @@ package com.bory.web.controller.hrm;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,11 +26,13 @@ import com.bory.hrm.organization.service.IOrganizationService;
  * <p>
  * 公司归属由服务端上下文决定；结构变更一律携带前端持有的 structureVersion 做乐观锁，
  * 操作人取登录态 getUserId() 落审计（Ruling G）。
+ * 权限粒度按 spec §293：list/query/add/edit/remove + move/disable/version/root。
  * </p>
  *
  * @author bory
  * @date 2026-12-14
  */
+@Validated
 @RestController
 @RequestMapping("/hrm/organization")
 public class HrmOrganizationController extends BaseController
@@ -51,7 +54,7 @@ public class HrmOrganizationController extends BaseController
         return success(organizationService.listTree());
     }
 
-    @PreAuthorize("@ss.hasPermi('hrm:organization:query')")
+    @PreAuthorize("@ss.hasPermi('hrm:organization:version')")
     @GetMapping("/version")
     public AjaxResult version()
     {
@@ -65,7 +68,7 @@ public class HrmOrganizationController extends BaseController
         return success(organizationService.getInfo(id));
     }
 
-    @PreAuthorize("@ss.hasPermi('hrm:organization:add')")
+    @PreAuthorize("@ss.hasPermi('hrm:organization:root')")
     @Log(title = "组织架构", businessType = BusinessType.INSERT)
     @PostMapping("/root")
     public AjaxResult createRoot()
@@ -76,7 +79,7 @@ public class HrmOrganizationController extends BaseController
     @PreAuthorize("@ss.hasPermi('hrm:organization:add')")
     @Log(title = "组织架构", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@RequestBody HrmOrgDtos.OrgSaveDTO dto)
+    public AjaxResult add(@Validated @RequestBody HrmOrgDtos.OrgSaveDTO dto)
     {
         return success(organizationService.create(dto.toEntity(), dto.getStructureVersion(), getUserId()));
     }
@@ -84,12 +87,12 @@ public class HrmOrganizationController extends BaseController
     @PreAuthorize("@ss.hasPermi('hrm:organization:edit')")
     @Log(title = "组织架构", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody HrmOrgDtos.OrgSaveDTO dto)
+    public AjaxResult edit(@Validated @RequestBody HrmOrgDtos.OrgSaveDTO dto)
     {
         return success(organizationService.update(dto.toEntity(), dto.getStructureVersion(), getUserId()));
     }
 
-    @PreAuthorize("@ss.hasPermi('hrm:organization:edit')")
+    @PreAuthorize("@ss.hasPermi('hrm:organization:move')")
     @Log(title = "组织架构", businessType = BusinessType.UPDATE)
     @PutMapping("/move")
     public AjaxResult move(@RequestBody HrmOrgDtos.OrgMoveDTO dto)
@@ -98,7 +101,7 @@ public class HrmOrganizationController extends BaseController
         return success();
     }
 
-    @PreAuthorize("@ss.hasPermi('hrm:organization:edit')")
+    @PreAuthorize("@ss.hasPermi('hrm:organization:disable')")
     @Log(title = "组织架构", businessType = BusinessType.UPDATE)
     @PutMapping("/status")
     public AjaxResult changeStatus(@RequestBody HrmOrgDtos.OrgStatusDTO dto)

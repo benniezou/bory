@@ -2,10 +2,12 @@ package com.bory.hrm.organization.service.impl;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TimeZone;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -30,6 +32,7 @@ import com.bory.hrm.organization.support.OrgClosureSupport.ClosureRow;
 import com.bory.hrm.support.HrmCompanyContext;
 
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 组织域服务实现（spec §5.1）。
@@ -54,10 +57,13 @@ public class OrganizationServiceImpl implements IOrganizationService
     /**
      * 审计快照序列化器（Ruling C 补遗口径）。
      * 冻结实体含 LocalDate；Jackson 3 的 java.time 支持已内建于 databind（3.x 无
-     * findAndRegisterModules()），普通 new ObjectMapper() 即可序列化 LocalDate。
+     * findAndRegisterModules()），普通 ObjectMapper 即可序列化 LocalDate。
+     * 时区固定 GMT+8（BORY 时间口径为北京时间），避免快照里出现 UTC 日期。
      * 静态常量：快照只写不改，不随请求状态变化，无需注入。
      */
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builder()
+            .defaultTimeZone(TimeZone.getTimeZone("GMT+8"))
+            .build();
 
     private final HrOrgMapper orgMapper;
 
@@ -149,6 +155,10 @@ public class OrganizationServiceImpl implements IOrganizationService
         Long companyId = companyContext.getCompanyId();
         lockMapper.insertIgnore(companyId);
         HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        if (lock == null)
+        {
+            throw new ServiceException("结构锁初始化失败");
+        }
         if (lock.getRootOrgId() != null)
         {
             throw new ServiceException("根组织已存在，禁止重复创建");
@@ -179,6 +189,10 @@ public class OrganizationServiceImpl implements IOrganizationService
         Long companyId = companyContext.getCompanyId();
         lockMapper.insertIgnore(companyId);
         HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        if (lock == null)
+        {
+            throw new ServiceException("结构锁初始化失败");
+        }
         if (lock.getRootOrgId() == null)
         {
             throw new ServiceException("尚未创建根组织，请先创建根组织");
@@ -221,14 +235,14 @@ public class OrganizationServiceImpl implements IOrganizationService
     {
         Long companyId = companyContext.getCompanyId();
         HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
-        // spec §5.1：普通「改」同样校验 structureVersion（Ruling H）；纯属性修改不递增版本
+        // spec §5.1：普通「改」同样校验 structureVersion（Ruling H）
         checkExpectedVersion(lock, expectedVersion);
         HrOrg existing = requireOrg(companyId, org.getId());
         String beforeSnapshot = toJsonOrNull(existing);
-        // orgCode 由服务端生成、创建后不可变更：入参值一律不采信，库中值原样保留
-        // 结构字段（parentId/companyId）与状态不在此接口修改：移动走 move、启停走 changeStatus
+        // orgCode / orgType / parentId / status 冻结：与 orgCode 同口径沿用库中原值——
+        // orgCode 服务端生成不可改；orgType 是编码前缀与分类语义，不允许常规编辑改类型；
+        // parentId 变更走 move、status 变更走 changeStatus（各自审计与版本口径）
         existing.setOrgName(org.getOrgName());
-        existing.setOrgType(org.getOrgType());
         existing.setManagerEmployeeId(org.getManagerEmployeeId());
         existing.setSortOrder(org.getSortOrder());
         existing.setEffectiveStart(org.getEffectiveStart());
@@ -236,6 +250,8 @@ public class OrganizationServiceImpl implements IOrganizationService
         existing.setRemark(org.getRemark());
         applyUpdateAudit(existing, operatorId);
         orgMapper.updateById(existing);
+        // spec §5.1 §220：普通建/改/移/启停成功后 version+1
+        lockMapper.bumpVersion(companyId);
         insertChangeLog(companyId, existing.getId(), "UPDATE", beforeSnapshot, toJsonOrNull(existing), operatorId);
         return existing;
     }
@@ -272,18 +288,19 @@ public class OrganizationServiceImpl implements IOrganizationService
             throw new ServiceException("目标父组织不存在或已停用");
         }
         List<ClosureRow> newParentRows = closureMapper.selectAncestorRows(companyId, newParentId);
+        List<ClosureRow> rebuiltRows = OrgClosureSupport.rebuildRowsForMove(newParentRows, subtree);
+        if (rebuiltRows.isEmpty())
+        {
+            throw new ServiceException("闭包重建结果为空");
+        }
+        String beforeSnapshot = toJsonOrNull(org);
         closureMapper.deleteAncestorLinks(companyId, orgId);
-        closureMapper.batchInsert(companyId, OrgClosureSupport.rebuildRowsForMove(newParentRows, subtree));
-        String beforeParent = String.valueOf(org.getParentId());
+        closureMapper.batchInsert(companyId, rebuiltRows);
         org.setParentId(newParentId);
         applyUpdateAudit(org, operatorId);
         orgMapper.updateById(org);
         lockMapper.bumpVersion(companyId);
-        HrOrg after = new HrOrg();
-        after.setId(orgId);
-        after.setParentId(newParentId);
-        insertChangeLog(companyId, orgId, "MOVE", "{\"parentId\":\"" + beforeParent + "\"}",
-                toJsonOrNull(after), operatorId);
+        insertChangeLog(companyId, orgId, "MOVE", beforeSnapshot, toJsonOrNull(org), operatorId);
     }
 
     @Override
@@ -330,29 +347,35 @@ public class OrganizationServiceImpl implements IOrganizationService
             throw new ServiceException("根组织不允许删除");
         }
         // 公司归属校验（跨公司 ID 不可删）
-        requireOrg(companyId, orgId);
+        HrOrg existing = requireOrg(companyId, orgId);
         if (orgMapper.selectCount(Wrappers.<HrOrg>lambdaQuery()
                 .eq(HrOrg::getCompanyId, companyId).eq(HrOrg::getParentId, orgId)) > 0)
         {
             throw new ServiceException("存在子组织，禁止删除");
         }
         // Task 9 回补：在职任职记录校验（assignmentMapper），本任务按 Ruling I 暂不引入
-        orgMapper.deleteById(orgId);
+        String beforeSnapshot = toJsonOrNull(existing);
+        // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
+        HrOrg del = new HrOrg();
+        del.setId(orgId);
+        del.setUpdateBy(requireOperator(operatorId));
+        del.setGmtModified(new Date());
+        orgMapper.deleteById(del);
         closureMapper.delete(Wrappers.<HrOrgClosure>lambdaQuery()
                 .eq(HrOrgClosure::getCompanyId, companyId)
                 .and(w -> w.eq(HrOrgClosure::getAncestorId, orgId).or()
                         .eq(HrOrgClosure::getDescendantId, orgId)));
         lockMapper.bumpVersion(companyId);
-        insertChangeLog(companyId, orgId, "DELETE", null, null, operatorId);
+        insertChangeLog(companyId, orgId, "DELETE", beforeSnapshot, null, operatorId);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Long currentVersion()
     {
         Long companyId = companyContext.getCompanyId();
         lockMapper.insertIgnore(companyId);
-        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        // 只读路径不加锁：普通 SELECT（无 FOR UPDATE），避免读接口阻塞结构变更
+        HrOrgStructureLock lock = lockMapper.selectByCompany(companyId);
         return lock == null ? 1L : lock.getVersion();
     }
 
@@ -402,27 +425,37 @@ public class OrganizationServiceImpl implements IOrganizationService
     }
 
     /**
+     * 操作人必填：operatorId 为空时若放任 BoryMetaObjectHandler 兜底，
+     * 会向 hr_* 的 BIGINT 审计列写账号名（如 'admin'），触发 MySQL 1366。
+     */
+    private static String requireOperator(Long operatorId)
+    {
+        if (operatorId == null)
+        {
+            throw new ServiceException("操作人不能为空");
+        }
+        return String.valueOf(operatorId);
+    }
+
+    /**
      * hr_* 表的 create_by/update_by 为 BIGINT（spec §5.10：由 getUserId() 写审计列），
      * 而 BaseEntity 的审计属性是 String —— 统一落数字串，让 MySQL 严格模式可隐式转 BIGINT，
      * 同时避免 BoryMetaObjectHandler 兜底填入账号名（'admin' 无法进 BIGINT 列）。
      */
     private void applyCreateAudit(HrOrg org, Long operatorId)
     {
-        if (operatorId != null)
-        {
-            String operator = String.valueOf(operatorId);
-            org.setCreateBy(operator);
-            org.setUpdateBy(operator);
-        }
+        String operator = requireOperator(operatorId);
+        org.setCreateBy(operator);
+        org.setUpdateBy(operator);
     }
 
-    /** 更新路径只写 update_by（create_by 不动） */
+    /** 更新路径只写 update_by（create_by 不动）。 */
     private void applyUpdateAudit(HrOrg org, Long operatorId)
     {
-        if (operatorId != null)
-        {
-            org.setUpdateBy(String.valueOf(operatorId));
-        }
+        org.setUpdateBy(requireOperator(operatorId));
+        // updateById 传入的是 selectById 加载的实体，MetaObjectHandler 的 strictUpdateFill
+        // 只补 null 字段、不会刷新旧值 —— 必须显式推进 update_time
+        org.setGmtModified(new Date());
     }
 
     /** 追加组织变更审计（operate_time 由 DB DEFAULT CURRENT_TIMESTAMP 填充）。 */

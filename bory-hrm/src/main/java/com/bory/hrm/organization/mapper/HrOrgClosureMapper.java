@@ -13,8 +13,9 @@ import org.apache.ibatis.annotations.Param;
  * 组织闭包关系 Mapper。
  * <p>
  * 继承 BaseMapper 只为拿到 {@code delete(wrapper)}（按公司+祖先/后代物理删除闭包行）；
- * 查询与批量写入走 XML 显式列语句，返回不可变 {@link ClosureRow}（构造器映射，
- * 依赖根 pom 的 {@code <parameters>true</parameters>} 保留参数名）。
+ * 查询与批量写入走 XML 显式列语句，返回不可变 {@link ClosureRow}。
+ * MyBatis 构造器按<b>列顺序</b>映射（argName 未开启），XML 的 SELECT 列序必须与
+ * ClosureRow 构造参数顺序一致（ancestorId, descendantId, depth）。
  * </p>
  *
  * @author bory
@@ -32,8 +33,9 @@ public interface HrOrgClosureMapper extends BaseMapper<HrOrgClosure>
                                        @Param("orgId") Long orgId);
 
     /**
-     * 移动前摘除该节点子树的全部「外部祖先」关系：
-     * 删除 ancestor != orgId 且 descendant ∈ subtree(orgId) 的闭包行；子树内部关系（ancestor ∈ subtree）保留。
+     * 移动前摘除「子树成员在子树外的祖先链」：
+     * 删除 descendant ∈ subtree(orgId) 且 ancestor ∉ subtree(orgId) 的闭包行；
+     * 子树内部关系（ancestor、descendant 均 ∈ subtree）保留，不随移动失效。
      */
     int deleteAncestorLinks(@Param("companyId") Long companyId, @Param("orgId") Long orgId);
 

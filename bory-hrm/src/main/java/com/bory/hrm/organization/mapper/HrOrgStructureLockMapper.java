@@ -21,6 +21,12 @@ public interface HrOrgStructureLockMapper
     /** 锁定并读取公司结构行（SELECT ... FOR UPDATE），不含则返回 null（调用方应先 insertIgnore）。 */
     HrOrgStructureLock lockByCompany(@Param("companyId") Long companyId);
 
+    /**
+     * 普通读取公司结构行（显式列，无 FOR UPDATE）：供只读版本查询使用，不占用行锁。
+     * 实体未声明 @TableId 且本 Mapper 不继承 BaseMapper，故经 XML 补 SELECT。
+     */
+    HrOrgStructureLock selectByCompany(@Param("companyId") Long companyId);
+
     /** 惰性建行：公司结构行不存在时插入（version=1，root_org_id=NULL）。 */
     int insertIgnore(@Param("companyId") Long companyId);
 
