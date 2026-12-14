@@ -5,6 +5,20 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 <mapper namespace="com.bory.hrm.person.mapper.HrEmploymentMapper">
 
     <!--
+      用工关系行锁（Ruling AF）：company_id 守卫跨公司单据，FOR UPDATE 串行化同员工的
+      班组派工并发创建/改期（先锁用工行 → countOverlap → 写库）。
+      显式列清单（冻结 DDL 18 列），不依赖 SELECT *。
+    -->
+    <select id="selectByIdForUpdate" resultType="com.bory.hrm.person.domain.HrEmployment">
+        SELECT id, company_id, employee_id, employment_no, employment_type, source_type, provider_id,
+               start_date, end_date, settlement_party_type, settlement_party_id, employment_status,
+               termination_reason, create_by, create_time, update_by, update_time, del_flag
+        FROM hr_employment
+        WHERE id = #{id} AND company_id = #{companyId}
+        FOR UPDATE
+    </select>
+
+    <!--
       期间重叠统计（半开区间 [start, end)）：start1 < end2 且 end1 > start2；
       end 为 NULL 视为长期有效（'9999-12-31'）；仅统计 ACTIVE 且未逻辑删除的行。
       excludeId 非空时排除自身（update 场景），create 传 null 即不排除。

@@ -2,9 +2,7 @@ package com.bory.hrm.person.domain;
 
 import java.time.LocalDate;
 
-import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
@@ -20,7 +18,8 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
  * production_team_id 仅逻辑引用生产模块班组主数据：<b>不建 FK、不依赖 bory-mes</b>
  * （跨模块通过 hr_integration_outbox 协作）；assignment_type/source_type 默认 PRIMARY/HRM；
  * 同员工同班组 ACTIVE 记录期间不得重叠（countOverlap 半开区间，支持 excludeId 排除自身）。
- * end_date 为 ALWAYS 更新策略：update 传 null 即清空为长期有效。
+ * end_date 为稀疏条件更新（Ruling AE）：update 仅在显式传值时改写，null 保持原值，
+ * V1 不支持通过 edit 清空结束日期（改为长期有效另行处理）。
  * </p>
  *
  * @author bory
@@ -58,8 +57,7 @@ public class HrEmployeeTeamAssignment extends BaseEntity
     /** 开始日期（含） */
     private LocalDate startDate;
 
-    /** 结束日期（含），NULL = 长期有效；ALWAYS 允许 update 写入或清空 */
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    /** 结束日期（含），NULL = 长期有效；update 仅在显式传值时改写（null 保持原值，Ruling AE） */
     private LocalDate endDate;
 
     /** 派工状态：ACTIVE/CLOSED（默认 ACTIVE） */

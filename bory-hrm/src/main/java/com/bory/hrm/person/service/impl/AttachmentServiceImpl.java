@@ -1,7 +1,9 @@
 package com.bory.hrm.person.service.impl;
 
 import java.util.Date;
+import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,10 +26,13 @@ import com.bory.hrm.support.HrmCompanyContext;
  * <p>
  * hr_employee_attachment <b>无审计列、无 del_flag</b>（14 列：file_size BIGINT、
  * upload_by BIGINT、upload_time、remark）：create 校验员工存在+本公司，
- * file_name/file_path/attachment_type 必填，security_level 默认 PRIVATE，
+ * file_name/file_path/attachment_type 必填，file_path 必须落在系统上传前缀下
+ * （Ruling AG：以 bory.hrm.attachment.path-prefix 开头且不含 ".." 与反斜杠，防路径穿越/引用伪造），
+ * security_level 白名单 {PUBLIC, INTERNAL, PRIVATE}（默认 PRIVATE），
  * upload_by=operatorId、upload_time=当前时间由服务端盖章（不信前端）；
  * update 仅允许改 file_name/security_level/remark——路径/哈希等元数据不可改
- * （防替换攻击面），以带 id+company_id 条件的稀疏更新落库（rows!=1 即拒绝）；
+ * （防替换攻击面），密级同走白名单，以带 id+company_id 条件的稀疏更新落库（rows!=1 即拒绝）；
+ * 读取侧按密级过滤在 V1 登记为推迟（不实现）。
  * remove 物理删除（DDL 无逻辑删除列）。本表无审计列可落，但写路径仍要求
  * operatorId 非空（Ruling L/U：操作人必须可从登录态取得）。
  * </p>
@@ -41,19 +46,27 @@ public class AttachmentServiceImpl implements IAttachmentService
     /** 密级默认值 */
     private static final String SECURITY_PRIVATE = "PRIVATE";
 
+    /** 密级白名单（Ruling AG：本表 DDL 无 CHECK，服务层白名单收口） */
+    private static final Set<String> SECURITY_LEVELS = Set.of("PUBLIC", "INTERNAL", "PRIVATE");
+
     private final HrEmployeeAttachmentMapper attachmentMapper;
 
     private final HrEmployeeMapper employeeMapper;
 
     private final HrmCompanyContext companyContext;
 
+    /** 合法上传路径前缀（Ruling AG：file_path 必须落在系统上传根下；生产按环境覆盖） */
+    private final String pathPrefix;
+
     public AttachmentServiceImpl(HrEmployeeAttachmentMapper attachmentMapper,
                                  HrEmployeeMapper employeeMapper,
-                                 HrmCompanyContext companyContext)
+                                 HrmCompanyContext companyContext,
+                                 @Value("${bory.hrm.attachment.path-prefix:/profile/}") String pathPrefix)
     {
         this.attachmentMapper = attachmentMapper;
         this.employeeMapper = employeeMapper;
         this.companyContext = companyContext;
+        this.pathPrefix = pathPrefix;
     }
 
     @Override
@@ -109,7 +122,10 @@ public class AttachmentServiceImpl implements IAttachmentService
         {
             throw new ServiceException("附件类型/文件名/文件路径不能为空");
         }
-        // 3. 落库：上传人/上传时间服务端盖章，密级默认 PRIVATE
+        // 3. 路径与密级校验（Ruling AG）：file_path 必须落在系统上传前缀下，密级白名单收口
+        validateFilePath(dto.getFilePath());
+        String securityLevel = resolveSecurityLevel(dto.getSecurityLevel());
+        // 4. 落库：上传人/上传时间服务端盖章，密级默认 PRIVATE
         HrEmployeeAttachment attachment = new HrEmployeeAttachment();
         attachment.setCompanyId(companyId);
         attachment.setEmployeeId(dto.getEmployeeId());
@@ -120,8 +136,7 @@ public class AttachmentServiceImpl implements IAttachmentService
         attachment.setFileSize(dto.getFileSize());
         attachment.setFileExtension(dto.getFileExtension());
         attachment.setFileHash(dto.getFileHash());
-        attachment.setSecurityLevel(dto.getSecurityLevel() == null
-                ? SECURITY_PRIVATE : dto.getSecurityLevel());
+        attachment.setSecurityLevel(securityLevel);
         attachment.setUploadBy(operatorId);
         attachment.setUploadTime(new Date());
         attachment.setRemark(dto.getRemark());
@@ -160,11 +175,8 @@ public class AttachmentServiceImpl implements IAttachmentService
         }
         if (dto.getSecurityLevel() != null)
         {
-            if (!StringUtils.hasText(dto.getSecurityLevel()))
-            {
-                throw new ServiceException("密级不能为空");
-            }
-            patch.setSecurityLevel(dto.getSecurityLevel());
+            // 密级同走白名单（Ruling AG）：update 可改密级，不能在 create 收口后被绕过
+            patch.setSecurityLevel(resolveSecurityLevel(dto.getSecurityLevel()));
             changed = true;
         }
         if (dto.getRemark() != null)
@@ -213,6 +225,32 @@ public class AttachmentServiceImpl implements IAttachmentService
         }
         // 该表无 del_flag：物理删除（Ruling V）
         attachmentMapper.deleteById(existing.getId());
+    }
+
+    /**
+     * 附件路径校验（Ruling AG）：必须以系统上传前缀开头，且不含 ".."（路径穿越）
+     * 与反斜杠（Windows 分隔符绕过）。读取侧按密级过滤在 V1 登记为推迟，不在此实现。
+     */
+    private void validateFilePath(String filePath)
+    {
+        if (!filePath.startsWith(pathPrefix)
+                || filePath.contains("..")
+                || filePath.indexOf('\\') >= 0)
+        {
+            throw new ServiceException("附件路径非法：必须以 " + pathPrefix
+                    + " 开头且不含 \"..\" 或反斜杠");
+        }
+    }
+
+    /** 密级白名单（Ruling AG）：null 取默认 PRIVATE，其余必须在 {PUBLIC, INTERNAL, PRIVATE} 内。 */
+    private static String resolveSecurityLevel(String securityLevel)
+    {
+        String level = securityLevel == null ? SECURITY_PRIVATE : securityLevel;
+        if (!SECURITY_LEVELS.contains(level))
+        {
+            throw new ServiceException("密级非法（仅支持 PUBLIC/INTERNAL/PRIVATE）");
+        }
+        return level;
     }
 
     /**

@@ -2,7 +2,6 @@ package com.bory.hrm.person.domain;
 
 import java.time.LocalDate;
 
-import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -22,7 +21,8 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
  * contract_status 本表 DDL <b>无 CHECK 约束</b>（已核对迁移脚本，段 2 中仅
  * hr_employee/hr_employment/hr_employee_assignment/hr_employee_change 带 CHECK），
  * 服务层按 {DRAFT, SIGNED, ACTIVE, EXPIRED, TERMINATED} 白名单收口，默认 DRAFT。
- * end_date 为 ALWAYS 更新策略：update 传 null 即清空为无固定期限；renewal_remind_days 仅存储，
+ * end_date 为稀疏条件更新（Ruling AE）：update 仅在显式传值时改写，null 保持原值，
+ * V1 不支持通过 edit 清空结束日期（变更为无固定期限另行处理）；renewal_remind_days 仅存储，
  * 到期提醒查询 V1 不做定时推送。
  * </p>
  *
@@ -67,8 +67,7 @@ public class HrEmployeeContract extends BaseEntity
     /** 开始日期（含） */
     private LocalDate startDate;
 
-    /** 结束日期（含），NULL = 无固定期限；ALWAYS 允许 update 写入或清空 */
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    /** 结束日期（含），NULL = 无固定期限；update 仅在显式传值时改写（null 保持原值，Ruling AE） */
     private LocalDate endDate;
 
     /** 签订日期 */

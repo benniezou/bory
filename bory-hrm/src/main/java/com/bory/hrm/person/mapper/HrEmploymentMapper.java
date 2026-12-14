@@ -12,8 +12,9 @@ import org.apache.ibatis.annotations.Param;
  * 用工关系 Mapper（hr_employment）。
  * <p>
  * 单表读写（分页/按ID/updateById）全部由 MyBatis-Plus BaseMapper + LambdaQueryWrapper 完成；
- * XML 仅承载无法用 wrapper 表达的半开区间重叠统计：countOverlap 以
- * 「start1 &lt; end2 且 end1 &gt; start2」的 ACTIVE 口径判断同人同公司期间是否重叠，
+ * XML 承载无法用 wrapper 表达的两类语句：selectByIdForUpdate 以 FOR UPDATE 锁用工行
+ * （Ruling AF：同员工班组派工并发创建/改期先锁用工行再校验重叠，实现按行串行化），
+ * countOverlap 以「start1 &lt; end2 且 end1 &gt; start2」的 ACTIVE 口径判断同人同公司期间是否重叠，
  * excludeId 支持 update 时排除自身（null 表示不排除）。
  * </p>
  *
@@ -23,6 +24,18 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface HrEmploymentMapper extends BaseMapper<HrEmployment>
 {
+    /**
+     * 按ID取用工关系并加行锁（Ruling AF）：company_id 守卫跨公司单据，
+     * FOR UPDATE 使同员工的并发班组派工（双击/并发 create 或改期）串行化，
+     * 后到请求等待前事务提交后再做 countOverlap，从而看不到对方未提交行也不会双写重叠。
+     *
+     * @param id        用工关系ID
+     * @param companyId 公司ID（跨公司 ID 不可见）
+     * @return 用工关系（含全部列）；不存在或非本公司返回 null
+     */
+    HrEmployment selectByIdForUpdate(@Param("id") Long id,
+            @Param("companyId") Long companyId);
+
     /**
      * 统计与 [startDate, endDate) 重叠的 ACTIVE 用工关系数（endDate 为 null 视为长期有效）。
      *

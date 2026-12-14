@@ -29,11 +29,13 @@ import com.bory.hrm.support.HrmCompanyContext;
  * <p>
  * production_team_id 仅逻辑引用生产模块班组主数据：<b>不建 FK、不依赖 bory-mes</b>
  * （跨模块通过 hr_integration_outbox 协作）。
- * create 校验顺序（先全部校验、后写库）：员工存在+本公司 → 用工关系存在+本公司+ACTIVE+
- * 员工匹配 → 班组ID必填 → 期间合法 → 同员工同班组 ACTIVE 期间不重叠（countOverlap 自写，
+ * create 校验顺序（先全部校验、后写库）：员工存在+本公司 → 用工关系 FOR UPDATE 锁行
+ * （Ruling AF：同员工派工按用工行串行化，锁结果即存在+本公司校验）+ACTIVE+员工匹配 →
+ * 班组ID必填 → 期间合法 → 同员工同班组 ACTIVE 期间不重叠（countOverlap 自写，
  * 半开区间）→ 落库（assignment_type/source_type 默认 PRIMARY/HRM，状态 ACTIVE）。
  * update 冻结 employeeId/employmentId/assignmentType/sourceType，可改 team/期间/状态；
- * end_date 为 ALWAYS 更新（null 即清空为长期有效）；结果态 ACTIVE 时一律以 excludeId=自身
+ * end_date 为稀疏更新（Ruling AE：null 保持原值，V1 不支持通过 edit 清空结束日期）；
+ * 结果态 ACTIVE 时先锁用工行（Ruling AF）再一律以 excludeId=自身
  * 重跑重叠校验（含 CLOSED→ACTIVE 重开），以带 id+company_id 条件的稀疏更新落库（rows!=1 即拒绝）。
  * remove 物理删除（本表无 del_flag）。
  * 审计口径（Ruling L）：BIGINT 审计列显式落 String.valueOf(operatorId)，operatorId 为空即拒绝。
@@ -126,12 +128,11 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         {
             throw new ServiceException("员工不存在");
         }
-        // 2. 用工关系：存在 + 本公司 + ACTIVE + 员工匹配
+        // 2. 用工关系：FOR UPDATE 锁行（Ruling AF：同员工并发派工经用工行串行化；
+        //    公司守卫由 SQL 承担，锁结果即「存在 + 本公司」校验）+ ACTIVE + 员工匹配
         HrEmployment employment = dto.getEmploymentId() == null
-                ? null : employmentMapper.selectById(dto.getEmploymentId());
-        if (employment == null
-                || (employment.getCompanyId() != null && !companyId.equals(employment.getCompanyId()))
-                || !STATUS_ACTIVE.equals(employment.getEmploymentStatus()))
+                ? null : employmentMapper.selectByIdForUpdate(dto.getEmploymentId(), companyId);
+        if (employment == null || !STATUS_ACTIVE.equals(employment.getEmploymentStatus()))
         {
             throw new ServiceException("用工关系不存在或已结束");
         }
@@ -162,7 +163,7 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         {
             throw new ServiceException("结束日期不能早于开始日期");
         }
-        // 6. 同员工同班组 ACTIVE 期间不得重叠（create 无自身可排除，excludeId=null）
+        // 6. 同员工同班组 ACTIVE 期间不得重叠（用工行已在步骤 2 加锁，Ruling AF；create 无自身可排除）
         if (teamAssignmentMapper.countOverlap(companyId, dto.getEmployeeId(),
                 dto.getProductionTeamId(), startDate, endDate, null) > 0)
         {
@@ -221,12 +222,21 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         {
             throw new ServiceException("结束日期不能早于开始日期");
         }
-        // 结果态 ACTIVE：一律以 excludeId=自身 重跑同班组期间重叠校验（含重开与改期两种入口）
-        if (STATUS_ACTIVE.equals(status)
-                && teamAssignmentMapper.countOverlap(companyId, existing.getEmployeeId(),
-                        productionTeamId, startDate, endDate, existing.getId()) > 0)
+        // 结果态 ACTIVE：先锁用工行（Ruling AF：同员工改期/重开经用工行串行化，锁结果即存在校验），
+        // 再一律以 excludeId=自身 重跑同班组期间重叠校验（含重开与改期两种入口）
+        if (STATUS_ACTIVE.equals(status))
         {
-            throw new ServiceException("该员工在此期间已存在同班组的有效派工");
+            HrEmployment lockedEmployment = existing.getEmploymentId() == null
+                    ? null : employmentMapper.selectByIdForUpdate(existing.getEmploymentId(), companyId);
+            if (lockedEmployment == null)
+            {
+                throw new ServiceException("用工关系不存在或已结束");
+            }
+            if (teamAssignmentMapper.countOverlap(companyId, existing.getEmployeeId(),
+                    productionTeamId, startDate, endDate, existing.getId()) > 0)
+            {
+                throw new ServiceException("该员工在此期间已存在同班组的有效派工");
+            }
         }
         // 稀疏 patch 条件更新：employeeId/employmentId/assignmentType/sourceType 冻结列绝不进 SET
         HrEmployeeTeamAssignment patch = new HrEmployeeTeamAssignment();
@@ -239,8 +249,11 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         {
             patch.setStartDate(dto.getStartDate());
         }
-        // end_date 为 ALWAYS 更新：null 即清空为长期有效
-        patch.setEndDate(endDate);
+        // end_date 稀疏更新（Ruling AE）：null 保持原值；V1 不支持通过 edit 清空结束日期
+        if (endDate != null)
+        {
+            patch.setEndDate(endDate);
+        }
         if (dto.getAssignmentStatus() != null)
         {
             patch.setAssignmentStatus(dto.getAssignmentStatus());
@@ -257,7 +270,10 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         // 出参以预检实体装配新值返回，免额外回查
         existing.setProductionTeamId(productionTeamId);
         existing.setStartDate(startDate);
-        existing.setEndDate(endDate);
+        if (endDate != null)
+        {
+            existing.setEndDate(endDate);
+        }
         existing.setAssignmentStatus(status);
         existing.setUpdateBy(operator);
         existing.setGmtModified(patch.getGmtModified());

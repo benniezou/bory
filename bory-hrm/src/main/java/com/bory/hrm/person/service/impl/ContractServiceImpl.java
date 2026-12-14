@@ -36,7 +36,8 @@ import com.bory.hrm.support.HrmCompanyContext;
  * create 校验顺序（先全部校验、后写库）：员工存在+本公司 → 用工关系存在+本公司+ACTIVE+
  * 员工匹配 → 状态白名单 → 日期合法（end_date 有则 ≥ start_date）→ 落库。
  * update 冻结 employeeId/employmentId/contractNo/contractType（绝不进 SET），
- * 可改日期/状态/签署方/提醒天数/终止信息；end_date 为 ALWAYS 更新（null 即清空为无固定期限）；
+ * 可改日期/状态/签署方/提醒天数/终止信息；end_date 为稀疏更新（Ruling AE：null 保持原值，
+ * V1 不支持通过 edit 清空结束日期）；
  * 已终止合同不得重新激活（termination 信息存在时拒绝置 ACTIVE）；
  * 以带 id+company_id 条件的稀疏更新落库（rows!=1 即拒绝）。
  * remove 逻辑删除（del_flag=2）并落审计，不物理删除。
@@ -226,8 +227,11 @@ public class ContractServiceImpl implements IContractService
         {
             patch.setStartDate(dto.getStartDate());
         }
-        // end_date 为 ALWAYS 更新：null 即清空为无固定期限
-        patch.setEndDate(endDate);
+        // end_date 稀疏更新（Ruling AE）：null 保持原值；V1 不支持通过 edit 清空结束日期
+        if (endDate != null)
+        {
+            patch.setEndDate(endDate);
+        }
         if (dto.getSignedDate() != null)
         {
             patch.setSignedDate(dto.getSignedDate());
@@ -275,7 +279,10 @@ public class ContractServiceImpl implements IContractService
         {
             existing.setStartDate(dto.getStartDate());
         }
-        existing.setEndDate(endDate);
+        if (endDate != null)
+        {
+            existing.setEndDate(endDate);
+        }
         if (dto.getSignedDate() != null)
         {
             existing.setSignedDate(dto.getSignedDate());
