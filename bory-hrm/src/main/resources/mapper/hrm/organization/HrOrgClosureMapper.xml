@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.hrm.organization.mapper.HrOrgClosureMapper">
+
+    <!--
+      ClosureRow 为不可变类（final 字段 + 三参构造，无默认构造），resultType 走 MyBatis
+      构造器自动映射。本项目未开启 arg-name-based-constructor-auto-mapping（默认 false），
+      MyBatis 3.5.19 按【列顺序】逐位匹配构造参数 —— 因此 SELECT 列顺序必须与构造参数顺序
+      严格一致：ancestorId, descendantId, depth。别名保留是为了可读性与未来开启
+      arg-name 模式时（配合根 pom <parameters>true</parameters>）可直接生效。
+    -->
+
+    <!-- 祖先行：后代 = orgId 的全部闭包行（含自身 depth 0），源顺序不限 -->
+    <select id="selectAncestorRows" resultType="com.bory.hrm.organization.support.OrgClosureSupport$ClosureRow">
+        SELECT ancestor_id AS ancestorId, descendant_id AS descendantId, depth
+        FROM hr_org_closure
+        WHERE company_id = #{companyId} AND descendant_id = #{orgId}
+    </select>
+
+    <!-- 子树行：祖先 = orgId 的全部闭包行（含自身 depth 0） -->
+    <select id="selectSubtreeRows" resultType="com.bory.hrm.organization.support.OrgClosureSupport$ClosureRow">
+        SELECT ancestor_id AS ancestorId, descendant_id AS descendantId, depth
+        FROM hr_org_closure
+        WHERE company_id = #{companyId} AND ancestor_id = #{orgId}
+    </select>
+
+    <!--
+      移动前摘除子树的外部祖先关系：ancestor != orgId 且 descendant ∈ subtree(orgId)。
+      子树自身行（ancestor=orgId）保留，稍后与新父祖先集交叉积重建。
+      注意：MySQL 禁止在同层 DELETE 的子查询里直接读目标表（ERROR 1093），
+      因此子树 descendant_id 先落派生表（subtree）再被外层引用。
+    -->
+    <delete id="deleteAncestorLinks">
+        DELETE FROM hr_org_closure
+        WHERE company_id = #{companyId} AND ancestor_id &lt;&gt; #{orgId}
+          AND descendant_id IN (
+              SELECT descendant_id FROM (
+                  SELECT descendant_id FROM hr_org_closure
+                  WHERE company_id = #{companyId} AND ancestor_id = #{orgId}
+              ) subtree
+          )
+    </delete>
+
+    <!-- 批量写入闭包行；rows 由 OrgClosureSupport 纯函数产出，至少 1 行（自身 depth 0） -->
+    <insert id="batchInsert">
+        INSERT INTO hr_org_closure (ancestor_id, descendant_id, company_id, depth) VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.ancestorId}, #{r.descendantId}, #{companyId}, #{r.depth})
+        </foreach>
+    </insert>
+
+</mapper>

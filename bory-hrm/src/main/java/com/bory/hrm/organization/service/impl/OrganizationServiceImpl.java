@@ -1,0 +1,458 @@
+package com.bory.hrm.organization.service.impl;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.StringUtils;
+import com.bory.hrm.organization.domain.HrOrg;
+import com.bory.hrm.organization.domain.HrOrgChangeLog;
+import com.bory.hrm.organization.domain.HrOrgClosure;
+import com.bory.hrm.organization.domain.HrOrgStructureLock;
+import com.bory.hrm.organization.mapper.HrOrgChangeLogMapper;
+import com.bory.hrm.organization.mapper.HrOrgClosureMapper;
+import com.bory.hrm.organization.mapper.HrOrgMapper;
+import com.bory.hrm.organization.mapper.HrOrgStructureLockMapper;
+import com.bory.hrm.organization.service.IOrganizationService;
+import com.bory.hrm.organization.support.OrgClosureSupport;
+import com.bory.hrm.organization.support.OrgClosureSupport.ClosureRow;
+import com.bory.hrm.support.HrmCompanyContext;
+
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * 组织域服务实现（spec §5.1）。
+ * <p>
+ * 并发模型：所有结构变更（建根/建/移/启停/删）先对 hr_org_structure_lock 的公司行
+ * SELECT ... FOR UPDATE，在同一事务内完成「版本 CAS → 数据写入 → 闭包维护 → 审计落库」；
+ * 任一步失败整体回滚（含闭包重建与审计）。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-12-14
+ */
+@Service
+public class OrganizationServiceImpl implements IOrganizationService
+{
+    /** 状态合法值：停用≠删除 */
+    private static final String STATUS_ACTIVE = "ACTIVE";
+    private static final String STATUS_INACTIVE = "INACTIVE";
+    private static final String ROOT_ORG_TYPE = "COMPANY";
+    private static final String ROOT_ORG_NAME = "总公司";
+
+    /**
+     * 审计快照序列化器（Ruling C 补遗口径）。
+     * 冻结实体含 LocalDate；Jackson 3 的 java.time 支持已内建于 databind（3.x 无
+     * findAndRegisterModules()），普通 new ObjectMapper() 即可序列化 LocalDate。
+     * 静态常量：快照只写不改，不随请求状态变化，无需注入。
+     */
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private final HrOrgMapper orgMapper;
+
+    private final HrOrgClosureMapper closureMapper;
+
+    private final HrOrgStructureLockMapper lockMapper;
+
+    private final HrOrgChangeLogMapper changeLogMapper;
+
+    private final HrmCompanyContext companyContext;
+
+    public OrganizationServiceImpl(HrOrgMapper orgMapper,
+                                   HrOrgClosureMapper closureMapper,
+                                   HrOrgStructureLockMapper lockMapper,
+                                   HrOrgChangeLogMapper changeLogMapper,
+                                   HrmCompanyContext companyContext)
+    {
+        this.orgMapper = orgMapper;
+        this.closureMapper = closureMapper;
+        this.lockMapper = lockMapper;
+        this.changeLogMapper = changeLogMapper;
+        this.companyContext = companyContext;
+    }
+
+    @Override
+    public Page<HrOrg> selectPage(Page<HrOrg> page, HrOrg query)
+    {
+        Long companyId = companyContext.getCompanyId();
+        HrOrg q = query == null ? new HrOrg() : query;
+        LambdaQueryWrapper<HrOrg> wrapper = Wrappers.<HrOrg>lambdaQuery()
+                .eq(HrOrg::getCompanyId, companyId)
+                .like(StringUtils.hasText(q.getOrgName()), HrOrg::getOrgName, q.getOrgName())
+                .eq(StringUtils.hasText(q.getOrgType()), HrOrg::getOrgType, q.getOrgType())
+                .eq(StringUtils.hasText(q.getStatus()), HrOrg::getStatus, q.getStatus())
+                .orderByAsc(HrOrg::getSortOrder)
+                .orderByAsc(HrOrg::getId);
+        return orgMapper.selectPage(page, wrapper);
+    }
+
+    @Override
+    public List<HrOrg> listTree()
+    {
+        Long companyId = companyContext.getCompanyId();
+        // @TableLogic 自动追加 del_flag='0'；排序即同级展示顺序
+        List<HrOrg> all = orgMapper.selectList(Wrappers.<HrOrg>lambdaQuery()
+                .eq(HrOrg::getCompanyId, companyId)
+                .orderByAsc(HrOrg::getSortOrder)
+                .orderByAsc(HrOrg::getId));
+        Map<Long, HrOrg> index = new LinkedHashMap<>(Math.max(all.size(), 1));
+        for (HrOrg org : all)
+        {
+            index.put(org.getId(), org);
+        }
+        List<HrOrg> roots = new ArrayList<>();
+        for (HrOrg org : all)
+        {
+            HrOrg parent = org.getParentId() == null ? null : index.get(org.getParentId());
+            if (parent == null)
+            {
+                // 根组织（parentId=NULL）；异常数据（父不可见/已删）也按根返回，避免节点丢失
+                roots.add(org);
+                continue;
+            }
+            if (parent.getChildren() == null)
+            {
+                parent.setChildren(new ArrayList<>());
+            }
+            parent.getChildren().add(org);
+        }
+        return roots;
+    }
+
+    @Override
+    public HrOrg getInfo(Long id)
+    {
+        Long companyId = companyContext.getCompanyId();
+        HrOrg org = id == null ? null : orgMapper.selectById(id);
+        if (org == null || !companyId.equals(org.getCompanyId()))
+        {
+            throw new ServiceException("组织不存在");
+        }
+        return org;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public HrOrg createRoot(Long operatorId)
+    {
+        Long companyId = companyContext.getCompanyId();
+        lockMapper.insertIgnore(companyId);
+        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        if (lock.getRootOrgId() != null)
+        {
+            throw new ServiceException("根组织已存在，禁止重复创建");
+        }
+        HrOrg org = new HrOrg();
+        org.setCompanyId(companyId);
+        org.setParentId(null);
+        org.setOrgType(ROOT_ORG_TYPE);
+        org.setOrgName(ROOT_ORG_NAME);
+        org.setSortOrder(0);
+        org.setEffectiveStart(LocalDate.now());
+        org.setStatus(STATUS_ACTIVE);
+        org.setOrgCode(temporaryCode());
+        applyCreateAudit(org, operatorId);
+        orgMapper.insert(org);
+        finalizeOrgCode(org);
+        closureMapper.batchInsert(companyId, List.of(new ClosureRow(org.getId(), org.getId(), 0)));
+        lockMapper.registerRoot(companyId, org.getId());
+        lockMapper.bumpVersion(companyId);
+        insertChangeLog(companyId, org.getId(), "CREATE_ROOT", null, toJsonOrNull(org), operatorId);
+        return org;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public HrOrg create(HrOrg org, Long expectedVersion, Long operatorId)
+    {
+        Long companyId = companyContext.getCompanyId();
+        lockMapper.insertIgnore(companyId);
+        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        if (lock.getRootOrgId() == null)
+        {
+            throw new ServiceException("尚未创建根组织，请先创建根组织");
+        }
+        checkExpectedVersion(lock, expectedVersion);
+        HrOrg parent = org.getParentId() == null ? null : orgMapper.selectById(org.getParentId());
+        if (parent == null || !STATUS_ACTIVE.equals(parent.getStatus())
+                || (parent.getCompanyId() != null && !companyId.equals(parent.getCompanyId())))
+        {
+            throw new ServiceException("父组织不存在或已停用");
+        }
+        org.setId(null);
+        org.setCompanyId(companyId);
+        if (org.getSortOrder() == null)
+        {
+            org.setSortOrder(0);
+        }
+        if (org.getStatus() == null)
+        {
+            org.setStatus(STATUS_ACTIVE);
+        }
+        if (org.getEffectiveStart() == null)
+        {
+            org.setEffectiveStart(LocalDate.now());
+        }
+        org.setOrgCode(temporaryCode());
+        applyCreateAudit(org, operatorId);
+        orgMapper.insert(org);
+        finalizeOrgCode(org);
+        List<ClosureRow> parentRows = closureMapper.selectAncestorRows(companyId, parent.getId());
+        closureMapper.batchInsert(companyId, OrgClosureSupport.buildRowsForNewOrg(parentRows, org.getId()));
+        lockMapper.bumpVersion(companyId);
+        insertChangeLog(companyId, org.getId(), "CREATE", null, toJsonOrNull(org), operatorId);
+        return org;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public HrOrg update(HrOrg org, Long expectedVersion, Long operatorId)
+    {
+        Long companyId = companyContext.getCompanyId();
+        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        // spec §5.1：普通「改」同样校验 structureVersion（Ruling H）；纯属性修改不递增版本
+        checkExpectedVersion(lock, expectedVersion);
+        HrOrg existing = requireOrg(companyId, org.getId());
+        String beforeSnapshot = toJsonOrNull(existing);
+        // orgCode 由服务端生成、创建后不可变更：入参值一律不采信，库中值原样保留
+        // 结构字段（parentId/companyId）与状态不在此接口修改：移动走 move、启停走 changeStatus
+        existing.setOrgName(org.getOrgName());
+        existing.setOrgType(org.getOrgType());
+        existing.setManagerEmployeeId(org.getManagerEmployeeId());
+        existing.setSortOrder(org.getSortOrder());
+        existing.setEffectiveStart(org.getEffectiveStart());
+        existing.setEffectiveEnd(org.getEffectiveEnd());
+        existing.setRemark(org.getRemark());
+        applyUpdateAudit(existing, operatorId);
+        orgMapper.updateById(existing);
+        insertChangeLog(companyId, existing.getId(), "UPDATE", beforeSnapshot, toJsonOrNull(existing), operatorId);
+        return existing;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void move(Long orgId, Long newParentId, Long expectedVersion, Long operatorId)
+    {
+        Long companyId = companyContext.getCompanyId();
+        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        checkExpectedVersion(lock, expectedVersion);
+        HrOrg org = requireOrg(companyId, orgId);
+        if (Objects.equals(lock.getRootOrgId(), orgId))
+        {
+            throw new ServiceException("根组织不允许移动");
+        }
+        if (Objects.equals(orgId, newParentId))
+        {
+            throw new ServiceException("不能移动到自身");
+        }
+        if (newParentId == null)
+        {
+            throw new ServiceException("目标父组织不能为空");
+        }
+        List<ClosureRow> subtree = closureMapper.selectSubtreeRows(companyId, orgId);
+        if (OrgClosureSupport.isInSubtree(subtree, newParentId))
+        {
+            throw new ServiceException("不能移动到自身子树内");
+        }
+        HrOrg newParent = orgMapper.selectById(newParentId);
+        if (newParent == null || !STATUS_ACTIVE.equals(newParent.getStatus())
+                || (newParent.getCompanyId() != null && !companyId.equals(newParent.getCompanyId())))
+        {
+            throw new ServiceException("目标父组织不存在或已停用");
+        }
+        List<ClosureRow> newParentRows = closureMapper.selectAncestorRows(companyId, newParentId);
+        closureMapper.deleteAncestorLinks(companyId, orgId);
+        closureMapper.batchInsert(companyId, OrgClosureSupport.rebuildRowsForMove(newParentRows, subtree));
+        String beforeParent = String.valueOf(org.getParentId());
+        org.setParentId(newParentId);
+        applyUpdateAudit(org, operatorId);
+        orgMapper.updateById(org);
+        lockMapper.bumpVersion(companyId);
+        HrOrg after = new HrOrg();
+        after.setId(orgId);
+        after.setParentId(newParentId);
+        insertChangeLog(companyId, orgId, "MOVE", "{\"parentId\":\"" + beforeParent + "\"}",
+                toJsonOrNull(after), operatorId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void changeStatus(Long orgId, String status, Long expectedVersion, Long operatorId)
+    {
+        if (!STATUS_ACTIVE.equals(status) && !STATUS_INACTIVE.equals(status))
+        {
+            throw new ServiceException("组织状态非法（仅支持 ACTIVE/INACTIVE）");
+        }
+        Long companyId = companyContext.getCompanyId();
+        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        checkExpectedVersion(lock, expectedVersion);
+        HrOrg org = requireOrg(companyId, orgId);
+        if (STATUS_INACTIVE.equals(status) && Objects.equals(lock.getRootOrgId(), orgId))
+        {
+            throw new ServiceException("根组织不允许停用");
+        }
+        if (Objects.equals(status, org.getStatus()))
+        {
+            // 状态未变化：无业务效果，不写审计、不递增版本（避免版本噪音）
+            return;
+        }
+        String beforeSnapshot = toJsonOrNull(org);
+        org.setStatus(status);
+        applyUpdateAudit(org, operatorId);
+        orgMapper.updateById(org);
+        lockMapper.bumpVersion(companyId);
+        insertChangeLog(companyId, orgId, "STATUS", beforeSnapshot, toJsonOrNull(org), operatorId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void delete(Long orgId, Long operatorId)
+    {
+        Long companyId = companyContext.getCompanyId();
+        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        if (lock == null)
+        {
+            throw new ServiceException("组织结构尚未初始化，请先创建根组织");
+        }
+        if (Objects.equals(lock.getRootOrgId(), orgId))
+        {
+            throw new ServiceException("根组织不允许删除");
+        }
+        // 公司归属校验（跨公司 ID 不可删）
+        requireOrg(companyId, orgId);
+        if (orgMapper.selectCount(Wrappers.<HrOrg>lambdaQuery()
+                .eq(HrOrg::getCompanyId, companyId).eq(HrOrg::getParentId, orgId)) > 0)
+        {
+            throw new ServiceException("存在子组织，禁止删除");
+        }
+        // Task 9 回补：在职任职记录校验（assignmentMapper），本任务按 Ruling I 暂不引入
+        orgMapper.deleteById(orgId);
+        closureMapper.delete(Wrappers.<HrOrgClosure>lambdaQuery()
+                .eq(HrOrgClosure::getCompanyId, companyId)
+                .and(w -> w.eq(HrOrgClosure::getAncestorId, orgId).or()
+                        .eq(HrOrgClosure::getDescendantId, orgId)));
+        lockMapper.bumpVersion(companyId);
+        insertChangeLog(companyId, orgId, "DELETE", null, null, operatorId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long currentVersion()
+    {
+        Long companyId = companyContext.getCompanyId();
+        lockMapper.insertIgnore(companyId);
+        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        return lock == null ? 1L : lock.getVersion();
+    }
+
+    /**
+     * 加载本公司组织；ID 不存在或归属他司一律按「组织不存在」处理（不泄露存在性）。
+     * 归属判空：历史/测试数据 companyId 为空时不阻断（闭包与结构锁查询本身按公司隔离）。
+     */
+    private HrOrg requireOrg(Long companyId, Long orgId)
+    {
+        HrOrg org = orgId == null ? null : orgMapper.selectById(orgId);
+        if (org == null || (org.getCompanyId() != null && !companyId.equals(org.getCompanyId())))
+        {
+            throw new ServiceException("组织不存在");
+        }
+        return org;
+    }
+
+    /** structureVersion 乐观锁：前端未携带（null）时不校验，携带即必须等于当前版本。 */
+    private void checkExpectedVersion(HrOrgStructureLock lock, Long expectedVersion)
+    {
+        if (lock == null)
+        {
+            // 结构行未初始化（从未建过根组织）：不允许任何结构变更
+            throw new ServiceException("组织结构尚未初始化，请先创建根组织");
+        }
+        if (expectedVersion != null && !expectedVersion.equals(lock.getVersion()))
+        {
+            throw new ServiceException("组织结构已被他人修改（版本冲突），请刷新后重试");
+        }
+    }
+
+    /**
+     * Ruling K：org_code NOT NULL 且正式编码依赖 insert 后的雪花 ID，
+     * insert 前先写占位码（TMP-<UUID32>）过约束；insert 成功后同事务改名为
+     * org_type + "-" + id（失败整体回滚，不留残留行）。
+     */
+    private static String temporaryCode()
+    {
+        return "TMP-" + UUID.randomUUID().toString().replace("-", "");
+    }
+
+    /** insert 后落正式组织编码（同事务，与 insert 同成败）。 */
+    private void finalizeOrgCode(HrOrg org)
+    {
+        org.setOrgCode(org.getOrgType() + "-" + org.getId());
+        orgMapper.updateById(org);
+    }
+
+    /**
+     * hr_* 表的 create_by/update_by 为 BIGINT（spec §5.10：由 getUserId() 写审计列），
+     * 而 BaseEntity 的审计属性是 String —— 统一落数字串，让 MySQL 严格模式可隐式转 BIGINT，
+     * 同时避免 BoryMetaObjectHandler 兜底填入账号名（'admin' 无法进 BIGINT 列）。
+     */
+    private void applyCreateAudit(HrOrg org, Long operatorId)
+    {
+        if (operatorId != null)
+        {
+            String operator = String.valueOf(operatorId);
+            org.setCreateBy(operator);
+            org.setUpdateBy(operator);
+        }
+    }
+
+    /** 更新路径只写 update_by（create_by 不动） */
+    private void applyUpdateAudit(HrOrg org, Long operatorId)
+    {
+        if (operatorId != null)
+        {
+            org.setUpdateBy(String.valueOf(operatorId));
+        }
+    }
+
+    /** 追加组织变更审计（operate_time 由 DB DEFAULT CURRENT_TIMESTAMP 填充）。 */
+    private void insertChangeLog(Long companyId, Long orgId, String changeType,
+                                 String beforeSnapshot, String afterSnapshot, Long operatorId)
+    {
+        HrOrgChangeLog log = new HrOrgChangeLog();
+        log.setCompanyId(companyId);
+        log.setOrgId(orgId);
+        log.setChangeType(changeType);
+        log.setBeforeSnapshot(beforeSnapshot);
+        log.setAfterSnapshot(afterSnapshot);
+        log.setOperatorId(operatorId);
+        changeLogMapper.insert(log);
+    }
+
+    /** 快照序列化：失败即业务异常（审计属事务的一部分，不能静默丢）。 */
+    private String toJsonOrNull(Object value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        try
+        {
+            return MAPPER.writeValueAsString(value);
+        }
+        catch (Exception e)
+        {
+            throw new ServiceException("组织变更快照序列化失败：" + e.getMessage());
+        }
+    }
+}
