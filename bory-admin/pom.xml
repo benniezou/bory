@@ -99,6 +99,12 @@
             <artifactId>bory-mes</artifactId>
         </dependency>
 
+        <!-- 人事管理模块 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-hrm</artifactId>
+        </dependency>
+
         <!-- 项目管理模块（档案/任务/预算/成本/研发交付/严格结项/文件中心）-->
         <dependency>
             <groupId>com.bory</groupId>

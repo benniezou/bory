@@ -238,6 +238,12 @@
                 <artifactId>bory-qms</artifactId>
                 <version>${bory.version}</version>
             </dependency>
+            <!-- 人事管理模块（组织/人员/用工/劳务计价与结算）--> 
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-hrm</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
 
             <!-- 生产模块（工单/MRP/报工，依赖库存预占与出入账引擎）-->
             <dependency>
@@ -308,6 +314,7 @@
         <module>bory-ams</module>
         <module>bory-erp</module>
         <module>bory-qms</module>
+        <module>bory-hrm</module>
         <module>bory-mes</module>
         <module>bory-plm</module>
         <module>bory-pmc</module>
