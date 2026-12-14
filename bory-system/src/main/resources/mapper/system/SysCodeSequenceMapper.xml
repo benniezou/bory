@@ -34,7 +34,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <!-- 发号三件套之三：递增回写。号按已发出去算，不回滚复用（允许空号，文档 §6.4 末段）。 -->
     <update id="updateSequenceValue">
         update sys_code_sequence
-        set current_value = #{nextValue}
+        set current_value = #{nextValue}, update_time = sysdate()
         where id = #{id}
     </update>
 

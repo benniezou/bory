@@ -226,7 +226,7 @@
 	</insert>
 
 	<update id="updateMenuSort" parameterType="SysMenu">
-	    update sys_menu set order_num = #{orderNum} where menu_id = #{menuId}
+	    update sys_menu set order_num = #{orderNum}, update_time = sysdate() where menu_id = #{menuId}
 	</update>
 
 	<delete id="deleteMenuById" parameterType="Long">

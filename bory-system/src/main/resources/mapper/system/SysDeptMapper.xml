@@ -176,6 +176,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	        separator=" " open="case dept_id" close="end">
 	        when #{item.deptId} then #{item.ancestors}
 	    </foreach>
+	    , update_time = sysdate()
 	    where dept_id in
 	    <foreach collection="depts" item="item" index="index"
 	        separator="," open="(" close=")">
@@ -184,14 +185,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	</update>
 	 
 	<update id="updateDeptStatusNormal" parameterType="Long">
- 	    update sys_dept set status = '0' where dept_id in 
+ 	    update sys_dept set status = '0', update_time = sysdate() where dept_id in 
  	    <foreach collection="array" item="deptId" open="(" separator="," close=")">
         	#{deptId}
         </foreach>
 	</update>
 	
 	<update id="updateDeptSort" parameterType="SysDept">
-		update sys_dept set order_num = #{orderNum} where dept_id = #{deptId}
+		update sys_dept set order_num = #{orderNum}, update_time = sysdate() where dept_id = #{deptId}
 	</update>
 	
 	<delete id="deleteDeptById" parameterType="Long">

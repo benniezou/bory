@@ -11,6 +11,8 @@ import com.bory.common.core.domain.entity.SysDictData;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.core.service.DictDataReadThrough;
 import com.bory.common.utils.spring.SpringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 字典工具类
@@ -19,6 +21,8 @@ import com.bory.common.utils.spring.SpringUtils;
  */
 public class DictUtils
 {
+    private static final Logger log = LoggerFactory.getLogger(DictUtils.class);
+
     /**
      * 分隔符
      */
@@ -32,8 +36,51 @@ public class DictUtils
      */
     public static void setDictCache(String key, List<SysDictData> dictDatas)
     {
-        SpringUtils.getBean(RedisCache.class).setCacheObject(getCacheKey(key), dictDatas,
-                CacheConstants.CACHE_FALLBACK_TTL_HOURS, TimeUnit.HOURS);
+        RedisCache redisCache = SpringUtils.getBean(RedisCache.class);
+        if (StringUtils.isEmpty(dictDatas))
+        {
+            evictDictCache(key);
+            try
+            {
+                redisCache.setCacheObject(getNilCacheKey(key), "1",
+                        CacheConstants.CACHE_NEGATIVE_TTL_MINUTES, TimeUnit.MINUTES);
+            }
+            catch (Exception e)
+            {
+                log.warn("字典负缓存写入失败，dictType={}", key, e);
+            }
+            return;
+        }
+        try
+        {
+            redisCache.setCacheObject(getCacheKey(key), dictDatas,
+                    CacheConstants.CACHE_FALLBACK_TTL_HOURS, TimeUnit.HOURS);
+        }
+        catch (Exception e)
+        {
+            log.error("字典缓存写入失败，已删除旧缓存待读路径回源重建，dictType={}", key, e);
+            evictDictCache(key);
+            return;
+        }
+        try
+        {
+            redisCache.deleteObject(getNilCacheKey(key));
+        }
+        catch (Exception e)
+        {
+            log.warn("字典负缓存标记清理失败，dictType={}", key, e);
+        }
+    }
+
+    /**
+     * 是否命中字典负缓存（空结果短 TTL 标记，防未知类型穿透）
+     * 
+     * @param key 参数键
+     * @return true=负缓存命中
+     */
+    public static boolean isDictNegativeCached(String key)
+    {
+        return Boolean.TRUE.equals(SpringUtils.getBean(RedisCache.class).hasKey(getNilCacheKey(key)));
     }
 
     /**
@@ -64,6 +111,10 @@ public class DictUtils
         if (StringUtils.isNotEmpty(dictDatas))
         {
             return dictDatas;
+        }
+        if (isDictNegativeCached(key))
+        {
+            return null;
         }
         return SpringUtils.getBean(DictDataReadThrough.class).selectDictDataByType(key);
     }
@@ -259,8 +310,28 @@ public class DictUtils
      */
     public static void clearDictCache()
     {
-        Collection<String> keys = SpringUtils.getBean(RedisCache.class).keys(CacheConstants.SYS_DICT_KEY + "*");
-        SpringUtils.getBean(RedisCache.class).deleteObject(keys);
+        RedisCache redisCache = SpringUtils.getBean(RedisCache.class);
+        Collection<String> keys = redisCache.keys(CacheConstants.SYS_DICT_KEY + "*");
+        redisCache.deleteObject(keys);
+        Collection<String> nilKeys = redisCache.keys(CacheConstants.SYS_DICT_NIL_KEY + "*");
+        redisCache.deleteObject(nilKeys);
+    }
+
+    private static void evictDictCache(String key)
+    {
+        try
+        {
+            SpringUtils.getBean(RedisCache.class).deleteObject(getCacheKey(key));
+        }
+        catch (Exception e)
+        {
+            log.error("字典缓存清理失败，dictType={}", key, e);
+        }
+    }
+
+    private static String getNilCacheKey(String key)
+    {
+        return CacheConstants.SYS_DICT_NIL_KEY + key;
     }
 
     /**

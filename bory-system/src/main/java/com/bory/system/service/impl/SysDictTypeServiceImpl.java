@@ -94,12 +94,17 @@ public class SysDictTypeServiceImpl extends ServiceImpl<SysDictTypeMapper, SysDi
         {
             return dictDatas;
         }
+        if (DictUtils.isDictNegativeCached(dictType))
+        {
+            return null;
+        }
         dictDatas = dictDataMapper.selectDictDataByType(dictType);
         if (StringUtils.isNotEmpty(dictDatas))
         {
             DictUtils.setDictCache(dictType, dictDatas);
             return dictDatas;
         }
+        DictUtils.setDictCache(dictType, null);
         return null;
     }
 

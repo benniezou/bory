@@ -28,9 +28,24 @@ public class CacheConstants
     public static final String SYS_DICT_KEY = "sys_dict:";
 
     /**
+     * 参数配置负缓存 key（独立前缀，避免与真实配置键冲突）
+     */
+    public static final String SYS_CONFIG_NIL_KEY = "sys_config_nil:";
+
+    /**
+     * 字典负缓存 key（独立前缀，避免与真实字典类型冲突）
+     */
+    public static final String SYS_DICT_NIL_KEY = "sys_dict_nil:";
+
+    /**
      * 参数/字典缓存兜底过期时间（小时）：变更时主动清缓存，TTL 仅防清理遗漏长期驻留
      */
     public static final int CACHE_FALLBACK_TTL_HOURS = 24;
+
+    /**
+     * 未知 key 负缓存过期时间（分钟）：短时防穿透，写入/变更时主动清除，过期后自动回源
+     */
+    public static final int CACHE_NEGATIVE_TTL_MINUTES = 5;
 
     /**
      * 防重提交 redis key

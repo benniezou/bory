@@ -27,7 +27,7 @@
     </select>
 
     <select id="selectViewByPeriod" resultType="com.bory.fms.domain.FmGlBalance">
-        SELECT b.*,
+        SELECT b.id, b.period_id, b.subject_id, b.currency_code, b.opening_debit, b.opening_credit, b.period_debit, b.period_credit, b.ending_debit, b.ending_credit, b.create_by, b.create_time, b.update_by, b.update_by_name, b.update_time, b.remark, b.is_deleted, b.version,
                s.subject_code, s.subject_name, s.subject_category, s.balance_direction, s.is_leaf,
                CONCAT(p.fiscal_year, '-', LPAD(p.period_no, 2, '0')) AS period_name
         FROM fm_gl_balance b
@@ -48,7 +48,7 @@
     </select>
 
     <select id="selectViewByFiscalYear" resultType="com.bory.fms.domain.FmGlBalance">
-        SELECT b.*,
+        SELECT b.id, b.period_id, b.subject_id, b.currency_code, b.opening_debit, b.opening_credit, b.period_debit, b.period_credit, b.ending_debit, b.ending_credit, b.create_by, b.create_time, b.update_by, b.update_by_name, b.update_time, b.remark, b.is_deleted, b.version,
                s.subject_code, s.subject_name, s.subject_category, s.balance_direction, s.is_leaf,
                p.period_no,
                CONCAT(p.fiscal_year, '-', LPAD(p.period_no, 2, '0')) AS period_name

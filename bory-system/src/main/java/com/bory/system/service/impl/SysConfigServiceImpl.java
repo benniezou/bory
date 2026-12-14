@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -29,6 +31,8 @@ import com.bory.system.service.ISysConfigService;
 @Service
 public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig> implements ISysConfigService
 {
+    private static final Logger log = LoggerFactory.getLogger(SysConfigServiceImpl.class);
+
     @Autowired
     private SysConfigMapper configMapper;
 
@@ -72,15 +76,19 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
         {
             return configValue;
         }
+        if (Boolean.TRUE.equals(redisCache.hasKey(getNilCacheKey(configKey))))
+        {
+            return StringUtils.EMPTY;
+        }
         SysConfig config = new SysConfig();
         config.setConfigKey(configKey);
         SysConfig retConfig = configMapper.selectConfig(config);
         if (StringUtils.isNotNull(retConfig))
         {
-            redisCache.setCacheObject(getCacheKey(configKey), retConfig.getConfigValue(),
-                    CacheConstants.CACHE_FALLBACK_TTL_HOURS, TimeUnit.HOURS);
+            cacheConfigValue(configKey, retConfig.getConfigValue());
             return retConfig.getConfigValue();
         }
+        cacheUnknownConfigKey(configKey);
         return StringUtils.EMPTY;
     }
 
@@ -150,8 +158,7 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
         int row = configMapper.insertConfig(config);
         if (row > 0)
         {
-            redisCache.setCacheObject(getCacheKey(config.getConfigKey()), config.getConfigValue(),
-                    CacheConstants.CACHE_FALLBACK_TTL_HOURS, TimeUnit.HOURS);
+            TransactionUtils.afterCommit(() -> cacheConfigValue(config.getConfigKey(), config.getConfigValue()));
         }
         return row;
     }
@@ -166,7 +173,8 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
     public int updateConfig(SysConfig config)
     {
         SysConfig temp = configMapper.selectConfigById(config.getConfigId());
-        if (!StringUtils.equals(temp.getConfigKey(), config.getConfigKey()))
+        boolean keyChanged = !StringUtils.equals(temp.getConfigKey(), config.getConfigKey());
+        if (keyChanged)
         {
             redisCache.deleteObject(getCacheKey(temp.getConfigKey()));
         }
@@ -174,8 +182,14 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
         int row = configMapper.updateConfig(config);
         if (row > 0)
         {
-            redisCache.setCacheObject(getCacheKey(config.getConfigKey()), config.getConfigValue(),
-                    CacheConstants.CACHE_FALLBACK_TTL_HOURS, TimeUnit.HOURS);
+            TransactionUtils.afterCommit(() ->
+            {
+                if (keyChanged)
+                {
+                    evictConfigCache(temp.getConfigKey());
+                }
+                cacheConfigValue(config.getConfigKey(), config.getConfigValue());
+            });
         }
         return row;
     }
@@ -193,7 +207,7 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
         {
             return;
         }
-        List<String> cacheKeys = new ArrayList<>(configIds.length);
+        List<String> configKeys = new ArrayList<>(configIds.length);
         for (Long configId : configIds)
         {
             SysConfig config = selectConfigById(configId);
@@ -205,10 +219,10 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
             {
                 throw new ServiceException(String.format("内置参数【%1$s】不能删除 ", config.getConfigKey()));
             }
-            cacheKeys.add(getCacheKey(config.getConfigKey()));
+            configKeys.add(config.getConfigKey());
         }
         configMapper.deleteConfigByIds(configIds);
-        TransactionUtils.afterCommit(() -> cacheKeys.forEach(redisCache::deleteObject));
+        TransactionUtils.afterCommit(() -> configKeys.forEach(this::evictConfigCache));
     }
 
     /**
@@ -233,6 +247,8 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
     {
         Collection<String> keys = redisCache.keys(CacheConstants.SYS_CONFIG_KEY + "*");
         redisCache.deleteObject(keys);
+        Collection<String> nilKeys = redisCache.keys(CacheConstants.SYS_CONFIG_NIL_KEY + "*");
+        redisCache.deleteObject(nilKeys);
     }
 
     /**
@@ -272,5 +288,58 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
     private String getCacheKey(String configKey)
     {
         return CacheConstants.SYS_CONFIG_KEY + configKey;
+    }
+
+    private String getNilCacheKey(String configKey)
+    {
+        return CacheConstants.SYS_CONFIG_NIL_KEY + configKey;
+    }
+
+    private void cacheConfigValue(String configKey, String configValue)
+    {
+        try
+        {
+            redisCache.deleteObject(getNilCacheKey(configKey));
+            redisCache.setCacheObject(getCacheKey(configKey), configValue,
+                    CacheConstants.CACHE_FALLBACK_TTL_HOURS, TimeUnit.HOURS);
+        }
+        catch (Exception e)
+        {
+            log.error("参数配置缓存写入失败，已删除旧缓存待读路径回源重建，configKey={}", configKey, e);
+            try
+            {
+                redisCache.deleteObject(getCacheKey(configKey));
+            }
+            catch (Exception deleteException)
+            {
+                log.error("参数配置缓存清理失败，configKey={}", configKey, deleteException);
+            }
+        }
+    }
+
+    private void cacheUnknownConfigKey(String configKey)
+    {
+        try
+        {
+            redisCache.setCacheObject(getNilCacheKey(configKey), "1",
+                    CacheConstants.CACHE_NEGATIVE_TTL_MINUTES, TimeUnit.MINUTES);
+        }
+        catch (Exception e)
+        {
+            log.warn("参数配置负缓存写入失败，configKey={}", configKey, e);
+        }
+    }
+
+    private void evictConfigCache(String configKey)
+    {
+        try
+        {
+            redisCache.deleteObject(getCacheKey(configKey));
+            redisCache.deleteObject(getNilCacheKey(configKey));
+        }
+        catch (Exception e)
+        {
+            log.error("参数配置缓存清理失败，configKey={}", configKey, e);
+        }
     }
 }

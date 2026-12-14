@@ -113,7 +113,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	</update>
 	
 	<update id="updateDictDataType" parameterType="String">
- 		update sys_dict_data set dict_type = #{newDictType} where dict_type = #{oldDictType}
+ 		update sys_dict_data set dict_type = #{newDictType}, update_time = sysdate() where dict_type = #{oldDictType}
 	</update>
  	
  	<insert id="insertDictData" parameterType="SysDictData">
