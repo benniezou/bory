@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 门禁 G2（0193）：统一后端复测入口 —— 源码卫生门禁 + 构建串行守卫 + mvn clean verify
+# 门禁 G2（0193）：统一后端复测入口 —— 源码卫生门禁 + 批次口径门禁 + 构建串行守卫 + mvn clean verify
 # 背景：0186/0193 两轮都是「副本源文件让 clean 构建必失败，但增量构建按 stale 子集跳过」，
 #      且本仓库无固定复测入口，各会话临时拼 mvn 命令（不带 clean 会把 target 内的
 #      "<原名> <数字>.class" 副本打进 jar）。本脚本把三件事合成一条命令。
@@ -32,6 +32,8 @@ if [[ "${SKIP_HYGIENE:-0}" != "1" ]]; then
   echo "==> G1 源码卫生门禁（副本命名 + 公有类型名一致性，JDK: ${JAVA_HOME:-PATH 默认}）"
   # 本入口必定执行 mvn clean，target 内副本随之消解，故只拦源树副本与类型名不一致
   "$GATE_DIR/check-source-hygiene.sh" --allow-build-copies || { echo "门禁未通过，未启动构建"; exit 1; }
+  echo "==> G5 库存批次口径门禁（ERP 侧 is_batch 清洗在位 + 外协台账双口径未被统一）"
+  "$GATE_DIR/check-lot-batch-scope.sh" || { echo "门禁未通过，未启动构建"; exit 1; }
 fi
 
 # 构建串行守卫：Maven 的 JVM 主类与 surefire 引导进程。

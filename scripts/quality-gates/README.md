@@ -8,9 +8,10 @@
 | 编号 | 脚本 | 检查内容 | 退出码 |
 |---|---|---|---|
 | G1 | `check-source-hygiene.sh` | A) 副本命名残留（`"<原名> <数字>.<扩展名>"`）；B) 顶层公有类型名与文件名一致性。`--allow-build-copies`：`target/` 内副本降级为提示（仅用于必定 `mvn clean` 的入口与 git hook，源树副本仍硬拦） | 0 通过 / 1 违规 / 2 环境或参数错误 |
-| G2 | `build-verify.sh` | G1 → Maven 构建串行守卫 → `mvn clean verify`（参数可透传） | 0 通过 / 1 门禁或构建失败 / 2 环境错误（含检出并发构建） |
+| G2 | `build-verify.sh` | G1 → G5 → Maven 构建串行守卫 → `mvn clean verify`（参数可透传） | 0 通过 / 1 门禁或构建失败 / 2 环境错误（含检出并发构建） |
 | G3 | `check-token-secret.sh` | Q031/BORY-12-0073：**主/生产配置**的 token.secret 必须为无默认值占位符 `${TOKEN_SECRET}`（禁硬编码/禁兜底默认值）；**`src/test/resources` 下的隔离 profile**（2026-12-14 裁决）允许自带命名空间的占位符如 `${T0_TOKEN_SECRET}`——刻意不与生产变量同名，避免测试期拿到真实签名密钥，但形态仍须是「无默认值的 `${大写变量名}`」，硬编码与带默认值同样硬拦。`.env.example` 模板 TOKEN_SECRET 留空。运行期强度由 `TokenService.validateSecret` 启动 fail-fast 兜底 | 0 通过 / 1 违规 / 2 环境或参数错误 |
 | G4 | `check-hrm-audit-writes.sh` | BE-03.2.1.3.3 D③：`bory-hrm` 生产码里 Mapper 写调用（`*Mapper.insert/update/delete*`）所在方法必须显式维护操作人（`requireOperator` / `operatorId` / `applyCreateAudit` / `applyUpdateAudit` / `setCreateBy` / `setUpdateBy`）。依据 T0-3/T0-4：12 张 `hr_*` 主档表的 `create_by`/`update_by` 是 BIGINT，平台填充器兜底 `'system'` 即 MySQL 1366。5 张无审计列表走脚本内白名单（只计数不静默）；确属豁免的行写 `// hrm-audit-ok <原因>` | 0 通过 / 1 违规 / 2 环境或参数错误 |
+| G5 | `check-lot-batch-scope.sh` | BORY-12-0323 批次双口径裁定（用户 2026-12-13 01:05）的两向守卫：**A)** 凡构造 ERP 过账命令（`new InboundCommand(` / `new OutboundCommand(`）的主源码必须引用物料主档 `getIsBatch`（`"1".equals(...)` 才保留批次，否则落空串）——非批次物料带批次入 `inv_balance` 后，出库侧按空批次定位不到六元组行，该余额永久不可领用；**B)** 外协仓台账侧（`OutsideStockDomainServiceImpl` / `OutsideStockCommand`）**不得**出现 `getIsBatch`/`resolveLotNo`——该台账按单据批次分维属有意保留的业务设计，不是待消除的技术债；**C)** `bory-pmc` 主源码内 `BORY-12-0323` 裁定锚点注释不得少于 3 处（重构时说明随代码走）。豁免写 `// lot-batch-ok <原因>`；当前 6 个 ERP 构造方全部在册（3 个 bory-erp + 3 个 bory-pmc） | 0 通过 / 1 违规 / 2 环境或参数错误 |
 
 依据：0186/0193 两轮均为「未跟踪副本源文件让 clean 构建必失败、增量构建按 stale 子集跳过」。
 G1 把 `javac` 的报错前置，G2 把「必须带 clean」固化进唯一入口。
@@ -29,7 +30,7 @@ CI 不接入的原因见 `.github/workflows/quality-gates.yml` 注释——干�
 
 | 层级 | 载体 | 性质 |
 |---|---|---|
-| 强制 | `.github/workflows/quality-gates.yml`（干净检出跑 G1+G3+G4+G2） | 唯一真正的阻断点；需在 GitHub 侧设为 required status check |
+| 强制 | `.github/workflows/quality-gates.yml`（干净检出跑 G1+G3+G4+G2；G2 内含 G1 与 G5） | 唯一真正的阻断点；需在 GitHub 侧设为 required status check |
 | 辅助 | `scripts/git-hooks/pre-commit`、`pre-push` | 本机即时拦截；`--no-verify` 可跳过，也不会自动安装到他人机器 |
 | 辅助 | 手动执行 G1/G2 | 发版前、复测窗口的自证 |
 
