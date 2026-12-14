@@ -30,6 +30,24 @@ public class DruidProperties
     @Value("${spring.datasource.druid.socketTimeout}")
     private int socketTimeout;
 
+    @Value("${spring.datasource.druid.removeAbandoned}")
+    private boolean removeAbandoned;
+
+    @Value("${spring.datasource.druid.removeAbandonedTimeout}")
+    private int removeAbandonedTimeout;
+
+    @Value("${spring.datasource.druid.logAbandoned}")
+    private boolean logAbandoned;
+
+    @Value("${spring.datasource.druid.keepAlive}")
+    private boolean keepAlive;
+
+    @Value("${spring.datasource.druid.keepAliveBetweenTimeMillis}")
+    private long keepAliveBetweenTimeMillis;
+
+    @Value("${spring.datasource.druid.phyMaxUseCount}")
+    private long phyMaxUseCount;
+
     @Value("${spring.datasource.druid.timeBetweenEvictionRunsMillis}")
     private int timeBetweenEvictionRunsMillis;
 
@@ -66,6 +84,20 @@ public class DruidProperties
         
         /** 配置网络超时时间，等待数据库操作完成的网络超时时间，单位是毫秒 */
         datasource.setSocketTimeout(socketTimeout);
+
+        /**
+         * 泄漏回收（Q314）：借出超过 removeAbandonedTimeout 秒的连接强制回收。
+         * 注意会连带回收超时的长事务连接，权衡说明见 application-druid.yml 注释。
+         */
+        datasource.setRemoveAbandoned(removeAbandoned);
+        datasource.setRemoveAbandonedTimeout(removeAbandonedTimeout);
+        /** 回收时打印连接借出堆栈，便于定位泄漏代码 */
+        datasource.setLogAbandoned(logAbandoned);
+        /** 空闲保活，防止 DB/中间链路按 idle 时间断开造成首次借用失败 */
+        datasource.setKeepAlive(keepAlive);
+        datasource.setKeepAliveBetweenTimeMillis(keepAliveBetweenTimeMillis);
+        /** 物理连接最大使用次数，超过即淘汰重建 */
+        datasource.setPhyMaxUseCount(phyMaxUseCount);
 
         /** 配置间隔多久才进行一次检测，检测需要关闭的空闲连接，单位是毫秒 */
         datasource.setTimeBetweenEvictionRunsMillis(timeBetweenEvictionRunsMillis);
