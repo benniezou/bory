@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.hrm.person.mapper.HrEmployeeSkillMapper">
+
+    <!--
+      核验盖章（三参）：状态置 VERIFIED，verified_by/verified_time 与 update_by/update_time
+      由服务端写入；WHERE 带 company_id 守卫与 verification_status='PENDING' 条件，
+      保证核验结果只落一次（0 行即已核验或跨公司/不存在，调用方拒绝）。
+    -->
+    <update id="markVerified">
+        UPDATE hr_employee_skill
+        SET verification_status = 'VERIFIED',
+            verified_by = #{operatorId},
+            verified_time = NOW(),
+            update_time = NOW(),
+            update_by = #{operatorId}
+        WHERE id = #{id}
+          AND company_id = #{companyId}
+          AND verification_status = 'PENDING'
+    </update>
+
+</mapper>
