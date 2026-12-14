@@ -56,7 +56,7 @@ import tools.jackson.databind.json.JsonMapper;
  * OTHER：仅记录快照。
  * 失败口径：业务异常（ServiceException）→ markExecuted(FAILED, 消息截断≤500, operatorId)
  * 并正常返回，FAILED 可重试；DB 级异常（DuplicateKey/DataAccess）不捕获——整体回滚、
- * 状态停留 PENDING、可重试（Ruling X 四参 markExecuted）。
+ * 状态停留 PENDING、可重试（Ruling X 五参 markExecuted，WHERE 含 company_id）。
  * 快照序列化（Ruling C）：静态 tools.jackson.databind.ObjectMapper（Jackson 3，与
  * OrganizationServiceImpl 同口径：java.time 已内建、时区固定 GMT+8、无需注入），
  * 序列化/解析失败一律包 ServiceException（消息含「快照」）。
@@ -280,7 +280,7 @@ public class ChangeServiceImpl implements IChangeService
         {
             // 业务失败可重试：置 FAILED + 截断后的原因；DB 级异常不在此捕获（整体回滚）
             int failedRows = changeMapper.markExecuted(
-                    changeId, EXECUTE_FAILED, truncateRemark(ex.getMessage()), operatorId);
+                    changeId, companyId, EXECUTE_FAILED, truncateRemark(ex.getMessage()), operatorId);
             if (failedRows != 1)
             {
                 // CAS（PENDING/FAILED）未命中：并发方已推进状态，抛错回滚本次全部写入
@@ -289,7 +289,7 @@ public class ChangeServiceImpl implements IChangeService
             return;
         }
         // CAS（PENDING/FAILED → EXECUTED）：0 行即并发方已抢先执行，抛错回滚本次全部写入（I1）
-        if (changeMapper.markExecuted(changeId, EXECUTE_EXECUTED, null, operatorId) != 1)
+        if (changeMapper.markExecuted(changeId, companyId, EXECUTE_EXECUTED, null, operatorId) != 1)
         {
             throw new ServiceException("异动单已执行或执行中");
         }

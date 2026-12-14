@@ -36,7 +36,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <!--
       回写执行结果（Ruling X 四参 + 状态 CAS）：execute_status=#{status}、execute_remark=#{remark}
       （成功传 null）。WHERE 带 execute_status IN ('PENDING','FAILED')：EXECUTED 单据不可再推进，
-      FAILED 可重试（C1）。本表审计列仅有 update_by/update_time（冻结 DDL 无 execute_time 列）。
+      FAILED 可重试（C1）。WHERE 同样带 company_id 守卫（与 approve/selectByIdForUpdate 同口径，
+      不依赖调用方先校验归属）。本表审计列仅有 update_by/update_time（冻结 DDL 无 execute_time 列）。
     -->
     <update id="markExecuted">
         UPDATE hr_employee_change
@@ -45,6 +46,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             update_time = NOW(),
             update_by = #{operatorId}
         WHERE id = #{changeId}
+          AND company_id = #{companyId}
           AND execute_status IN ('PENDING', 'FAILED')
     </update>
 

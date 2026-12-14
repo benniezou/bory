@@ -68,7 +68,7 @@ class ChangeServiceImplTest {
         // closePrimary 四参（含 companyId），返回 1 行才放行
         when(assignmentMapper.closePrimary(77L, 1L, LocalDate.of(2026, 12, 31), 9L)).thenReturn(1);
         // markExecuted CAS（PENDING/FAILED），返回 1 行才放行
-        when(changeMapper.markExecuted(31L, "EXECUTED", null, 9L)).thenReturn(1);
+        when(changeMapper.markExecuted(31L, 1L, "EXECUTED", null, 9L)).thenReturn(1);
 
         service.execute(31L, 9L);
 
@@ -78,8 +78,8 @@ class ChangeServiceImplTest {
         verify(assignmentMapper).insert(ArgumentMatchers.<HrEmployeeAssignment>argThat(a ->
                 a.getOrgId() == 12L && a.getEmploymentId() == 3L && a.getChangeId() == 31L
                         && a.getStartDate().equals(LocalDate.of(2027, 1, 1))));
-        // Ruling X：markExecuted 四参
-        verify(changeMapper).markExecuted(31L, "EXECUTED", null, 9L);
+        // Ruling X：markExecuted 五参（company_id 进 WHERE）
+        verify(changeMapper).markExecuted(31L, 1L, "EXECUTED", null, 9L);
     }
 
     @Test
@@ -92,7 +92,7 @@ class ChangeServiceImplTest {
         ServiceException ex = assertThrows(ServiceException.class, () -> service.execute(32L, 9L));
         assertTrue(ex.getMessage().contains("审批"));
         // 预检拒绝不得落任何执行状态
-        verify(changeMapper, never()).markExecuted(anyLong(), any(), any(), any());
+        verify(changeMapper, never()).markExecuted(anyLong(), anyLong(), any(), any(), any());
     }
 
     @Test
@@ -106,8 +106,8 @@ class ChangeServiceImplTest {
         change.setAfterSnapshot(null);
         when(changeMapper.selectByIdForUpdate(33L, 1L)).thenReturn(change);
         // FAILED 回写 CAS 返回 1 行（PENDING/FAILED 可推进）
-        when(changeMapper.markExecuted(eq(33L), eq("FAILED"), contains("快照"), eq(9L))).thenReturn(1);
+        when(changeMapper.markExecuted(eq(33L), eq(1L), eq("FAILED"), contains("快照"), eq(9L))).thenReturn(1);
         service.execute(33L, 9L);
-        verify(changeMapper).markExecuted(eq(33L), eq("FAILED"), contains("快照"), eq(9L));
+        verify(changeMapper).markExecuted(eq(33L), eq(1L), eq("FAILED"), contains("快照"), eq(9L));
     }
 }
