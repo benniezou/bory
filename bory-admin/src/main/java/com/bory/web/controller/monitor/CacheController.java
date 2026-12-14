@@ -16,9 +16,11 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.bory.common.constant.CacheConstants;
 import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.core.redis.RedisCache;
 import com.bory.common.utils.StringUtils;
 import com.bory.system.domain.SysCache;
 
@@ -34,6 +36,9 @@ public class CacheController
     @Autowired
     private RedisTemplate<String, String> redisTemplate;
 
+    @Autowired
+    private RedisCache redisCache;
+
     private final static List<SysCache> caches = new ArrayList<SysCache>();
     {
         caches.add(new SysCache(CacheConstants.LOGIN_TOKEN_KEY, "用户信息"));
@@ -43,6 +48,8 @@ public class CacheController
         caches.add(new SysCache(CacheConstants.REPEAT_SUBMIT_KEY, "防重提交"));
         caches.add(new SysCache(CacheConstants.RATE_LIMIT_KEY, "限流处理"));
         caches.add(new SysCache(CacheConstants.PWD_ERR_CNT_KEY, "密码错误次数"));
+        caches.add(new SysCache(CacheConstants.SYS_CONFIG_NIL_KEY, "配置空值标记"));
+        caches.add(new SysCache(CacheConstants.SYS_DICT_NIL_KEY, "字典空值标记"));
     }
 
     @SuppressWarnings("deprecation")
@@ -81,15 +88,23 @@ public class CacheController
     @GetMapping("/getKeys/{cacheName}")
     public AjaxResult getCacheKeys(@PathVariable String cacheName)
     {
-        Set<String> cacheKeys = redisTemplate.keys(cacheName + "*");
-        return AjaxResult.success(new TreeSet<>(cacheKeys));
+        if (!isManagedCacheName(cacheName))
+        {
+            return AjaxResult.error("不支持的缓存名称：" + cacheName);
+        }
+        Set<String> cacheKeys = new TreeSet<>(redisCache.scanKeys(cacheName + "*"));
+        return AjaxResult.success(cacheKeys);
     }
 
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
     @GetMapping("/getValue/{cacheName}/{cacheKey}")
     public AjaxResult getCacheValue(@PathVariable String cacheName, @PathVariable String cacheKey)
     {
-        String cacheValue = redisTemplate.opsForValue().get(cacheKey);
+        if (!isManagedCacheName(cacheName) || !cacheKey.startsWith(cacheName))
+        {
+            return AjaxResult.error("缓存键不在允许的命名空间内");
+        }
+        String cacheValue = redisCache.getCacheObject(cacheKey);
         SysCache sysCache = new SysCache(cacheName, cacheKey, cacheValue);
         return AjaxResult.success(sysCache);
     }
@@ -98,8 +113,12 @@ public class CacheController
     @DeleteMapping("/clearCacheName/{cacheName}")
     public AjaxResult clearCacheName(@PathVariable String cacheName)
     {
-        Collection<String> cacheKeys = redisTemplate.keys(cacheName + "*");
-        redisTemplate.delete(cacheKeys);
+        if (!isManagedCacheName(cacheName))
+        {
+            return AjaxResult.error("不支持的缓存名称：" + cacheName);
+        }
+        Collection<String> cacheKeys = redisCache.scanKeys(cacheName + "*");
+        redisCache.deleteObject(cacheKeys);
         return AjaxResult.success();
     }
 
@@ -107,16 +126,56 @@ public class CacheController
     @DeleteMapping("/clearCacheKey/{cacheKey}")
     public AjaxResult clearCacheKey(@PathVariable String cacheKey)
     {
-        redisTemplate.delete(cacheKey);
+        if (!isManagedCacheKey(cacheKey))
+        {
+            return AjaxResult.error("缓存键不在允许的命名空间内");
+        }
+        redisCache.deleteObject(cacheKey);
         return AjaxResult.success();
     }
 
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
     @DeleteMapping("/clearCacheAll")
-    public AjaxResult clearCacheAll()
+    public AjaxResult clearCacheAll(@RequestParam(value = "confirm", defaultValue = "false") boolean confirm)
     {
-        Collection<String> cacheKeys = redisTemplate.keys("*");
-        redisTemplate.delete(cacheKeys);
+        if (!confirm)
+        {
+            return AjaxResult.error("清空全部缓存需二次确认：请在请求中携带 confirm=true");
+        }
+        Collection<String> cacheKeys = redisCache.scanKeys("*");
+        redisCache.deleteObject(cacheKeys);
         return AjaxResult.success();
+    }
+
+    private static boolean isManagedCacheName(String cacheName)
+    {
+        if (StringUtils.isEmpty(cacheName))
+        {
+            return false;
+        }
+        for (SysCache cache : caches)
+        {
+            if (cache.getCacheName().equals(cacheName))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isManagedCacheKey(String cacheKey)
+    {
+        if (StringUtils.isEmpty(cacheKey))
+        {
+            return false;
+        }
+        for (SysCache cache : caches)
+        {
+            if (cacheKey.startsWith(cache.getCacheName()))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }
