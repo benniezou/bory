@@ -14,6 +14,7 @@ import javax.sql.DataSource;
 
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,15 +39,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 本类跑在真正的 {@code BoryApplication} 上，装配面来自 bory-framework 的
  * {@code MybatisPlusConfig} / {@code BoryMetaObjectHandler} 与 application.yml 的 mybatis-plus 段。</p>
  *
- * <p>默认不执行：需要 {@code -Dbory.t0=true} 且由 {@code scripts/quality-gates/t0-integration.sh}
- * 注入 T0_DB_PASSWORD / T0_TOKEN_SECRET / T0_SUPPLIER_BANK_KEY。这样 {@code mvn clean verify}
- * 与 CI 门禁不会因为没有隔离环境而失败（口径同 bory-hrm 的 {@code -Dhrm.smoke=true}）。</p>
+ * <p>默认不执行：既需要 {@code -Dbory.t0=true}（条件注解，二次锁），也需要放行 {@code t0} tag
+ * （发现阶段排除，{@code bory-admin/pom.xml} 的 {@code bory.test.excludedGroups}）——
+ * 由 {@code scripts/quality-gates/t0-integration.sh} 两者一起给，并注入
+ * T0_DB_PASSWORD / T0_TOKEN_SECRET / T0_SUPPLIER_BANK_KEY。
+ * 只留条件注解不够：PER_CLASS 让 Spring 在条件判定前就加载上下文（2026-12-14 21:51 现场）。</p>
  */
 @SpringBootTest
 @ActiveProfiles({"druid", "t0"})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @EnabledIfSystemProperty(named = "bory.t0", matches = "true",
         disabledReason = "T0 需要隔离库 bory_t0 与一次性 Redis，仅由 t0-integration.sh 显式开启")
+// 单靠上面的条件注解拦不住：PER_CLASS 让测试实例在条件判定前就被 SpringExtension 实例化并加载上下文，
+// 所以默认构建（mvn clean verify / CI）必须按 tag 在发现阶段整类排除，见 bory-admin/pom.xml 的 surefire 段
+@Tag("t0")
 abstract class T0PlatformTestSupport {
 
     /** T0 专用隔离 companyId，清理语句以此为界，绝不波及其他数据 */

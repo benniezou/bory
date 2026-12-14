@@ -430,11 +430,16 @@ public class OrganizationServiceImpl implements IOrganizationService
         return "TMP-" + UUID.randomUUID().toString().replace("-", "");
     }
 
-    /** insert 后落正式组织编码（同事务，与 insert 同成败）。 */
+    /**
+     * insert 后落正式组织编码（同事务，与 insert 同成败）。
+     *
+     * <p>只在 create 路径内部调用，入参 org 已由 {@link #applyCreateAudit} 落好数字串操作人，
+     * 这里的 updateById 沿用同一实体，不再覆写审计列。</p>
+     */
     private void finalizeOrgCode(HrOrg org)
     {
         org.setOrgCode(org.getOrgType() + "-" + org.getId());
-        orgMapper.updateById(org);
+        orgMapper.updateById(org); // hrm-audit-ok hr_org 审计列沿用调用方 applyCreateAudit 的 operatorId
     }
 
     /**

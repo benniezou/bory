@@ -11,6 +11,10 @@
 #   - Redis 只允许指向 127.0.0.1:6399 的一次性实例，不接入 6379（生产会话库）。
 #   - 口令与令牌密钥一律经环境变量注入（T0_DB_PASSWORD / T0_TOKEN_SECRET /
 #     T0_SUPPLIER_BANK_KEY），本文件不出现任何凭据。
+#   - 隔离不依赖"占位符缺失即启动失败"：2026-12-14 21:51 实测，缺 T0_DB_PASSWORD 时
+#     容器仍会建到 masterDataSource 并带一个无法认证的口令连 3308，由 DB 侧
+#     `Access denied for user 'bory_t0'@…` 拒绝。真正挡住误写的是
+#     「bory_t0 账号只有 bory_t0.* 权限」+「t0 tag 在发现阶段排除」（见 bory-admin/pom.xml）。
 # =====================================================================
 spring:
   datasource:
@@ -24,7 +28,7 @@ spring:
       master:
         url: "jdbc:mysql://127.0.0.1:3308/bory_t0?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true"
         username: bory_t0
-        # 无默认值：环境变量缺失即启动失败，绝不回落到 .env 里的生产口令
+        # 无默认值：绝不回落到 .env 里的生产口令（缺失时的实际拦截点是 DB 权限，见头部注释）
         password: ${T0_DB_PASSWORD}
       slave:
         enabled: false

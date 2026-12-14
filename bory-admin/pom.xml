@@ -15,6 +15,11 @@
         web服务入口
     </description>
 
+    <properties>
+        <!-- T0 隔离用例（tag=t0）默认不进 mvn clean verify，详见 bory-surefire 段注释 -->
+        <bory.test.excludedGroups>t0</bory.test.excludedGroups>
+    </properties>
+
     <dependencies>
 
         <!-- spring-boot-devtools -->
@@ -159,6 +164,14 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
+                <configuration>
+                    <!-- 按 tag 在「发现阶段」排除 T0 隔离用例：@SpringBootTest + PER_CLASS 下，
+                         类上的 @EnabledIfSystemProperty 来不及阻止测试实例化，
+                         SpringExtension.postProcessTestInstance 仍会加载上下文并连库
+                         （2026-12-14 21:51 mvn clean verify 现场：T0 四类 4 个 Error）。
+                         t0-integration.sh 用 -Dbory.test.excludedGroups= 放行并配 -Dbory.t0=true 执行。 -->
+                    <excludedGroups>${bory.test.excludedGroups}</excludedGroups>
+                </configuration>
             </plugin>
             <plugin>   
                 <groupId>org.apache.maven.plugins</groupId>   
