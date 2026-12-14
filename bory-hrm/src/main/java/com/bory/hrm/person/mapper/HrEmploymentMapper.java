@@ -31,7 +31,7 @@ public interface HrEmploymentMapper extends BaseMapper<HrEmployment>
      *
      * @param id        用工关系ID
      * @param companyId 公司ID（跨公司 ID 不可见）
-     * @return 用工关系（含全部列）；不存在或非本公司返回 null
+     * @return 用工关系（含全部列）；不存在、已逻辑删除（del_flag!=0）或非本公司返回 null
      */
     HrEmployment selectByIdForUpdate(@Param("id") Long id,
             @Param("companyId") Long companyId);

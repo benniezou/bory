@@ -218,7 +218,7 @@ public final class HrmContractDtos
         /** 开始日期（null = 不修改） */
         private LocalDate startDate;
 
-        /** 结束日期（含），null = 清空为无固定期限（ALWAYS 更新） */
+        /** 结束日期（含），null = 保持原值；V1 不支持通过编辑清空 */
         private LocalDate endDate;
 
         /** 签订日期（null = 不修改） */

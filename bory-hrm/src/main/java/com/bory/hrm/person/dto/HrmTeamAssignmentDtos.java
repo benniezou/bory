@@ -150,7 +150,7 @@ public final class HrmTeamAssignmentDtos
         /** 开始日期（null = 不修改；变更时重跑期间重叠） */
         private LocalDate startDate;
 
-        /** 结束日期（含），null = 清空为长期有效（ALWAYS 更新） */
+        /** 结束日期（含），null = 保持原值；V1 不支持通过编辑清空 */
         private LocalDate endDate;
 
         /** 派工状态：ACTIVE/CLOSED（null = 不修改） */

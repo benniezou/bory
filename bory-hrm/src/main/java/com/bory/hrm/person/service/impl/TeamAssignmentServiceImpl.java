@@ -34,9 +34,11 @@ import com.bory.hrm.support.HrmCompanyContext;
  * 班组ID必填 → 期间合法 → 同员工同班组 ACTIVE 期间不重叠（countOverlap 自写，
  * 半开区间）→ 落库（assignment_type/source_type 默认 PRIMARY/HRM，状态 ACTIVE）。
  * update 冻结 employeeId/employmentId/assignmentType/sourceType，可改 team/期间/状态；
- * end_date 为稀疏更新（Ruling AE：null 保持原值，V1 不支持通过 edit 清空结束日期）；
- * 结果态 ACTIVE 时先锁用工行（Ruling AF）再一律以 excludeId=自身
- * 重跑重叠校验（含 CLOSED→ACTIVE 重开），以带 id+company_id 条件的稀疏更新落库（rows!=1 即拒绝）。
+ * end_date 为稀疏更新（Ruling AE：null 保持原值，V1 不支持通过 edit 清空结束日期），
+ * 日期合法性按「结果态」校验（结果态 end 有则 ≥ 结果态 start）；
+ * 结果态 ACTIVE 时先锁用工行（Ruling AF）且锁到的用工关系须仍为 ACTIVE，
+ * 再一律以 excludeId=自身、待检期间取结果态重跑重叠校验（含 CLOSED→ACTIVE 重开），
+ * 以带 id+company_id 条件的稀疏更新落库（rows!=1 即拒绝）。
  * remove 物理删除（本表无 del_flag）。
  * 审计口径（Ruling L）：BIGINT 审计列显式落 String.valueOf(operatorId)，operatorId 为空即拒绝。
  * </p>
@@ -132,9 +134,13 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         //    公司守卫由 SQL 承担，锁结果即「存在 + 本公司」校验）+ ACTIVE + 员工匹配
         HrEmployment employment = dto.getEmploymentId() == null
                 ? null : employmentMapper.selectByIdForUpdate(dto.getEmploymentId(), companyId);
-        if (employment == null || !STATUS_ACTIVE.equals(employment.getEmploymentStatus()))
+        if (employment == null)
         {
-            throw new ServiceException("用工关系不存在或已结束");
+            throw new ServiceException("用工关系不存在");
+        }
+        if (!STATUS_ACTIVE.equals(employment.getEmploymentStatus()))
+        {
+            throw new ServiceException("仅生效中的用工关系可变更班组派工");
         }
         if (!Objects.equals(employment.getEmployeeId(), dto.getEmployeeId()))
         {
@@ -210,30 +216,37 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         // 结果态装配（null = 沿用库值）
         Long productionTeamId = dto.getProductionTeamId() == null
                 ? existing.getProductionTeamId() : dto.getProductionTeamId();
-        LocalDate startDate = dto.getStartDate() == null ? existing.getStartDate() : dto.getStartDate();
-        LocalDate endDate = dto.getEndDate();
+        LocalDate effectiveStart = dto.getStartDate() == null ? existing.getStartDate() : dto.getStartDate();
+        LocalDate effectiveEnd = dto.getEndDate() == null ? existing.getEndDate() : dto.getEndDate();
         String status = dto.getAssignmentStatus() == null
                 ? existing.getAssignmentStatus() : dto.getAssignmentStatus();
         if (!ASSIGNMENT_STATUSES.contains(status))
         {
             throw new ServiceException("派工状态非法（仅支持 ACTIVE/CLOSED）");
         }
-        if (endDate != null && startDate != null && endDate.isBefore(startDate))
+        // 日期合法：按「结果态」校验（Ruling AE 稀疏更新：dto 未传则沿用库值；
+        // 结果态 end 为 null 即长期有效，恒合法；否则 end 不得早于结果态 start）
+        if (effectiveEnd != null && effectiveStart != null && effectiveEnd.isBefore(effectiveStart))
         {
             throw new ServiceException("结束日期不能早于开始日期");
         }
         // 结果态 ACTIVE：先锁用工行（Ruling AF：同员工改期/重开经用工行串行化，锁结果即存在校验），
-        // 再一律以 excludeId=自身 重跑同班组期间重叠校验（含重开与改期两种入口）
+        // 锁到的用工关系须仍为 ACTIVE（ENDED 用工不得承载派工变更），
+        // 再一律以 excludeId=自身、待检期间为结果态重跑同班组期间重叠校验（含重开与改期两种入口）
         if (STATUS_ACTIVE.equals(status))
         {
             HrEmployment lockedEmployment = existing.getEmploymentId() == null
                     ? null : employmentMapper.selectByIdForUpdate(existing.getEmploymentId(), companyId);
             if (lockedEmployment == null)
             {
-                throw new ServiceException("用工关系不存在或已结束");
+                throw new ServiceException("用工关系不存在");
+            }
+            if (!STATUS_ACTIVE.equals(lockedEmployment.getEmploymentStatus()))
+            {
+                throw new ServiceException("仅生效中的用工关系可变更班组派工");
             }
             if (teamAssignmentMapper.countOverlap(companyId, existing.getEmployeeId(),
-                    productionTeamId, startDate, endDate, existing.getId()) > 0)
+                    productionTeamId, effectiveStart, effectiveEnd, existing.getId()) > 0)
             {
                 throw new ServiceException("该员工在此期间已存在同班组的有效派工");
             }
@@ -250,9 +263,9 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
             patch.setStartDate(dto.getStartDate());
         }
         // end_date 稀疏更新（Ruling AE）：null 保持原值；V1 不支持通过 edit 清空结束日期
-        if (endDate != null)
+        if (dto.getEndDate() != null)
         {
-            patch.setEndDate(endDate);
+            patch.setEndDate(dto.getEndDate());
         }
         if (dto.getAssignmentStatus() != null)
         {
@@ -269,11 +282,8 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         }
         // 出参以预检实体装配新值返回，免额外回查
         existing.setProductionTeamId(productionTeamId);
-        existing.setStartDate(startDate);
-        if (endDate != null)
-        {
-            existing.setEndDate(endDate);
-        }
+        existing.setStartDate(effectiveStart);
+        existing.setEndDate(effectiveEnd);
         existing.setAssignmentStatus(status);
         existing.setUpdateBy(operator);
         existing.setGmtModified(patch.getGmtModified());

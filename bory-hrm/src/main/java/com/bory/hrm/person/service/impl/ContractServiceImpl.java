@@ -37,7 +37,7 @@ import com.bory.hrm.support.HrmCompanyContext;
  * 员工匹配 → 状态白名单 → 日期合法（end_date 有则 ≥ start_date）→ 落库。
  * update 冻结 employeeId/employmentId/contractNo/contractType（绝不进 SET），
  * 可改日期/状态/签署方/提醒天数/终止信息；end_date 为稀疏更新（Ruling AE：null 保持原值，
- * V1 不支持通过 edit 清空结束日期）；
+ * V1 不支持通过 edit 清空结束日期），日期合法性按「结果态」校验（结果态 end 有则 ≥ 结果态 start）；
  * 已终止合同不得重新激活（termination 信息存在时拒绝置 ACTIVE）；
  * 以带 id+company_id 条件的稀疏更新落库（rows!=1 即拒绝）。
  * remove 逻辑删除（del_flag=2）并落审计，不物理删除。
@@ -205,10 +205,11 @@ public class ContractServiceImpl implements IContractService
         {
             throw new ServiceException("合同状态非法（仅支持 DRAFT/SIGNED/ACTIVE/EXPIRED/TERMINATED）");
         }
-        // 日期合法：结束日期不得早于「结果态」开始日期（dto 未传则沿用库值）
+        // 日期合法：按「结果态」校验（Ruling AE 稀疏更新：dto 未传则沿用库值；
+        // 结果态 end 为 null 即无固定期限，恒合法；否则 end 不得早于结果态 start）
         LocalDate effectiveStart = dto.getStartDate() == null ? existing.getStartDate() : dto.getStartDate();
-        LocalDate endDate = dto.getEndDate();
-        if (endDate != null && effectiveStart != null && endDate.isBefore(effectiveStart))
+        LocalDate effectiveEnd = dto.getEndDate() == null ? existing.getEndDate() : dto.getEndDate();
+        if (effectiveEnd != null && effectiveStart != null && effectiveEnd.isBefore(effectiveStart))
         {
             throw new ServiceException("结束日期不能早于开始日期");
         }
@@ -228,9 +229,9 @@ public class ContractServiceImpl implements IContractService
             patch.setStartDate(dto.getStartDate());
         }
         // end_date 稀疏更新（Ruling AE）：null 保持原值；V1 不支持通过 edit 清空结束日期
-        if (endDate != null)
+        if (dto.getEndDate() != null)
         {
-            patch.setEndDate(endDate);
+            patch.setEndDate(dto.getEndDate());
         }
         if (dto.getSignedDate() != null)
         {
@@ -275,14 +276,8 @@ public class ContractServiceImpl implements IContractService
             throw new ServiceException("合同不存在或已变更，请刷新后重试");
         }
         // 出参以预检实体装配新值返回，免额外回查
-        if (dto.getStartDate() != null)
-        {
-            existing.setStartDate(dto.getStartDate());
-        }
-        if (endDate != null)
-        {
-            existing.setEndDate(endDate);
-        }
+        existing.setStartDate(effectiveStart);
+        existing.setEndDate(effectiveEnd);
         if (dto.getSignedDate() != null)
         {
             existing.setSignedDate(dto.getSignedDate());
