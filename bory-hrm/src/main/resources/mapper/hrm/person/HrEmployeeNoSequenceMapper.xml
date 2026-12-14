@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.hrm.person.mapper.HrEmployeeNoSequenceMapper">
+
+    <!-- 锁定并读取公司某类型的序列行（调用方必须在事务内；显式列，禁 SELECT *） -->
+    <select id="lockByCompanyAndType" resultType="com.bory.hrm.person.domain.HrEmployeeNoSequence">
+        SELECT id, company_id, number_type, number_prefix, current_value, number_width, status, update_time
+        FROM hr_employee_no_sequence
+        WHERE company_id = #{companyId} AND number_type = #{numberType}
+        FOR UPDATE
+    </select>
+
+    <!-- 惰性建行：首次取号前调用，唯一键 uk_employee_sequence 兜底并发，已存在则静默跳过 -->
+    <insert id="insertDefault">
+        INSERT IGNORE INTO hr_employee_no_sequence (id, company_id, number_type, number_prefix, current_value, number_width, status)
+        VALUES (#{id}, #{companyId}, #{numberType}, #{prefix}, 0, 6, 'ACTIVE')
+    </insert>
+
+    <!-- 当前值 +1：调用方在持有行锁的同一事务内执行 -->
+    <update id="bumpValue">
+        UPDATE hr_employee_no_sequence
+        SET current_value = current_value + 1
+        WHERE company_id = #{companyId} AND number_type = #{numberType}
+    </update>
+
+</mapper>
