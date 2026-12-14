@@ -39,6 +39,9 @@ class FmArWriteoffServiceImplTest
     @Mock
     private FmArReceiptMapper receiptMapper;
 
+    @Mock
+    private VoucherPostingSupport postingSupport;
+
     @InjectMocks
     private FmArWriteoffServiceImpl service;
 

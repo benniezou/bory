@@ -39,6 +39,7 @@ class AssetInspectionRecordServiceImplUpdateGuardTest
 
     private AssetInspectionRecordMapper recordMapper;
     private AssetInfoMapper assetInfoMapper;
+    private BusinessNumberService businessNumberService;
     private AssetInspectionRecordServiceImpl service;
 
     @BeforeEach
@@ -46,12 +47,13 @@ class AssetInspectionRecordServiceImplUpdateGuardTest
     {
         recordMapper = mock(AssetInspectionRecordMapper.class);
         assetInfoMapper = mock(AssetInfoMapper.class);
+        businessNumberService = mock(BusinessNumberService.class);
         service = new AssetInspectionRecordServiceImpl(recordMapper,
                 mock(AssetInspectionRecordDetailMapper.class),
                 mock(EamEquipmentMapper.class),
                 assetInfoMapper,
                 mock(AssetRepairRecordMapper.class),
-                mock(BusinessNumberService.class),
+                businessNumberService,
                 mock(IBusinessCodeService.class));
     }
 
@@ -101,6 +103,74 @@ class AssetInspectionRecordServiceImplUpdateGuardTest
                 "business_type 应由资产大类推导，客户端自报值必须被覆盖");
     }
 
+    // ---------- BORY-12-0349 补口：客户端声明的 assetId 必须真实存在且未软删 ----------
+
+    @Test
+    void updateRejectsEchoedAssetIdWhenAssetMissing()
+    {
+        // 回传 assetId 即声明资产引用：资产不存在/已软删（@TableLogic 过滤后查不到）必须拒绝，
+        // 而不是静默按 mapBusinessType 兜底成 EQUIPMENT 写回历史证据
+        when(recordMapper.selectById(RECORD_ID)).thenReturn(record());
+        when(assetInfoMapper.selectById(ORIGINAL_ASSET)).thenReturn(null);
+
+        ServiceException e = assertThrows(ServiceException.class,
+                () -> service.updateRecord(bundle(record())));
+        assertEquals("点检关联资产不存在或已删除: " + ORIGINAL_ASSET, e.getMessage());
+        verify(recordMapper, never()).updateById(any(AssetInspectionRecord.class));
+    }
+
+    @Test
+    void updateWithEchoedAssetIdAndLiveAssetStillSucceeds()
+    {
+        when(recordMapper.selectById(RECORD_ID)).thenReturn(record());
+        AssetInfo asset = new AssetInfo();
+        asset.setId(ORIGINAL_ASSET);
+        asset.setAssetCategory("COMPUTER");
+        when(assetInfoMapper.selectById(ORIGINAL_ASSET)).thenReturn(asset);
+        when(recordMapper.updateById(any(AssetInspectionRecord.class))).thenReturn(1);
+
+        service.updateRecord(bundle(record()));
+
+        ArgumentCaptor<AssetInspectionRecord> captor = ArgumentCaptor.forClass(AssetInspectionRecord.class);
+        verify(recordMapper).updateById(captor.capture());
+        assertEquals("COMPUTER", captor.getValue().getBusinessType());
+    }
+
+    @Test
+    void createRejectsClientSuppliedAssetIdWhenAssetMissing()
+    {
+        // 不传 equipId 时 assetId 是纯客户端值：创建侧同样不得入库指向不存在资产的点检单
+        AssetInspectionRecord incoming = record();
+        incoming.setId(null);
+        when(assetInfoMapper.selectById(ORIGINAL_ASSET)).thenReturn(null);
+        when(businessNumberService.generate(any(), any())).thenReturn("INSP20261200002");
+        when(recordMapper.selectCount(any())).thenReturn(0L);
+
+        ServiceException e = assertThrows(ServiceException.class,
+                () -> service.createRecord(bundle(incoming)));
+        assertEquals("点检关联资产不存在或已删除: " + ORIGINAL_ASSET, e.getMessage());
+        verify(recordMapper, never()).insert(any(AssetInspectionRecord.class));
+    }
+
+    @Test
+    void createWithLiveAssetSucceeds()
+    {
+        AssetInspectionRecord incoming = record();
+        incoming.setId(null);
+        AssetInfo asset = new AssetInfo();
+        asset.setId(ORIGINAL_ASSET);
+        asset.setAssetCategory("SERVER");
+        when(assetInfoMapper.selectById(ORIGINAL_ASSET)).thenReturn(asset);
+        when(businessNumberService.generate(any(), any())).thenReturn("INSP20261200002");
+        when(recordMapper.selectCount(any())).thenReturn(0L);
+
+        service.createRecord(bundle(incoming));
+
+        ArgumentCaptor<AssetInspectionRecord> captor = ArgumentCaptor.forClass(AssetInspectionRecord.class);
+        verify(recordMapper).insert(captor.capture());
+        assertEquals("SERVER", captor.getValue().getBusinessType());
+    }
+
     private static AssetInspectionRecord record()
     {
         AssetInspectionRecord record = new AssetInspectionRecord();
@@ -108,6 +178,9 @@ class AssetInspectionRecordServiceImplUpdateGuardTest
         record.setAssetId(ORIGINAL_ASSET);
         record.setBusinessId(77L);
         record.setInspectionNo("INSP20261200001");
+        record.setTemplateId(5L);
+        record.setTemplateVersion(1);
+        record.setInspectorId(3L);
         record.setInspectionStatus("DRAFT");
         record.setInspectionResult("NORMAL");
         record.setVersion(0);

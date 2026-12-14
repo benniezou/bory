@@ -35,13 +35,15 @@ public class FmApWriteoffServiceImpl implements IFmApWriteoffService
     private final FmApWriteoffMapper writeoffMapper;
     private final FmApInvoiceMapper invoiceMapper;
     private final FmApPaymentMapper paymentMapper;
+    private final VoucherPostingSupport postingSupport;
 
     public FmApWriteoffServiceImpl(FmApWriteoffMapper writeoffMapper, FmApInvoiceMapper invoiceMapper,
-            FmApPaymentMapper paymentMapper)
+            FmApPaymentMapper paymentMapper, VoucherPostingSupport postingSupport)
     {
         this.writeoffMapper = writeoffMapper;
         this.invoiceMapper = invoiceMapper;
         this.paymentMapper = paymentMapper;
+        this.postingSupport = postingSupport;
     }
 
     @Override
@@ -72,6 +74,11 @@ public class FmApWriteoffServiceImpl implements IFmApWriteoffService
         {
             throw new ServiceException("发票与付款单币种不一致，不能核销");
         }
+        if (!Objects.equals(invoice.getSupplierId(), payment.getSupplierId()))
+        {
+            throw new ServiceException("发票与付款单供应商归属不一致，不能核销");
+        }
+        postingSupport.ensurePeriodNotClosed(request.getWriteOffDate(), "核销应付单据");
         BigDecimal invoiceOutstanding = AmountUtils.scale(invoice.getOutstandingAmount());
         BigDecimal paymentUnapplied = AmountUtils.scale(payment.getUnappliedAmount());
         BigDecimal max = invoiceOutstanding.compareTo(paymentUnapplied) <= 0
@@ -129,6 +136,11 @@ public class FmApWriteoffServiceImpl implements IFmApWriteoffService
         {
             throw new ServiceException("付款单不存在或已被删除");
         }
+        if (!Objects.equals(invoice.getSupplierId(), payment.getSupplierId()))
+        {
+            throw new ServiceException("发票与付款单供应商归属不一致，不能反核销");
+        }
+        postingSupport.ensurePeriodNotClosed(writeoff.getWriteOffDate(), "反核销应付单据");
         int updated = writeoffMapper.update(null, Wrappers.<FmApWriteoff>lambdaUpdate()
                 .eq(FmApWriteoff::getId, writeoff.getId())
                 .eq(FmApWriteoff::getStatus, FmsConstants.WRITEOFF_ACTIVE)

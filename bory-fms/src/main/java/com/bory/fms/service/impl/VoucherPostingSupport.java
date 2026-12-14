@@ -1,6 +1,7 @@
 package com.bory.fms.service.impl;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -94,6 +95,28 @@ public class VoucherPostingSupport
                 throw new ServiceException(String.format("上一年度期间 %s 尚未结账，不能在新年度记账",
                         FmsPeriodUtils.label(december)));
             }
+        }
+    }
+
+    /**
+     * 核销期间门禁（BORY-12-0340）：按业务日期解析所属会计期间，期间已 CLOSED 即拒绝回改子账。
+     * 结账判定复用 {@link FmsConstants#PERIOD_CLOSED}，与过账侧保持一致；期间未建立时不阻断
+     * （核销不写 GL，只防已关账期间被子账回改）。
+     */
+    public void ensurePeriodNotClosed(LocalDate date, String action)
+    {
+        if (date == null)
+        {
+            return;
+        }
+        FmGlPeriod period = periodMapper.selectOne(new LambdaQueryWrapper<FmGlPeriod>()
+                .le(FmGlPeriod::getStartDate, date)
+                .ge(FmGlPeriod::getEndDate, date)
+                .last("LIMIT 1"));
+        if (period != null && FmsConstants.PERIOD_CLOSED.equals(period.getPeriodStatus()))
+        {
+            throw new ServiceException(String.format("会计期间 %s 已结账，不允许%s",
+                    FmsPeriodUtils.label(period), action));
         }
     }
 

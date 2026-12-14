@@ -16,6 +16,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -156,7 +157,8 @@ public class AssetInfoSaveDTO
     private BigDecimal netValue;
 
     /** 资产状态（历史迁移导入专用，普通建档忽略，为空时按保管人推断 IN_USE/IDLE） */
-    @Size(max = 20, message = "资产状态长度不能超过20个字符")
+    @Pattern(regexp = "IDLE|IN_USE|REPAIRING|SCRAPPED",
+            message = "资产状态必须为 IDLE/IN_USE/REPAIRING/SCRAPPED 之一")
     private String assetStatus;
 
     /** 备注 */

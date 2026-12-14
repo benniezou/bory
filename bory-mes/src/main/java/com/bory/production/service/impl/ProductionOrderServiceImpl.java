@@ -46,6 +46,8 @@ import com.bory.mold.service.IMoldUsageService;
 import com.bory.material.domain.Material;
 import com.bory.material.domain.MaterialBom;
 import com.bory.material.domain.MaterialBomItem;
+import com.bory.material.domain.vo.MaterialBomTreeNodeVO;
+import com.bory.material.service.IMaterialBomEngineService;
 import com.bory.material.service.IMaterialBomService;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.production.domain.MrpProductionSuggestion;
@@ -150,6 +152,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     private static final String BOM_SUPPLY_BACKFLUSH = "2";
 
     private static final String BOM_SUPPLY_PHANTOM = "3";
+
+    /** BOM 类型（字典 erp_bom_type）：1 制造 BOM，与 bory-md selectDefaultPublishedBom 口径一致 */
+    private static final String BOM_TYPE_MANUFACTURE = "1";
 
     /** 编码业务类型：工单 / 报工 / MRP 建议（与 sys_number_rule.business_type 一致，不是 rule_code） */
     private static final String BUSINESS_TYPE_MO = "PRODUCTION_ORDER";
@@ -267,6 +272,10 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     @Autowired
     private IMaterialBomService materialBomService;
+
+    /** BOM 引擎（bory-md）：多层展开 + 循环引用守卫，工单用料快照的虚拟件穿透走这里 */
+    @Autowired
+    private IMaterialBomEngineService materialBomEngineService;
 
     @Autowired
     private IInventoryReservationService reservationService;
@@ -1490,9 +1499,14 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     }
 
     /**
-     * 按「已发布 + 默认版本」制造 BOM 单层展开用料行。
+     * 按「已发布 + 默认版本」制造 BOM 展开用料行（BORY-12-0176 虚拟件穿透）。
      * <p>
-     * 虚拟件（BOM 供应方式=3）本轮不做多层穿透，直接跳过；单耗 = 分子 / 分母 / BOM 基准产出量。
+     * 虚拟件（BOM 供应方式=3）不再丢弃：走 BOM 引擎多层展开取穿透叶子，虚拟件自身不落行，
+     * 其链上子件按「本行单耗 × (1 + 本行损耗率/100) × 叶子累计毛量」折算进用料行
+     * （叶子行损耗率记 0，链上各级损耗已全部并入单耗，需求重算口径 {@code requiredOf} 不变）；
+     * 遇非虚拟件（半成品）即停层，其下级子件属于下级工单快照，不进本单；
+     * 无已发布下级 BOM 的虚拟件保留为自身领料行。环引用由引擎显式抛业务异常，不会栈溢出。
+     * 单耗 = 分子 / 分母 / BOM 基准产出量。
      * </p>
      */
     private List<ProductionOrderMaterial> expandDefaultBom(ProductionOrder mo, Material product)
@@ -1505,8 +1519,44 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         }
         List<MaterialBomItem> items = new ArrayList<>(bom.getItems());
         items.sort(Comparator.comparing(MaterialBomItem::getLineNo, Comparator.nullsLast(Comparator.naturalOrder())));
-        Map<Long, Material> children = materialInfoFiller.loadMaterials(items.stream()
-                .map(MaterialBomItem::getChildMaterialId).filter(Objects::nonNull).distinct().toList());
+        // 先穿透虚拟件（引擎批量预加载，环引用即抛业务异常），叶子物料与顶层子件一起批量补档案
+        Map<MaterialBomItem, List<MaterialBomTreeNodeVO>> phantomLeaves = new LinkedHashMap<>();
+        for (MaterialBomItem item : items)
+        {
+            if (!BOM_SUPPLY_PHANTOM.equals(item.getSupplyType()) || item.getChildMaterialId() == null)
+            {
+                continue;
+            }
+            if (Objects.equals(item.getChildMaterialId(), mo.getProductId()))
+            {
+                throw new ServiceException("BOM【" + bom.getBomNo() + "】存在引用产出物料自身的子件，请先修正 BOM");
+            }
+            List<MaterialBomTreeNodeVO> leaves = expandPhantomLeaves(item.getChildMaterialId());
+            if (!leaves.isEmpty())
+            {
+                phantomLeaves.put(item, leaves);
+            }
+        }
+        List<Long> materialIds = new ArrayList<>();
+        for (MaterialBomItem item : items)
+        {
+            if (item.getChildMaterialId() != null)
+            {
+                materialIds.add(item.getChildMaterialId());
+            }
+        }
+        for (List<MaterialBomTreeNodeVO> leaves : phantomLeaves.values())
+        {
+            for (MaterialBomTreeNodeVO leaf : leaves)
+            {
+                if (leaf.getMaterialId() != null && !materialIds.contains(leaf.getMaterialId()))
+                {
+                    materialIds.add(leaf.getMaterialId());
+                }
+            }
+        }
+        Map<Long, Material> children = materialInfoFiller.loadMaterials(
+                materialIds.stream().distinct().toList());
         Map<Long, String> unitNames = materialInfoFiller.loadUnitNames(children.values().stream()
                 .map(Material::getBaseUnitId).filter(Objects::nonNull).distinct().toList());
         BigDecimal bomBaseQty = positiveOrDefault(bom.getBaseQty(), BigDecimal.ONE);
@@ -1514,10 +1564,6 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
         for (MaterialBomItem item : items)
         {
-            if (BOM_SUPPLY_PHANTOM.equals(item.getSupplyType()))
-            {
-                continue;
-            }
             Material child = item.getChildMaterialId() == null ? null : children.get(item.getChildMaterialId());
             if (child == null)
             {
@@ -1527,6 +1573,12 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             if (Objects.equals(child.getId(), mo.getProductId()))
             {
                 throw new ServiceException("BOM【" + bom.getBomNo() + "】存在引用产出物料自身的子件，请先修正 BOM");
+            }
+            List<MaterialBomTreeNodeVO> leaves = phantomLeaves.get(item);
+            if (leaves != null)
+            {
+                appendPhantomLeafLines(mo, bom, item, leaves, children, unitNames, bomBaseQty, lines);
+                continue;
             }
             ProductionOrderMaterial line = new ProductionOrderMaterial();
             line.setLineNo((lines.size() + 1) * 10);
@@ -1550,6 +1602,77 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         mo.setBomId(bom.getId());
         mo.setBomVersion(bom.getBomVersion());
         return lines;
+    }
+
+    /** 引擎多层展开虚拟件并穿透收集用料叶子：虚拟且有下级继续下钻，其余（含无下级 BOM 的虚拟件）落行 */
+    private List<MaterialBomTreeNodeVO> expandPhantomLeaves(Long phantomMaterialId)
+    {
+        MaterialBomTreeNodeVO root = materialBomEngineService
+                .expandBomTree(phantomMaterialId, BOM_TYPE_MANUFACTURE, BigDecimal.ONE);
+        List<MaterialBomTreeNodeVO> leaves = new ArrayList<>();
+        if (root != null)
+        {
+            collectPhantomLeaves(root.getChildren(), leaves);
+        }
+        return leaves;
+    }
+
+    private void collectPhantomLeaves(List<MaterialBomTreeNodeVO> nodes, List<MaterialBomTreeNodeVO> out)
+    {
+        for (MaterialBomTreeNodeVO node : nodes)
+        {
+            boolean drillThrough = BOM_SUPPLY_PHANTOM.equals(node.getSupplyType()) && node.isHasSubBom();
+            if (drillThrough)
+            {
+                collectPhantomLeaves(node.getChildren(), out);
+            }
+            else
+            {
+                out.add(node);
+            }
+        }
+    }
+
+    /** 虚拟件叶子折算行：单耗 = 分子/分母/基准量 × (1+虚拟行损耗/100) × 叶子累计毛量（含链上各级损耗） */
+    private void appendPhantomLeafLines(ProductionOrder mo, MaterialBom bom, MaterialBomItem item,
+            List<MaterialBomTreeNodeVO> leaves, Map<Long, Material> children,
+            Map<Long, String> unitNames, BigDecimal bomBaseQty, List<ProductionOrderMaterial> lines)
+    {
+        BigDecimal scrapFactor = BigDecimal.ONE.add(scale(item.getScrapRate())
+                .divide(HUNDRED, 8, RoundingMode.HALF_UP));
+        BigDecimal foldFactor = unitUsage(item, bomBaseQty).multiply(scrapFactor);
+        for (MaterialBomTreeNodeVO leaf : leaves)
+        {
+            if (leaf.getMaterialId() == null || Objects.equals(leaf.getMaterialId(), mo.getProductId()))
+            {
+                throw new ServiceException("BOM【" + bom.getBomNo() + "】虚拟件穿透链存在引用产出物料自身的子件，请先修正 BOM");
+            }
+            BigDecimal gross = leaf.getTotalGrossQty();
+            if (gross == null || gross.signum() <= 0)
+            {
+                continue;
+            }
+            Material leafMaterial = children.get(leaf.getMaterialId());
+            if (leafMaterial == null)
+            {
+                throw new ServiceException("BOM【" + bom.getBomNo() + "】虚拟件穿透子件物料不存在或已删除（物料ID: "
+                        + leaf.getMaterialId() + "）");
+            }
+            ProductionOrderMaterial line = new ProductionOrderMaterial();
+            line.setLineNo((lines.size() + 1) * 10);
+            line.setMaterialId(leafMaterial.getId());
+            line.setMaterialCode(leafMaterial.getMaterialCode());
+            line.setMaterialName(leafMaterial.getMaterialName());
+            line.setSpecModel(leafMaterial.getSpecModel());
+            line.setBaseUnitId(leafMaterial.getBaseUnitId());
+            String uom = leafMaterial.getBaseUnitId() == null ? null : unitNames.get(leafMaterial.getBaseUnitId());
+            line.setBaseUom(StringUtils.hasText(uom) ? uom : leaf.getUnitName());
+            line.setUnitUsageQty(foldFactor.multiply(gross).setScale(USAGE_SCALE, RoundingMode.HALF_UP));
+            line.setScrapRate(ZERO_QTY);
+            line.setRequiredQty(requiredOf(mo.getPlanQty(), line.getUnitUsageQty(), ZERO_QTY));
+            line.setSupplyType(BOM_SUPPLY_BACKFLUSH.equals(leaf.getSupplyType()) ? SUPPLY_BACKFLUSH : SUPPLY_PICK);
+            lines.add(line);
+        }
     }
 
     /**

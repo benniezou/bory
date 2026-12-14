@@ -1191,6 +1191,51 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         {
             throw new ServiceException("使用寿命必须大于0");
         }
+        // BORY-12-0347：客户端自报状态必须在业务码白名单内（Excel 通道已由 normalizeAssetStatus 转码），
+        // 这里同时做规范化（去空格、空串视为未指定），建档/编辑/导入共用同一入口
+        if (dto.getAssetStatus() != null)
+        {
+            String status = dto.getAssetStatus().trim();
+            if (status.isEmpty())
+            {
+                dto.setAssetStatus(null);
+            }
+            else if (!ALLOWED_ASSET_STATUSES.contains(status))
+            {
+                throw new ServiceException("资产状态不合法：" + status);
+            }
+            else
+            {
+                dto.setAssetStatus(status);
+            }
+        }
+        // 折旧快照有界：累计折旧只能落在 [0, 原值]，杜绝负净值入库
+        BigDecimal accumulated = dto.getAccumulatedDepreciation();
+        if (accumulated != null)
+        {
+            if (accumulated.signum() < 0)
+            {
+                throw new ServiceException("累计折旧不能为负数");
+            }
+            if (accumulated.compareTo(dto.getOriginalValue()) > 0)
+            {
+                throw new ServiceException("累计折旧不能超过原值");
+            }
+        }
+        // 净值必须与 原值-累计折旧 一致，不接受客户端独立编造的净值快照
+        if (dto.getNetValue() != null)
+        {
+            if (dto.getNetValue().signum() < 0)
+            {
+                throw new ServiceException("净值不能为负数");
+            }
+            BigDecimal derived = dto.getOriginalValue()
+                    .subtract(accumulated == null ? BigDecimal.ZERO : accumulated);
+            if (dto.getNetValue().compareTo(derived) != 0)
+            {
+                throw new ServiceException("净值必须等于原值减累计折旧");
+            }
+        }
     }
 
     /**

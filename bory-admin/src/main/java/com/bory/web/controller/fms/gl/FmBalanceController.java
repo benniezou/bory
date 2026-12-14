@@ -1,5 +1,6 @@
 package com.bory.web.controller.fms.gl;
 
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -37,6 +38,7 @@ public class FmBalanceController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:balance:recalc')")
     @Log(title = "科目余额重算", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "科目余额重算正在执行，请勿重复提交")
     @PostMapping("/recalc/{periodId}")
     public AjaxResult recalc(@PathVariable Long periodId)
     {

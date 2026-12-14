@@ -2,6 +2,7 @@ package com.bory.web.controller.fms.ar;
 
 import java.util.Map;
 import jakarta.validation.Valid;
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -29,6 +30,7 @@ public class FmArWriteoffController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:arInvoice:writeoff')")
     @Log(title = "应收核销", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "应收核销正在处理，请勿重复提交")
     @PostMapping
     public AjaxResult writeOff(@Valid @RequestBody ArWriteoffRequest request)
     {
@@ -37,6 +39,7 @@ public class FmArWriteoffController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:arInvoice:unwriteoff')")
     @Log(title = "应收核销反冲", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "应收反核销正在处理，请勿重复提交")
     @PostMapping("/{id}/reverse")
     public AjaxResult reverse(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body)
     {

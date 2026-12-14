@@ -1,5 +1,6 @@
 package com.bory.web.controller.fms.gl;
 
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -53,6 +54,7 @@ public class FmPeriodController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:period:generate')")
     @Log(title = "会计期间", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "会计期间生成正在处理，请勿重复提交")
     @PostMapping("/generate")
     public AjaxResult generate(@Valid @RequestBody PeriodGenerateRequest request)
     {

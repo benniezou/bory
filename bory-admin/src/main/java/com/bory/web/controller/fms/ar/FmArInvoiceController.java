@@ -3,6 +3,7 @@ package com.bory.web.controller.fms.ar;
 import java.time.LocalDate;
 import java.util.Map;
 import jakarta.validation.Valid;
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -53,6 +54,7 @@ public class FmArInvoiceController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:arInvoice:add')")
     @Log(title = "应收发票", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "应收发票正在保存，请勿重复提交")
     @PostMapping
     public AjaxResult add(@Valid @RequestBody ArInvoiceSaveRequest request)
     {
@@ -61,6 +63,7 @@ public class FmArInvoiceController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:arInvoice:edit')")
     @Log(title = "应收发票", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "应收发票正在保存，请勿重复提交")
     @PutMapping
     public AjaxResult edit(@Valid @RequestBody ArInvoiceSaveRequest request)
     {
@@ -78,6 +81,7 @@ public class FmArInvoiceController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:arInvoice:review')")
     @Log(title = "应收发票审核", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "应收发票审核正在处理，请勿重复提交")
     @PutMapping("/{id}/review")
     public AjaxResult review(@PathVariable Long id)
     {
@@ -87,6 +91,7 @@ public class FmArInvoiceController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:arInvoice:post')")
     @Log(title = "应收发票过账", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "应收发票过账正在处理，请勿重复提交")
     @PutMapping("/{id}/post")
     public AjaxResult post(@PathVariable Long id)
     {
@@ -96,6 +101,7 @@ public class FmArInvoiceController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:arInvoice:reverse')")
     @Log(title = "应收发票红冲", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "应收发票冲销正在处理，请勿重复提交")
     @PutMapping("/{id}/reverse")
     public AjaxResult reverse(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body)
     {

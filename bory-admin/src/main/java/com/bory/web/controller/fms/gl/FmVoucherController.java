@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Map;
 import jakarta.validation.Valid;
 
+import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -45,6 +46,7 @@ public class FmVoucherController extends BaseController
     /** 按来源单据生成草稿凭证：幂等键 sourceSystem:sourceType:sourceNo，重复提交返回已关联凭证ID */
     @PreAuthorize("@ss.hasPermi('fms:voucher:generate')")
     @Log(title = "会计凭证自动生成", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "凭证生成正在处理，请勿重复提交")
     @PostMapping("/generate")
     public AjaxResult generate(@Valid @RequestBody VoucherGenerateCommand command)
     {
@@ -69,6 +71,7 @@ public class FmVoucherController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:voucher:add')")
     @Log(title = "会计凭证", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "凭证正在保存，请勿重复提交")
     @PostMapping
     public AjaxResult add(@Valid @RequestBody VoucherSaveRequest request)
     {
@@ -77,6 +80,7 @@ public class FmVoucherController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:voucher:edit')")
     @Log(title = "会计凭证", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "凭证正在保存，请勿重复提交")
     @PutMapping
     public AjaxResult edit(@Valid @RequestBody VoucherSaveRequest request)
     {
@@ -94,6 +98,7 @@ public class FmVoucherController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:voucher:review')")
     @Log(title = "会计凭证审核", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "凭证审核正在处理，请勿重复提交")
     @PutMapping("/{id}/review")
     public AjaxResult review(@PathVariable Long id)
     {
@@ -103,6 +108,7 @@ public class FmVoucherController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:voucher:review')")
     @Log(title = "会计凭证弃审", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "凭证反审核正在处理，请勿重复提交")
     @PutMapping("/{id}/unreview")
     public AjaxResult unreview(@PathVariable Long id)
     {
@@ -112,6 +118,7 @@ public class FmVoucherController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:voucher:post')")
     @Log(title = "会计凭证过账", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "凭证过账正在处理，请勿重复提交")
     @PutMapping("/{id}/post")
     public AjaxResult post(@PathVariable Long id)
     {
@@ -121,6 +128,7 @@ public class FmVoucherController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('fms:voucher:reverse')")
     @Log(title = "会计凭证冲销", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "凭证冲销正在处理，请勿重复提交")
     @PutMapping("/{id}/reverse")
     public AjaxResult reverse(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body)
     {

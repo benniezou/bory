@@ -39,6 +39,9 @@ class FmApWriteoffServiceImplTest
     @Mock
     private FmApPaymentMapper paymentMapper;
 
+    @Mock
+    private VoucherPostingSupport postingSupport;
+
     @InjectMocks
     private FmApWriteoffServiceImpl service;
 

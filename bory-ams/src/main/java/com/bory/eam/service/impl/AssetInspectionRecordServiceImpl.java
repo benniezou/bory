@@ -170,6 +170,8 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
         if (dto == null || dto.getRecord() == null) throw new ServiceException("点检记录参数不能为空");
         AssetInspectionRecord record = dto.getRecord();
         resolveEquipment(dto);
+        // BORY-12-0349：不传 equipId 时 assetId 是纯客户端值，指向的资产必须存在且未软删
+        requireActiveAsset(record.getAssetId());
         // 业务类型由资产大类服务端推导，不接受客户端自报
         record.setBusinessType(mapBusinessType(record.getAssetId()));
         record.setInspectionNo(businessNumberService.generate(RULE_CODE_INSPECTION, Collections.emptyMap()));
@@ -220,7 +222,9 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
         {
             throw new ServiceException("点检记录不允许更换资产或关联设备，请重新创建点检单");
         }
-        // business_type 与创建同口径由资产大类服务端推导，不接受客户端自报
+        // business_type 与创建同口径由资产大类服务端推导，不接受客户端自报；
+        // 客户端回传 assetId 即声明资产引用，资产必须存在且未软删，禁止按兜底默认值改写历史证据
+        if (incoming.getAssetId() != null) requireActiveAsset(existing.getAssetId());
         existing.setBusinessType(mapBusinessType(existing.getAssetId()));
         if (incoming.getTemplateId() != null) existing.setTemplateId(incoming.getTemplateId());
         if (incoming.getTemplateVersion() != null) existing.setTemplateVersion(incoming.getTemplateVersion());
@@ -360,6 +364,14 @@ public class AssetInspectionRecordServiceImpl implements IAssetInspectionRecordS
         if ("SERVER".equals(type)) return "SERVER";
         if ("CAMERA".equals(type)) return "SURVEILLANCE";
         return "EQUIPMENT";
+    }
+
+    /** 资产引用可信性校验：assetId 非空时必须命中未逻辑删除资产（AssetInfo.delFlag 带 @TableLogic，selectById 已过滤删除行） */
+    private void requireActiveAsset(Long assetId) {
+        if (assetId == null) return;
+        if (assetInfoMapper.selectById(assetId) == null) {
+            throw new ServiceException("点检关联资产不存在或已删除: " + assetId);
+        }
     }
 
     /** 点检异常自动报修：仅对已提交的异常点检单，且同一记录/同一资产只保留一张未完结维修单 */
