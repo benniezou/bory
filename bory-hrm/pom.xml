@@ -17,41 +17,43 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- 与 bory-qms 同口径：Boot 4 BOM 的 JUnit 6 在离线仓库缺 launcher，单测栈锁定 JUnit 5.12.2 -->
+            <!-- JUnit 栈对齐 Boot 4 BOM（6.0.3）：spring-test 7 的 SpringExtension 依赖 Jupiter 6 API
+                 （ExtensionContext$Store.computeIfAbsent），5.12.2 下 @SpringBootTest 必抛 NoSuchMethodError。
+                 原"离线仓库缺 launcher"的锁定理由已不成立（6.0.3 全套制品在库），见 BE-03.2.1.3 冒烟执行记录。 -->
             <dependency>
                 <groupId>org.junit.jupiter</groupId>
                 <artifactId>junit-jupiter</artifactId>
-                <version>5.12.2</version>
+                <version>6.0.3</version>
             </dependency>
             <dependency>
                 <groupId>org.junit.jupiter</groupId>
                 <artifactId>junit-jupiter-api</artifactId>
-                <version>5.12.2</version>
+                <version>6.0.3</version>
             </dependency>
             <dependency>
                 <groupId>org.junit.jupiter</groupId>
                 <artifactId>junit-jupiter-engine</artifactId>
-                <version>5.12.2</version>
+                <version>6.0.3</version>
             </dependency>
             <dependency>
                 <groupId>org.junit.jupiter</groupId>
                 <artifactId>junit-jupiter-params</artifactId>
-                <version>5.12.2</version>
+                <version>6.0.3</version>
             </dependency>
             <dependency>
                 <groupId>org.junit.platform</groupId>
                 <artifactId>junit-platform-commons</artifactId>
-                <version>1.12.2</version>
+                <version>6.0.3</version>
             </dependency>
             <dependency>
                 <groupId>org.junit.platform</groupId>
                 <artifactId>junit-platform-engine</artifactId>
-                <version>1.12.2</version>
+                <version>6.0.3</version>
             </dependency>
             <dependency>
                 <groupId>org.junit.platform</groupId>
                 <artifactId>junit-platform-launcher</artifactId>
-                <version>1.12.2</version>
+                <version>6.0.3</version>
             </dependency>
             <dependency>
                 <groupId>org.mockito</groupId>
@@ -88,6 +90,17 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <!-- BE-03.2.1.3 冒烟工程（T1—T7）：@SpringBootTest 上下文 + MySQL 驱动，版本由 Boot BOM 管理 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

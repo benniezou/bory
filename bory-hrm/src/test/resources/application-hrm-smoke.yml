@@ -1,0 +1,41 @@
+# =====================================================================
+# BE-03.2.1.3 冒烟测试配置（仅测试库 bory_hrm_smoke，禁止指向生产 schema）
+# 执行：scripts/quality-gates/hrm-smoke.sh（内部传 -Dhrm.smoke=true）
+# 凭据：全部来自环境变量，本文件不落任何口令
+#   HRM_SMOKE_DB_URL      （可选，默认 127.0.0.1:3306/bory_hrm_smoke）
+#   HRM_SMOKE_DB_USER     （可选，默认 hrm_smoke）
+#   HRM_SMOKE_DB_PASSWORD （必需，缺失时上下文启动即失败）
+# =====================================================================
+spring:
+  datasource:
+    # 库名固定为 bory_hrm_smoke；建库与建表见 db/hrm-smoke/V0__smoke_hr_shift.sql
+    url: "${HRM_SMOKE_DB_URL:jdbc:mysql://127.0.0.1:3306/bory_hrm_smoke?useUnicode=true&characterEncoding=utf8&useSSL=false&connectionTimeZone=UTC&allowPublicKeyRetrieval=true}"
+    username: "${HRM_SMOKE_DB_USER:hrm_smoke}"
+    password: "${HRM_SMOKE_DB_PASSWORD}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+
+mybatis-plus:
+  # 冒烟只加载考勤域的 XML，避免把组织模块的 4 个 XML 一起拉进来扩大失败面。
+  # 生产侧由 bory 的配置决定，这里是隔离，不是规范。
+  mapper-locations: classpath*:/mapper/hrm/attendance/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    # 让 SQL 出现在日志里，失败时能直接看到拼出来的语句
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      # 全库口径 0/2，不是 RuoYi 默认的 0/1
+      logic-not-delete-value: 0
+      logic-delete-value: 2
+
+logging:
+  level:
+    root: WARN
+    com.bory.hrm: DEBUG
+    org.springframework.boot.autoconfigure: INFO
