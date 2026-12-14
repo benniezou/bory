@@ -1,0 +1,81 @@
+package com.bory.web.controller.hrm;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.bory.common.annotation.Log;
+import com.bory.common.core.controller.BaseController;
+import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.core.page.TableDataInfo;
+import com.bory.common.enums.BusinessType;
+import com.bory.hrm.position.domain.HrJobLevel;
+import com.bory.hrm.position.dto.HrmPositionDtos;
+import com.bory.hrm.position.service.IJobLevelService;
+
+/**
+ * 职级管理Controller（标准五动作）。
+ * <p>
+ * 公司归属由服务端上下文决定，levelCode 修改时由服务端沿用库中原值；
+ * 写操作操作人取登录态 getUserId() 落审计（Ruling L/U）。
+ * 权限粒度：hrm:job-level:list|query|add|edit|remove。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-12-14
+ */
+@Validated
+@RestController
+@RequestMapping("/hrm/job-level")
+public class HrmJobLevelController extends BaseController
+{
+    @Autowired
+    private IJobLevelService jobLevelService;
+
+    @PreAuthorize("@ss.hasPermi('hrm:job-level:list')")
+    @GetMapping("/list")
+    public TableDataInfo list(HrJobLevel query)
+    {
+        return getDataTable(jobLevelService.selectPage(startPage(), query));
+    }
+
+    @PreAuthorize("@ss.hasPermi('hrm:job-level:query')")
+    @GetMapping("/{id}")
+    public AjaxResult getInfo(@PathVariable Long id)
+    {
+        return success(jobLevelService.getInfo(id));
+    }
+
+    @PreAuthorize("@ss.hasPermi('hrm:job-level:add')")
+    @Log(title = "职级管理", businessType = BusinessType.INSERT)
+    @PostMapping
+    public AjaxResult add(@Validated @RequestBody HrmPositionDtos.JobLevelSaveDTO dto)
+    {
+        return success(jobLevelService.create(dto.toEntity(), getUserId()));
+    }
+
+    @PreAuthorize("@ss.hasPermi('hrm:job-level:edit')")
+    @Log(title = "职级管理", businessType = BusinessType.UPDATE)
+    @PutMapping
+    public AjaxResult edit(@Validated @RequestBody HrmPositionDtos.JobLevelSaveDTO dto)
+    {
+        return success(jobLevelService.update(dto.toEntity(), getUserId()));
+    }
+
+    @PreAuthorize("@ss.hasPermi('hrm:job-level:remove')")
+    @Log(title = "职级管理", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{id}")
+    public AjaxResult remove(@PathVariable Long id)
+    {
+        jobLevelService.remove(id, getUserId());
+        return success();
+    }
+}
