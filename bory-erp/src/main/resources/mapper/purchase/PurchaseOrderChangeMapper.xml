@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.purchase.mapper.PurchaseOrderChangeMapper">
+
+    <!-- 加行锁读取变更单：审批/驳回串行，重复审批不会重复回写订单 -->
+    <select id="selectByIdForUpdate" resultType="PurchaseOrderChange">
+        select * from purchase_order_change where id = #{id} and del_flag = '0' for update
+    </select>
+
+</mapper>

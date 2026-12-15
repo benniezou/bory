@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -25,11 +26,14 @@ import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.purchase.domain.PurchaseApprovalRecord;
 import com.bory.purchase.domain.PurchaseOrder;
+import com.bory.purchase.domain.PurchaseOrderChange;
 import com.bory.purchase.domain.PurchaseOrderItem;
 import com.bory.purchase.domain.PurchaseReceipt;
 import com.bory.purchase.domain.dto.BatchDeleteResult;
+import com.bory.purchase.domain.dto.PurchaseOrderChangeDTO;
 import com.bory.purchase.domain.vo.PurchaseOrderOptionVO;
 import com.bory.purchase.mapper.PurchaseApprovalRecordMapper;
+import com.bory.purchase.mapper.PurchaseOrderChangeMapper;
 import com.bory.purchase.mapper.PurchaseOrderItemMapper;
 import com.bory.purchase.mapper.PurchaseOrderMapper;
 import com.bory.purchase.mapper.PurchaseReceiptMapper;
@@ -39,9 +43,12 @@ import com.bory.supplier.domain.Supplier;
 import com.bory.supplier.mapper.SupplierMapper;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysDeleteLogService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 采购订单 Service 实现
@@ -119,6 +126,17 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     /** 选择器最多返回条数 */
     private static final int OPTION_LIMIT = 50;
 
+    /** 变更类型白名单（字典 erp_purchase_order_change_type） */
+    private static final Set<String> CHANGE_TYPES = Set.of("QTY", "DELIVERY", "PRICE", "ITEMS", "MIXED");
+
+    /** 变更原因列宽（purchase_order_change.change_reason 为 varchar(500)） */
+    private static final int CHANGE_REASON_MAX_LEN = 500;
+
+    private static final Logger log = LoggerFactory.getLogger(PurchaseOrderServiceImpl.class);
+
+    /** 非 Spring 上下文（如单测直接 new）无注入时的快照序列化兜底 */
+    private static final ObjectMapper DEFAULT_MAPPER = new ObjectMapper();
+
     @Autowired
     private PurchaseOrderMapper purchaseOrderMapper;
 
@@ -147,6 +165,14 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
 
     @Autowired
     private ISysDeleteLogService deleteLogService;
+
+    /** 采购订单变更单（已审批订单的合法变更通道，只追加审批状态不物理删除） */
+    @Autowired
+    private PurchaseOrderChangeMapper changeMapper;
+
+    /** 变更前后快照 JSON 序列化/反序列化（before_data/after_data） */
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Override
     public List<PurchaseOrder> selectOrderList(PurchaseOrder query)
@@ -286,6 +312,232 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         OptimisticLockUtils.checkUpdated(rows, "采购订单");
         syncItems(order.getId(), items);
         return rows;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long submitOrderChange(PurchaseOrderChangeDTO dto, String operator)
+    {
+        if (dto == null || dto.getOrderId() == null)
+        {
+            throw new ServiceException("采购订单ID不能为空");
+        }
+        if (StringUtils.isEmpty(dto.getChangeType()) || !CHANGE_TYPES.contains(dto.getChangeType()))
+        {
+            throw new ServiceException("变更类型只支持 QTY / DELIVERY / PRICE / ITEMS / MIXED");
+        }
+        if (StringUtils.isEmpty(dto.getChangeReason()))
+        {
+            throw new ServiceException("变更原因不能为空");
+        }
+        if (dto.getChangeReason().length() > CHANGE_REASON_MAX_LEN)
+        {
+            throw new ServiceException("变更原因不能超过 500 字");
+        }
+        if (dto.getOrder() == null)
+        {
+            throw new ServiceException("变更后订单内容不能为空");
+        }
+        // 与编辑/审批/关闭共用订单头行锁：同一订单的变更提交与审批串行，变更单号序号不并发重号
+        PurchaseOrder existing = purchaseOrderMapper.selectByIdForUpdate(dto.getOrderId());
+        if (existing == null)
+        {
+            throw new ServiceException("采购订单不存在或已删除");
+        }
+        if (AUDIT_DRAFT.equals(existing.getAuditStatus()) || AUDIT_REJECTED.equals(existing.getAuditStatus()))
+        {
+            throw new ServiceException("草稿或已驳回状态的采购订单请直接修改，不允许提交变更申请");
+        }
+        if (PO_CLOSED.equals(existing.getPoStatus()))
+        {
+            throw new ServiceException("采购订单已关闭，不允许提交变更申请");
+        }
+        PurchaseOrder proposed = dto.getOrder();
+        if (proposed.getId() != null && !proposed.getId().equals(existing.getId()))
+        {
+            throw new ServiceException("变更内容中的采购订单ID与申请单不一致");
+        }
+        // 变更后内容按建单/改单同口径校验并重算金额，快照字段以服务端主档为准
+        proposed.setId(existing.getId());
+        List<PurchaseOrderItem> proposedItems = normalize(proposed);
+        infoFiller.snapshotOrder(proposed);
+        infoFiller.snapshotOrderItems(proposedItems);
+        proposed.setItems(proposedItems);
+        // 单号/审批与执行状态/审批快照/版本等受控字段以库内当前值为准，与 updateOrder 同口径
+        proposed.setPoNo(existing.getPoNo());
+        proposed.setAuditStatus(existing.getAuditStatus());
+        proposed.setPoStatus(existing.getPoStatus());
+        proposed.setVersion(existing.getVersion());
+        proposed.setApprovedBy(existing.getApprovedBy());
+        proposed.setApprovedTime(existing.getApprovedTime());
+        proposed.setAuditOpinion(existing.getAuditOpinion());
+        if (proposed.getBuyerUserId() == null)
+        {
+            proposed.setBuyerUserId(existing.getBuyerUserId());
+        }
+
+        List<PurchaseOrderItem> oldItems = selectItems(existing.getId());
+        PurchaseOrder before = copyOrderForSnapshot(existing, oldItems);
+
+        Long existCount = changeMapper.selectCount(new LambdaQueryWrapper<PurchaseOrderChange>()
+                .eq(PurchaseOrderChange::getPoId, existing.getId()));
+        long seq = (existCount == null ? 0L : existCount) + 1L;
+
+        PurchaseOrderChange change = new PurchaseOrderChange();
+        change.setId(IdWorker.getId());
+        change.setChangeNo(existing.getPoNo() + "-C" + String.format("%02d", seq));
+        change.setPoId(existing.getId());
+        change.setPoNo(existing.getPoNo());
+        change.setPoVersion(existing.getVersion());
+        change.setChangeType(dto.getChangeType());
+        change.setChangeReason(dto.getChangeReason());
+        change.setBeforeData(toJson(before));
+        change.setAfterData(toJson(proposed));
+        change.setAuditStatus(AUDIT_APPROVING);
+        change.setApplyBy(operator);
+        change.setApplyTime(LocalDateTime.now());
+        change.setCreateBy(operator);
+        change.setUpdateBy(operator);
+        changeMapper.insert(change);
+        return change.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int approveOrderChange(Long id, String opinion, String operator)
+    {
+        if (id == null)
+        {
+            throw new ServiceException("变更单ID不能为空");
+        }
+        // 先锁变更单当前读：并发审批/驳回串行，已生效重复审批幂等跳过，避免二次回写订单
+        PurchaseOrderChange change = changeMapper.selectByIdForUpdate(id);
+        if (change == null)
+        {
+            throw new ServiceException("采购订单变更单不存在或已删除");
+        }
+        if (AUDIT_APPROVED.equals(change.getAuditStatus()))
+        {
+            return 1;
+        }
+        if (!AUDIT_APPROVING.equals(change.getAuditStatus()))
+        {
+            throw new ServiceException("仅审批中的采购订单变更单允许审批通过");
+        }
+        // 锁订单头后再回写：与编辑/关闭/收货共用同一把行锁
+        PurchaseOrder order = purchaseOrderMapper.selectByIdForUpdate(change.getPoId());
+        if (order == null)
+        {
+            throw new ServiceException("采购订单不存在或已删除");
+        }
+        if (AUDIT_DRAFT.equals(order.getAuditStatus()) || AUDIT_REJECTED.equals(order.getAuditStatus()))
+        {
+            throw new ServiceException("采购订单当前为草稿或已驳回状态，不允许应用变更");
+        }
+        if (PO_CLOSED.equals(order.getPoStatus()))
+        {
+            throw new ServiceException("采购订单已关闭，不允许应用变更");
+        }
+        // 申请后订单又被其它变更改过（版本推进）则拒绝套用旧快照，杜绝静默覆盖
+        if (!Objects.equals(change.getPoVersion(), order.getVersion()))
+        {
+            throw new ServiceException("采购订单已发生变化，请驳回该变更申请后重新提交");
+        }
+        PurchaseOrder proposed = parseOrderSnapshot(change.getAfterData());
+        if (proposed == null)
+        {
+            throw new ServiceException("变更单缺少变更后快照，无法应用变更");
+        }
+        List<PurchaseOrderItem> items = normalize(proposed);
+        infoFiller.snapshotOrder(proposed);
+        infoFiller.snapshotOrderItems(items);
+        proposed.setItems(items);
+        // 受控字段以库内当前值为准；审批状态保持已生效，变更不重置审批快照
+        proposed.setId(order.getId());
+        proposed.setPoNo(order.getPoNo());
+        proposed.setAuditStatus(order.getAuditStatus());
+        proposed.setPoStatus(order.getPoStatus());
+        proposed.setDelFlag(order.getDelFlag());
+        proposed.setVersion(order.getVersion());
+        proposed.setApprovedBy(order.getApprovedBy());
+        proposed.setApprovedTime(order.getApprovedTime());
+        proposed.setAuditOpinion(order.getAuditOpinion());
+        if (proposed.getBuyerUserId() == null)
+        {
+            proposed.setBuyerUserId(order.getBuyerUserId());
+        }
+        proposed.setUpdateBy(operator);
+        // 带锁定读到的版本号更新：MyBatis-Plus 乐观锁推进 version，使其它待审批旧快照失效
+        int rows = purchaseOrderMapper.updateById(proposed);
+        OptimisticLockUtils.checkUpdated(rows, "采购订单");
+        syncItems(order.getId(), items);
+
+        PurchaseOrderChange update = new PurchaseOrderChange();
+        update.setId(change.getId());
+        update.setAuditStatus(AUDIT_APPROVED);
+        update.setApproveBy(operator);
+        update.setApproveTime(LocalDateTime.now());
+        update.setApproveOpinion(truncateOpinion(
+                StringUtils.isNotEmpty(opinion) ? opinion : "变更审批通过"));
+        update.setUpdateBy(operator);
+        changeMapper.updateById(update);
+        return rows;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int rejectOrderChange(Long id, String opinion, String operator)
+    {
+        if (id == null)
+        {
+            throw new ServiceException("变更单ID不能为空");
+        }
+        PurchaseOrderChange change = changeMapper.selectByIdForUpdate(id);
+        if (change == null)
+        {
+            throw new ServiceException("采购订单变更单不存在或已删除");
+        }
+        if (AUDIT_REJECTED.equals(change.getAuditStatus()))
+        {
+            return 1;
+        }
+        if (!AUDIT_APPROVING.equals(change.getAuditStatus()))
+        {
+            throw new ServiceException("仅审批中的采购订单变更单允许驳回");
+        }
+        if (StringUtils.isEmpty(opinion))
+        {
+            throw new ServiceException("驳回采购订单变更申请必须填写审批意见");
+        }
+        // 驳回只落变更单审批状态与留痕，绝不触碰订单
+        PurchaseOrderChange update = new PurchaseOrderChange();
+        update.setId(change.getId());
+        update.setAuditStatus(AUDIT_REJECTED);
+        update.setApproveBy(operator);
+        update.setApproveTime(LocalDateTime.now());
+        update.setApproveOpinion(truncateOpinion(opinion));
+        update.setUpdateBy(operator);
+        return changeMapper.updateById(update);
+    }
+
+    @Override
+    public List<PurchaseOrderChange> selectOrderChanges(Long poId)
+    {
+        return changeMapper.selectList(new LambdaQueryWrapper<PurchaseOrderChange>()
+                .eq(PurchaseOrderChange::getPoId, poId)
+                .orderByDesc(PurchaseOrderChange::getGmtCreate)
+                .orderByDesc(PurchaseOrderChange::getId));
+    }
+
+    @Override
+    public PurchaseOrderChange selectOrderChangeById(Long id)
+    {
+        PurchaseOrderChange change = changeMapper.selectById(id);
+        if (change == null)
+        {
+            throw new ServiceException("采购订单变更单不存在或已删除");
+        }
+        return change;
     }
 
     @Override
@@ -792,6 +1044,77 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
             return opinion;
         }
         return opinion.substring(0, OPINION_MAX_LEN);
+    }
+
+    /**
+     * 变更前快照：复制订单头字段并挂上当前明细，序列化为可回溯且可反序列化的 JSON
+     */
+    private PurchaseOrder copyOrderForSnapshot(PurchaseOrder order, List<PurchaseOrderItem> items)
+    {
+        PurchaseOrder snapshot = new PurchaseOrder();
+        snapshot.setId(order.getId());
+        snapshot.setPoNo(order.getPoNo());
+        snapshot.setSupplierId(order.getSupplierId());
+        snapshot.setBuyerUserId(order.getBuyerUserId());
+        snapshot.setOrderDate(order.getOrderDate());
+        snapshot.setDeliveryDate(order.getDeliveryDate());
+        snapshot.setCurrency(order.getCurrency());
+        snapshot.setTaxRate(order.getTaxRate());
+        snapshot.setUntaxedAmount(order.getUntaxedAmount());
+        snapshot.setTaxAmount(order.getTaxAmount());
+        snapshot.setTotalAmount(order.getTotalAmount());
+        snapshot.setPaymentDays(order.getPaymentDays());
+        snapshot.setAuditStatus(order.getAuditStatus());
+        snapshot.setPoStatus(order.getPoStatus());
+        snapshot.setDelFlag(order.getDelFlag());
+        snapshot.setVersion(order.getVersion());
+        snapshot.setSupplierCode(order.getSupplierCode());
+        snapshot.setSupplierName(order.getSupplierName());
+        snapshot.setApprovedBy(order.getApprovedBy());
+        snapshot.setApprovedTime(order.getApprovedTime());
+        snapshot.setAuditOpinion(order.getAuditOpinion());
+        snapshot.setRemark(order.getRemark());
+        snapshot.setItems(items);
+        return snapshot;
+    }
+
+    /**
+     * 快照序列化：after_data 是审批通过后回写订单的唯一依据，序列化失败必须中止提交，
+     * 不能像纯留痕那样降级为空对象（否则审批时无内容可套用）。
+     */
+    private String toJson(Object payload)
+    {
+        try
+        {
+            ObjectMapper mapper = objectMapper != null ? objectMapper : DEFAULT_MAPPER;
+            return mapper.writeValueAsString(payload);
+        }
+        catch (Exception e)
+        {
+            log.warn("采购订单变更快照序列化失败", e);
+            throw new ServiceException("采购订单变更快照序列化失败，请稍后重试");
+        }
+    }
+
+    /**
+     * 快照反序列化：after_data -> 目标订单内容（订单头 + 明细）
+     */
+    private PurchaseOrder parseOrderSnapshot(String json)
+    {
+        if (StringUtils.isEmpty(json))
+        {
+            return null;
+        }
+        try
+        {
+            ObjectMapper mapper = objectMapper != null ? objectMapper : DEFAULT_MAPPER;
+            return mapper.readValue(json, PurchaseOrder.class);
+        }
+        catch (Exception e)
+        {
+            log.warn("采购订单变更快照解析失败", e);
+            throw new ServiceException("采购订单变更快照解析失败，无法应用变更");
+        }
     }
 
     private BigDecimal nvl(BigDecimal value)
