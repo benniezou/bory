@@ -61,6 +61,17 @@ bory:
   # 定时任务调度节点开关：多实例部署时仅一个节点置 true，其余节点置 false（调度器待机、不加载任务）
   scheduler:
     enabled: ${BORY_SCHEDULER_ENABLED:true}
+  # 连接池指标摘要日志（BORY-12-0369 ② / Q314）：各节点只汇总本 JVM 的 Druid 池，不受 bory.scheduler.enabled 约束；
+  # 只读指标出口见 GET /monitor/pool/metrics（权限点复用 monitor:server:list）
+  monitor:
+    pool-summary:
+      # 是否周期输出摘要日志（false 仅关闭日志，不影响只读端点）
+      enabled: ${BORY_POOL_SUMMARY_ENABLED:true}
+      # 输出间隔与首次延迟（毫秒）
+      interval-ms: ${BORY_POOL_SUMMARY_INTERVAL_MS:60000}
+      initial-delay-ms: ${BORY_POOL_SUMMARY_INITIAL_DELAY_MS:30000}
+      # 使用率达到该百分比（或出现等待线程）时摘要由 INFO 升级为 WARN
+      warn-usage-percent: ${BORY_POOL_SUMMARY_WARN_PERCENT:80}
   # 跨域允许来源（BORY-12-0068）：逗号分隔，[*] 表示任意端口；默认仅放行本机回环。
   # 开发经 vite 代理访问时浏览器 Origin 是前端地址（localhost:80），需在此放行；
   # 生产同源经 nginx 代理不触发 CORS，其他跨域部署按实际来源显式追加（env: BORY_CORS_ALLOWED_ORIGIN_PATTERNS）。
