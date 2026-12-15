@@ -83,7 +83,7 @@ public class SamplingPlanServiceImpl implements ISamplingPlanService
     public Long create(QmSamplingPlan plan, List<QmSamplingRule> rules, Long userId)
     {
         validatePlan(plan);
-        SamplingCalculator.validateRuleSet(rules);
+        validateRuleSet(rules);
         Long exists = planMapper.selectCount(new LambdaQueryWrapper<QmSamplingPlan>()
                 .eq(QmSamplingPlan::getSamplingCode, plan.getSamplingCode()));
         if (exists != null && exists > 0)
@@ -116,7 +116,7 @@ public class SamplingPlanServiceImpl implements ISamplingPlanService
             throw new ServiceException("已发布的抽样方案不可修改，请新建版本后再调整");
         }
         validatePlan(plan);
-        SamplingCalculator.validateRuleSet(rules);
+        validateRuleSet(rules);
         plan.setSamplingCode(exists.getSamplingCode());
         plan.setVersionNo(exists.getVersionNo());
         plan.setStatus(QmsStatus.PlanStatus.DRAFT);
@@ -150,7 +150,7 @@ public class SamplingPlanServiceImpl implements ISamplingPlanService
         {
             throw new ServiceException("只有草稿状态的抽样方案可以发布");
         }
-        SamplingCalculator.validateRuleSet(selectRules(id));
+        validateRuleSet(selectRules(id));
         plan.setStatus(QmsStatus.PlanStatus.PUBLISHED);
         plan.setPublishedBy(userId);
         plan.setPublishedAt(new Date());
@@ -244,6 +244,21 @@ public class SamplingPlanServiceImpl implements ISamplingPlanService
         result.put("acceptQty", rule.getAcceptQty());
         result.put("rejectQty", rule.getRejectQty());
         return result;
+    }
+
+    /**
+     * 校验抽样规则集，将纯逻辑校验抛出的 IllegalArgumentException 统一转为业务异常（与 preview 口径一致）
+     */
+    private void validateRuleSet(List<QmSamplingRule> rules)
+    {
+        try
+        {
+            SamplingCalculator.validateRuleSet(rules);
+        }
+        catch (IllegalArgumentException e)
+        {
+            throw new ServiceException(e.getMessage());
+        }
     }
 
     private QmSamplingPlan loadPlan(Long id)
