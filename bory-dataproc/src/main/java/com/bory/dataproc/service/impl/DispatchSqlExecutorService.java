@@ -190,7 +190,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (SQLException e)
         {
-            throw new ServiceException("查询数据库列表失败: " + e.getMessage());
+            log.error("查询数据库列表失败: sourceName={}", sourceName, e);
+            throw new ServiceException("查询数据库列表失败，请检查数据源配置或稍后重试");
         }
         return databases;
     }
@@ -234,7 +235,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (SQLException e)
         {
-            throw new ServiceException("查询表列表失败: " + e.getMessage());
+            log.error("查询表列表失败: sourceName={}, databaseName={}", sourceName, databaseName, e);
+            throw new ServiceException("查询表列表失败，请检查数据源配置或稍后重试");
         }
         return tables;
     }
@@ -302,7 +304,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (SQLException e)
         {
-            throw new ServiceException("查询列信息失败: " + e.getMessage());
+            log.error("查询列信息失败: sourceName={}, databaseName={}, tableName={}", sourceName, databaseName, tableName, e);
+            throw new ServiceException("查询列信息失败，请检查目标表配置或稍后重试");
         }
         metaPut(ck, columns);
         return columns;
@@ -958,12 +961,15 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         catch (SQLException e)
         {
             // 能走到这里的只有源端：连接中断/SQL 语法/列名或类型不对
+            log.error("[数据映射] 源查询执行失败: sourceName={}, sourceDatabase={}, wmColumn={}",
+                    request.getSourceName(), request.getSourceDatabase(), request.getWmColumn(), e);
             throw new ServiceException(sourceQueryMessage(e, request));
         }
     }
 
     /**
-     * 源端异常转述：原样带出数据库给的原因，只在错误文本确实点到水位列时才提水位配置。
+     * 源端异常转述：数据库原始报错只进日志，回显给用户的是不含表名/列名/DB 明细的通用提示；
+     * 只在错误文本确实点到水位列时提醒核对增量标记列配置（不把列名或原话回显前端）。
      *
      * <p>过去无论源查询报什么(列不存在、text 列不能 RTRIM、语法不支持)都固定追加
      * "请核对增量标记列是否存在于源查询结果"，把人往错的方向带。</p>
@@ -974,9 +980,9 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         String wm = req.getWmColumn();
         if (StringUtils.isNotEmpty(wm) && raw.toLowerCase().contains(wm.toLowerCase()))
         {
-            return "源查询执行失败(增量标记列 " + wm + " 相关的错误，请核对该列在源查询结果中的名称与类型): " + raw;
+            return "源查询执行失败：请核对增量标记列在源查询结果中的名称与类型";
         }
-        return "源查询执行失败: " + raw;
+        return "源查询执行失败，请检查源查询语句或联系管理员";
     }
 
     /**
@@ -998,8 +1004,10 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         catch (SQLException batchErr)
         {
             try { dstConn.rollback(); } catch (SQLException ignore) { /* 清理路径：保留原始异常 */ }
-            throw new ServiceException("数据映射写入失败(目标表 " + ctx.table + "，已提交 "
-                    + committedBatches + " 批 / " + committedRows + " 行): " + batchErr.getMessage());
+            log.error("[数据映射] 写入提交失败: targetTable={}, committedBatches={}, committedRows={}",
+                    ctx.table, committedBatches, committedRows, batchErr);
+            throw new ServiceException("数据映射写入失败(已提交 "
+                    + committedBatches + " 批 / " + committedRows + " 行)，请检查目标表配置或稍后重试");
         }
     }
 
@@ -1066,7 +1074,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (SQLException e)
         {
-            throw new ServiceException("源数据查询失败: " + e.getMessage());
+            log.error("源数据查询失败: sourceName={}", si.code, e);
+            throw new ServiceException("源数据查询失败，请检查源查询语句或联系管理员");
         }
     }
 
@@ -1083,7 +1092,11 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
     {
         if (conn == null || databaseName == null || databaseName.isEmpty()) return;
         try { conn.setCatalog(databaseName); }
-        catch (SQLException e) { throw new ServiceException("切换数据库失败[" + databaseName + "]: " + e.getMessage()); }
+        catch (SQLException e)
+        {
+            log.error("切换数据库失败: databaseName={}", databaseName, e);
+            throw new ServiceException("切换数据库失败，请检查数据库配置或联系管理员");
+        }
     }
 
     /**
@@ -1264,7 +1277,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (SQLException e)
         {
-            throw new ServiceException("LOOKUP 反查失败[" + sourceName + "]: " + e.getMessage());
+            log.error("LOOKUP 反查失败: sourceName={}, databaseName={}", sourceName, databaseName, e);
+            throw new ServiceException("LOOKUP 反查失败，请检查反查配置或联系管理员");
         }
         return rows;
     }
@@ -1707,7 +1721,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             }
             catch (SQLException e)
             {
-                errors.add("探测目标匹配键失败: " + e.getMessage());
+                log.error("[数据映射] 试跑探测目标匹配键失败: targetTable={}", table, e);
+                errors.add("探测目标匹配键失败，请检查目标表配置或稍后重试");
             }
         }
 
@@ -2229,7 +2244,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                 for (Map<String, Object> r : group)
                 {
                     try { writeSingle(conn, ctx, cols, r, update, odku, keyNames); counters[0]++; }
-                    catch (Exception e) { counters[1]++; addError(errors, e.getMessage()); }
+                    catch (Exception e) { counters[1]++; addWriteError(errors, ctx.table, "目标表写入失败，请检查字段映射或稍后重试", e); }
                 }
                 continue;
             }
@@ -2260,7 +2275,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             {
                 // 回滚该批已部分写入的行，避免退化逐行时重复插入
                 try { conn.rollback(sp); } catch (SQLException ignore) { /* 清理路径：保留原始异常 */ }
-                addError(errors, "批量提交失败已退化逐行: " + batchErr.getMessage());
+                addWriteError(errors, ctx.table, "批量提交失败已退化逐行，请检查字段映射或稍后重试", batchErr);
             }
             finally
             {
@@ -2272,7 +2287,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                 for (Map<String, Object> r : group)
                 {
                     try { writeSingle(conn, ctx, cols, r, update, odku, keyNames); counters[0]++; }
-                    catch (Exception e) { counters[1]++; addError(errors, e.getMessage()); }
+                    catch (Exception e) { counters[1]++; addWriteError(errors, ctx.table, "目标表写入失败，请检查字段映射或稍后重试", e); }
                 }
             }
         }
@@ -2413,7 +2428,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         catch (SQLException e)
         {
             // 探测失败不能误判为"都不存在"(会造成重复插入)，直接让本批失败
-            throw new ServiceException("探测目标判重键失败: " + e.getMessage());
+            log.error("探测目标判重键失败: targetTable={}", tableName, e);
+            throw new ServiceException("探测目标判重键失败，请检查目标表配置或稍后重试");
         }
         return found;
     }
@@ -2612,7 +2628,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                 ctx.knownCols.add(col.toLowerCase());
                 return;
             }
-            throw new ServiceException("自动补列失败[" + ctx.table + "." + col + "]: " + m);
+            log.error("[自动建列] 补列失败: targetTable={}, column={}", ctx.table, col, e);
+            throw new ServiceException("自动补列失败，请检查目标表结构或联系管理员");
         }
     }
 
@@ -2640,6 +2657,16 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
     private void addError(List<String> errors, String msg)
     {
         if (errors.size() < 200) { errors.add(msg); }
+    }
+
+    /** 写入失败收集：回显前端的是不含表名/DB 明细的通用提示，原始异常连同目标表只进日志 */
+    private void addWriteError(List<String> errors, String tableName, String message, Throwable cause)
+    {
+        if (errors.size() < 200)
+        {
+            log.warn("[数据映射] {}: targetTable={}", message, tableName, cause);
+        }
+        addError(errors, message);
     }
 
     /**
@@ -3157,7 +3184,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (SQLException e)
         {
-            throw new ServiceException("读取数据源配置失败[" + sourceCode + "]: " + e.getMessage());
+            log.error("读取数据源配置失败: sourceCode={}", sourceCode, e);
+            throw new ServiceException("读取数据源配置失败，请稍后重试或联系管理员");
         }
         throw new ServiceException("数据源不存在或未启用: " + sourceCode);
     }
