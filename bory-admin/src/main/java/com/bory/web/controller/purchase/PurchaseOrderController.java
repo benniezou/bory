@@ -8,6 +8,7 @@ import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.dto.PurchaseApprovalDTO;
+import com.bory.purchase.domain.dto.PurchaseOrderChangeDTO;
 import com.bory.purchase.service.IPurchaseOrderService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,6 +92,64 @@ public class PurchaseOrderController extends BaseController
     public AjaxResult remove(@PathVariable Long[] ids)
     {
         return AjaxResult.success(purchaseOrderService.deleteOrderByIds(ids));
+    }
+
+    /**
+     * 提交采购订单变更申请（仅已生效未关闭订单；冻结前后快照，审批通过前不改订单）
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:order:change')")
+    @Log(title = "采购订单变更", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 5000, message = "采购订单变更申请正在提交，请勿重复提交")
+    @PostMapping("/change")
+    public AjaxResult submitChange(@Valid @RequestBody PurchaseOrderChangeDTO dto)
+    {
+        return success(purchaseOrderService.submitOrderChange(dto, getUsername()));
+    }
+
+    /**
+     * 变更审批通过（按变更快照回写订单头与明细，留变更历史）
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:order:approve')")
+    @Log(title = "采购订单变更", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "采购订单变更审批正在处理，请勿重复提交")
+    @PutMapping("/change/approve/{id}")
+    public AjaxResult approveChange(@PathVariable Long id,
+            @RequestBody(required = false) @Valid PurchaseApprovalDTO dto)
+    {
+        return toAjax(purchaseOrderService.approveOrderChange(id, opinionOf(dto), getUsername()));
+    }
+
+    /**
+     * 变更审批驳回（仅审批中；意见必填；不改动订单）
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:order:reject')")
+    @Log(title = "采购订单变更", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 5000, message = "采购订单变更驳回正在处理，请勿重复提交")
+    @PutMapping("/change/reject/{id}")
+    public AjaxResult rejectChange(@PathVariable Long id,
+            @RequestBody(required = false) @Valid PurchaseApprovalDTO dto)
+    {
+        return toAjax(purchaseOrderService.rejectOrderChange(id, opinionOf(dto), getUsername()));
+    }
+
+    /**
+     * 变更历史（按采购订单倒序）
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:order:query')")
+    @GetMapping("/change/records/{poId}")
+    public AjaxResult changeRecords(@PathVariable Long poId)
+    {
+        return success(purchaseOrderService.selectOrderChanges(poId));
+    }
+
+    /**
+     * 变更单详情
+     */
+    @PreAuthorize("@ss.hasPermi('purchase:order:query')")
+    @GetMapping("/change/{id}")
+    public AjaxResult changeInfo(@PathVariable Long id)
+    {
+        return success(purchaseOrderService.selectOrderChangeById(id));
     }
 
     /**

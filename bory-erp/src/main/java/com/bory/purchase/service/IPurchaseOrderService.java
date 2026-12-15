@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.purchase.domain.PurchaseApprovalRecord;
 import com.bory.purchase.domain.PurchaseOrder;
+import com.bory.purchase.domain.PurchaseOrderChange;
 import com.bory.purchase.domain.dto.BatchDeleteResult;
+import com.bory.purchase.domain.dto.PurchaseOrderChangeDTO;
 import com.bory.purchase.domain.vo.PurchaseOrderOptionVO;
 
 import java.util.List;
@@ -61,6 +63,53 @@ public interface IPurchaseOrderService
      * @return 受影响行数
      */
     int updateOrder(PurchaseOrder order);
+
+    /**
+     * 提交采购订单变更申请（仅已生效且未关闭订单，草稿/已驳回仍走 updateOrder）：
+     * 冻结变更前后订单快照 JSON 与变更原因，审批通过前不改动订单
+     *
+     * @param dto      变更申请（目标订单内容 + 变更类型 + 变更原因）
+     * @param operator 申请人用户名（控制器取登录名）
+     * @return 变更单ID
+     */
+    Long submitOrderChange(PurchaseOrderChangeDTO dto, String operator);
+
+    /**
+     * 审批通过变更申请：按 after_data 快照回写订单头与明细（行明细按 ID 增量协调），
+     * 变更单置为已生效并落审批人/时间/意见；重复审批幂等，不重复回写
+     *
+     * @param id       变更单ID
+     * @param opinion  审批意见，可空（空时服务端补默认文案）
+     * @param operator 审批人用户名
+     * @return 订单回写受影响行数
+     */
+    int approveOrderChange(Long id, String opinion, String operator);
+
+    /**
+     * 驳回变更申请：仅审批中允许，意见必填；只更新变更单状态，不改动订单
+     *
+     * @param id       变更单ID
+     * @param opinion  驳回原因，必填
+     * @param operator 驳回操作人用户名
+     * @return 受影响行数
+     */
+    int rejectOrderChange(Long id, String opinion, String operator);
+
+    /**
+     * 查询某采购订单的变更历史（倒序）
+     *
+     * @param poId 采购订单ID
+     * @return 变更单集合
+     */
+    List<PurchaseOrderChange> selectOrderChanges(Long poId);
+
+    /**
+     * 查询变更单详情
+     *
+     * @param id 变更单ID
+     * @return 变更单；不存在时抛出业务异常
+     */
+    PurchaseOrderChange selectOrderChangeById(Long id);
 
     /**
      * 批量删除订单（逻辑删除）：仅草稿/已驳回且无收货记录
