@@ -59,6 +59,20 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
     private static final String UK_USER_NAME_ACTIVE = "uk_sys_user_user_name_active";
 
+    /** 查询列表默认只返回正常状态；显式传 status 可查停用，内部权限校验用 includeDisabled 绕过默认过滤 */
+    private static final String STATUS_NORMAL = "0";
+
+    private static final String PARAM_INCLUDE_DISABLED = "includeDisabled";
+
+    private void applyDefaultActiveFilter(SysUser user)
+    {
+        if (StringUtils.isEmpty(user.getStatus())
+                && !Boolean.TRUE.equals(user.getParams().get(PARAM_INCLUDE_DISABLED)))
+        {
+            user.setStatus(STATUS_NORMAL);
+        }
+    }
+
     @Autowired
     private SysUserMapper userMapper;
 
@@ -96,6 +110,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @DataScope(deptAlias = "d", userAlias = "u")
     public List<SysUser> selectUserList(SysUser user)
     {
+        applyDefaultActiveFilter(user);
         return userMapper.selectUserList(user);
     }
 
@@ -109,6 +124,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @DataScope(deptAlias = "d", userAlias = "u")
     public IPage<SysUser> selectUserPage(IPage<SysUser> page, SysUser user)
     {
+        applyDefaultActiveFilter(user);
         page.setRecords(userMapper.selectUserPage(page, user));
         return page;
     }
@@ -123,6 +139,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @DataScope(deptAlias = "d", userAlias = "u")
     public List<SysUser> selectAllocatedList(SysUser user)
     {
+        applyDefaultActiveFilter(user);
         return userMapper.selectAllocatedList(user);
     }
 
@@ -133,6 +150,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @DataScope(deptAlias = "d", userAlias = "u")
     public IPage<SysUser> selectAllocatedPage(IPage<SysUser> page, SysUser user)
     {
+        applyDefaultActiveFilter(user);
         page.setRecords(userMapper.selectAllocatedPage(page, user));
         return page;
     }
@@ -152,6 +170,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @DataScope(deptAlias = "d", userAlias = "u")
     public List<SysUser> selectUnallocatedList(SysUser user)
     {
+        applyDefaultActiveFilter(user);
         return userMapper.selectUnallocatedList(user);
     }
 
@@ -162,6 +181,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @DataScope(deptAlias = "d", userAlias = "u")
     public IPage<SysUser> selectUnallocatedPage(IPage<SysUser> page, SysUser user)
     {
+        applyDefaultActiveFilter(user);
         page.setRecords(userMapper.selectUnallocatedPage(page, user));
         return page;
     }
@@ -322,6 +342,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         {
             SysUser user = new SysUser();
             user.setUserId(userId);
+            user.getParams().put(PARAM_INCLUDE_DISABLED, Boolean.TRUE);
             List<SysUser> users = SpringUtils.getAopProxy(this).selectUserList(user);
             if (StringUtils.isEmpty(users))
             {

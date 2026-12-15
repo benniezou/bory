@@ -37,6 +37,11 @@ public class SysDeptServiceImpl implements ISysDeptService
     @Autowired
     private SysRoleMapper roleMapper;
 
+    /** 查询列表/树默认只返回正常状态；显式传 status 可查停用，内部权限校验用 includeDisabled 绕过默认过滤 */
+    private static final String STATUS_NORMAL = "0";
+
+    private static final String PARAM_INCLUDE_DISABLED = "includeDisabled";
+
     @Autowired
     private IOrgWriteGateway orgWriteGateway;
 
@@ -46,6 +51,15 @@ public class SysDeptServiceImpl implements ISysDeptService
     private Long currentCompanyId()
     {
         return companyId == null ? 1L : companyId;
+    }
+
+    private void applyDefaultActiveFilter(SysDept dept)
+    {
+        if (StringUtils.isEmpty(dept.getStatus())
+                && !Boolean.TRUE.equals(dept.getParams().get(PARAM_INCLUDE_DISABLED)))
+        {
+            dept.setStatus(STATUS_NORMAL);
+        }
     }
 
     /**
@@ -59,6 +73,7 @@ public class SysDeptServiceImpl implements ISysDeptService
     public List<SysDept> selectDeptList(SysDept dept)
     {
         dept.getParams().put("companyId", currentCompanyId());
+        applyDefaultActiveFilter(dept);
         return deptMapper.selectDeptList(dept);
     }
 
@@ -73,6 +88,7 @@ public class SysDeptServiceImpl implements ISysDeptService
     public IPage<SysDept> selectDeptPage(IPage<SysDept> page, SysDept dept)
     {
         dept.getParams().put("companyId", currentCompanyId());
+        applyDefaultActiveFilter(dept);
         page.setRecords(deptMapper.selectDeptPage(page, dept));
         return page;
     }
@@ -242,6 +258,7 @@ public class SysDeptServiceImpl implements ISysDeptService
         {
             SysDept dept = new SysDept();
             dept.setDeptId(deptId);
+            dept.getParams().put(PARAM_INCLUDE_DISABLED, Boolean.TRUE);
             List<SysDept> depts = SpringUtils.getAopProxy(this).selectDeptList(dept);
             if (StringUtils.isEmpty(depts))
             {
