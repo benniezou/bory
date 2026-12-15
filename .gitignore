@@ -30,7 +30,5 @@ deploy/
 # 文档/运维/迁移资料（仅本地保留，不入库，不同步到线上）
 docs/
 runbooks/
-scripts/*
-# 例外（0193 门禁落位）：仅放行质量门禁目录，其余 scripts/ 子项仍忽略
-!scripts/quality-gates/
+scripts/
 sql/
