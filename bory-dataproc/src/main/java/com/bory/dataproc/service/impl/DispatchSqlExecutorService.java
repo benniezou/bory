@@ -2,6 +2,7 @@ package com.bory.dataproc.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.spring.SpringUtils;
 import com.bory.common.utils.security.CredentialCipher;
@@ -12,7 +13,11 @@ import com.bory.dataproc.domain.dto.SqlExecuteRequest;
 import com.bory.dataproc.domain.dto.SqlExecuteResult;
 import com.bory.dataproc.service.IDispatchSqlExecutorService;
 import com.bory.dataproc.support.JdbcErrorMessages;
+import com.bory.dataproc.support.OrgSyncTargets;
 import com.bory.dataproc.support.TargetLookupResolver;
+import com.bory.system.organization.IOrgSyncGateway;
+import com.bory.system.organization.OrgSyncOutcome;
+import com.bory.system.organization.OrgSyncRow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +54,10 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
     /** dispatch_source.password 的 AES-256-GCM 双读解密（Q032/BORY-12-0074） */
     @Autowired
     private CredentialCipher credentialCipher;
+
+    /** 组织域受控写入网关（hr_org 目标不走通用 JDBC 直写，必须经组织域事务与审计） */
+    @Autowired(required = false)
+    private IOrgSyncGateway orgSyncGateway;
 
     private static final DispatchSyncSettings DEFAULT_SETTINGS = new DispatchSyncSettings();
 
@@ -562,6 +571,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         String operationType = request.getOperationType() != null ? request.getOperationType().toUpperCase() : "INSERT";
         // 目标表名白名单校验（防拼接注入），下游写入统一使用消毒后的值
         request.setTargetTable(sanitizeTableName(request.getTargetTable()));
+        final boolean managedOrg = OrgSyncTargets.isManaged(request.getTargetTable());
 
         SourceInfo srcInfo = loadSource(request.getSourceName());
         SourceInfo dstInfo = loadSource(request.getTargetSourceName());
@@ -703,13 +713,30 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         boolean wmTypeFixed = !isAutoWmType(declaredWmType);
         String wmType = trackWm ? resolveWmType(declaredWmType, null) : null;
 
-        WriteCtx ctx = prepareWriteCtx(request, dstInfo, operationType);
+        WriteCtx ctx;
+        Long gatewayOperatorId = null;
+        if (managedOrg)
+        {
+            ctx = prepareGatewayWriteCtx(request, operationType);
+            gatewayOperatorId = resolveRequestOperatorId(request);
+            if (gatewayOperatorId == null)
+            {
+                throw new ServiceException("操作人不能为空（组织同步需要记录操作人）");
+            }
+        }
+        else
+        {
+            ctx = prepareWriteCtx(request, dstInfo, operationType);
+        }
 
-        try (Connection srcConn = openConnection(srcInfo); Connection dstConn = openConnection(dstInfo))
+        try (Connection srcConn = openConnection(srcInfo); Connection dstConn = managedOrg ? null : openConnection(dstInfo))
         {
             applyCatalog(srcConn, request.getSourceDatabase());
-            applyCatalog(dstConn, request.getTargetDatabase());
-            dstConn.setAutoCommit(false);
+            if (dstConn != null)
+            {
+                applyCatalog(dstConn, request.getTargetDatabase());
+                dstConn.setAutoCommit(false);
+            }
 
             List<Map<String, Object>> chunk = new ArrayList<>(batchSize);
             try (PreparedStatement ps = srcConn.prepareStatement(sourceSql, ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY))
@@ -803,12 +830,21 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                         {
                             if (isCancelRequested(request))
                             {
-                                dstConn.rollback();
+                                if (dstConn != null) dstConn.rollback();
                                 canceled = true;
                                 chunk.clear();
                                 break;
                             }
-                            int[] w = writeAndCommit(dstConn, ctx, chunk, errors, batchCount, successCount);
+                            int[] w;
+                            if (managedOrg)
+                            {
+                                w = writeGatewayChunk(orgSyncGateway, gatewayOperatorId, chunk, errors);
+                                skippedCount += w[2];
+                            }
+                            else
+                            {
+                                w = writeAndCommit(dstConn, ctx, chunk, errors, batchCount, successCount);
+                            }
                             successCount += w[0];
                             failCount += w[1];
                             batchCount++;
@@ -830,7 +866,16 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                     }
                     if (!canceled && !aborted && !chunk.isEmpty())
                     {
-                        int[] w = writeAndCommit(dstConn, ctx, chunk, errors, batchCount, successCount);
+                        int[] w;
+                        if (managedOrg)
+                        {
+                            w = writeGatewayChunk(orgSyncGateway, gatewayOperatorId, chunk, errors);
+                            skippedCount += w[2];
+                        }
+                        else
+                        {
+                            w = writeAndCommit(dstConn, ctx, chunk, errors, batchCount, successCount);
+                        }
                         successCount += w[0];
                         failCount += w[1];
                         batchCount++;
@@ -932,7 +977,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             int details = request.getRowErrors().size();
             if (skippedCount > 0)
             {
-                addError(errors, "跳过" + skippedCount + "行(反查未命中或转换判空)"
+                addError(errors, "跳过" + skippedCount + "行(" + (managedOrg ? "目标组织不存在或已删除" : "反查未命中或转换判空") + ")"
                         + (details < skippedCount ? "，行级明细只留前" + details + "条" : "")
                         + "；同步位置最多推进到最早跳过行之前");
             }
@@ -947,6 +992,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             result.put("message", msg);
             result.put("rowsRead", rowsRead);
             result.put("successCount", successCount);
+            result.put("writtenCount", successCount);
             result.put("failCount", failCount);
             result.put("skippedCount", skippedCount);
             result.put("batchCount", batchCount);
@@ -1589,6 +1635,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
     {
         Map<String, Object> plan = new LinkedHashMap<>();
         String table = request.getTargetTable();
+        boolean managedOrg = OrgSyncTargets.isManaged(table);
 
         // 目标表列信息（不存在则直接报错，试跑不改结构）
         List<Map<String, Object>> colInfos = listTableColumns(request.getTargetSourceName(), request.getTargetDatabase(), table);
@@ -1607,7 +1654,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
 
         // 计划里回显两件事：过滤条件是否生效、主键由谁给值(引擎补雪花ID还是沿用你的映射)
         String idCol = detectIdColumn(colInfos);
-        plan.put("idFillColumn", idCol);
+        plan.put("idFillColumn", managedOrg ? null : idCol);
         plan.put("filterExpr", StringUtils.trimToNull(request.getFilterExpr()));
 
         String updateKey = request.getUpdateKey();
@@ -1636,16 +1683,31 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
 
         // 试跑要能回答"真跑时到底走哪条写入路径"：这条以前只在真正执行时打日志，
         // ODKU 快路径静默退化成探测+分批写时，界面上完全看不出来
-        try
+        if (managedOrg)
         {
-            WriteCtx wctx = prepareWriteCtx(request, dstInfo, operationType);
-            plan.put("writeStrategy", wctx.useOdku
-                    ? "ON DUPLICATE KEY UPDATE 单语句成型"
-                    : (wctx.keyed ? "批量探测存在性后分别批量 UPDATE/INSERT" : operationType));
+            try
+            {
+                prepareGatewayWriteCtx(request, operationType);
+                plan.put("writeStrategy", "经组织域受控同步（仅更新已存在组织，不新建、不复活已删除组织）");
+            }
+            catch (ServiceException e)
+            {
+                errors.add("写入策略预判失败: " + e.getMessage());
+            }
         }
-        catch (ServiceException e)
+        else
         {
-            errors.add("写入策略预判失败: " + e.getMessage());
+            try
+            {
+                WriteCtx wctx = prepareWriteCtx(request, dstInfo, operationType);
+                plan.put("writeStrategy", wctx.useOdku
+                        ? "ON DUPLICATE KEY UPDATE 单语句成型"
+                        : (wctx.keyed ? "批量探测存在性后分别批量 UPDATE/INSERT" : operationType));
+            }
+            catch (ServiceException e)
+            {
+                errors.add("写入策略预判失败: " + e.getMessage());
+            }
         }
 
         // 映射为"目标列键"行，收集未知列并提取匹配键值
@@ -1688,11 +1750,14 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
 
         // 必填列覆盖校验：NOT NULL、无默认值、非自增、又没有任何映射给它取值，写进去必被数据库拒绝。
-        // 这一步的价值在于"跑 13 万行全失败"变成"试跑一行就知道缺哪列"。
-        for (String col : requiredNotCoveredColumns(colInfos, mappedRows, idCol, keyed ? effKeys : null))
+        // 这一步的价值在于"跑 13 万行全失败"变成"试跑一行就知道缺哪列"。组织域受控同步只更新部分字段，不适用。
+        if (!managedOrg)
         {
-            errors.add("目标表 " + table + " 的必填列 " + col + " 没有任何映射给它取值"
-                    + "（NOT NULL 且无默认值，写入会被拒绝）：补一条字段映射，或用常量/函数处理给个值");
+            for (String col : requiredNotCoveredColumns(colInfos, mappedRows, idCol, keyed ? effKeys : null))
+            {
+                errors.add("目标表 " + table + " 的必填列 " + col + " 没有任何映射给它取值"
+                        + "（NOT NULL 且无默认值，写入会被拒绝）：补一条字段映射，或用常量/函数处理给个值");
+            }
         }
 
         // 批量探测已存在匹配键，估算 insert/update 分布
@@ -1726,7 +1791,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             }
         }
 
-        if (!"UPDATE".equals(operationType))
+        if (!managedOrg && !"UPDATE".equals(operationType))
         {
             fillGeneratedIds(mappedRows, idCol);
         }
@@ -1739,7 +1804,12 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             List<Object> keyTuple = keyed && i < keyTuples.size() ? keyTuples.get(i) : null;
             Object keyEcho = keyTuple == null ? null
                     : (keyTuple.size() == 1 ? keyTuple.get(0) : tupleEcho(effKeys, keyTuple));
-            if (!keyed)
+            if (managedOrg && !keyed)
+            {
+                action = "SKIP(组织同步仅支持 UPDATE/UPSERT)";
+                skipCount++;
+            }
+            else if (!keyed)
             {
                 action = "INSERT";
                 insertCount++;
@@ -1753,6 +1823,11 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             {
                 action = "UPDATE";
                 updateCount++;
+            }
+            else if (managedOrg)
+            {
+                action = "SKIP(目标组织不存在或已删除)";
+                skipCount++;
             }
             else if ("UPDATE".equals(operationType))
             {
@@ -1784,7 +1859,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
 
         String sqlSample;
-        if (!mappedRows.isEmpty())
+        if (!managedOrg && !mappedRows.isEmpty())
         {
             List<String> cols = new ArrayList<>(mappedRows.get(0).keySet());
             if ("UPDATE".equals(operationType))
@@ -1821,7 +1896,9 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         plan.put("failCount", 0);
         plan.put("errors", errors);
         plan.put("message", errors.isEmpty()
-                ? String.format("试跑通过：源 %d 行，将新增 %d / 更新 %d / 跳过 %d（未写入）", mappedRows.size(), insertCount, updateCount, skipCount)
+                ? (managedOrg
+                        ? String.format("试跑通过：源 %d 行，将更新 %d / 跳过 %d（经组织域受控同步，未写入）", mappedRows.size(), updateCount, skipCount)
+                        : String.format("试跑通过：源 %d 行，将新增 %d / 更新 %d / 跳过 %d（未写入）", mappedRows.size(), insertCount, updateCount, skipCount))
                 : "试跑发现 " + errors.size() + " 个问题：" + errors.get(0));
         return plan;
     }
@@ -2042,6 +2119,144 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         return ctx;
     }
 
+    /** 组织域受控写入的上下文：不探测目标库列元数据，只校验操作类型/判重列/网关装配 */
+    private WriteCtx prepareGatewayWriteCtx(DataMappingRequest req, String operationType)
+    {
+        if (!"UPDATE".equals(operationType) && !"UPSERT".equals(operationType))
+        {
+            throw new ServiceException("目标表 hr_org 仅支持 UPDATE/UPSERT（经组织域受控同步，不新建组织）");
+        }
+        WriteCtx ctx = new WriteCtx();
+        ctx.table = req.getTargetTable();
+        ctx.op = operationType;
+        ctx.keyed = true;
+        ctx.effKey = StringUtils.isEmpty(req.getUpdateKey()) ? "outkey" : req.getUpdateKey().trim();
+        List<String> keys = splitKeys(ctx.effKey);
+        ctx.effKeys = keys.isEmpty() ? Collections.singletonList("outkey") : keys;
+        if (ctx.effKeys.size() != 1 || !"id".equalsIgnoreCase(ctx.effKeys.get(0)))
+        {
+            throw new ServiceException("目标表 hr_org 仅支持以 id 作为判重列（请在「字段映射与函数」里勾选主键并映射到 id）");
+        }
+        if (orgSyncGateway == null)
+        {
+            throw new ServiceException("组织同步网关未装配，无法写入组织表");
+        }
+        return ctx;
+    }
+
+    private Long resolveRequestOperatorId(DataMappingRequest request)
+    {
+        if (request != null && request.getOperatorId() != null) return request.getOperatorId();
+        try
+        {
+            return SecurityUtils.getUserId();
+        }
+        catch (RuntimeException e)
+        {
+            return null;
+        }
+    }
+
+    /**
+     * 经组织域受控网关写入一批，返回 {成功, 失败, 跳过}。
+     * 不存在/已删除的组织计 skipped（不新建、不复活），错误提示不回显原始 SQL。
+     */
+    private int[] writeGatewayChunk(IOrgSyncGateway gateway, Long operatorId, List<Map<String, Object>> chunk,
+                                    List<String> errors)
+    {
+        int ok = 0;
+        int failed = 0;
+        int skipped = 0;
+        for (Map<String, Object> row : chunk)
+        {
+            if (!hasOnlyGatewayCols(row))
+            {
+                failed++;
+                addError(errors, "组织同步存在不支持的映射列（仅支持 id、org_name、parent_id、status）");
+                continue;
+            }
+            Long id = parseLongOrNull(valueByCol(row, "id"));
+            if (id == null)
+            {
+                failed++;
+                addError(errors, "组织同步缺少有效的组织ID(id)");
+                continue;
+            }
+            Object parentRaw = valueByCol(row, "parent_id");
+            Long parentId = null;
+            if (parentRaw != null && !String.valueOf(parentRaw).trim().isEmpty())
+            {
+                parentId = parseLongOrNull(parentRaw);
+                if (parentId == null)
+                {
+                    failed++;
+                    addError(errors, "组织同步失败(组织ID " + id + "): 上级ID(parent_id)不是有效数字");
+                    continue;
+                }
+            }
+            Object nameRaw = valueByCol(row, "org_name");
+            String orgName = nameRaw == null ? null : String.valueOf(nameRaw).trim();
+            Object statusRaw = valueByCol(row, "status");
+            String status = statusRaw == null ? null : String.valueOf(statusRaw).trim();
+            if (status != null && status.isEmpty()) status = null;
+            OrgSyncRow syncRow = new OrgSyncRow(id, orgName, parentId, status);
+            try
+            {
+                OrgSyncOutcome outcome = gateway.syncOrg(syncRow, operatorId);
+                if (outcome == OrgSyncOutcome.SKIPPED)
+                {
+                    skipped++;
+                }
+                else
+                {
+                    ok++;
+                }
+            }
+            catch (ServiceException e)
+            {
+                failed++;
+                addError(errors, "组织同步失败(组织ID " + id + "): " + e.getMessage());
+            }
+            catch (Exception e)
+            {
+                failed++;
+                log.error("[数据映射] 组织域同步失败: orgId={}", id, e);
+                addError(errors, "组织同步失败(组织ID " + id + ")，请检查组织数据或稍后重试");
+            }
+        }
+        return new int[]{ok, failed, skipped};
+    }
+
+    private boolean hasOnlyGatewayCols(Map<String, Object> row)
+    {
+        for (String k : row.keySet())
+        {
+            if (k == null) return false;
+            if (!"id".equalsIgnoreCase(k) && !"org_name".equalsIgnoreCase(k)
+                    && !"parent_id".equalsIgnoreCase(k) && !"status".equalsIgnoreCase(k))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Long parseLongOrNull(Object v)
+    {
+        if (v == null) return null;
+        if (v instanceof Number) return ((Number) v).longValue();
+        String s = String.valueOf(v).trim();
+        if (s.isEmpty()) return null;
+        try
+        {
+            return Long.valueOf(s);
+        }
+        catch (NumberFormatException e)
+        {
+            return null;
+        }
+    }
+
     /**
      * 找出需要由引擎生成雪花ID的主键列(单列 bigint 主键，列名以库内元数据为准)。
      *
@@ -2147,10 +2362,17 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
     }
 
-    /** 更新已有行绝不写主键：判重键对了也不能把别人的 id 改掉 */
-    private void stripGeneratedId(List<Map<String, Object>> rows, String idCol)
+    /** 更新已有行绝不写主键：判重键对了也不能把别人的 id 改掉；主键恰为判重列时保留下来供 WHERE 绑定 */
+    private void stripGeneratedId(List<Map<String, Object>> rows, String idCol, List<String> keyCols)
     {
         if (idCol == null) return;
+        if (keyCols != null)
+        {
+            for (String k : keyCols)
+            {
+                if (idCol.equalsIgnoreCase(k)) return;
+            }
+        }
         for (Map<String, Object> r : rows)
         {
             Iterator<String> it = r.keySet().iterator();
@@ -2183,7 +2405,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         if ("UPDATE".equals(ctx.op))
         {
-            stripGeneratedId(rows, ctx.idCol);
+            stripGeneratedId(rows, ctx.idCol, ctx.effKeys);
             groupAndWrite(conn, ctx, rows, counters, errors, false, true);
             return counters;
         }
@@ -2198,7 +2420,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                 if (tk != null && existing.contains(tk)) toUpdate.add(r);
                 else toInsert.add(r);
             }
-            stripGeneratedId(toUpdate, ctx.idCol);
+            stripGeneratedId(toUpdate, ctx.idCol, ctx.effKeys);
             fillGeneratedIds(toInsert, ctx.idCol);
             groupAndWrite(conn, ctx, toUpdate, counters, errors, false, true);
             groupAndWrite(conn, ctx, toInsert, counters, errors, false, false);
@@ -2240,12 +2462,26 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
 
             if (!supportsSavepoint)
             {
-                // 无法安全回滚部分写入，退回逐行(行为与旧实现一致)
+                // 无法安全回滚部分写入，退回逐行(影响行数按操作类型精确判定)
+                int zeroFailed = 0;
                 for (Map<String, Object> r : group)
                 {
-                    try { writeSingle(conn, ctx, cols, r, update, odku, keyNames); counters[0]++; }
+                    try
+                    {
+                        int affected = writeSingle(conn, ctx, cols, r, update, odku, keyNames);
+                        if (isRowWriteSuccess(affected, update, odku))
+                        {
+                            counters[0]++;
+                        }
+                        else
+                        {
+                            counters[1]++;
+                            zeroFailed++;
+                        }
+                    }
                     catch (Exception e) { counters[1]++; addWriteError(errors, ctx.table, "目标表写入失败，请检查字段映射或稍后重试", e); }
                 }
+                addZeroAffectedSummary(errors, zeroFailed, update, odku);
                 continue;
             }
 
@@ -2259,17 +2495,25 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                     ps.addBatch();
                 }
                 int[] rc = ps.executeBatch();
-                int ok = 0;
-                for (int x : rc)
+                if (rc == null || rc.length != group.size())
                 {
-                    // ODKU/UPDATE 的 affected rows 含 0(无变化)与 2(更新)，都算这一行处理成功
-                    if (x >= 0 || x == Statement.SUCCESS_NO_INFO) ok++;
+                    // 驱动未逐行回报影响行数时不能猜成功：回滚本批并退回逐行写，由 executeUpdate 精确计数
+                    log.warn("[数据映射] 批量返回行数与提交行数不一致，退回逐行写入: targetTable={}, expected={}, actual={}",
+                            ctx.table, group.size(), rc == null ? "null" : rc.length);
+                    try { conn.rollback(sp); } catch (SQLException ignore) { /* 清理路径：保留原始判定 */ }
                 }
-                // 部分驱动(rewriteBatchedStatements 生效后)只返回 SUCCESS_NO_INFO，按行数兜底
-                if (ok == 0 && rc.length == group.size()) ok = group.size();
-                counters[0] += ok;
-                counters[1] += group.size() - ok;
-                batchOk = true;
+                else
+                {
+                    int ok = 0;
+                    for (int x : rc)
+                    {
+                        if (isRowWriteSuccess(x, update, odku)) ok++;
+                    }
+                    counters[0] += ok;
+                    counters[1] += group.size() - ok;
+                    addZeroAffectedSummary(errors, group.size() - ok, update, odku);
+                    batchOk = true;
+                }
             }
             catch (SQLException batchErr)
             {
@@ -2284,11 +2528,25 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
 
             if (!batchOk)
             {
+                int zeroFailed = 0;
                 for (Map<String, Object> r : group)
                 {
-                    try { writeSingle(conn, ctx, cols, r, update, odku, keyNames); counters[0]++; }
+                    try
+                    {
+                        int affected = writeSingle(conn, ctx, cols, r, update, odku, keyNames);
+                        if (isRowWriteSuccess(affected, update, odku))
+                        {
+                            counters[0]++;
+                        }
+                        else
+                        {
+                            counters[1]++;
+                            zeroFailed++;
+                        }
+                    }
                     catch (Exception e) { counters[1]++; addWriteError(errors, ctx.table, "目标表写入失败，请检查字段映射或稍后重试", e); }
                 }
+                addZeroAffectedSummary(errors, zeroFailed, update, odku);
             }
         }
     }
@@ -2314,16 +2572,45 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
     }
 
-    private void writeSingle(Connection conn, WriteCtx ctx, List<String> cols, Map<String, Object> row,
-                             boolean update, boolean odku, List<String> keyNames) throws SQLException
+    private int writeSingle(Connection conn, WriteCtx ctx, List<String> cols, Map<String, Object> row,
+                            boolean update, boolean odku, List<String> keyNames) throws SQLException
     {
         String sql = update ? buildUpdateSql(ctx.table, cols, keyNames)
                 : (odku ? buildOdkuSql(ctx.table, cols, keyNames, ctx.idCol) : buildInsertSql(ctx.table, cols));
         try (PreparedStatement ps = conn.prepareStatement(sql))
         {
             bindRow(ps, cols, row, update ? keyNames : null);
-            ps.executeUpdate();
+            return ps.executeUpdate();
         }
+    }
+
+    /** 单行写入是否真正生效：UPDATE/INSERT 影响 0 行即未命中；ODKU 的 0 表示匹配未变化，算成功 */
+    private boolean isRowWriteSuccess(int affected, boolean update, boolean odku)
+    {
+        if (affected == Statement.SUCCESS_NO_INFO) return true;
+        if (affected == Statement.EXECUTE_FAILED) return false;
+        if (update) return affected > 0;
+        if (odku) return affected >= 0;
+        return affected > 0;
+    }
+
+    private void addZeroAffectedSummary(List<String> errors, int failed, boolean update, boolean odku)
+    {
+        if (failed <= 0) return;
+        String msg;
+        if (update)
+        {
+            msg = "有 " + failed + " 行未匹配到目标行(判重键不存在)，未更新任何数据";
+        }
+        else if (odku)
+        {
+            msg = "有 " + failed + " 行写入未生效(影响行数为 0)";
+        }
+        else
+        {
+            msg = "有 " + failed + " 行写入影响行数为 0";
+        }
+        addError(errors, msg);
     }
 
     /** cols 中与 col 只区分大小写的那个实际拼法；一个都没有时原样返回 */

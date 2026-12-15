@@ -4,11 +4,13 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.utils.DistributedLockUtils;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.system.service.IBusinessCodeService;
+import com.bory.system.service.ISysUserService;
 import com.bory.dataproc.config.DispatchSyncSettings;
 import com.bory.dataproc.domain.DispatchLog;
 import com.bory.dataproc.domain.DispatchRunError;
@@ -30,6 +32,7 @@ import com.bory.dataproc.service.IDispatchLogService;
 import com.bory.dataproc.service.IDispatchInfoService;
 import com.bory.dataproc.service.IDispatchFunctionService;
 import com.bory.dataproc.service.IDispatchSqlViewService;
+import com.bory.dataproc.support.OrgSyncTargets;
 import com.bory.dataproc.support.TargetLookupResolver;
 import tools.jackson.core.type.TypeReference;
 import java.text.ParsePosition;
@@ -87,6 +90,10 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
     /** 数据集成全局参数(sys_config)；未装配时退回内置默认值 */
     @Autowired(required = false)
     private DispatchSyncSettings settings;
+
+    /** 按用户名反查操作人ID（调度/异步线程无登录态时，组织域受控写入仍需记录操作人） */
+    @Autowired(required = false)
+    private ISysUserService sysUserService;
 
     /** 异步同步默认并发线程数(sys_config 不可用时) */
     private static final int DEFAULT_SYNC_THREADS = 4;
@@ -924,6 +931,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
     private List<String> missingTargetRequiredColumns(DispatchInfo mapping)
     {
         List<String> out = new ArrayList<>();
+        // 组织域受控同步只更新已存在组织的部分字段，不走通用 INSERT/UPSERT 必填列校验
+        if (OrgSyncTargets.isManaged(mapping.getTargetTable())) return out;
         String op = mapping.getOperationType() == null ? "" : mapping.getOperationType().toUpperCase();
         // 纯 UPDATE 不新增行，必填列由库里已有值兜住
         if (!"INSERT".equals(op) && !"UPSERT".equals(op)) return out;
@@ -1446,6 +1455,41 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
     }
 
     /**
+     * 解析操作人ID：优先当前登录态；无登录态(Quartz/异步线程)按执行人或配置创建人账号反查用户ID。
+     * 查不到返回 null，由组织域受控写入 fail-closed 拒绝（审计留痕必须有操作人）。
+     */
+    private Long resolveOperatorId(String operator, DispatchInfo mapping)
+    {
+        try
+        {
+            Long uid = SecurityUtils.getUserId();
+            if (uid != null)
+            {
+                return uid;
+            }
+        }
+        catch (RuntimeException ignore)
+        {
+            // 无登录态：走账号反查
+        }
+        String username = StringUtils.isNotEmpty(operator) ? operator : (mapping == null ? null : mapping.getCreateBy());
+        if (StringUtils.isEmpty(username) || sysUserService == null)
+        {
+            return null;
+        }
+        try
+        {
+            SysUser user = sysUserService.selectUserByUserName(username);
+            return user == null ? null : user.getUserId();
+        }
+        catch (Exception e)
+        {
+            log.warn("[DI] 解析操作人失败, username={}: {}", username, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Q073/BORY-12-0148 运行日志触发来源口径：显式覆盖只接受白名单值(REPLAY/API)，
      * 未知值回落登录态推断，避免借覆盖入口伪造审计；无覆盖时与旧口径逐字一致。
      */
@@ -1679,6 +1723,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             request.setOperationType(mapping.getOperationType());
             request.setUpdateKey(mapping.getUpdateKey());
             request.setSourceOutKey(effectiveSourceOutKey);
+            request.setOperatorId(resolveOperatorId(operator, mapping));
 
             // 行转换器：写入前先做字段映射+函数处理(修复现网执行链路未应用函数的缺陷)
             // LOOKUP 反查器在这一趟的作用域里建，未命中的行由转换器丢弃并把原因回传引擎
@@ -1713,6 +1758,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             Map<String, Object> execResult = sqlExecutorService.executeDataMapping(request);
 
             int successCount = nz((Integer) execResult.getOrDefault("successCount", 0));
+            int writtenCount = nz((Integer) execResult.getOrDefault("writtenCount", successCount));
             int failCount = nz((Integer) execResult.getOrDefault("failCount", 0));
             int skippedCount = nz((Integer) execResult.getOrDefault("skippedCount", 0));
             int rowsRead = nz((Integer) execResult.getOrDefault("rowsRead", successCount + failCount));
@@ -1780,6 +1826,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             // 日志的水位列同是 varchar(255)：超长只存截断预览，完整长度写在 error_msg 里，避免回写日志再报错
             execLog.setWmTo(wmLogValue(wmTo));
             execLog.setSuccessCount(successCount);
+            execLog.setWrittenCount(writtenCount);
             execLog.setFailCount(failCount);
             // 跳过行单列一计：未命中是主数据缺失，不是写坏，不能混进 fail_count 让水位规则误判
             execLog.setSkippedCount(skippedCount);
@@ -1835,7 +1882,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
                 {
                     // 零失败但有跳过：状态仍是成功(写进去的行都对)，但日志页要说清少搬了几行、为什么
                     String first = request.getRowErrors().isEmpty() ? null : request.getRowErrors().get(0).errorMsg;
-                    String em = "跳过" + skippedCount + "行(反查未命中)"
+                    String skipReason = OrgSyncTargets.isManaged(mapping.getTargetTable()) ? "目标组织不存在或已删除" : "反查未命中";
+                    String em = "跳过" + skippedCount + "行(" + skipReason + ")"
                             + (StringUtils.isNotEmpty(first) ? "，首条: " + first : "");
                     execLog.setErrorMsg(em.length() > 1000 ? em.substring(0, 1000) : em);
                 }
@@ -1858,6 +1906,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             int committed = progress.getSuccessCount();
             int failed = progress.getFailCount();
             execLog.setSuccessCount(committed);
+            execLog.setWrittenCount(committed);
             execLog.setFailCount(failed);
             execLog.setTotalCount(committed + failed);
             execLog.setRowsRead(progress.getRowsRead());
@@ -1933,6 +1982,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             patch.setId(runId);
             patch.setRowsRead(p.getRowsRead());
             patch.setSuccessCount(p.getRowsWritten());
+            patch.setWrittenCount(p.getRowsWritten());
             patch.setFailCount(p.getFailCount());
             patch.setBatchCount(p.getBatchCount());
             patch.setPhase(p.getPhase());
@@ -1972,6 +2022,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             request.setOperationType(mapping.getOperationType());
             request.setUpdateKey(mapping.getUpdateKey());
             request.setSourceOutKey(effectiveSourceOutKey);
+            request.setOperatorId(resolveOperatorId(null, mapping));
             // 试跑与实跑共用一套行转换上下文：反查在试跑里也真跑一遍，否则未命中的行要到实跑才看得见
             final TransformCtx transformCtx = newTransformCtx(rules, functionMap, mapping, request);
             request.setRowTransformer(row -> transformRow(row, transformCtx));

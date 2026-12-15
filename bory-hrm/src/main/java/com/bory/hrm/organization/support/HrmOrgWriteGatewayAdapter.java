@@ -165,7 +165,7 @@ public class HrmOrgWriteGatewayAdapter implements IOrgWriteGateway
         }
     }
 
-    private static HrOrg copyOf(HrOrg source)
+    static HrOrg copyOf(HrOrg source)
     {
         HrOrg target = new HrOrg();
         target.setId(source.getId());

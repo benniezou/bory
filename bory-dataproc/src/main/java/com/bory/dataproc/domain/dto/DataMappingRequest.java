@@ -56,6 +56,10 @@ public class DataMappingRequest
     /** 源端业务主键(用于匹配目标行，若为空则回退到 updateKey 从映射后取值)；复合键时须与 updateKey 同序等长 */
     private String sourceOutKey;
 
+    /** 操作人ID：组织域受控写入需要记录操作人；为空时回退当前登录态(服务端内部编排用，不参与序列化) */
+    @JsonIgnore
+    private transient Long operatorId;
+
     /** 试跑：只读源、只校验目标，产出执行计划不写入任何数据 */
     private boolean dryRun;
 
@@ -129,6 +133,8 @@ public class DataMappingRequest
     public void setRowTransformer(Function<Map<String, Object>, Map<String, Object>> rowTransformer) { this.rowTransformer = rowTransformer; }
     public boolean isDryRun() { return dryRun; }
     public void setDryRun(boolean dryRun) { this.dryRun = dryRun; }
+    public Long getOperatorId() { return operatorId; }
+    public void setOperatorId(Long operatorId) { this.operatorId = operatorId; }
     public String getSyncMode() { return syncMode; }
     public void setSyncMode(String syncMode) { this.syncMode = syncMode; }
     public String getWmColumn() { return wmColumn; }
