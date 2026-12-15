@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.system.mapper.PlatformOrgReadMapper">
+
+    <resultMap type="PlatformOrg" id="PlatformOrgResult">
+        <id     property="id"               column="id"                 />
+        <result property="companyId"        column="company_id"         />
+        <result property="parentId"         column="parent_id"          />
+        <result property="orgCode"          column="org_code"           />
+        <result property="orgName"          column="org_name"           />
+        <result property="orgType"          column="org_type"           />
+        <result property="shortName"        column="short_name"         />
+        <result property="alias"            column="alias"              />
+        <result property="orgCategory"      column="org_category"       />
+        <result property="showInOrg"        column="show_in_org"        />
+        <result property="isAccountingOrg"  column="is_accounting_org"  />
+        <result property="ownerUserId"      column="owner_user_id"      />
+        <result property="displayLevel"     column="display_level"      />
+        <result property="managerEmployeeId" column="manager_employee_id" />
+        <result property="sortOrder"        column="sort_order"         />
+        <result property="effectiveStart"   column="effective_start"    />
+        <result property="effectiveEnd"     column="effective_end"      />
+        <result property="status"           column="status"             />
+        <result property="delFlag"          column="del_flag"           />
+        <result property="createBy"         column="create_by"          />
+        <result property="updateBy"         column="update_by"          />
+        <result property="remark"           column="remark"             />
+    </resultMap>
+
+    <sql id="orgColumns">
+        o.id, o.company_id, o.parent_id, o.org_code, o.org_name, o.org_type,
+        o.short_name, o.`alias`, o.org_category, o.show_in_org, o.is_accounting_org,
+        o.owner_user_id, o.display_level, o.manager_employee_id, o.sort_order,
+        o.effective_start, o.effective_end, o.status, o.del_flag,
+        CAST(o.create_by AS CHAR) AS create_by, CAST(o.update_by AS CHAR) AS update_by, o.remark
+    </sql>
+
+    <sql id="liveFilter">
+        o.company_id = #{companyId} AND o.del_flag = '0'
+    </sql>
+
+    <select id="selectById" resultMap="PlatformOrgResult">
+        SELECT <include refid="orgColumns"/>
+        FROM hr_org o
+        WHERE <include refid="liveFilter"/> AND o.id = #{id}
+    </select>
+
+    <select id="selectByIds" resultMap="PlatformOrgResult">
+        SELECT <include refid="orgColumns"/>
+        FROM hr_org o
+        WHERE <include refid="liveFilter"/>
+        <choose>
+            <when test="ids != null and ids.size() > 0">
+                AND o.id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
+        </choose>
+        ORDER BY o.sort_order, o.id
+    </select>
+
+    <select id="selectByCode" resultMap="PlatformOrgResult">
+        SELECT <include refid="orgColumns"/>
+        FROM hr_org o
+        WHERE <include refid="liveFilter"/> AND o.org_code = #{orgCode}
+        LIMIT 1
+    </select>
+
+    <select id="selectRoot" resultMap="PlatformOrgResult">
+        SELECT <include refid="orgColumns"/>
+        FROM hr_org o
+        WHERE <include refid="liveFilter"/> AND o.parent_id IS NULL
+        ORDER BY o.id
+        LIMIT 1
+    </select>
+
+    <select id="selectChildren" resultMap="PlatformOrgResult">
+        SELECT <include refid="orgColumns"/>
+        FROM hr_org o
+        WHERE <include refid="liveFilter"/>
+        <choose>
+            <when test="parentId == null">
+                AND o.parent_id IS NULL
+            </when>
+            <otherwise>
+                AND o.parent_id = #{parentId}
+            </otherwise>
+        </choose>
+        ORDER BY o.sort_order, o.id
+    </select>
+
+    <select id="selectSubtree" resultMap="PlatformOrgResult">
+        SELECT <include refid="orgColumns"/>
+        FROM hr_org o
+        INNER JOIN hr_org_closure c
+            ON c.company_id = #{companyId}
+           AND c.descendant_id = o.id
+           AND c.ancestor_id = #{orgId}
+        WHERE <include refid="liveFilter"/>
+        <if test="!includeSelf">
+            AND o.id &lt;&gt; #{orgId}
+        </if>
+        ORDER BY o.sort_order, o.id
+    </select>
+
+    <select id="selectSubtreeIds" resultType="Long">
+        SELECT o.id
+        FROM hr_org o
+        INNER JOIN hr_org_closure c
+            ON c.company_id = #{companyId}
+           AND c.descendant_id = o.id
+           AND c.ancestor_id = #{orgId}
+        WHERE <include refid="liveFilter"/>
+        <if test="!includeSelf">
+            AND o.id &lt;&gt; #{orgId}
+        </if>
+        ORDER BY o.id
+    </select>
+
+    <select id="selectList" resultMap="PlatformOrgResult">
+        SELECT <include refid="orgColumns"/>
+        FROM hr_org o
+        WHERE <include refid="liveFilter"/>
+        <if test="query != null">
+            <if test="query.parentId != null">
+                AND o.parent_id = #{query.parentId}
+            </if>
+            <if test="query.orgCode != null and query.orgCode != ''">
+                AND o.org_code = #{query.orgCode}
+            </if>
+            <if test="query.orgName != null and query.orgName != ''">
+                AND o.org_name LIKE concat('%', #{query.orgName}, '%')
+            </if>
+            <if test="query.orgType != null and query.orgType != ''">
+                AND o.org_type = #{query.orgType}
+            </if>
+            <if test="query.status != null and query.status != ''">
+                AND o.status = #{query.status}
+            </if>
+        </if>
+        ORDER BY o.sort_order, o.id
+    </select>
+
+    <select id="selectAll" resultMap="PlatformOrgResult">
+        SELECT <include refid="orgColumns"/>
+        FROM hr_org o
+        WHERE <include refid="liveFilter"/>
+        ORDER BY o.sort_order, o.id
+    </select>
+
+</mapper>
