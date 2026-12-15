@@ -3,6 +3,7 @@ package com.bory.system.service.impl;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -21,6 +22,9 @@ public class SysNoticeReadServiceImpl extends ServiceImpl<SysNoticeReadMapper, S
 {
     @Autowired
     private SysNoticeReadMapper noticeReadMapper;
+
+    @Value("${bory.hrm.company-id:1}")
+    private Long companyId;
 
     /**
      * 标记已读
@@ -71,7 +75,7 @@ public class SysNoticeReadServiceImpl extends ServiceImpl<SysNoticeReadMapper, S
     @Override
     public List<Map<String, Object>> selectReadUsersByNoticeId(Long noticeId, String searchValue)
     {
-        return noticeReadMapper.selectReadUsersByNoticeId(noticeId, searchValue);
+        return noticeReadMapper.selectReadUsersByNoticeId(noticeId, searchValue, currentCompanyId());
     }
 
     /**
@@ -80,8 +84,13 @@ public class SysNoticeReadServiceImpl extends ServiceImpl<SysNoticeReadMapper, S
     @Override
     public IPage<Map<String, Object>> selectReadUsersPage(IPage<Map<String, Object>> page, Long noticeId, String searchValue)
     {
-        page.setRecords(noticeReadMapper.selectReadUsersPage(page, noticeId, searchValue));
+        page.setRecords(noticeReadMapper.selectReadUsersPage(page, noticeId, searchValue, currentCompanyId()));
         return page;
+    }
+
+    private Long currentCompanyId()
+    {
+        return companyId == null ? 1L : companyId;
     }
 
     /**

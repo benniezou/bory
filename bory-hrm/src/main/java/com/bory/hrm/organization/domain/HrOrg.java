@@ -43,14 +43,41 @@ public class HrOrg extends BaseEntity
     @JsonSerialize(using = ToStringSerializer.class)
     private Long parentId;
 
-    /** 组织编码（org_type + "-" + id，服务端生成，创建后不可变更） */
+    /** 组织编码（创建时可传入业务编码；未传由服务端生成 org_type + "-" + id，创建后不可变更） */
     private String orgCode;
 
     /** 组织名称 */
     private String orgName;
 
-    /** 组织类型：COMPANY/FACTORY/DEPT/TEAM/WORKSHOP */
+    /** 组织类型：COMPANY/FACTORY/DIVISION/DEPARTMENT/WORKSHOP/TEAM/PRODUCTION_LINE/OTHER */
     private String orgType;
+
+    /** 组织简称，可清空 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private String shortName;
+
+    /** 组织别名，可清空（alias 为 MySQL 保留字） */
+    @TableField(value = "`alias`", updateStrategy = FieldStrategy.ALWAYS)
+    private String alias;
+
+    /** 旧 CodeInfo 分类值，可清空 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private String orgCategory;
+
+    /** 是否在组织图展示：1是 0否 */
+    private Integer showInOrg;
+
+    /** 是否核算组织：1是 0否 */
+    private Integer isAccountingOrg;
+
+    /** 组织负责人用户ID（逻辑引用 sys_user，不建外键），可清空 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long ownerUserId;
+
+    /** 展示层级，可清空 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private String displayLevel;
 
     /** 负责人员工ID（逻辑引用人员中心，不建外键）；ALWAYS 允许 update 清空 */
     @JsonSerialize(using = ToStringSerializer.class)
@@ -143,6 +170,76 @@ public class HrOrg extends BaseEntity
     public void setOrgType(String orgType)
     {
         this.orgType = orgType;
+    }
+
+    public String getShortName()
+    {
+        return shortName;
+    }
+
+    public void setShortName(String shortName)
+    {
+        this.shortName = shortName;
+    }
+
+    public String getAlias()
+    {
+        return alias;
+    }
+
+    public void setAlias(String alias)
+    {
+        this.alias = alias;
+    }
+
+    public String getOrgCategory()
+    {
+        return orgCategory;
+    }
+
+    public void setOrgCategory(String orgCategory)
+    {
+        this.orgCategory = orgCategory;
+    }
+
+    public Integer getShowInOrg()
+    {
+        return showInOrg;
+    }
+
+    public void setShowInOrg(Integer showInOrg)
+    {
+        this.showInOrg = showInOrg;
+    }
+
+    public Integer getIsAccountingOrg()
+    {
+        return isAccountingOrg;
+    }
+
+    public void setIsAccountingOrg(Integer isAccountingOrg)
+    {
+        this.isAccountingOrg = isAccountingOrg;
+    }
+
+    public Long getOwnerUserId()
+    {
+        return ownerUserId;
+    }
+
+    public void setOwnerUserId(Long ownerUserId)
+    {
+        this.ownerUserId = ownerUserId;
+    }
+
+    public String getDisplayLevel()
+    {
+        return displayLevel;
+    }
+
+    public void setDisplayLevel(String displayLevel)
+    {
+        this.displayLevel = displayLevel;
     }
 
     public Long getManagerEmployeeId()

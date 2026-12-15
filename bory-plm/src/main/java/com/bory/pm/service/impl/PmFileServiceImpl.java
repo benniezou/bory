@@ -8,7 +8,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.constant.HttpStatus;
 import com.bory.common.constant.UserConstants;
-import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysRole;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.utils.SecurityUtils;
@@ -36,9 +35,10 @@ import com.bory.pm.mapper.PmFileVersionMapper;
 import com.bory.pm.service.IPmFileService;
 import com.bory.pm.service.IPmProjectService;
 import com.bory.pm.service.PmFileStorage;
+import com.bory.system.domain.PlatformOrg;
+import com.bory.system.organization.IOrgReadService;
 import com.bory.system.service.ISysRoleService;
 import com.bory.system.service.ISysUserService;
-import com.bory.system.service.ISysDeptService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -132,7 +132,7 @@ public class PmFileServiceImpl implements IPmFileService
     private final IPmProjectService projectService;
     private final ISysRoleService roleService;
     private final ISysUserService userService;
-    private final ISysDeptService deptService;
+    private final IOrgReadService orgReadService;
 
     public PmFileServiceImpl(PmFileFolderMapper folderMapper,
                              PmFileObjectMapper objectMapper,
@@ -144,7 +144,7 @@ public class PmFileServiceImpl implements IPmFileService
                              IPmProjectService projectService,
                              ISysRoleService roleService,
                              ISysUserService userService,
-                             ISysDeptService deptService)
+                             IOrgReadService orgReadService)
     {
         this.folderMapper = folderMapper;
         this.objectMapper = objectMapper;
@@ -156,7 +156,7 @@ public class PmFileServiceImpl implements IPmFileService
         this.projectService = projectService;
         this.roleService = roleService;
         this.userService = userService;
-        this.deptService = deptService;
+        this.orgReadService = orgReadService;
     }
 
     /* ==================== 目录 ==================== */
@@ -598,12 +598,12 @@ public class PmFileServiceImpl implements IPmFileService
         }
         else if ("DEPT".equals(dto.getTargetType()))
         {
-            SysDept dept = deptService.selectDeptById(dto.getTargetId());
-            if (dept == null || "2".equals(dept.getDelFlag()))
+            PlatformOrg dept = orgReadService.getById(dto.getTargetId());
+            if (dept == null)
             {
                 throw new ServiceException("授权部门不存在");
             }
-            if (!UserConstants.DEPT_NORMAL.equals(dept.getStatus()))
+            if (!"ACTIVE".equals(dept.getStatus()))
             {
                 throw new ServiceException("授权部门已停用");
             }

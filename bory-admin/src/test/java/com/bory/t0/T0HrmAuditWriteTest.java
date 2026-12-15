@@ -281,7 +281,7 @@ class T0HrmAuditWriteTest extends T0PlatformTestSupport {
                             e.setCompanyId(T0_COMPANY_ID);
                             e.setOrgCode("T0_AW_ORG");
                             e.setOrgName("T0 审计写用例组织");
-                            e.setOrgType("DEPT");
+                            e.setOrgType("DEPARTMENT");
                             e.setEffectiveStart(today);
                             return e;
                         }),

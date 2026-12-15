@@ -33,12 +33,12 @@ import com.bory.asset.mapper.AssetTransferLogMapper;
 import com.bory.asset.service.IAssetItExtensionService;
 import com.bory.asset.service.IAssetServerInfoService;
 import com.bory.asset.service.impl.support.AssetDeviceCodeSupport;
-import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.system.service.IBusinessCodeService;
-import com.bory.system.service.ISysDeptService;
+import com.bory.system.domain.PlatformOrg;
+import com.bory.system.organization.IOrgReadService;
 import com.bory.system.service.ISysUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -120,7 +120,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     private final AssetConfigSnapshotSupport snapshotSupport;
     private final AssetSiteSupport siteSupport;
     private final ISysUserService userService;
-    private final ISysDeptService deptService;
+    private final IOrgReadService orgReadService;
     private final IBusinessCodeService businessCodeService;
     private final IAssetServerInfoService serverInfoService;
     private final AssetDeviceCodeSupport deviceCodeSupport;
@@ -138,7 +138,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
             AssetConfigSnapshotSupport snapshotSupport,
             AssetSiteSupport siteSupport,
             ISysUserService userService,
-            ISysDeptService deptService,
+            IOrgReadService orgReadService,
             IBusinessCodeService businessCodeService,
             IAssetServerInfoService serverInfoService,
             AssetDeviceCodeSupport deviceCodeSupport)
@@ -155,7 +155,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         this.snapshotSupport = snapshotSupport;
         this.siteSupport = siteSupport;
         this.userService = userService;
-        this.deptService = deptService;
+        this.orgReadService = orgReadService;
         this.businessCodeService = businessCodeService;
         this.serverInfoService = serverInfoService;
         this.deviceCodeSupport = deviceCodeSupport;
@@ -677,13 +677,13 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
         {
             return;
         }
-        SysDept dept = deptService.selectDeptById(deptId);
+        PlatformOrg dept = orgReadService.getById(deptId);
         if (dept == null)
         {
             throw new ServiceException("部门不存在：" + deptId);
         }
         asset.setDeptId(deptId);
-        asset.setDeptName(dept.getDeptName());
+        asset.setDeptName(dept.getOrgName());
     }
 
     /** 回填存放地点（ID 非空才处理）；变更时校验分类用途白名单，快照取全路径 */

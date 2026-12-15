@@ -17,13 +17,13 @@ import com.bory.asset.event.AssetChangeEvent;
 import com.bory.asset.mapper.AssetChangeRecordMapper;
 import com.bory.asset.mapper.AssetInfoMapper;
 import com.bory.asset.service.IAssetChangeService;
-import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.StringUtils;
+import com.bory.system.domain.PlatformOrg;
+import com.bory.system.organization.IOrgReadService;
 import com.bory.system.service.IBusinessCodeService;
-import com.bory.system.service.ISysDeptService;
 import com.bory.system.service.ISysUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -73,7 +73,7 @@ public class AssetChangeServiceImpl implements IAssetChangeService
     private ISysUserService userService;
 
     @Autowired
-    private ISysDeptService deptService;
+    private IOrgReadService orgReadService;
 
     @Autowired
     private IBusinessCodeService businessCodeService;
@@ -321,13 +321,13 @@ public class AssetChangeServiceImpl implements IAssetChangeService
         {
             return;
         }
-        SysDept dept = deptService.selectDeptById(deptId);
+        PlatformOrg dept = orgReadService.getById(deptId);
         if (dept == null)
         {
             throw new ServiceException("部门不存在：" + deptId);
         }
         asset.setDeptId(deptId);
-        asset.setDeptName(dept.getDeptName());
+        asset.setDeptName(dept.getOrgName());
     }
 
     /**

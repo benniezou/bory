@@ -50,19 +50,47 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="status"       column="role_status"    />
     </resultMap>
 	
-	<sql id="selectUserVo">
+    <!-- P3 兼容组织层：角色/用户的数据权限别名 d 仍引用 sys_dept 字段语义，数据源为 hr_org + hr_org_closure -->
+    <sql id="orgCompatFull">
+        select o.id as dept_id,
+               coalesce(o.parent_id, 0) as parent_id,
+               coalesce((
+                   select group_concat(c.ancestor_id order by c.depth desc separator ',')
+                   from hr_org_closure c
+                   where c.company_id = o.company_id
+                     and c.descendant_id = o.id
+                     and c.depth &gt; 0
+               ), '0') as ancestors,
+               o.org_name as dept_name,
+               o.org_code as dept_code,
+               o.sort_order as order_num,
+               cast(null as char) as leader,
+               case when o.status = 'ACTIVE' then '0' else '1' end as dept_status
+        from hr_org o
+        where o.del_flag = '0'
+    </sql>
+
+    <sql id="orgCompatLight">
+        select o.id as dept_id,
+               o.org_name as dept_name,
+               cast(null as char) as leader
+        from hr_org o
+        where o.del_flag = '0'
+    </sql>
+
+    <sql id="selectUserVo">
         select u.user_id, u.dept_id, u.user_name, u.job_code, u.cn_name, u.email, u.avatar, u.phone_number, u.password, u.sex, u.status, u.del_flag, u.login_ip, u.login_date, u.pwd_update_date, u.pwd_change_required, u.create_by, u.create_time, u.update_by, u.update_time, u.remark,
-        d.dept_id, d.parent_id, d.ancestors, d.dept_name, d.order_num, d.leader, d.status as dept_status,
+        d.dept_id, d.parent_id, d.ancestors, d.dept_name, d.dept_code, d.order_num, d.leader, d.dept_status,
         r.role_id, r.role_name, r.role_key, r.role_sort, r.data_scope, r.status as role_status
         from sys_user u
-		    left join sys_dept d on u.dept_id = d.dept_id
-		    left join sys_user_role ur on u.user_id = ur.user_id
-		    left join sys_role r on r.role_id = ur.role_id
+			    left join (<include refid="orgCompatFull"/>) d on u.dept_id = d.dept_id
+			    left join sys_user_role ur on u.user_id = ur.user_id
+			    left join sys_role r on r.role_id = ur.role_id
     </sql>
     
     <select id="selectUserList" parameterType="SysUser" resultMap="SysUserResult">
 		select u.user_id, u.dept_id, u.job_code, u.cn_name, u.user_name, u.email, u.avatar, u.phone_number, u.sex, u.status, u.del_flag, u.login_ip, u.login_date, u.create_by, u.create_time, u.remark, d.dept_name, d.leader from sys_user u
-		left join sys_dept d on u.dept_id = d.dept_id
+		left join (<include refid="orgCompatLight"/>) d on u.dept_id = d.dept_id
 		where u.del_flag = '0'
 		<if test="userId != null and userId != 0">
 			AND u.user_id = #{userId}
@@ -86,7 +114,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			AND date_format(u.create_time,'%Y%m%d') &lt;= date_format(#{params.endTime},'%Y%m%d')
 		</if>
 		<if test="deptId != null and deptId != 0">
-			AND (u.dept_id = #{deptId} OR u.dept_id IN ( SELECT t.dept_id FROM sys_dept t WHERE find_in_set(#{deptId}, ancestors) ))
+			AND u.dept_id IN ( SELECT c.descendant_id FROM hr_org_closure c INNER JOIN hr_org o ON o.id = c.descendant_id AND o.company_id = c.company_id WHERE c.ancestor_id = #{deptId} AND o.del_flag = '0' )
 		</if>
 		<!-- 数据范围过滤 -->
 		${params.dataScope}
@@ -101,7 +129,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	     漏一处的表现是条件静默失效而不是报错（闸门 R27）。 -->
 	<select id="selectUserPage" resultMap="SysUserResult">
 		select u.user_id, u.dept_id, u.job_code, u.cn_name, u.user_name, u.email, u.avatar, u.phone_number, u.sex, u.status, u.del_flag, u.login_ip, u.login_date, u.create_by, u.create_time, u.remark, d.dept_name, d.leader from sys_user u
-		left join sys_dept d on u.dept_id = d.dept_id
+		left join (<include refid="orgCompatLight"/>) d on u.dept_id = d.dept_id
 		where u.del_flag = '0'
 		<if test="user.userId != null and user.userId != 0">
 			AND u.user_id = #{user.userId}
@@ -125,7 +153,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 			AND date_format(u.create_time,'%Y%m%d') &lt;= date_format(#{user.params.endTime},'%Y%m%d')
 		</if>
 		<if test="user.deptId != null and user.deptId != 0">
-			AND (u.dept_id = #{user.deptId} OR u.dept_id IN ( SELECT t.dept_id FROM sys_dept t WHERE find_in_set(#{user.deptId}, ancestors) ))
+			AND u.dept_id IN ( SELECT c.descendant_id FROM hr_org_closure c INNER JOIN hr_org o ON o.id = c.descendant_id AND o.company_id = c.company_id WHERE c.ancestor_id = #{user.deptId} AND o.del_flag = '0' )
 		</if>
 		<!-- 数据范围过滤 -->
 		${user.params.dataScope}
@@ -134,7 +162,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<select id="selectAllocatedList" parameterType="SysUser" resultMap="SysUserResult">
 	    select distinct u.user_id, u.dept_id, u.user_name, u.job_code, u.cn_name, u.email, u.phone_number, u.status, u.create_time
 	    from sys_user u
-			 left join sys_dept d on u.dept_id = d.dept_id
+			 left join (<include refid="orgCompatLight"/>) d on u.dept_id = d.dept_id
 			 left join sys_user_role ur on u.user_id = ur.user_id
 			 left join sys_role r on r.role_id = ur.role_id
 	    where u.del_flag = '0' and r.role_id = #{roleId}
@@ -155,7 +183,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<select id="selectAllocatedPage" resultMap="SysUserResult">
 	    select distinct u.user_id, u.dept_id, u.user_name, u.job_code, u.cn_name, u.email, u.phone_number, u.status, u.create_time
 	    from sys_user u
-			 left join sys_dept d on u.dept_id = d.dept_id
+			 left join (<include refid="orgCompatLight"/>) d on u.dept_id = d.dept_id
 			 left join sys_user_role ur on u.user_id = ur.user_id
 			 left join sys_role r on r.role_id = ur.role_id
 	    where u.del_flag = '0' and r.role_id = #{user.roleId}
@@ -175,7 +203,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<select id="selectUnallocatedList" parameterType="SysUser" resultMap="SysUserResult">
 	    select distinct u.user_id, u.dept_id, u.user_name, u.job_code, u.cn_name, u.email, u.phone_number, u.status, u.create_time
 	    from sys_user u
-			 left join sys_dept d on u.dept_id = d.dept_id
+			 left join (<include refid="orgCompatLight"/>) d on u.dept_id = d.dept_id
 			 left join sys_user_role ur on u.user_id = ur.user_id
 			 left join sys_role r on r.role_id = ur.role_id
 	    where u.del_flag = '0' and (r.role_id != #{roleId} or r.role_id IS NULL)
@@ -197,7 +225,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	<select id="selectUnallocatedPage" resultMap="SysUserResult">
 	    select distinct u.user_id, u.dept_id, u.user_name, u.job_code, u.cn_name, u.email, u.phone_number, u.status, u.create_time
 	    from sys_user u
-			 left join sys_dept d on u.dept_id = d.dept_id
+			 left join (<include refid="orgCompatLight"/>) d on u.dept_id = d.dept_id
 			 left join sys_user_role ur on u.user_id = ur.user_id
 			 left join sys_role r on r.role_id = ur.role_id
 	    where u.del_flag = '0' and (r.role_id != #{user.roleId} or r.role_id IS NULL)

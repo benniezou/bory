@@ -26,9 +26,6 @@ class SysMapperUpdateTimeTest
     {
         Map<String, String> statements = new LinkedHashMap<>();
         statements.put("SysCodeSequenceMapper.xml", "updateSequenceValue");
-        statements.put("SysDeptMapper.xml", "updateDeptChildren");
-        statements.put("SysDeptMapper.xml", "updateDeptStatusNormal");
-        statements.put("SysDeptMapper.xml", "updateDeptSort");
         statements.put("SysDictDataMapper.xml", "updateDictDataType");
         statements.put("SysMenuMapper.xml", "updateMenuSort");
 

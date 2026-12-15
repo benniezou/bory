@@ -5,11 +5,15 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +36,8 @@ import com.bory.hrm.organization.support.OrgClosureSupport.ClosureRow;
 import com.bory.hrm.person.domain.HrEmployeeAssignment;
 import com.bory.hrm.person.mapper.HrEmployeeAssignmentMapper;
 import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.system.domain.OrgReferenceCounts;
+import com.bory.system.organization.IOrgReferenceService;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -55,6 +61,12 @@ public class OrganizationServiceImpl implements IOrganizationService
     private static final String STATUS_INACTIVE = "INACTIVE";
     private static final String ROOT_ORG_TYPE = "COMPANY";
     private static final String ROOT_ORG_NAME = "总公司";
+    private static final String ORG_TYPE_DEPARTMENT = "DEPARTMENT";
+    private static final String ORG_TYPE_DEPT_ALIAS = "DEPT";
+    private static final Set<String> ALLOWED_ORG_TYPES = Set.of(
+            "COMPANY", "FACTORY", "DIVISION", "DEPARTMENT",
+            "WORKSHOP", "TEAM", "PRODUCTION_LINE", "OTHER");
+    private static final Pattern ORG_CODE_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{1,64}$");
 
     /**
      * 审计快照序列化器（Ruling C 补遗口径）。
@@ -79,12 +91,15 @@ public class OrganizationServiceImpl implements IOrganizationService
 
     private final HrmCompanyContext companyContext;
 
+    private final IOrgReferenceService orgReferenceService;
+
     public OrganizationServiceImpl(HrOrgMapper orgMapper,
                                    HrOrgClosureMapper closureMapper,
                                    HrOrgStructureLockMapper lockMapper,
                                    HrOrgChangeLogMapper changeLogMapper,
                                    HrEmployeeAssignmentMapper assignmentMapper,
-                                   HrmCompanyContext companyContext)
+                                   HrmCompanyContext companyContext,
+                                   IOrgReferenceService orgReferenceService)
     {
         this.orgMapper = orgMapper;
         this.closureMapper = closureMapper;
@@ -92,6 +107,7 @@ public class OrganizationServiceImpl implements IOrganizationService
         this.changeLogMapper = changeLogMapper;
         this.assignmentMapper = assignmentMapper;
         this.companyContext = companyContext;
+        this.orgReferenceService = orgReferenceService;
     }
 
     @Override
@@ -177,6 +193,8 @@ public class OrganizationServiceImpl implements IOrganizationService
         org.setSortOrder(0);
         org.setEffectiveStart(LocalDate.now());
         org.setStatus(STATUS_ACTIVE);
+        org.setShowInOrg(1);
+        org.setIsAccountingOrg(0);
         org.setOrgCode(temporaryCode());
         applyCreateAudit(org, operatorId);
         orgMapper.insert(org);
@@ -210,8 +228,15 @@ public class OrganizationServiceImpl implements IOrganizationService
         {
             throw new ServiceException("父组织不存在或已停用");
         }
+        String orgName = normalizeOrgName(org.getOrgName());
+        String orgType = normalizeOrgType(org.getOrgType());
+        String requestedOrgCode = trimToNull(org.getOrgCode());
+        checkOrgCodeAvailable(companyId, requestedOrgCode, null);
+        checkOrgNameUnique(companyId, parent.getId(), orgName, null);
         org.setId(null);
         org.setCompanyId(companyId);
+        org.setOrgName(orgName);
+        org.setOrgType(orgType);
         if (org.getSortOrder() == null)
         {
             org.setSortOrder(0);
@@ -224,10 +249,33 @@ public class OrganizationServiceImpl implements IOrganizationService
         {
             org.setEffectiveStart(LocalDate.now());
         }
-        org.setOrgCode(temporaryCode());
+        if (org.getShowInOrg() == null)
+        {
+            org.setShowInOrg(1);
+        }
+        if (org.getIsAccountingOrg() == null)
+        {
+            org.setIsAccountingOrg(0);
+        }
+        org.setOrgCode(requestedOrgCode != null ? requestedOrgCode : temporaryCode());
         applyCreateAudit(org, operatorId);
-        orgMapper.insert(org);
-        finalizeOrgCode(org);
+        try
+        {
+            orgMapper.insert(org);
+            if (requestedOrgCode == null)
+            {
+                finalizeOrgCode(org);
+            }
+        }
+        catch (DuplicateKeyException e)
+        {
+            // 唯一键 uk_hr_org_company_code 覆盖逻辑删除行：预检看不见的已删编码/并发抢占在此兜底为业务错误
+            if (requestedOrgCode != null)
+            {
+                throw new ServiceException("组织编码已存在：" + requestedOrgCode);
+            }
+            throw new ServiceException("组织编码生成冲突，请重试");
+        }
         List<ClosureRow> parentRows = closureMapper.selectAncestorRows(companyId, parent.getId());
         closureMapper.batchInsert(companyId, OrgClosureSupport.buildRowsForNewOrg(parentRows, org.getId()));
         lockMapper.bumpVersion(companyId);
@@ -246,9 +294,27 @@ public class OrganizationServiceImpl implements IOrganizationService
         HrOrg existing = requireOrg(companyId, org.getId());
         String beforeSnapshot = toJsonOrNull(existing);
         // orgCode / orgType / parentId / status 冻结：与 orgCode 同口径沿用库中原值——
-        // orgCode 服务端生成不可改；orgType 是编码前缀与分类语义，不允许常规编辑改类型；
+        // orgCode 服务端/创建时生成后不可改；orgType 是编码前缀与分类语义，不允许常规编辑改类型；
         // parentId 变更走 move、status 变更走 changeStatus（各自审计与版本口径）
-        existing.setOrgName(org.getOrgName());
+        String newOrgName = normalizeOrgName(org.getOrgName() == null ? existing.getOrgName() : org.getOrgName());
+        if (existing.getParentId() != null && !Objects.equals(newOrgName, existing.getOrgName()))
+        {
+            checkOrgNameUnique(companyId, existing.getParentId(), newOrgName, existing.getId());
+        }
+        existing.setOrgName(newOrgName);
+        existing.setShortName(org.getShortName());
+        existing.setAlias(org.getAlias());
+        existing.setOrgCategory(org.getOrgCategory());
+        if (org.getShowInOrg() != null)
+        {
+            existing.setShowInOrg(org.getShowInOrg());
+        }
+        if (org.getIsAccountingOrg() != null)
+        {
+            existing.setIsAccountingOrg(org.getIsAccountingOrg());
+        }
+        existing.setOwnerUserId(org.getOwnerUserId());
+        existing.setDisplayLevel(org.getDisplayLevel());
         existing.setManagerEmployeeId(org.getManagerEmployeeId());
         existing.setSortOrder(org.getSortOrder());
         existing.setEffectiveStart(org.getEffectiveStart());
@@ -293,6 +359,7 @@ public class OrganizationServiceImpl implements IOrganizationService
         {
             throw new ServiceException("目标父组织不存在或已停用");
         }
+        checkOrgNameUnique(companyId, newParentId, normalizeOrgName(org.getOrgName()), orgId);
         List<ClosureRow> newParentRows = closureMapper.selectAncestorRows(companyId, newParentId);
         List<ClosureRow> rebuiltRows = OrgClosureSupport.rebuildRowsForMove(newParentRows, subtree);
         if (rebuiltRows.isEmpty())
@@ -367,6 +434,11 @@ public class OrganizationServiceImpl implements IOrganizationService
         {
             throw new ServiceException("存在在职任职记录，禁止删除");
         }
+        OrgReferenceCounts refs = orgReferenceService.countReferences(orgId);
+        if (refs != null && refs.total() > 0)
+        {
+            throw new ServiceException("存在关联引用，禁止删除：" + orgReferenceService.describeReferences(refs));
+        }
         String beforeSnapshot = toJsonOrNull(existing);
         // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
         HrOrg del = new HrOrg();
@@ -418,6 +490,92 @@ public class OrganizationServiceImpl implements IOrganizationService
         {
             throw new ServiceException("组织结构已被他人修改（版本冲突），请刷新后重试");
         }
+    }
+
+    private static String normalizeOrgName(String raw)
+    {
+        String name = raw == null ? null : raw.trim();
+        if (!StringUtils.hasText(name))
+        {
+            throw new ServiceException("组织名称不能为空");
+        }
+        return name;
+    }
+
+    /** D3：org_type 仅允许 8 个业务值（大写），旧 DEPT 归一 DEPARTMENT，其余非法值拒绝。 */
+    private static String normalizeOrgType(String raw)
+    {
+        if (!StringUtils.hasText(raw))
+        {
+            throw new ServiceException("组织类型不能为空");
+        }
+        String type = raw.trim().toUpperCase(Locale.ROOT);
+        if (ORG_TYPE_DEPT_ALIAS.equals(type))
+        {
+            type = ORG_TYPE_DEPARTMENT;
+        }
+        if (!ALLOWED_ORG_TYPES.contains(type))
+        {
+            throw new ServiceException("组织类型非法：" + raw);
+        }
+        return type;
+    }
+
+    /** D2：组织编码可选；提供时必须满足格式且公司内唯一（未删除记录内）。 */
+    private void checkOrgCodeAvailable(Long companyId, String requestedOrgCode, Long excludeId)
+    {
+        if (requestedOrgCode == null)
+        {
+            return;
+        }
+        if (!ORG_CODE_PATTERN.matcher(requestedOrgCode).matches())
+        {
+            throw new ServiceException("组织编码格式不合法（仅支持字母、数字、下划线、中划线，长度1-64）");
+        }
+        LambdaQueryWrapper<HrOrg> wrapper = Wrappers.<HrOrg>lambdaQuery()
+                .eq(HrOrg::getCompanyId, companyId)
+                .eq(HrOrg::getOrgCode, requestedOrgCode);
+        if (excludeId != null)
+        {
+            wrapper.ne(HrOrg::getId, excludeId);
+        }
+        Long count = orgMapper.selectCount(wrapper);
+        if (count != null && count > 0)
+        {
+            throw new ServiceException("组织编码已存在：" + requestedOrgCode);
+        }
+    }
+
+    /** D6：同公司、同父（非根）、未删除（含停用）组织名称去空白后不得重复。 */
+    private void checkOrgNameUnique(Long companyId, Long parentId, String orgName, Long excludeId)
+    {
+        if (parentId == null || orgName == null)
+        {
+            return;
+        }
+        LambdaQueryWrapper<HrOrg> wrapper = Wrappers.<HrOrg>lambdaQuery()
+                .eq(HrOrg::getCompanyId, companyId)
+                .eq(HrOrg::getParentId, parentId)
+                .eq(HrOrg::getOrgName, orgName);
+        if (excludeId != null)
+        {
+            wrapper.ne(HrOrg::getId, excludeId);
+        }
+        Long count = orgMapper.selectCount(wrapper);
+        if (count != null && count > 0)
+        {
+            throw new ServiceException("同一父组织下组织名称已存在：" + orgName);
+        }
+    }
+
+    private static String trimToNull(String value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**

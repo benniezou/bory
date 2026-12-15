@@ -72,7 +72,6 @@ import com.bory.asset.service.IAssetCategoryDepreciationService;
 import com.bory.asset.service.IAssetCategoryService;
 import com.bory.asset.service.IAssetInfoService;
 import com.bory.asset.service.impl.support.AssetDeviceCodeSupport;
-import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
@@ -81,10 +80,10 @@ import com.bory.material.domain.Material;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.site.domain.Site;
 import com.bory.site.mapper.SiteMapper;
-import com.bory.system.mapper.SysDeptMapper;
 import com.bory.system.mapper.SysUserMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeptService;
+import com.bory.system.domain.PlatformOrg;
+import com.bory.system.organization.IOrgReadService;
 import com.bory.system.service.ISysUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
@@ -212,15 +211,12 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     private BusinessNumberService businessNumberService;
 
     @Autowired
-    private ISysDeptService deptService;
+    private IOrgReadService orgReadService;
 
     @Autowired
     private ISysUserService userService;
 
-    /** 导入匹配专用：直查 Mapper 绕过部门/用户列表的数据权限过滤 */
-    @Autowired
-    private SysDeptMapper deptMapper;
-
+    /** 导入匹配专用：直查 Mapper 绕过用户列表的数据权限过滤 */
     @Autowired
     private SysUserMapper userMapper;
 
@@ -476,10 +472,14 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         {
             categoryByCode.put(category.getCategoryCode(), category);
         }
-        Map<String, SysDept> deptByName = new HashMap<>();
-        for (SysDept dept : deptMapper.selectList(new LambdaQueryWrapper<>()))
+        Map<String, PlatformOrg> deptByName = new HashMap<>();
+        for (PlatformOrg dept : orgReadService.listAll())
         {
-            deptByName.putIfAbsent(trimToNull(dept.getDeptName()), dept);
+            String name = trimToNull(dept.getOrgName());
+            if (name != null)
+            {
+                deptByName.putIfAbsent(name, dept);
+            }
         }
         Map<String, List<SysUser>> usersByKeyword = new HashMap<>();
         for (SysUser user : userMapper.selectList(new LambdaQueryWrapper<>()))
@@ -519,7 +519,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
 
     /** 单行导入：组装建档 DTO 并复用 insertAsset/updateAsset 的全部业务校验 */
     private void importAssetRow(AssetInfoExcelVO data, boolean updateSupport,
-            Map<String, AssetCategory> categoryByCode, Map<String, SysDept> deptByName,
+            Map<String, AssetCategory> categoryByCode, Map<String, PlatformOrg> deptByName,
             Map<String, List<SysUser>> usersByKeyword, Map<String, Site> siteByCode, int[] counters)
     {
         String code = trimToNull(data.getAssetCode());
@@ -692,22 +692,22 @@ public class AssetInfoServiceImpl implements IAssetInfoService
 
     /** 导入归属解析：部门按名称、保管人按姓名/工号、地点按编码，均只认启用数据 */
     private void applyImportOwnership(AssetInfoSaveDTO dto, AssetInfoExcelVO data,
-            Map<String, SysDept> deptByName, Map<String, List<SysUser>> usersByKeyword,
+            Map<String, PlatformOrg> deptByName, Map<String, List<SysUser>> usersByKeyword,
             Map<String, Site> siteByCode)
     {
         String deptName = trimToNull(data.getDeptName());
         if (deptName != null)
         {
-            SysDept dept = deptByName.get(deptName);
+            PlatformOrg dept = deptByName.get(deptName);
             if (dept == null)
             {
                 throw new ServiceException("使用部门不存在：" + deptName);
             }
-            if (!"0".equals(dept.getStatus()))
+            if (!"ACTIVE".equals(dept.getStatus()))
             {
                 throw new ServiceException("使用部门已停用：" + deptName);
             }
-            dto.setDeptId(dept.getDeptId());
+            dto.setDeptId(dept.getId());
         }
         String custodian = trimToNull(data.getCustodianName());
         if (custodian != null)
@@ -1416,13 +1416,13 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     {
         if (dto.getDeptId() != null)
         {
-            SysDept dept = deptService.selectDeptById(dto.getDeptId());
+            PlatformOrg dept = orgReadService.getById(dto.getDeptId());
             if (dept == null)
             {
                 throw new ServiceException("使用部门不存在：" + dto.getDeptId());
             }
-            asset.setDeptId(dept.getDeptId());
-            asset.setDeptName(dept.getDeptName());
+            asset.setDeptId(dept.getId());
+            asset.setDeptName(dept.getOrgName());
         }
         if (dto.getCustodianId() != null)
         {

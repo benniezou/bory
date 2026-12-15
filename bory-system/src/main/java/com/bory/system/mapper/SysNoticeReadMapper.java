@@ -63,9 +63,11 @@ public interface SysNoticeReadMapper extends BaseMapper<SysNoticeRead>
      *
      * @param noticeId 公告ID
      * @param searchValue 搜索值
+     * @param companyId 公司ID（hr_org 查询按公司隔离）
      * @return 已读用户列表
      */
-    public List<Map<String, Object>> selectReadUsersByNoticeId(@Param("noticeId") Long noticeId, @Param("searchValue") String searchValue);
+    public List<Map<String, Object>> selectReadUsersByNoticeId(@Param("noticeId") Long noticeId, @Param("searchValue") String searchValue,
+                                                                 @Param("companyId") Long companyId);
 
     /**
      * 分页查询已阅读某公告的用户列表
@@ -79,9 +81,11 @@ public interface SysNoticeReadMapper extends BaseMapper<SysNoticeRead>
      * @param page        分页参数
      * @param noticeId    公告ID
      * @param searchValue 搜索值
+     * @param companyId 公司ID（hr_org 查询按公司隔离）
      * @return 已读用户列表
      */
-    public List<Map<String, Object>> selectReadUsersPage(IPage<Map<String, Object>> page, @Param("noticeId") Long noticeId, @Param("searchValue") String searchValue);
+    public List<Map<String, Object>> selectReadUsersPage(IPage<Map<String, Object>> page, @Param("noticeId") Long noticeId, @Param("searchValue") String searchValue,
+                                                           @Param("companyId") Long companyId);
 
     /**
      * 公告删除时清理对应已读记录

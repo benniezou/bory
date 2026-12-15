@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.constant.HttpStatus;
 import com.bory.common.constant.UserConstants;
-import com.bory.common.core.domain.entity.SysDept;
 import com.bory.common.core.domain.entity.SysRole;
 import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
@@ -27,7 +26,8 @@ import com.bory.pm.service.IPmProjectService;
 import com.bory.pm.service.PmFileStorage;
 import com.bory.system.service.ISysRoleService;
 import com.bory.system.service.ISysUserService;
-import com.bory.system.service.ISysDeptService;
+import com.bory.system.domain.PlatformOrg;
+import com.bory.system.organization.IOrgReadService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,7 +75,7 @@ class PmFileScanGrantGuardTest
     private IPmProjectService projectService;
     private ISysRoleService roleService;
     private ISysUserService userService;
-    private ISysDeptService deptService;
+    private IOrgReadService orgReadService;
     private PmFileServiceImpl fileService;
 
     @BeforeEach
@@ -94,11 +94,11 @@ class PmFileScanGrantGuardTest
         projectService = mock(IPmProjectService.class);
         roleService = mock(ISysRoleService.class);
         userService = mock(ISysUserService.class);
-        deptService = mock(ISysDeptService.class);
+        orgReadService = mock(IOrgReadService.class);
         fileService = new PmFileServiceImpl(mock(PmFileFolderMapper.class), objectMapper,
                 versionMapper, permissionMapper, relationMapper,
                 accessLogMapper, mock(PmFileStorage.class), projectService, roleService,
-                userService, deptService);
+                userService, orgReadService);
     }
 
     /* ================= 桩装配 ================= */
@@ -142,12 +142,11 @@ class PmFileScanGrantGuardTest
         return user;
     }
 
-    private static SysDept dept(Long deptId, String status)
+    private static PlatformOrg dept(Long deptId, String status)
     {
-        SysDept dept = new SysDept();
-        dept.setDeptId(deptId);
+        PlatformOrg dept = new PlatformOrg();
+        dept.setId(deptId);
         dept.setStatus(status);
-        dept.setDelFlag("0");
         return dept;
     }
 
@@ -290,7 +289,7 @@ class PmFileScanGrantGuardTest
         PmFilePermissionDTO dto = grantDto();
         dto.setTargetType("DEPT");
         dto.setTargetId(TARGET_DEPT);
-        when(deptService.selectDeptById(TARGET_DEPT)).thenReturn(null);
+        when(orgReadService.getById(TARGET_DEPT)).thenReturn(null);
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> fileService.grantPermission(dto));
         assertEquals("授权部门不存在", ex.getMessage());
