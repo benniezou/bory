@@ -209,8 +209,8 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         }
         catch (Exception e)
         {
-            log.error("查询远程数据库列表失败: sourceId={}, error={}", sourceId, e.getMessage());
-            throw new ServiceException("查询数据库列表失败: " + e.getMessage());
+            log.error("查询远程数据库列表失败: sourceId={}", sourceId, e);
+            throw new ServiceException("查询数据库列表失败，请检查数据源连接或稍后重试");
         }
         return databases;
     }
@@ -289,8 +289,8 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         }
         catch (Exception e)
         {
-            log.error("查询远程表列表失败: sourceId={}, database={}, error={}", sourceId, database, e.getMessage());
-            throw new ServiceException("查询远程表失败: " + e.getMessage());
+            log.error("查询远程表列表失败: sourceId={}, database={}", sourceId, database, e);
+            throw new ServiceException("查询远程表失败，请检查数据源连接或稍后重试");
         }
         return tables;
     }
@@ -397,8 +397,8 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         }
         catch (Exception e)
         {
-            log.error("查询远程表列信息失败: sourceId={}, database={}, tableName={}, error={}", sourceId, database, tableName, e.getMessage());
-            throw new ServiceException("查询远程列信息失败: " + e.getMessage());
+            log.error("查询远程表列信息失败: sourceId={}, database={}, tableName={}", sourceId, database, tableName, e);
+            throw new ServiceException("查询远程列信息失败，请检查目标表配置或稍后重试");
         }
         return columns;
     }
