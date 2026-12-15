@@ -43,10 +43,14 @@ spring:
             removeAbandonedTimeout: 300
             logAbandoned: true
             # 保活（Q314）：空闲连接按 keepAliveBetweenTimeMillis 周期性探活，防 DB 侧 idle 断连。
-            # 60000 与 timeBetweenEvictionRunsMillis 同档，属保守默认，按压测后续调
-            # （需 >= timeBetweenEvictionRunsMillis，且依赖 testWhileIdle=true 才生效）。
+            # 探活由 shrink（DestroyTask，每 timeBetweenEvictionRunsMillis 触发一轮）执行，
+            # 生效窗口为 [keepAliveBetweenTimeMillis, minEvictableIdleTimeMillis)，与 testWhileIdle 无关。
+            # Druid 1.2.28 在 DruidDataSource#init 强校验 keepAliveBetweenTimeMillis 必须
+            # **严格大于** timeBetweenEvictionRunsMillis（相等即抛 SQLException，master 数据源
+            # 建不出来会让整个 Spring 上下文启动失败）。故取 120000 = 两个驱逐轮一次保活，
+            # 仍小于 minEvictableIdleTimeMillis 300000，不会把待保活连接提前推进淘汰分支。
             keepAlive: true
-            keepAliveBetweenTimeMillis: 60000
+            keepAliveBetweenTimeMillis: 120000
             # 物理连接最大使用次数（Q314）：超过即淘汰重建，防连接参数/状态随复用漂移。
             # 10000 为经验默认值，按压测后续调。
             phyMaxUseCount: 10000
