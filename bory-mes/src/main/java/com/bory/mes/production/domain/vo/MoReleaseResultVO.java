@@ -3,7 +3,6 @@ package com.bory.mes.production.domain.vo;
 import java.math.BigDecimal;
 import java.util.List;
 
-import com.bory.mes.production.domain.MrpPurchaseSuggestion;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -45,7 +44,7 @@ public class MoReleaseResultVO
     private int shortageLineCount;
 
     /** 本次新增的采购建议（可空，无缺口时为空列表） */
-    private List<MrpPurchaseSuggestion> suggestions;
+    private List<MoShortageSuggestionVO> suggestions;
 
     public Long getMoId() { return moId; }
     public void setMoId(Long moId) { this.moId = moId; }
@@ -71,6 +70,6 @@ public class MoReleaseResultVO
     public int getShortageLineCount() { return shortageLineCount; }
     public void setShortageLineCount(int shortageLineCount) { this.shortageLineCount = shortageLineCount; }
 
-    public List<MrpPurchaseSuggestion> getSuggestions() { return suggestions; }
-    public void setSuggestions(List<MrpPurchaseSuggestion> suggestions) { this.suggestions = suggestions; }
+    public List<MoShortageSuggestionVO> getSuggestions() { return suggestions; }
+    public void setSuggestions(List<MoShortageSuggestionVO> suggestions) { this.suggestions = suggestions; }
 }

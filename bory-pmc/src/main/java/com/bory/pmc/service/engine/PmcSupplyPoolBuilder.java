@@ -16,7 +16,7 @@ import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.pmc.domain.vo.PmcSupplySumVO;
 import com.bory.pmc.mapper.PmcSupplySourceMapper;
 import com.bory.mes.production.mapper.ProductionOrderMapper;
-import com.bory.mes.production.service.mrp.MrpSupplyCollector;
+import com.bory.pmc.mrp.service.mrp.MrpSupplyCollector;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 

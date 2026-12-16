@@ -16,14 +16,14 @@ import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryReservationService;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.mes.production.domain.MrpPurchaseSuggestion;
 import com.bory.mes.production.domain.ProductionOrder;
 import com.bory.mes.production.domain.ProductionOrderMaterial;
 import com.bory.mes.production.domain.ProductionWorkReport;
-import com.bory.mes.production.mapper.MrpPurchaseSuggestionMapper;
+import com.bory.mes.production.domain.vo.MoShortageSuggestionVO;
 import com.bory.mes.production.mapper.ProductionOrderMapper;
 import com.bory.mes.production.mapper.ProductionOrderMaterialMapper;
 import com.bory.mes.production.mapper.ProductionWorkReportMapper;
+import com.bory.mes.production.service.ProductionOrderMrpPort;
 import com.bory.mes.production.service.ProductionOrderStateLogWriter;
 import com.bory.mes.production.service.impl.ProductionOrderServiceImpl;
 import com.bory.qms.constant.QmsStatus;
@@ -68,7 +68,7 @@ class ProductionOrderLifecycleTest
 
     private ProductionOrderMaterialMapper moMaterialMapper;
 
-    private MrpPurchaseSuggestionMapper suggestionMapper;
+    private ProductionOrderMrpPort mrpPort;
 
     private IInventoryAllocationService allocationService;
 
@@ -91,11 +91,10 @@ class ProductionOrderLifecycleTest
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
         TableInfoHelper.initTableInfo(assistant, ProductionWorkReport.class);
         TableInfoHelper.initTableInfo(assistant, ProductionOrderMaterial.class);
-        TableInfoHelper.initTableInfo(assistant, MrpPurchaseSuggestion.class);
         moMapper = mock(ProductionOrderMapper.class);
         reportMapper = mock(ProductionWorkReportMapper.class);
         moMaterialMapper = mock(ProductionOrderMaterialMapper.class);
-        suggestionMapper = mock(MrpPurchaseSuggestionMapper.class);
+        mrpPort = mock(ProductionOrderMrpPort.class);
         allocationService = mock(IInventoryAllocationService.class);
         reservationService = mock(IInventoryReservationService.class);
         stateLogWriter = mock(ProductionOrderStateLogWriter.class);
@@ -106,7 +105,7 @@ class ProductionOrderLifecycleTest
         inject(service, "moMapper", moMapper);
         inject(service, "reportMapper", reportMapper);
         inject(service, "moMaterialMapper", moMaterialMapper);
-        inject(service, "suggestionMapper", suggestionMapper);
+        inject(service, "mrpPort", mrpPort);
         inject(service, "allocationService", allocationService);
         inject(service, "reservationService", reservationService);
         inject(service, "stateLogWriter", stateLogWriter);
@@ -370,7 +369,7 @@ class ProductionOrderLifecycleTest
         inProgress.setCompletedQty(new BigDecimal("4"));
         when(moMapper.selectByIdForUpdate(1L)).thenReturn(inProgress);
         when(reportMapper.selectList(any())).thenReturn(List.of(report("4")));
-        when(suggestionMapper.selectList(any())).thenReturn(List.of());
+        when(mrpPort.openPurchaseSuggestions(1L)).thenReturn(Map.of());
     }
 
     @Test
@@ -435,11 +434,11 @@ class ProductionOrderLifecycleTest
     {
         stubCleanCloseInputs();
         stubHolds(null);
-        MrpPurchaseSuggestion open = new MrpPurchaseSuggestion();
+        MoShortageSuggestionVO open = new MoShortageSuggestionVO();
         open.setId(55L);
         open.setMaterialId(901L);
         open.setStatus("OPEN");
-        when(suggestionMapper.selectList(any())).thenReturn(List.of(open));
+        when(mrpPort.openPurchaseSuggestions(1L)).thenReturn(Map.of(901L, open));
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.closeMo(1L, "订单取消", "tester"));
@@ -503,7 +502,7 @@ class ProductionOrderLifecycleTest
         when(moMapper.selectByIdForUpdate(1L)).thenReturn(completed);
         when(reportMapper.selectList(any())).thenReturn(List.of(report("10")));
         stubHolds(null);
-        when(suggestionMapper.selectList(any())).thenReturn(List.of());
+        when(mrpPort.openPurchaseSuggestions(1L)).thenReturn(Map.of());
         when(allocationService.listActiveBySourceDoc(anyString(), eq(1L))).thenReturn(List.of());
         when(moMaterialMapper.selectList(any())).thenReturn(List.of());
 

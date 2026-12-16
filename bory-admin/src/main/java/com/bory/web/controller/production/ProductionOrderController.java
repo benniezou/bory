@@ -14,7 +14,7 @@ import com.bory.mes.production.domain.ProductionOrder;
 import com.bory.mes.production.domain.ProductionWorkReport;
 import com.bory.mes.production.domain.dto.MoCompleteRequest;
 import com.bory.mes.production.domain.dto.MoPickRequest;
-import com.bory.mes.production.service.IMrpLinkageQueryService;
+import com.bory.pmc.mrp.service.IMrpLinkageQueryService;
 import com.bory.mes.production.service.IProductionOrderService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;

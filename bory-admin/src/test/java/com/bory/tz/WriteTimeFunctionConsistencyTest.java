@@ -43,7 +43,7 @@ class WriteTimeFunctionConsistencyTest
     private static final String[] Q039_MAPPER_XMLS = {
             "mapper/site/SiteMapper.xml",
             "mapper/site/SiteUsageMapper.xml",
-            "mapper/production/MrpRunLockMapper.xml",
+            "mapper/pmc/mrp/MrpRunLockMapper.xml",
             "mapper/outsource/InvOutsideTransactionMapper.xml",
             "mapper/pmc/PmcMonitorMapper.xml",
             "mapper/pmc/PmcMpsDemandRelMapper.xml",

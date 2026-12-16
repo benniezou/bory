@@ -5,9 +5,9 @@ import java.util.List;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.pmc.domain.vo.PmcShortageSumVO;
-import com.bory.mes.production.domain.MrpPlan;
-import com.bory.mes.production.domain.MrpPlanRun;
-import com.bory.mes.production.domain.MrpShortage;
+import com.bory.pmc.mrp.domain.MrpPlan;
+import com.bory.pmc.mrp.domain.MrpPlanRun;
+import com.bory.pmc.mrp.domain.MrpShortage;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -21,7 +21,7 @@ import org.apache.ibatis.annotations.Param;
  * 不在此重复实现。
  * </p>
  * <p>
- * 返回类型直接复用 production 的实体（MrpPlan/MrpPlanRun/MrpShortage）：
+ * 返回类型直接复用 MRP 的实体（MrpPlan/MrpPlanRun/MrpShortage）：
  * 这些表归 production 所有，PMC 只读不写，复制一份同构 VO 只会让口径漂移。
  * </p>
  *

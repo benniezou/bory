@@ -16,7 +16,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -33,7 +32,6 @@ import com.bory.inventory.domain.dto.ReceiptPostRequest;
 import com.bory.inventory.domain.dto.ReserveFifoCommand;
 import com.bory.inventory.service.IInventoryAllocationService;
 import com.bory.inventory.service.IInventoryIssueService;
-import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.inventory.service.IInventoryReservationService;
 import com.bory.inventory.service.IStockReceiptService;
 import com.bory.gad.eam.domain.EamEquipment;
@@ -50,28 +48,23 @@ import com.bory.material.domain.vo.MaterialBomTreeNodeVO;
 import com.bory.material.service.IMaterialBomEngineService;
 import com.bory.material.service.IMaterialBomService;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.mes.production.domain.MrpProductionSuggestion;
-import com.bory.mes.production.domain.MrpPurchaseSuggestion;
 import com.bory.mes.production.domain.ProdEmployee;
 import com.bory.mes.production.domain.ProductionOrder;
 import com.bory.mes.production.domain.ProductionOrderMaterial;
-import com.bory.mes.production.domain.ProductionOrderMrpRel;
 import com.bory.mes.production.domain.ProductionWorkReport;
 import com.bory.mes.production.domain.WorkCenter;
 import com.bory.mes.production.domain.dto.MoCompleteRequest;
 import com.bory.mes.production.domain.dto.MoPickRequest;
 import com.bory.mes.production.domain.vo.MoReleaseResultVO;
+import com.bory.mes.production.domain.vo.MoShortageSuggestionVO;
 import com.bory.mes.production.domain.vo.WorkshopLoadVO;
-import com.bory.mes.production.mapper.MrpProductionSuggestionMapper;
-import com.bory.mes.production.mapper.MrpPurchaseSuggestionMapper;
 import com.bory.mes.production.mapper.ProdEmployeeMapper;
 import com.bory.mes.production.mapper.ProductionOrderMaterialMapper;
 import com.bory.mes.production.mapper.ProductionOrderMapper;
-import com.bory.mes.production.mapper.ProductionOrderMrpRelMapper;
 import com.bory.mes.production.mapper.ProductionWorkReportMapper;
 import com.bory.mes.production.mapper.WorkCenterMapper;
 import com.bory.mes.production.service.IProductionOrderService;
-import com.bory.mes.production.service.MrpLinkedRecalcService;
+import com.bory.mes.production.service.ProductionOrderMrpPort;
 import com.bory.mes.production.service.ProductionOrderStateLogWriter;
 import com.bory.qms.constant.QmsStatus;
 import com.bory.qms.domain.QmQualityHold;
@@ -93,8 +86,8 @@ import org.springframework.util.StringUtils;
  * 本类只做两件事：维护工单自身的数量与状态，以及把库存动作翻译成 bory-inventory 的
  * 预占/出库/入库单据。库存数据一律经库存域服务读写，绝不直连 inv_balance / inv_transaction
  * 的 Mapper；锁料由库存分配服务按「先锁余额行再取权威可用量」的固定口径分配，避免快照读
- * 超锁后预占服务抛异常连带整个事务回滚；缺口同步落 mrp_purchase_suggestion，让计划员在
- * 一个入口就能看到齐套结论与待采购量。
+ * 超锁后预占服务抛异常连带整个事务回滚；缺口经 {@link ProductionOrderMrpPort} 落 MRP 采购建议
+ * （mrp_purchase_suggestion，实现位于 bory-pmc），让计划员在一个入口就能看到齐套结论与待采购量。
  * </p>
  *
  * @author bory
@@ -156,12 +149,10 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     /** BOM 类型（字典 erp_bom_type）：1 制造 BOM，与 bory-md selectDefaultPublishedBom 口径一致 */
     private static final String BOM_TYPE_MANUFACTURE = "1";
 
-    /** 编码业务类型：工单 / 报工 / MRP 建议（与 sys_number_rule.business_type 一致，不是 rule_code） */
+    /** 编码业务类型：工单 / 报工（与 sys_number_rule.business_type 一致，不是 rule_code） */
     private static final String BUSINESS_TYPE_MO = "PRODUCTION_ORDER";
 
     private static final String BUSINESS_TYPE_REPORT = "WORK_REPORT";
-
-    private static final String BUSINESS_TYPE_MRP = "MRP_SUGGESTION";
 
     /** 库存单据与预占统一的来源单据类型 */
     private static final String SOURCE_DOC_TYPE = "PRODUCTION_ORDER";
@@ -170,14 +161,6 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     private static final String ISSUE_TYPE_PICK = "PRODUCTION_PICK";
 
     private static final String RECEIPT_TYPE_PRODUCTION = "PRODUCTION";
-
-    /** MRP 建议状态（字典 erp_mrp_status） */
-    private static final String MRP_OPEN = "OPEN";
-
-    private static final String MRP_IGNORED = "IGNORED";
-
-    /** MRP 生产建议状态：已下推（字典 erp_mrp_status） */
-    private static final String MPS_CONVERTED = "CONVERTED";
 
     private static final String STOCK_AVAILABLE = "AVAILABLE";
 
@@ -255,9 +238,6 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     private ProdEmployeeMapper prodEmployeeMapper;
 
     @Autowired
-    private MrpPurchaseSuggestionMapper suggestionMapper;
-
-    @Autowired
     private IInventoryAllocationService allocationService;
 
     @Autowired
@@ -287,22 +267,14 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     private IStockReceiptService receiptService;
 
     @Autowired
-    private IInventoryPostingService postingService;
-
-    @Autowired
     private ProductionOrderStateLogWriter stateLogWriter;
 
     @Autowired
     private ISysDeleteLogService deleteLogService;
 
+    /** MRP 域出口端口（缺口建议落库 / 忽略 / 作废回滚 / 联动重算，实现位于 bory-pmc） */
     @Autowired
-    private MrpLinkedRecalcService linkedRecalcService;
-
-    @Autowired
-    private ProductionOrderMrpRelMapper relMapper;
-
-    @Autowired
-    private MrpProductionSuggestionMapper productionSuggestionMapper;
+    private ProductionOrderMrpPort mrpPort;
 
     /** 质量冻结事实源（Q096 关闭前校验：按产出物料 + 批次查有效冻结） */
     @Autowired
@@ -602,7 +574,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         }
 
         Map<Long, List<InventoryReservation>> reservations = reservationsByLine(moId);
-        Map<Long, MrpPurchaseSuggestion> openByMaterial = openSuggestions(moId);
+        Map<Long, MoShortageSuggestionVO> openByMaterial = mrpPort.openPurchaseSuggestions(moId);
         Map<Long, BigDecimal> requiredByMaterial = new LinkedHashMap<>();
         Map<Long, BigDecimal> shortageByMaterial = new LinkedHashMap<>();
         Map<Long, ProductionOrderMaterial> refLineByMaterial = new LinkedHashMap<>();
@@ -653,68 +625,17 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         }
 
         // 本次已齐套的物料，其历史 OPEN 建议随之失效
-        for (Map.Entry<Long, MrpPurchaseSuggestion> entry : openByMaterial.entrySet())
+        for (Map.Entry<Long, MoShortageSuggestionVO> entry : openByMaterial.entrySet())
         {
             if (!shortageByMaterial.containsKey(entry.getKey()))
             {
-                ignoreSuggestion(entry.getValue(), "工单补锁后缺口消失，自动忽略", operator);
+                mrpPort.ignorePurchaseSuggestion(entry.getValue().getId(), "工单补锁后缺口消失，自动忽略", operator);
             }
         }
 
-        List<MrpPurchaseSuggestion> suggestions = new ArrayList<>();
-        // 取号守卫：建议单号存量可能高于序列（迁移/导入无编码日志），循环前对齐一次即可（BORY-12-0119）
-        alignSequenceWithExisting(BUSINESS_TYPE_MRP, new HashMap<>(2),
-                suggestionMapper::selectMaxSuggestionSerial);
-        for (Map.Entry<Long, BigDecimal> entry : shortageByMaterial.entrySet())
-        {
-            ProductionOrderMaterial ref = refLineByMaterial.get(entry.getKey());
-            BigDecimal shortage = scale(entry.getValue());
-            // 建议面向采购，可用量取全仓口径
-            BigDecimal available = scale(postingService.sumAvailable(entry.getKey(), null));
-            MrpPurchaseSuggestion existing = openByMaterial.get(entry.getKey());
-            if (existing == null)
-            {
-                MrpPurchaseSuggestion suggestion = new MrpPurchaseSuggestion();
-                // 主键预生成：编码日志可用 business_id 反查建议单
-                suggestion.setId(IdWorker.getId());
-                suggestion.setSuggestionNo(businessNumberService.generate(BUSINESS_TYPE_MRP, new HashMap<>(2),
-                        suggestion.getId()));
-                suggestion.setSourceMoId(mo.getId());
-                suggestion.setSourceMoNo(mo.getMoNo());
-                suggestion.setMaterialId(ref.getMaterialId());
-                suggestion.setMaterialCode(ref.getMaterialCode());
-                suggestion.setMaterialName(ref.getMaterialName());
-                suggestion.setBaseUnitId(ref.getBaseUnitId());
-                suggestion.setBaseUom(ref.getBaseUom());
-                suggestion.setGrossReqQty(scale(requiredByMaterial.get(entry.getKey())));
-                suggestion.setAvailableStockQty(available);
-                suggestion.setShortageQty(shortage);
-                suggestion.setRequiredDate(mo.getPlanEndDate());
-                suggestion.setStatus(MRP_OPEN);
-                suggestion.setDelFlag(DEL_EXIST);
-                suggestion.setRemark("工单下达锁料缺口");
-                suggestion.setCreateBy(operator);
-                suggestion.setUpdateBy(operator);
-                suggestionMapper.insert(suggestion);
-                suggestions.add(suggestion);
-            }
-            else
-            {
-                MrpPurchaseSuggestion update = new MrpPurchaseSuggestion();
-                update.setId(existing.getId());
-                update.setGrossReqQty(scale(requiredByMaterial.get(entry.getKey())));
-                update.setAvailableStockQty(available);
-                update.setShortageQty(shortage);
-                update.setRequiredDate(mo.getPlanEndDate());
-                update.setRemark("工单下达补锁更新缺口");
-                update.setUpdateBy(operator);
-                suggestionMapper.updateById(update);
-                existing.setGrossReqQty(update.getGrossReqQty());
-                existing.setAvailableStockQty(available);
-                existing.setShortageQty(shortage);
-                suggestions.add(existing);
-            }
-        }
+        List<MoShortageSuggestionVO> suggestions = mrpPort.applyReleaseShortage(
+                new ProductionOrderMrpPort.ReleaseShortageCommand(mo.getId(), mo.getMoNo(), mo.getPlanEndDate(),
+                        operator, requiredByMaterial, shortageByMaterial, refLineByMaterial));
 
         boolean kitted = shortageLines == 0;
         String kitStatus = totalReserved.signum() <= 0 ? KIT_UNRESERVED : (kitted ? KIT_RESERVED : KIT_PARTIAL);
@@ -744,7 +665,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         if (firstRelease)
         {
             // 草稿转已下达：本工单用料进入 MRP 需求池、产出进入供应池，需补算一轮
-            linkedRecalcService.triggerAfterCommit(MrpLinkedRecalcService.TRIGGER_MO_RELEASE,
+            mrpPort.triggerLinkedRecalc(ProductionOrderMrpPort.TRIGGER_MO_RELEASE,
                     mo.getMoNo(), affectedItemsOf(mo, lines));
             // Q094：下达是真实状态变更（DRAFT→RELEASED），同事务联动 PMC 排程任务回写
             publishMoStatusEvent(mo.getId(), mo.getMoNo(), ProductionOrderStatusEvent.EVENT_RELEASE,
@@ -1221,7 +1142,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         if (allDone)
         {
             // 整单完工：产出从「工单剩余产出」转为库存供应，需补算一轮让供给归位
-            linkedRecalcService.triggerAfterCommit(MrpLinkedRecalcService.TRIGGER_MO_COMPLETE,
+            mrpPort.triggerLinkedRecalc(ProductionOrderMrpPort.TRIGGER_MO_COMPLETE,
                     mo.getMoNo(), mo.getProductCode());
         }
         return receiptId;
@@ -1261,12 +1182,12 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         }
 
         releaseReservations(mo, operator);
-        for (MrpPurchaseSuggestion open : openSuggestions(moId).values())
+        for (MoShortageSuggestionVO open : mrpPort.openPurchaseSuggestions(moId).values())
         {
-            ignoreSuggestion(open, "生产工单作废，建议自动忽略", operator);
+            mrpPort.ignorePurchaseSuggestion(open.getId(), "生产工单作废，建议自动忽略", operator);
         }
         // MRP 下推工单作废：关联建议回到 OPEN，下一轮运算重新评估需求
-        restoreMrpSuggestions(mo, operator);
+        mrpPort.restoreConvertedSuggestions(moId, operator);
         for (ProductionOrderMaterial line : lines)
         {
             ProductionOrderMaterial update = new ProductionOrderMaterial();
@@ -1292,7 +1213,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         publishMoStatusEvent(mo.getId(), mo.getMoNo(), ProductionOrderStatusEvent.EVENT_VOID,
                 mo.getMoStatus(), MO_CANCELLED, operator);
         // 作废释放了预占/需求，且下推建议已回滚，需补算一轮让供需重新平衡
-        linkedRecalcService.triggerAfterCommit(MrpLinkedRecalcService.TRIGGER_MO_VOID,
+        mrpPort.triggerLinkedRecalc(ProductionOrderMrpPort.TRIGGER_MO_VOID,
                 mo.getMoNo(), affectedItemsOf(mo, lines));
     }
 
@@ -1362,7 +1283,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         assertNoActiveQualityHold(mo);
 
         // c) 在途采购建议：缺口尚未处置就关闭会让 MRP 需求与采购动作脱节
-        if (!openSuggestions(mo.getId()).isEmpty())
+        if (!mrpPort.openPurchaseSuggestions(mo.getId()).isEmpty())
         {
             throw new ServiceException("工单【" + mo.getMoNo() + "】存在未处理的 MRP 采购建议，请先处理采购建议再关闭");
         }
@@ -1965,55 +1886,6 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             }
         }
         return grouped;
-    }
-
-    private Map<Long, MrpPurchaseSuggestion> openSuggestions(Long moId)
-    {
-        List<MrpPurchaseSuggestion> opens = suggestionMapper.selectList(
-                new LambdaQueryWrapper<MrpPurchaseSuggestion>()
-                        .eq(MrpPurchaseSuggestion::getSourceMoId, moId)
-                        .eq(MrpPurchaseSuggestion::getStatus, MRP_OPEN)
-                        .orderByAsc(MrpPurchaseSuggestion::getId));
-        Map<Long, MrpPurchaseSuggestion> byMaterial = new LinkedHashMap<>();
-        for (MrpPurchaseSuggestion open : opens)
-        {
-            byMaterial.putIfAbsent(open.getMaterialId(), open);
-        }
-        return byMaterial;
-    }
-
-    private void ignoreSuggestion(MrpPurchaseSuggestion suggestion, String remark, String operator)
-    {
-        MrpPurchaseSuggestion update = new MrpPurchaseSuggestion();
-        update.setId(suggestion.getId());
-        update.setStatus(MRP_IGNORED);
-        update.setRemark(remark);
-        update.setUpdateBy(operator);
-        suggestionMapper.updateById(update);
-    }
-
-    /**
-     * MRP 下推工单作废：关联建议回到 OPEN 并物理删除关系行。
-     * <p>
-     * 已下推工单字段必须用 UpdateWrapper 显式置 null，updateById 会忽略 null 字段。
-     * 只回滚仍处于 CONVERTED 且指向本工单的建议，已被后续批次改写的不动。
-     * </p>
-     */
-    private void restoreMrpSuggestions(ProductionOrder mo, String operator)
-    {
-        List<ProductionOrderMrpRel> rels = relMapper.selectByOrderId(mo.getId());
-        for (ProductionOrderMrpRel rel : rels)
-        {
-            productionSuggestionMapper.update(null, new LambdaUpdateWrapper<MrpProductionSuggestion>()
-                    .eq(MrpProductionSuggestion::getId, rel.getSuggestionId())
-                    .eq(MrpProductionSuggestion::getStatus, MPS_CONVERTED)
-                    .eq(MrpProductionSuggestion::getProductionOrderId, mo.getId())
-                    .set(MrpProductionSuggestion::getStatus, MRP_OPEN)
-                    .set(MrpProductionSuggestion::getProductionOrderId, null)
-                    .set(MrpProductionSuggestion::getProductionOrderNo, null)
-                    .set(MrpProductionSuggestion::getUpdateBy, operator));
-            relMapper.deleteById(rel.getId());
-        }
     }
 
     /**
