@@ -24,6 +24,22 @@ public class StockTransaction implements Serializable {
 
     public static final String TYPE_RETURN = "RETURN";
 
+    public static final String TYPE_INBOUND = "INBOUND";
+
+    public static final String TYPE_TRANSFER_IN = "TRANSFER_IN";
+
+    public static final String TYPE_TRANSFER_OUT = "TRANSFER_OUT";
+
+    public static final String TYPE_COUNT_GAIN = "COUNT_GAIN";
+
+    public static final String TYPE_COUNT_LOSS = "COUNT_LOSS";
+
+    public static final String TYPE_SCRAP = "SCRAP";
+
+    public static final String TYPE_REVERSAL = "REVERSAL";
+
+    public static final String TYPE_ADJUSTMENT = "ADJUSTMENT";
+
     public static final String DIRECTION_IN = "IN";
 
     public static final String DIRECTION_OUT = "OUT";

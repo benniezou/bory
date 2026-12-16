@@ -199,4 +199,118 @@ public final class SupplyPermissions {
     public static final String EXCEPTION_CLOSE = "gad:supply:exception:close";
 
     public static final String EXCEPTION_REOPEN = "gad:supply:exception:reopen";
+
+    // ------------------------------------------------------------ 02.2.4 库存调拨
+
+    public static final String TRANSFER_LIST = "gad:supply:stock:transfer:list";
+
+    public static final String TRANSFER_VIEW = "gad:supply:stock:transfer:query";
+
+    public static final String TRANSFER_ADD = "gad:supply:stock:transfer:add";
+
+    public static final String TRANSFER_REVIEW = "gad:supply:stock:transfer:review";
+
+    public static final String TRANSFER_SHIP = "gad:supply:stock:transfer:ship";
+
+    public static final String TRANSFER_RECEIVE = "gad:supply:stock:transfer:receive";
+
+    public static final String TRANSFER_CANCEL = "gad:supply:stock:transfer:cancel";
+
+    // ------------------------------------------------------------ 02.2.5 库存盘点
+
+    public static final String COUNT_LIST = "gad:supply:stock:count:list";
+
+    public static final String COUNT_VIEW = "gad:supply:stock:count:query";
+
+    public static final String COUNT_ADD = "gad:supply:stock:count:add";
+
+    public static final String COUNT_ENTRY = "gad:supply:stock:count:entry";
+
+    public static final String COUNT_RECHECK = "gad:supply:stock:count:recheck";
+
+    public static final String COUNT_SUBMIT = "gad:supply:stock:count:submit";
+
+    public static final String COUNT_REVIEW = "gad:supply:stock:count:review";
+
+    public static final String COUNT_VIEW_BOOK = "gad:supply:stock:count:view_book";
+
+    public static final String COUNT_CONFIRM = "gad:supply:stock:count:confirm";
+
+    public static final String COUNT_CANCEL = "gad:supply:stock:count:cancel";
+
+    // ------------------------------------------------------------ 02.2.6 冻结/报废
+
+    public static final String FREEZE_LIST = "gad:supply:stock:freeze:list";
+
+    public static final String FREEZE_VIEW = "gad:supply:stock:freeze:query";
+
+    public static final String FREEZE_ADD = "gad:supply:stock:freeze:add";
+
+    public static final String FREEZE_RELEASE = "gad:supply:stock:freeze:release";
+
+    public static final String FREEZE_CANCEL = "gad:supply:stock:freeze:cancel";
+
+    public static final String SCRAP_LIST = "gad:supply:stock:scrap:list";
+
+    public static final String SCRAP_VIEW = "gad:supply:stock:scrap:query";
+
+    public static final String SCRAP_ADD = "gad:supply:stock:scrap:add";
+
+    public static final String SCRAP_REVIEW = "gad:supply:stock:scrap:review";
+
+    public static final String SCRAP_DISPOSE = "gad:supply:stock:scrap:dispose";
+
+    public static final String SCRAP_CANCEL = "gad:supply:stock:scrap:cancel";
+
+    // ------------------------------------------------------------ 02.2.7 安全库存与补货预警
+
+    public static final String WARNING_LIST = "gad:supply:stock:alert:list";
+
+    public static final String WARNING_VIEW = "gad:supply:stock:alert:query";
+
+    public static final String WARNING_EVALUATE = "gad:supply:stock:alert:evaluate";
+
+    public static final String WARNING_ACKNOWLEDGE = "gad:supply:stock:alert:acknowledge";
+
+    public static final String WARNING_HANDLE = "gad:supply:stock:alert:handle";
+
+    public static final String WARNING_CLOSE = "gad:supply:stock:alert:close";
+
+    public static final String WARNING_IGNORE = "gad:supply:stock:alert:ignore";
+
+    public static final String WARNING_REOPEN = "gad:supply:stock:alert:reopen";
+
+    // ------------------------------------------------------------ 库存月结 / 业务冲销 / 采购订单关联
+
+    public static final String PERIOD_LIST = "gad:supply:stock:period:list";
+
+    public static final String PERIOD_VIEW = "gad:supply:stock:period:query";
+
+    public static final String PERIOD_GENERATE = "gad:supply:stock:period:generate";
+
+    public static final String PERIOD_CHECK = "gad:supply:stock:period:check";
+
+    public static final String PERIOD_CLOSE = "gad:supply:stock:period:close";
+
+    public static final String PERIOD_REOPEN = "gad:supply:stock:period:reopen";
+
+    public static final String REVERSAL_LIST = "gad:supply:stock:reversal:list";
+
+    public static final String REVERSAL_VIEW = "gad:supply:stock:reversal:query";
+
+    public static final String REVERSAL_ADD = "gad:supply:stock:reversal:add";
+
+    public static final String REVERSAL_REVIEW = "gad:supply:stock:reversal:review";
+
+    public static final String REVERSAL_POST = "gad:supply:stock:reversal:post";
+
+    public static final String REVERSAL_CANCEL = "gad:supply:stock:reversal:cancel";
+
+    public static final String ORDER_LINK_LIST = "gad:supply:order-link:list";
+
+    public static final String ORDER_LINK_VIEW = "gad:supply:order-link:query";
+
+    public static final String ORDER_LINK_ADD = "gad:supply:order-link:add";
+
+    public static final String ORDER_LINK_REMOVE = "gad:supply:order-link:remove";
 }

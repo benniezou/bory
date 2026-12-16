@@ -45,6 +45,36 @@ public final class SupplyActions {
 
     public static final String EXPORT = "EXPORT";
 
+    public static final String SHIP = "SHIP";
+
+    public static final String RECEIVE = "RECEIVE";
+
+    public static final String RELEASE = "RELEASE";
+
+    public static final String ENTRY = "ENTRY";
+
+    public static final String RECOUNT = "RECOUNT";
+
+    public static final String START = "START";
+
+    public static final String POST = "POST";
+
+    public static final String ACKNOWLEDGE = "ACKNOWLEDGE";
+
+    public static final String PROCESS = "PROCESS";
+
+    public static final String IGNORE = "IGNORE";
+
+    public static final String REOPEN = "REOPEN";
+
+    public static final String EVALUATE = "EVALUATE";
+
+    public static final String GENERATE = "GENERATE";
+
+    public static final String DISPOSE = "DISPOSE";
+
+    public static final String CHECK = "CHECK";
+
     private SupplyActions() {
     }
 }
