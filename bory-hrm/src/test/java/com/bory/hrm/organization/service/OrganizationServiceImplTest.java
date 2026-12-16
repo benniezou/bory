@@ -15,32 +15,32 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.bory.common.exception.ServiceException;
-import com.bory.hrm.organization.domain.HrOrg;
-import com.bory.hrm.organization.domain.HrOrgChangeLog;
-import com.bory.hrm.organization.domain.HrOrgClosure;
-import com.bory.hrm.organization.domain.HrOrgStructureLock;
+import com.bory.hrm.organization.domain.Org;
+import com.bory.hrm.organization.domain.OrgChangeLog;
+import com.bory.hrm.organization.domain.OrgClosure;
+import com.bory.hrm.organization.domain.OrgStructureLock;
 import com.bory.hrm.organization.mapper.*;
 import com.bory.hrm.organization.service.impl.OrganizationServiceImpl;
 import com.bory.hrm.organization.support.OrgClosureSupport.ClosureRow;
-import com.bory.hrm.person.mapper.HrEmployeeAssignmentMapper;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.person.mapper.EmployeeAssignmentMapper;
+import com.bory.hrm.support.CompanyContext;
 import com.bory.system.domain.OrgReferenceCounts;
 import com.bory.system.organization.IOrgReferenceService;
 
 @ExtendWith(MockitoExtension.class)
 class OrganizationServiceImplTest {
 
-    @Mock HrOrgMapper orgMapper;
-    @Mock HrOrgClosureMapper closureMapper;
-    @Mock HrOrgStructureLockMapper lockMapper;
-    @Mock HrOrgChangeLogMapper changeLogMapper;
-    @Mock HrEmployeeAssignmentMapper assignmentMapper;
-    @Mock HrmCompanyContext companyContext;
+    @Mock OrgMapper orgMapper;
+    @Mock OrgClosureMapper closureMapper;
+    @Mock OrgStructureLockMapper lockMapper;
+    @Mock OrgChangeLogMapper changeLogMapper;
+    @Mock EmployeeAssignmentMapper assignmentMapper;
+    @Mock CompanyContext companyContext;
     @Mock IOrgReferenceService orgReferenceService;
     @InjectMocks OrganizationServiceImpl service;
 
-    private HrOrgStructureLock lockOf(long version, Long rootId) {
-        HrOrgStructureLock l = new HrOrgStructureLock();
+    private OrgStructureLock lockOf(long version, Long rootId) {
+        OrgStructureLock l = new OrgStructureLock();
         l.setCompanyId(1L);
         l.setVersion(version);
         l.setRootOrgId(rootId);
@@ -62,22 +62,22 @@ class OrganizationServiceImplTest {
         // 在 insert 时刻快照 orgCode（之后同实体被 finalizeOrgCode 改写为正式编码）
         final String[] placeholderCode = new String[1];
         doAnswer(inv -> {
-            HrOrg inserted = inv.getArgument(0);
+            Org inserted = inv.getArgument(0);
             placeholderCode[0] = inserted.getOrgCode();
             inserted.setId(100L);
             return 1;
-        }).when(orgMapper).insert(any(HrOrg.class));
+        }).when(orgMapper).insert(any(Org.class));
 
         service.createRoot(9L);
 
-        ArgumentCaptor<HrOrg> inserted = ArgumentCaptor.forClass(HrOrg.class);
+        ArgumentCaptor<Org> inserted = ArgumentCaptor.forClass(Org.class);
         verify(orgMapper).insert(inserted.capture());
         // Ruling G：审计列必须落数字串操作人，不能留空被 MetaObjectHandler 兜底
         assertEquals("9", inserted.getValue().getCreateBy());
         assertEquals("9", inserted.getValue().getUpdateBy());
         // Ruling K：insert 时 org_code 为 TMP- 占位码，insert 后同事务改名 type-id
         assertTrue(placeholderCode[0].startsWith("TMP-"));
-        ArgumentCaptor<HrOrg> updated = ArgumentCaptor.forClass(HrOrg.class);
+        ArgumentCaptor<Org> updated = ArgumentCaptor.forClass(Org.class);
         verify(orgMapper).updateById(updated.capture());
         assertEquals("COMPANY-100", updated.getValue().getOrgCode());
 
@@ -86,7 +86,7 @@ class OrganizationServiceImplTest {
         assertEquals(List.of(new ClosureRow(100L, 100L, 0)), rows.getValue());
         verify(lockMapper).registerRoot(1L, 100L);
         verify(lockMapper).bumpVersion(1L);
-        verify(changeLogMapper).insert(ArgumentMatchers.<HrOrgChangeLog>argThat(
+        verify(changeLogMapper).insert(ArgumentMatchers.<OrgChangeLog>argThat(
                 log -> "CREATE_ROOT".equals(log.getChangeType())));
     }
 
@@ -94,7 +94,7 @@ class OrganizationServiceImplTest {
     void move_whenTargetInsideSubtree_shouldReject() {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(1, 100L));
-        HrOrg moving = new HrOrg();
+        Org moving = new Org();
         moving.setId(5L);
         moving.setParentId(1L);
         when(orgMapper.selectById(5L)).thenReturn(moving);
@@ -110,7 +110,7 @@ class OrganizationServiceImplTest {
     void create_whenVersionStale_shouldReject() {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 100L));
-        HrOrg org = new HrOrg();
+        Org org = new Org();
         org.setParentId(100L);
         org.setOrgType("DEPARTMENT");
         ServiceException ex = assertThrows(ServiceException.class, () -> service.create(org, 6L, 9L));
@@ -121,21 +121,21 @@ class OrganizationServiceImplTest {
     void update_whenVersionStale_shouldReject() {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 100L));
-        HrOrg input = new HrOrg();
+        Org input = new Org();
         input.setId(50L);
         input.setOrgName("新名称");
         input.setOrgType("TEAM");
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.update(input, 6L, 9L));
         assertTrue(ex.getMessage().contains("版本"));
-        verify(orgMapper, never()).updateById(any(HrOrg.class));
+        verify(orgMapper, never()).updateById(any(Org.class));
     }
 
     @Test
     void update_shouldFreezeOrgTypeBumpVersionAndWriteUpdateLog() {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 100L));
-        HrOrg existing = new HrOrg();
+        Org existing = new Org();
         existing.setId(50L);
         existing.setCompanyId(1L);
         existing.setOrgCode("DEPT-50");
@@ -144,7 +144,7 @@ class OrganizationServiceImplTest {
         existing.setStatus("ACTIVE");
         when(orgMapper.selectById(50L)).thenReturn(existing);
 
-        HrOrg input = new HrOrg();
+        Org input = new Org();
         input.setId(50L);
         input.setOrgName("新名称");
         input.setOrgType("TEAM");
@@ -152,7 +152,7 @@ class OrganizationServiceImplTest {
 
         service.update(input, 7L, 9L);
 
-        ArgumentCaptor<HrOrg> updated = ArgumentCaptor.forClass(HrOrg.class);
+        ArgumentCaptor<Org> updated = ArgumentCaptor.forClass(Org.class);
         verify(orgMapper).updateById(updated.capture());
         // I2：orgType 与 orgCode/parentId/status 同口径，强制沿用库中原值
         assertEquals("DEPARTMENT", updated.getValue().getOrgType());
@@ -163,7 +163,7 @@ class OrganizationServiceImplTest {
         assertNotNull(updated.getValue().getGmtModified());
         // spec §5.1：普通「改」成功后 version+1
         verify(lockMapper).bumpVersion(1L);
-        ArgumentCaptor<HrOrgChangeLog> log = ArgumentCaptor.forClass(HrOrgChangeLog.class);
+        ArgumentCaptor<OrgChangeLog> log = ArgumentCaptor.forClass(OrgChangeLog.class);
         verify(changeLogMapper).insert(log.capture());
         assertEquals("UPDATE", log.getValue().getChangeType());
         assertNotNull(log.getValue().getBeforeSnapshot());
@@ -174,7 +174,7 @@ class OrganizationServiceImplTest {
     void delete_whenHasChildren_shouldReject() {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 100L));
-        HrOrg target = new HrOrg();
+        Org target = new Org();
         target.setId(50L);
         target.setCompanyId(1L);
         when(orgMapper.selectById(50L)).thenReturn(target);
@@ -182,7 +182,7 @@ class OrganizationServiceImplTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.delete(50L, 9L));
         assertTrue(ex.getMessage().contains("子组织"));
-        verify(orgMapper, never()).deleteById(any(HrOrg.class));
+        verify(orgMapper, never()).deleteById(any(Org.class));
     }
 
     @Test
@@ -190,7 +190,7 @@ class OrganizationServiceImplTest {
         // T9 回补（Ruling I）：子组织校验通过后，仍有 ACTIVE 任职记录的组织禁止删除
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 100L));
-        HrOrg target = new HrOrg();
+        Org target = new Org();
         target.setId(50L);
         target.setCompanyId(1L);
         when(orgMapper.selectById(50L)).thenReturn(target);
@@ -199,14 +199,14 @@ class OrganizationServiceImplTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.delete(50L, 9L));
         assertTrue(ex.getMessage().contains("任职"));
-        verify(orgMapper, never()).deleteById(any(HrOrg.class));
+        verify(orgMapper, never()).deleteById(any(Org.class));
     }
 
     @Test
     void move_shouldRebuildClosureRows() {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 1L));
-        HrOrg moving = new HrOrg();
+        Org moving = new Org();
         moving.setId(5L);
         moving.setParentId(2L);
         moving.setCompanyId(1L);
@@ -216,7 +216,7 @@ class OrganizationServiceImplTest {
         when(orgMapper.selectById(5L)).thenReturn(moving);
         when(closureMapper.selectSubtreeRows(1L, 5L)).thenReturn(List.of(
                 new ClosureRow(5L, 5L, 0), new ClosureRow(5L, 8L, 1)));
-        HrOrg newParent = new HrOrg();
+        Org newParent = new Org();
         newParent.setId(3L);
         newParent.setCompanyId(1L);
         newParent.setStatus("ACTIVE");
@@ -236,16 +236,16 @@ class OrganizationServiceImplTest {
         assertEquals(expected, new HashSet<>(rows.getValue()));
     }
 
-    private HrOrg activeParent(long id) {
-        HrOrg parent = new HrOrg();
+    private Org activeParent(long id) {
+        Org parent = new Org();
         parent.setId(id);
         parent.setCompanyId(1L);
         parent.setStatus("ACTIVE");
         return parent;
     }
 
-    private HrOrg orgOf(long id, long parentId, String name) {
-        HrOrg org = new HrOrg();
+    private Org orgOf(long id, long parentId, String name) {
+        Org org = new Org();
         org.setId(id);
         org.setCompanyId(1L);
         org.setParentId(parentId);
@@ -263,17 +263,17 @@ class OrganizationServiceImplTest {
         when(orgMapper.selectCount(any())).thenReturn(0L);
         when(closureMapper.selectAncestorRows(1L, 100L)).thenReturn(List.of(new ClosureRow(100L, 100L, 0)));
         doAnswer(inv -> {
-            ((HrOrg) inv.getArgument(0)).setId(500L);
+            ((Org) inv.getArgument(0)).setId(500L);
             return 1;
-        }).when(orgMapper).insert(any(HrOrg.class));
+        }).when(orgMapper).insert(any(Org.class));
 
-        HrOrg input = new HrOrg();
+        Org input = new Org();
         input.setParentId(100L);
         input.setOrgCode("  sales_01 ");
         input.setOrgName(" 销售部 ");
         input.setOrgType("dept");
 
-        HrOrg created = service.create(input, null, 9L);
+        Org created = service.create(input, null, 9L);
 
         assertEquals("sales_01", created.getOrgCode());
         assertEquals("销售部", created.getOrgName());
@@ -281,7 +281,7 @@ class OrganizationServiceImplTest {
         assertEquals(1, created.getShowInOrg().intValue());
         assertEquals(0, created.getIsAccountingOrg().intValue());
         assertEquals("9", created.getCreateBy());
-        verify(orgMapper, never()).updateById(any(HrOrg.class));
+        verify(orgMapper, never()).updateById(any(Org.class));
     }
 
     @Test
@@ -289,7 +289,7 @@ class OrganizationServiceImplTest {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(1, 100L));
         when(orgMapper.selectById(100L)).thenReturn(activeParent(100L));
-        HrOrg input = new HrOrg();
+        Org input = new Org();
         input.setParentId(100L);
         input.setOrgName("销售部");
         input.setOrgType("DEPARTMENT");
@@ -297,7 +297,7 @@ class OrganizationServiceImplTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.create(input, null, 9L));
         assertTrue(ex.getMessage().contains("组织编码格式"));
-        verify(orgMapper, never()).insert(any(HrOrg.class));
+        verify(orgMapper, never()).insert(any(Org.class));
     }
 
     @Test
@@ -306,7 +306,7 @@ class OrganizationServiceImplTest {
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(1, 100L));
         when(orgMapper.selectById(100L)).thenReturn(activeParent(100L));
         when(orgMapper.selectCount(any())).thenReturn(1L);
-        HrOrg input = new HrOrg();
+        Org input = new Org();
         input.setParentId(100L);
         input.setOrgName("销售部");
         input.setOrgType("DEPARTMENT");
@@ -314,7 +314,7 @@ class OrganizationServiceImplTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.create(input, null, 9L));
         assertTrue(ex.getMessage().contains("组织编码已存在"));
-        verify(orgMapper, never()).insert(any(HrOrg.class));
+        verify(orgMapper, never()).insert(any(Org.class));
     }
 
     @Test
@@ -323,8 +323,8 @@ class OrganizationServiceImplTest {
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(1, 100L));
         when(orgMapper.selectById(100L)).thenReturn(activeParent(100L));
         when(orgMapper.selectCount(any())).thenReturn(0L);
-        when(orgMapper.insert(any(HrOrg.class))).thenThrow(new DuplicateKeyException("Duplicate entry 'SALES'"));
-        HrOrg input = new HrOrg();
+        when(orgMapper.insert(any(Org.class))).thenThrow(new DuplicateKeyException("Duplicate entry 'SALES'"));
+        Org input = new Org();
         input.setParentId(100L);
         input.setOrgName("销售部");
         input.setOrgType("DEPARTMENT");
@@ -341,14 +341,14 @@ class OrganizationServiceImplTest {
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(1, 100L));
         when(orgMapper.selectById(100L)).thenReturn(activeParent(100L));
         when(orgMapper.selectCount(any())).thenReturn(1L);
-        HrOrg input = new HrOrg();
+        Org input = new Org();
         input.setParentId(100L);
         input.setOrgName(" 财务部 ");
         input.setOrgType("DEPARTMENT");
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.create(input, null, 9L));
         assertTrue(ex.getMessage().contains("组织名称已存在"));
-        verify(orgMapper, never()).insert(any(HrOrg.class));
+        verify(orgMapper, never()).insert(any(Org.class));
     }
 
     @Test
@@ -356,21 +356,21 @@ class OrganizationServiceImplTest {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(1, 100L));
         when(orgMapper.selectById(100L)).thenReturn(activeParent(100L));
-        HrOrg input = new HrOrg();
+        Org input = new Org();
         input.setParentId(100L);
         input.setOrgName("销售部");
         input.setOrgType("SECTION");
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.create(input, null, 9L));
         assertTrue(ex.getMessage().contains("组织类型非法"));
-        verify(orgMapper, never()).insert(any(HrOrg.class));
+        verify(orgMapper, never()).insert(any(Org.class));
     }
 
     @Test
     void update_shouldAllowClearingNewFieldsAndFreezeOrgCode() {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 100L));
-        HrOrg existing = orgOf(50L, 0L, "旧名称");
+        Org existing = orgOf(50L, 0L, "旧名称");
         existing.setParentId(null);
         existing.setOrgCode("DEPT-50");
         existing.setShortName("旧简称");
@@ -382,7 +382,7 @@ class OrganizationServiceImplTest {
         existing.setIsAccountingOrg(0);
         when(orgMapper.selectById(50L)).thenReturn(existing);
 
-        HrOrg input = new HrOrg();
+        Org input = new Org();
         input.setId(50L);
         input.setOrgName("新名称");
         input.setOrgCode("HACK");
@@ -391,7 +391,7 @@ class OrganizationServiceImplTest {
 
         service.update(input, 7L, 9L);
 
-        ArgumentCaptor<HrOrg> updated = ArgumentCaptor.forClass(HrOrg.class);
+        ArgumentCaptor<Org> updated = ArgumentCaptor.forClass(Org.class);
         verify(orgMapper).updateById(updated.capture());
         assertEquals("DEPT-50", updated.getValue().getOrgCode());
         assertNull(updated.getValue().getShortName());
@@ -407,23 +407,23 @@ class OrganizationServiceImplTest {
     void update_whenRenamedToSiblingDuplicate_shouldReject() {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 100L));
-        HrOrg existing = orgOf(50L, 100L, "旧名称");
+        Org existing = orgOf(50L, 100L, "旧名称");
         when(orgMapper.selectById(50L)).thenReturn(existing);
         when(orgMapper.selectCount(any())).thenReturn(1L);
-        HrOrg input = new HrOrg();
+        Org input = new Org();
         input.setId(50L);
         input.setOrgName("重复名称");
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.update(input, 7L, 9L));
         assertTrue(ex.getMessage().contains("组织名称已存在"));
-        verify(orgMapper, never()).updateById(any(HrOrg.class));
+        verify(orgMapper, never()).updateById(any(Org.class));
     }
 
     @Test
     void move_whenNewParentHasSameChildName_shouldReject() {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 1L));
-        HrOrg moving = orgOf(5L, 2L, "研发部");
+        Org moving = orgOf(5L, 2L, "研发部");
         when(orgMapper.selectById(5L)).thenReturn(moving);
         when(closureMapper.selectSubtreeRows(1L, 5L)).thenReturn(List.of(
                 new ClosureRow(5L, 5L, 0), new ClosureRow(5L, 8L, 1)));
@@ -440,7 +440,7 @@ class OrganizationServiceImplTest {
     void move_shouldCheckTrimmedOrgName() {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(lockMapper.lockByCompany(1L)).thenReturn(lockOf(7, 1L));
-        HrOrg moving = orgOf(5L, 2L, " 研发部 ");
+        Org moving = orgOf(5L, 2L, " 研发部 ");
         when(orgMapper.selectById(5L)).thenReturn(moving);
         when(closureMapper.selectSubtreeRows(1L, 5L)).thenReturn(List.of(
                 new ClosureRow(5L, 5L, 0), new ClosureRow(5L, 8L, 1)));
@@ -469,7 +469,7 @@ class OrganizationServiceImplTest {
         ServiceException ex = assertThrows(ServiceException.class, () -> service.delete(50L, 9L));
         assertTrue(ex.getMessage().contains("关联引用"));
         assertTrue(ex.getMessage().contains("用户 2 条"));
-        verify(orgMapper, never()).deleteById(any(HrOrg.class));
+        verify(orgMapper, never()).deleteById(any(Org.class));
         verify(closureMapper, never()).delete(any());
     }
 
@@ -481,17 +481,17 @@ class OrganizationServiceImplTest {
         when(orgMapper.selectCount(any())).thenReturn(0L);
         when(assignmentMapper.selectCount(any())).thenReturn(0L);
         when(orgReferenceService.countReferences(50L)).thenReturn(new OrgReferenceCounts());
-        when(orgMapper.deleteById(any(HrOrg.class))).thenReturn(1);
+        when(orgMapper.deleteById(any(Org.class))).thenReturn(1);
 
         service.delete(50L, 9L);
 
-        ArgumentCaptor<HrOrg> deleted = ArgumentCaptor.forClass(HrOrg.class);
+        ArgumentCaptor<Org> deleted = ArgumentCaptor.forClass(Org.class);
         verify(orgMapper).deleteById(deleted.capture());
         assertEquals(50L, deleted.getValue().getId().longValue());
         assertEquals("9", deleted.getValue().getUpdateBy());
         verify(closureMapper).delete(any());
         verify(lockMapper).bumpVersion(1L);
-        ArgumentCaptor<HrOrgChangeLog> log = ArgumentCaptor.forClass(HrOrgChangeLog.class);
+        ArgumentCaptor<OrgChangeLog> log = ArgumentCaptor.forClass(OrgChangeLog.class);
         verify(changeLogMapper).insert(log.capture());
         assertEquals("DELETE", log.getValue().getChangeType());
     }

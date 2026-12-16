@@ -1,6 +1,6 @@
 package com.bory.system.organization;
 
-import com.bory.common.core.domain.entity.SysDept;
+import com.bory.common.core.domain.entity.Dept;
 
 /**
  * 兼容层部门写网关（D8：写路径唯一入口为 HRM 组织域服务）。
@@ -11,9 +11,9 @@ import com.bory.common.core.domain.entity.SysDept;
  */
 public interface IOrgWriteGateway
 {
-    int insertDept(SysDept dept);
+    int insertDept(Dept dept);
 
-    int updateDept(SysDept dept);
+    int updateDept(Dept dept);
 
     int deleteDept(Long deptId);
 

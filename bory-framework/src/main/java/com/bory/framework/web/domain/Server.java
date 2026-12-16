@@ -9,8 +9,8 @@ import com.bory.common.utils.ip.IpUtils;
 import com.bory.framework.web.domain.server.Cpu;
 import com.bory.framework.web.domain.server.Jvm;
 import com.bory.framework.web.domain.server.Mem;
-import com.bory.framework.web.domain.server.Sys;
-import com.bory.framework.web.domain.server.SysFile;
+import com.bory.framework.web.domain.server.ServerSystem;
+import com.bory.framework.web.domain.server.ServerFile;
 import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;
 import oshi.hardware.CentralProcessor.TickType;
@@ -48,12 +48,12 @@ public class Server
     /**
      * 服务器相关信息
      */
-    private Sys sys = new Sys();
+    private ServerSystem sys = new ServerSystem();
 
     /**
      * 磁盘相关信息
      */
-    private List<SysFile> sysFiles = new LinkedList<SysFile>();
+    private List<ServerFile> sysFiles = new LinkedList<ServerFile>();
 
     public Cpu getCpu()
     {
@@ -85,22 +85,22 @@ public class Server
         this.jvm = jvm;
     }
 
-    public Sys getSys()
+    public ServerSystem getSys()
     {
         return sys;
     }
 
-    public void setSys(Sys sys)
+    public void setSys(ServerSystem sys)
     {
         this.sys = sys;
     }
 
-    public List<SysFile> getSysFiles()
+    public List<ServerFile> getSysFiles()
     {
         return sysFiles;
     }
 
-    public void setSysFiles(List<SysFile> sysFiles)
+    public void setSysFiles(List<ServerFile> sysFiles)
     {
         this.sysFiles = sysFiles;
     }
@@ -195,7 +195,7 @@ public class Server
             long free = fs.getUsableSpace();
             long total = fs.getTotalSpace();
             long used = total - free;
-            SysFile sysFile = new SysFile();
+            ServerFile sysFile = new ServerFile();
             sysFile.setDirName(fs.getMount());
             sysFile.setSysTypeName(fs.getType());
             sysFile.setTypeName(fs.getName());

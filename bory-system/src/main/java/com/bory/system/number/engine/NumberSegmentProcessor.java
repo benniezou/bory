@@ -1,6 +1,6 @@
 package com.bory.system.number.engine;
 
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.enums.NumberSegmentType;
 
 /**
@@ -22,5 +22,5 @@ public interface NumberSegmentProcessor
      * @param context 渲染上下文
      * @return 片段文本（非空校验由实现负责）
      */
-    String render(SysNumberRuleSegment segment, NumberRenderContext context);
+    String render(NumberRuleSegment segment, NumberRenderContext context);
 }

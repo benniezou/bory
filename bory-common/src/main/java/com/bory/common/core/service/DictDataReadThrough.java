@@ -1,7 +1,7 @@
 package com.bory.common.core.service;
 
 import java.util.List;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 
 /**
  * 字典数据读穿透入口：缓存未命中时由实现方回源数据库并重填缓存。
@@ -17,5 +17,5 @@ public interface DictDataReadThrough
      * @param dictType 字典类型
      * @return 字典数据集合，无数据返回 null
      */
-    List<SysDictData> selectDictDataByType(String dictType);
+    List<DictData> selectDictDataByType(String dictType);
 }

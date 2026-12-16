@@ -40,7 +40,7 @@ spring:
       # 覆盖 .env 的 REDIS_PASSWORD：一次性实例无认证
       password: ""
   quartz:
-    # 双保险：调度器不自启（bory.scheduler.enabled=false 已让 SysJobServiceImpl.init 直接返回）
+    # 双保险：调度器不自启（bory.scheduler.enabled=false 已让 ScheduleJobServiceImpl.init 直接返回）
     auto-startup: false
 
 token:

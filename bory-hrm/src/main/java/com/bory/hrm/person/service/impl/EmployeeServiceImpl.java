@@ -12,16 +12,16 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.person.domain.HrEmployee;
-import com.bory.hrm.person.domain.HrEmployment;
-import com.bory.hrm.person.dto.HrmPersonDtos.EmployeeSaveDTO;
-import com.bory.hrm.person.mapper.HrEmployeeMapper;
-import com.bory.hrm.person.mapper.HrEmploymentMapper;
+import com.bory.hrm.person.domain.Employee;
+import com.bory.hrm.person.domain.Employment;
+import com.bory.hrm.person.dto.PersonDtos.EmployeeSaveDTO;
+import com.bory.hrm.person.mapper.EmployeeMapper;
+import com.bory.hrm.person.mapper.EmploymentMapper;
 import com.bory.hrm.person.service.IEmployeeService;
 import com.bory.hrm.person.vo.EmployeeVo;
-import com.bory.hrm.support.HrmCompanyContext;
-import com.bory.hrm.support.HrmIdHmacSupport;
-import com.bory.hrm.support.HrmNoSequenceService;
+import com.bory.hrm.support.CompanyContext;
+import com.bory.hrm.support.IdHmacSupport;
+import com.bory.hrm.support.NoSequenceService;
 
 /**
  * 员工身份主档服务实现（spec §5.3）。
@@ -45,21 +45,21 @@ public class EmployeeServiceImpl implements IEmployeeService
     /** 建档默认状态 */
     private static final String STATUS_ACTIVE = "ACTIVE";
 
-    private final HrEmployeeMapper employeeMapper;
+    private final EmployeeMapper employeeMapper;
 
-    private final HrEmploymentMapper employmentMapper;
+    private final EmploymentMapper employmentMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
-    private final HrmNoSequenceService noSequenceService;
+    private final NoSequenceService noSequenceService;
 
-    private final HrmIdHmacSupport hmacSupport;
+    private final IdHmacSupport hmacSupport;
 
-    public EmployeeServiceImpl(HrEmployeeMapper employeeMapper,
-                               HrEmploymentMapper employmentMapper,
-                               HrmCompanyContext companyContext,
-                               HrmNoSequenceService noSequenceService,
-                               HrmIdHmacSupport hmacSupport)
+    public EmployeeServiceImpl(EmployeeMapper employeeMapper,
+                               EmploymentMapper employmentMapper,
+                               CompanyContext companyContext,
+                               NoSequenceService noSequenceService,
+                               IdHmacSupport hmacSupport)
     {
         this.employeeMapper = employeeMapper;
         this.employmentMapper = employmentMapper;
@@ -69,18 +69,18 @@ public class EmployeeServiceImpl implements IEmployeeService
     }
 
     @Override
-    public Page<EmployeeVo> selectPage(Page<HrEmployee> page, HrEmployee query)
+    public Page<EmployeeVo> selectPage(Page<Employee> page, Employee query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployee q = query == null ? new HrEmployee() : query;
-        LambdaQueryWrapper<HrEmployee> wrapper = Wrappers.<HrEmployee>lambdaQuery()
-                .eq(HrEmployee::getCompanyId, companyId)
-                .like(StringUtils.hasText(q.getEmployeeName()), HrEmployee::getEmployeeName, q.getEmployeeName())
-                .like(StringUtils.hasText(q.getEmployeeNo()), HrEmployee::getEmployeeNo, q.getEmployeeNo())
-                .eq(StringUtils.hasText(q.getPersonCategory()), HrEmployee::getPersonCategory, q.getPersonCategory())
-                .eq(StringUtils.hasText(q.getEmployeeStatus()), HrEmployee::getEmployeeStatus, q.getEmployeeStatus())
-                .orderByAsc(HrEmployee::getEmployeeNo);
-        Page<HrEmployee> result = employeeMapper.selectPage(page, wrapper);
+        Employee q = query == null ? new Employee() : query;
+        LambdaQueryWrapper<Employee> wrapper = Wrappers.<Employee>lambdaQuery()
+                .eq(Employee::getCompanyId, companyId)
+                .like(StringUtils.hasText(q.getEmployeeName()), Employee::getEmployeeName, q.getEmployeeName())
+                .like(StringUtils.hasText(q.getEmployeeNo()), Employee::getEmployeeNo, q.getEmployeeNo())
+                .eq(StringUtils.hasText(q.getPersonCategory()), Employee::getPersonCategory, q.getPersonCategory())
+                .eq(StringUtils.hasText(q.getEmployeeStatus()), Employee::getEmployeeStatus, q.getEmployeeStatus())
+                .orderByAsc(Employee::getEmployeeNo);
+        Page<Employee> result = employeeMapper.selectPage(page, wrapper);
         List<EmployeeVo> records = result.getRecords().stream().map(this::toVo).toList();
         Page<EmployeeVo> voPage = new Page<>(result.getCurrent(), result.getSize(), result.getTotal());
         voPage.setRecords(records);
@@ -91,7 +91,7 @@ public class EmployeeServiceImpl implements IEmployeeService
     public EmployeeVo getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployee employee = id == null ? null : employeeMapper.selectById(id);
+        Employee employee = id == null ? null : employeeMapper.selectById(id);
         if (employee == null || (employee.getCompanyId() != null && !companyId.equals(employee.getCompanyId())))
         {
             throw new ServiceException("员工不存在");
@@ -110,7 +110,7 @@ public class EmployeeServiceImpl implements IEmployeeService
             throw new ServiceException("人员类别非法（仅支持 EMPLOYEE/LABOR）");
         }
         Long companyId = companyContext.getCompanyId();
-        HrEmployee employee = new HrEmployee();
+        Employee employee = new Employee();
         employee.setCompanyId(companyId);
         employee.setPersonCategory(category);
         // 工号服务端取号（EMPLOYEE→E、LABOR→L），与建档同事务
@@ -151,7 +151,7 @@ public class EmployeeServiceImpl implements IEmployeeService
             throw new ServiceException("员工ID不能为空");
         }
         Long companyId = companyContext.getCompanyId();
-        HrEmployee existing = employeeMapper.selectById(dto.getId());
+        Employee existing = employeeMapper.selectById(dto.getId());
         if (existing == null || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
             throw new ServiceException("员工不存在");
@@ -200,22 +200,22 @@ public class EmployeeServiceImpl implements IEmployeeService
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
-        HrEmployee existing = id == null ? null : employeeMapper.selectById(id);
+        Employee existing = id == null ? null : employeeMapper.selectById(id);
         if (existing == null || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
             throw new ServiceException("员工不存在");
         }
         // Task 8 回补（Ruling R/W）：存在 ACTIVE 用工关系时禁止删除主档（先结束用工关系）
-        Long activeEmployments = employmentMapper.selectCount(Wrappers.<HrEmployment>lambdaQuery()
-                .eq(HrEmployment::getCompanyId, companyId)
-                .eq(HrEmployment::getEmployeeId, id)
-                .eq(HrEmployment::getEmploymentStatus, "ACTIVE"));
+        Long activeEmployments = employmentMapper.selectCount(Wrappers.<Employment>lambdaQuery()
+                .eq(Employment::getCompanyId, companyId)
+                .eq(Employment::getEmployeeId, id)
+                .eq(Employment::getEmploymentStatus, "ACTIVE"));
         if (activeEmployments != null && activeEmployments > 0)
         {
             throw new ServiceException("存在在职用工关系，禁止删除");
         }
         // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
-        HrEmployee del = new HrEmployee();
+        Employee del = new Employee();
         del.setId(id);
         del.setUpdateBy(operator);
         del.setGmtModified(new Date());
@@ -223,7 +223,7 @@ public class EmployeeServiceImpl implements IEmployeeService
     }
 
     /** 实体 → 脱敏 VO：证件掩码由本服务生成后注入（Ruling Q/S），VO 不接触原文与 HMAC。 */
-    private EmployeeVo toVo(HrEmployee employee)
+    private EmployeeVo toVo(Employee employee)
     {
         EmployeeVo vo = EmployeeVo.from(employee);
         if (vo != null)

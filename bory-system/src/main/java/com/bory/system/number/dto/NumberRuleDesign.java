@@ -1,8 +1,8 @@
 package com.bory.system.number.dto;
 
 import java.util.List;
-import com.bory.system.number.domain.SysNumberRule;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberRule;
+import com.bory.system.number.domain.NumberRuleSegment;
 
 /**
  * 规则设计器提交载荷：规则头 + 片段组合（一个版本一个快照）
@@ -15,14 +15,14 @@ import com.bory.system.number.domain.SysNumberRuleSegment;
 public class NumberRuleDesign
 {
     /** 规则头（新增时 id 为空，version/status 由服务端生成） */
-    private SysNumberRule rule;
+    private NumberRule rule;
 
     /** 片段组合 */
-    private List<SysNumberRuleSegment> segments;
+    private List<NumberRuleSegment> segments;
 
-    public SysNumberRule getRule() { return rule; }
-    public void setRule(SysNumberRule rule) { this.rule = rule; }
+    public NumberRule getRule() { return rule; }
+    public void setRule(NumberRule rule) { this.rule = rule; }
 
-    public List<SysNumberRuleSegment> getSegments() { return segments; }
-    public void setSegments(List<SysNumberRuleSegment> segments) { this.segments = segments; }
+    public List<NumberRuleSegment> getSegments() { return segments; }
+    public void setSegments(List<NumberRuleSegment> segments) { this.segments = segments; }
 }

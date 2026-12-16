@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import com.bory.common.constant.CacheConstants;
 import com.bory.common.constant.Constants;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.utils.ServletUtils;
@@ -236,7 +236,7 @@ public class TokenService
      * @param permissionService 权限服务
      * @return 刷新的会话数
      */
-    public int refreshAllPermissions(SysPermissionService permissionService)
+    public int refreshAllPermissions(UserPermissionService permissionService)
     {
         int refreshed = 0;
         for (String userKey : redisCache.scanKeys(CacheConstants.LOGIN_TOKEN_KEY + "*"))
@@ -253,7 +253,7 @@ public class TokenService
         return refreshed;
     }
 
-    private boolean hasRole(SysUser user, Long roleId)
+    private boolean hasRole(User user, Long roleId)
     {
         return user.getRoles() != null && user.getRoles().stream()
                 .anyMatch(role -> role != null && roleId.equals(role.getRoleId()));
@@ -370,7 +370,7 @@ public class TokenService
      * 刷新令牌有效期
      * <p>
      * BORY-12-0071：本方法是 login_tokens 的唯一写入点。会话落 Redis 前在此剥离
-     * SysUser 的 BCrypt 口令散列（写入后恢复），不依赖调用方记得 eraseCredentials，
+     * User 的 BCrypt 口令散列（写入后恢复），不依赖调用方记得 eraseCredentials，
      * 也不依赖序列化器对 Jackson 注解的遵从——任何携带散列的 LoginUser 经此刷新都不会
      * 把散列持久化到 Redis。恢复原值是为保持内存对象语义不变（同请求内后续读取不受影响）。
      * 
@@ -382,7 +382,7 @@ public class TokenService
         loginUser.setExpireTime(loginUser.getLoginTime() + expireTime * MILLIS_MINUTE);
         // 根据uuid将loginUser缓存
         String userKey = getTokenKey(loginUser.getToken());
-        SysUser user = loginUser.getUser();
+        User user = loginUser.getUser();
         String password = user == null ? null : user.getPassword();
         if (password != null)
         {
@@ -500,7 +500,7 @@ public class TokenService
      * @param roleId            变更的角色ID
      * @param permissionService 权限服务
      */
-    public void refreshPermissionByRoleId(Long roleId, SysPermissionService permissionService)
+    public void refreshPermissionByRoleId(Long roleId, UserPermissionService permissionService)
     {
         // 扫描所有在线 token
         String pattern = CacheConstants.LOGIN_TOKEN_KEY + "*";

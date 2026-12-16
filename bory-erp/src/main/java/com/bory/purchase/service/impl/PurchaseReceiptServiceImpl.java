@@ -474,7 +474,7 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
      * 订单行含税单价（2 位 HALF_UP），未税额 = 含税金额 ÷ (1 + 税点/100)（税点 percent-number，
      * 除数 6 位、商 2 位 HALF_UP），税额 = 含税 − 未税。币种取订单币种（RMB 归一 CNY），
      * 汇率经 bory-md 汇率模块统一入口取值：本位币恒 1 不落库调用；外币按收货日取，
-     * 取不到时由汇率模块抛业务异常整单拒绝，绝不静默落 0/1（对齐 PmCostServiceImpl#applyFxSnapshot）。
+     * 取不到时由汇率模块抛业务异常整单拒绝，绝不静默落 0/1（对齐 CostServiceImpl#applyFxSnapshot）。
      * 单价为空对齐订单侧 nvl 口径按 0 参与计算并显式落零；税点行缺省继承订单头，
      * 两者皆空属数据完整性缺陷，整单拒绝。头金额 = 行金额逐行舍入后汇总，
      * 本币价税合计恒等于「本币未税 + 本币税额」，保证与 FMS 应付边界对得上。
@@ -550,7 +550,7 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
     /**
      * 汇率取值：本位币直接 1:1（不发外部查询，避免未来日等边界被汇率模块误伤）；
      * 外币走 IExchangeRateService.getRate（本位币/汇率类型留默认），无档案时该服务
-     * 抛「未找到 … 汇率，请先同步汇率数据」，收货整单拒绝（PmCostServiceImpl:340-350 同风格）。
+     * 抛「未找到 … 汇率，请先同步汇率数据」，收货整单拒绝（CostServiceImpl:340-350 同风格）。
      */
     private BigDecimal resolveExchangeRate(String currency, LocalDate bizDate)
     {

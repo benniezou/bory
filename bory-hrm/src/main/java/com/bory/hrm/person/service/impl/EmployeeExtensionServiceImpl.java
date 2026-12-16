@@ -8,13 +8,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
-import com.bory.hrm.person.domain.HrEmployee;
-import com.bory.hrm.person.domain.HrEmployeeExtension;
-import com.bory.hrm.person.dto.HrmPersonDtos.EmployeeExtensionSaveDTO;
-import com.bory.hrm.person.mapper.HrEmployeeExtensionMapper;
-import com.bory.hrm.person.mapper.HrEmployeeMapper;
+import com.bory.hrm.person.domain.Employee;
+import com.bory.hrm.person.domain.EmployeeExtension;
+import com.bory.hrm.person.dto.PersonDtos.EmployeeExtensionSaveDTO;
+import com.bory.hrm.person.mapper.EmployeeExtensionMapper;
+import com.bory.hrm.person.mapper.EmployeeMapper;
 import com.bory.hrm.person.service.IEmployeeExtensionService;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.support.CompanyContext;
 
 /**
  * 员工扩展信息服务实现。
@@ -30,15 +30,15 @@ import com.bory.hrm.support.HrmCompanyContext;
 @Service
 public class EmployeeExtensionServiceImpl implements IEmployeeExtensionService
 {
-    private final HrEmployeeExtensionMapper extensionMapper;
+    private final EmployeeExtensionMapper extensionMapper;
 
-    private final HrEmployeeMapper employeeMapper;
+    private final EmployeeMapper employeeMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
-    public EmployeeExtensionServiceImpl(HrEmployeeExtensionMapper extensionMapper,
-                                        HrEmployeeMapper employeeMapper,
-                                        HrmCompanyContext companyContext)
+    public EmployeeExtensionServiceImpl(EmployeeExtensionMapper extensionMapper,
+                                        EmployeeMapper employeeMapper,
+                                        CompanyContext companyContext)
     {
         this.extensionMapper = extensionMapper;
         this.employeeMapper = employeeMapper;
@@ -46,7 +46,7 @@ public class EmployeeExtensionServiceImpl implements IEmployeeExtensionService
     }
 
     @Override
-    public HrEmployeeExtension getByEmployeeId(Long employeeId)
+    public EmployeeExtension getByEmployeeId(Long employeeId)
     {
         if (employeeId == null)
         {
@@ -57,22 +57,22 @@ public class EmployeeExtensionServiceImpl implements IEmployeeExtensionService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployeeExtension save(EmployeeExtensionSaveDTO dto, Long operatorId)
+    public EmployeeExtension save(EmployeeExtensionSaveDTO dto, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
-        HrEmployee employee = employeeMapper.selectById(dto.getEmployeeId());
+        Employee employee = employeeMapper.selectById(dto.getEmployeeId());
         if (employee == null || (employee.getCompanyId() != null && !companyId.equals(employee.getCompanyId())))
         {
             throw new ServiceException("员工不存在");
         }
-        HrEmployeeExtension existing = selectByEmployeeId(companyId, dto.getEmployeeId());
+        EmployeeExtension existing = selectByEmployeeId(companyId, dto.getEmployeeId());
         try
         {
             if (existing != null)
             {
                 // 稀疏更新：patch 仅带 id + 业务字段 + 审计，禁止回写 company_id/employee_id
-                HrEmployeeExtension patch = new HrEmployeeExtension();
+                EmployeeExtension patch = new EmployeeExtension();
                 patch.setId(existing.getId());
                 applyBusinessFields(patch, dto);
                 // Ruling L：update 路径只写 update_by 并显式推进 update_time
@@ -82,7 +82,7 @@ public class EmployeeExtensionServiceImpl implements IEmployeeExtensionService
             }
             else
             {
-                HrEmployeeExtension entity = new HrEmployeeExtension();
+                EmployeeExtension entity = new EmployeeExtension();
                 entity.setCompanyId(companyId);
                 entity.setEmployeeId(dto.getEmployeeId());
                 applyBusinessFields(entity, dto);
@@ -100,15 +100,15 @@ public class EmployeeExtensionServiceImpl implements IEmployeeExtensionService
     }
 
     /** 按公司归属取扩展行；跨公司 employeeId 视同不存在。 */
-    private HrEmployeeExtension selectByEmployeeId(Long companyId, Long employeeId)
+    private EmployeeExtension selectByEmployeeId(Long companyId, Long employeeId)
     {
-        return extensionMapper.selectOne(Wrappers.<HrEmployeeExtension>lambdaQuery()
-                .eq(HrEmployeeExtension::getCompanyId, companyId)
-                .eq(HrEmployeeExtension::getEmployeeId, employeeId));
+        return extensionMapper.selectOne(Wrappers.<EmployeeExtension>lambdaQuery()
+                .eq(EmployeeExtension::getCompanyId, companyId)
+                .eq(EmployeeExtension::getEmployeeId, employeeId));
     }
 
     /** 业务字段全量装载（实体上均声明 updateStrategy=ALWAYS，稀疏更新即可支持清空）。 */
-    private static void applyBusinessFields(HrEmployeeExtension target, EmployeeExtensionSaveDTO dto)
+    private static void applyBusinessFields(EmployeeExtension target, EmployeeExtensionSaveDTO dto)
     {
         target.setEducationLevel(dto.getEducationLevel());
         target.setGraduateSchool(dto.getGraduateSchool());

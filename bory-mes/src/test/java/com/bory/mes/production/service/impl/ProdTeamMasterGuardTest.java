@@ -6,7 +6,7 @@ import java.util.List;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.mes.production.domain.ProdEmployee;
 import com.bory.mes.production.domain.ProdTeam;
@@ -19,9 +19,9 @@ import com.bory.mes.production.mapper.WorkCenterMapper;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.mes.production.service.impl.ProdTeamServiceImpl;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.mapper.UserMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,11 +56,11 @@ class ProdTeamMasterGuardTest
 
     private SiteMapper siteMapper;
 
-    private SysUserMapper sysUserMapper;
+    private UserMapper sysUserMapper;
 
     private BusinessNumberService businessNumberService;
 
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     private ProdTeamServiceImpl service;
 
@@ -76,9 +76,9 @@ class ProdTeamMasterGuardTest
         employeeMapper = mock(ProdEmployeeMapper.class);
         workCenterMapper = mock(WorkCenterMapper.class);
         siteMapper = mock(SiteMapper.class);
-        sysUserMapper = mock(SysUserMapper.class);
+        sysUserMapper = mock(UserMapper.class);
         businessNumberService = mock(BusinessNumberService.class);
-        deleteLogService = mock(ISysDeleteLogService.class);
+        deleteLogService = mock(IDeleteLogService.class);
         service = new ProdTeamServiceImpl();
         inject(service, "teamMapper", teamMapper);
         inject(service, "memberMapper", memberMapper);
@@ -190,7 +190,7 @@ class ProdTeamMasterGuardTest
         site.setId(100L);
         site.setSiteName("一号车间");
         site.setStatus("ENABLED");
-        SysUser leader = new SysUser();
+        User leader = new User();
         leader.setUserId(55L);
         leader.setUserName("ligang");
         leader.setCnName("李刚");

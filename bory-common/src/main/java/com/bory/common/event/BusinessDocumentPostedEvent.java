@@ -12,7 +12,7 @@ import java.util.Map;
  * {@code @EventListener}，与发布方共用同一数据库事务。
  * </p>
  * <p>
- * 下游（FMS 凭证自动化，{@code com.bory.fms.listener.BusinessDocumentPostedVoucherListener}）
+ * 下游（FMS 凭证自动化，{@code com.bory.fms.gl.listener.BusinessDocumentPostedVoucherListener}）
  * 以"启用模板存在性"为开关：{@code fm_gl_voucher_template} 中配置了对应
  * sourceSystem + sourceType 的启用模板才生成凭证，未配置即零行为变化。
  * 这不是 Outbox，也不是业务事件中心：没有持久化、没有重投、没有跨进程传递；

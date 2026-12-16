@@ -50,7 +50,7 @@ import com.bory.sales.service.ISalesOrderService;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysConfigService;
+import com.bory.system.service.IConfigService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -169,7 +169,7 @@ public class SalesOrderServiceImpl implements ISalesOrderService
     private CustomerContractLineMapper contractLineMapper;
 
     @Autowired
-    private ISysConfigService sysConfigService;
+    private IConfigService sysConfigService;
 
     @Override
     public IPage<SalesOrder> selectOrderPage(Page<SalesOrder> page, SalesOrder query)

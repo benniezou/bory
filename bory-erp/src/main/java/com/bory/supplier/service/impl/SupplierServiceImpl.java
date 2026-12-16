@@ -34,7 +34,7 @@ import com.bory.supplier.mapper.SupplierMapper;
 import com.bory.supplier.service.ISupplierService;
 import com.bory.supplier.support.SupplierMaskUtils;
 import com.bory.system.service.IBusinessCodeService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 
 /**
  * 供应商基本信息Service业务层处理
@@ -94,7 +94,7 @@ public class SupplierServiceImpl implements ISupplierService
     private IBusinessCodeService businessCodeService;
 
     @Autowired
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     @Autowired
     private PurchaseOrderMapper purchaseOrderMapper;

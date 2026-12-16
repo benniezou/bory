@@ -16,11 +16,11 @@ import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 import com.bory.framework.config.BoryMetaObjectHandler;
 import com.bory.framework.plugin.BoryPaginationInnerInterceptor;
-import com.bory.hrm.attendance.mapper.HrShiftMapper;
-import com.bory.hrm.organization.mapper.HrOrgMapper;
-import com.bory.hrm.person.mapper.HrEmployeeMapper;
-import com.bory.hrm.position.mapper.HrJobLevelMapper;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.hrm.attendance.mapper.ShiftMapper;
+import com.bory.hrm.organization.mapper.OrgMapper;
+import com.bory.hrm.person.mapper.EmployeeMapper;
+import com.bory.hrm.position.mapper.JobLevelMapper;
+import com.bory.system.mapper.UserMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -100,14 +100,14 @@ class T0PlatformContextTest extends T0PlatformTestSupport {
     @Test
     @DisplayName("T0-4 全量 @MapperScan 下 HRM Mapper 与平台 Mapper 均唯一注册（含无 @Mapper 注解的接口）")
     void hrmMappersInjectedUnderFullMapperScan() {
-        // HrShiftMapper 刻意不加 @Mapper，只靠 @MapperScan("com.bory.**.mapper") 命中
-        assertSingleBean(HrShiftMapper.class);
-        assertSingleBean(HrJobLevelMapper.class);
-        assertSingleBean(HrOrgMapper.class);
-        assertSingleBean(HrEmployeeMapper.class);
-        assertSingleBean(SysUserMapper.class);
+        // ShiftMapper 刻意不加 @Mapper，只靠 @MapperScan("com.bory.**.mapper") 命中
+        assertSingleBean(ShiftMapper.class);
+        assertSingleBean(JobLevelMapper.class);
+        assertSingleBean(OrgMapper.class);
+        assertSingleBean(EmployeeMapper.class);
+        assertSingleBean(UserMapper.class);
 
-        assertNotNull(context.getBean(HrShiftMapper.class), "HRM Mapper 未注入：通配 scan 未覆盖 com.bory.hrm.*.mapper");
+        assertNotNull(context.getBean(ShiftMapper.class), "HRM Mapper 未注入：通配 scan 未覆盖 com.bory.hrm.*.mapper");
 
         // MyBatis 自己的注册表才是权威口径：@MapperScan 命中了哪些接口，一目了然
         Collection<Class<?>> registered = sqlSessionFactory.getConfiguration().getMapperRegistry().getMappers();
@@ -120,8 +120,8 @@ class T0PlatformContextTest extends T0PlatformTestSupport {
                 "HRM 侧注册的 Mapper 接口数应为 18（bory-hrm/src/main 的 mapper 包），实际=" + hrmMappers);
         System.out.println("[T0-1][EVID] MyBatis MapperRegistry 已注册 " + registered.size()
                 + " 个接口，其中 com.bory.hrm.* = " + hrmMappers);
-        assertTrue(registered.contains(HrShiftMapper.class),
-                "无 @Mapper 注解的 HrShiftMapper 未被通配 scan 命中：只能依赖 markerInterface 扫描，"
+        assertTrue(registered.contains(ShiftMapper.class),
+                "无 @Mapper 注解的 ShiftMapper 未被通配 scan 命中：只能依赖 markerInterface 扫描，"
                         + "说明生产侧 @MapperScan 口径与冒烟侧不一致");
     }
 

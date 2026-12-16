@@ -18,11 +18,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.dataproc.domain.DispatchInfo;
 import com.bory.dataproc.service.IDispatchSqlExecutorService;
-import com.bory.system.service.ISysUserService;
+import com.bory.system.service.IUserService;
 
 /**
  * 组织同步操作人解析与 hr_org 必填列豁免：无登录态按账号反查用户ID，查不到返回 null 由受控写入 fail-closed。
@@ -34,7 +34,7 @@ class DispatchInfoOrgSyncOperatorTest
     void resolveOperatorIdPrefersLoginUser() throws Exception
     {
         DispatchInfoServiceImpl svc = new DispatchInfoServiceImpl();
-        ISysUserService userService = mock(ISysUserService.class);
+        IUserService userService = mock(IUserService.class);
         setField(svc, "sysUserService", userService);
         DispatchInfo mapping = new DispatchInfo();
         mapping.setCreateBy("admin");
@@ -53,9 +53,9 @@ class DispatchInfoOrgSyncOperatorTest
     void resolveOperatorIdFallsBackToOperatorUsername() throws Exception
     {
         DispatchInfoServiceImpl svc = new DispatchInfoServiceImpl();
-        ISysUserService userService = mock(ISysUserService.class);
+        IUserService userService = mock(IUserService.class);
         setField(svc, "sysUserService", userService);
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(88L);
         when(userService.selectUserByUserName("op")).thenReturn(user);
         DispatchInfo mapping = new DispatchInfo();
@@ -73,9 +73,9 @@ class DispatchInfoOrgSyncOperatorTest
     void resolveOperatorIdFallsBackToMappingCreator() throws Exception
     {
         DispatchInfoServiceImpl svc = new DispatchInfoServiceImpl();
-        ISysUserService userService = mock(ISysUserService.class);
+        IUserService userService = mock(IUserService.class);
         setField(svc, "sysUserService", userService);
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(99L);
         when(userService.selectUserByUserName("creator")).thenReturn(user);
         DispatchInfo mapping = new DispatchInfo();
@@ -93,7 +93,7 @@ class DispatchInfoOrgSyncOperatorTest
     void resolveOperatorIdReturnsNullWhenUnresolvable() throws Exception
     {
         DispatchInfoServiceImpl svc = new DispatchInfoServiceImpl();
-        ISysUserService userService = mock(ISysUserService.class);
+        IUserService userService = mock(IUserService.class);
         setField(svc, "sysUserService", userService);
         when(userService.selectUserByUserName(anyString())).thenReturn(null);
         when(userService.selectUserByUserName("boom")).thenThrow(new RuntimeException("db down"));

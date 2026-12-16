@@ -45,7 +45,7 @@ public class SupplierContactServiceImpl implements ISupplierContactService
     /** 是否标记：否 */
     private static final Integer FLAG_NO = 0;
 
-    /** 邮箱格式（与 SysProfile 校验口径一致；部分更新不触发 bean @Valid，服务层兜底） */
+    /** 邮箱格式（与 Profile 校验口径一致；部分更新不触发 bean @Valid，服务层兜底） */
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
 
     @Autowired

@@ -22,8 +22,8 @@ import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.file.FileUploadUtils;
 import com.bory.common.utils.file.FileUtils;
 import com.bory.framework.config.ServerConfig;
-import com.bory.system.domain.SysUploadFile;
-import com.bory.system.service.ISysUploadFileService;
+import com.bory.system.domain.UploadFile;
+import com.bory.system.service.IUploadFileService;
 
 /**
  * 通用请求处理
@@ -45,7 +45,7 @@ public class CommonController
     private ServerConfig serverConfig;
 
     @Autowired
-    private ISysUploadFileService uploadFileService;
+    private IUploadFileService uploadFileService;
 
     private static final String FILE_DELIMITER = ",";
 
@@ -115,7 +115,7 @@ public class CommonController
             // 上传并返回新文件名称
             String fileName = FileUploadUtils.upload(filePath, file);
             // 登记归属：file_id/owner/业务类型，下载端点据此授权
-            SysUploadFile registered = uploadFileService.register(fileName, file.getOriginalFilename(), bizType);
+            UploadFile registered = uploadFileService.register(fileName, file.getOriginalFilename(), bizType);
             String url = serverConfig.getUrl() + fileName;
             AjaxResult ajax = AjaxResult.success();
             ajax.put("url", url);
@@ -154,7 +154,7 @@ public class CommonController
                 // 上传并返回新文件名称
                 String fileName = FileUploadUtils.upload(filePath, file);
                 // 逐个登记归属（BORY-12-0066）
-                SysUploadFile registered = uploadFileService.register(fileName, file.getOriginalFilename(), bizType);
+                UploadFile registered = uploadFileService.register(fileName, file.getOriginalFilename(), bizType);
                 String url = serverConfig.getUrl() + fileName;
                 urls.add(url);
                 fileNames.add(fileName);
@@ -211,7 +211,7 @@ public class CommonController
                 return;
             }
             // 登记授权：移除“按路径直取”，按 file 登记归属校验（owner/管理员）
-            SysUploadFile registered = uploadFileService.getByResourcePath(normalized);
+            UploadFile registered = uploadFileService.getByResourcePath(normalized);
             if (!uploadFileService.allowsDownload(registered))
             {
                 rejectDownload(response, resource, registered == null ? "文件未登记或不属于当前用户" : "无权下载他人文件");

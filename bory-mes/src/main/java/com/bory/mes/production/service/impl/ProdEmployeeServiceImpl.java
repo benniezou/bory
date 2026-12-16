@@ -14,7 +14,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.mes.production.domain.ProdEmployee;
 import com.bory.mes.production.domain.ProdEmployeeSkill;
@@ -22,9 +22,9 @@ import com.bory.mes.production.mapper.ProdEmployeeMapper;
 import com.bory.mes.production.mapper.ProdEmployeeSkillMapper;
 import com.bory.mes.production.mapper.ProdTeamMemberMapper;
 import com.bory.mes.production.service.IProdEmployeeService;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.mapper.UserMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,13 +60,13 @@ public class ProdEmployeeServiceImpl implements IProdEmployeeService
     private ProdTeamMemberMapper teamMemberMapper;
 
     @Autowired
-    private SysUserMapper sysUserMapper;
+    private UserMapper sysUserMapper;
 
     @Autowired
     private BusinessNumberService businessNumberService;
 
     @Autowired
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     @Override
     public IPage<ProdEmployee> selectEmployeePage(Page<ProdEmployee> page, ProdEmployee query)
@@ -119,7 +119,7 @@ public class ProdEmployeeServiceImpl implements IProdEmployeeService
         {
             throw new ServiceException("系统用户不能为空");
         }
-        SysUser user = sysUserMapper.selectById(employee.getUserId());
+        User user = sysUserMapper.selectById(employee.getUserId());
         if (user == null)
         {
             throw new ServiceException("系统用户不存在或已删除");
@@ -384,11 +384,11 @@ public class ProdEmployeeServiceImpl implements IProdEmployeeService
         {
             return;
         }
-        Map<Long, SysUser> users = sysUserMapper.selectBatchIds(userIds).stream()
-                .collect(Collectors.toMap(SysUser::getUserId, u -> u, (a, b) -> a));
+        Map<Long, User> users = sysUserMapper.selectBatchIds(userIds).stream()
+                .collect(Collectors.toMap(User::getUserId, u -> u, (a, b) -> a));
         for (ProdEmployee emp : rows)
         {
-            SysUser user = users.get(emp.getUserId());
+            User user = users.get(emp.getUserId());
             if (user != null)
             {
                 emp.setUserName(user.getUserName());
@@ -419,7 +419,7 @@ public class ProdEmployeeServiceImpl implements IProdEmployeeService
     }
 
     /** sys_user 展示名口径：中文名称优先，缺省回退登录账号 */
-    private static String displayName(SysUser user)
+    private static String displayName(User user)
     {
         return hasText(user.getCnName()) ? user.getCnName() : user.getUserName();
     }

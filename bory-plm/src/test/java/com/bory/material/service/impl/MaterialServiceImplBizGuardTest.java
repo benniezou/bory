@@ -4,7 +4,7 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.material.domain.Material;
@@ -15,9 +15,9 @@ import com.bory.material.mapper.MaterialBomSubstituteMapper;
 import com.bory.material.mapper.MaterialDrawingMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -56,9 +56,9 @@ class MaterialServiceImplBizGuardTest
 
     private MaterialInfoFiller materialInfoFiller;
 
-    private SysDictDataMapper dictDataMapper;
+    private DictDataMapper dictDataMapper;
 
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     private MaterialServiceImpl service;
 
@@ -73,8 +73,8 @@ class MaterialServiceImplBizGuardTest
         attrValueMapper = mock(MaterialAttrValueMapper.class);
         businessNumberService = mock(BusinessNumberService.class);
         materialInfoFiller = mock(MaterialInfoFiller.class);
-        dictDataMapper = mock(SysDictDataMapper.class);
-        deleteLogService = mock(ISysDeleteLogService.class);
+        dictDataMapper = mock(DictDataMapper.class);
+        deleteLogService = mock(IDeleteLogService.class);
         service = new MaterialServiceImpl();
         inject("materialMapper", materialMapper);
         inject("bomMapper", bomMapper);
@@ -109,9 +109,9 @@ class MaterialServiceImplBizGuardTest
         when(bomSubstituteMapper.selectCount(any())).thenReturn(0L);
     }
 
-    private SysDictData unitDict()
+    private DictData unitDict()
     {
-        SysDictData dictData = new SysDictData();
+        DictData dictData = new DictData();
         dictData.setDictCode(100L);
         dictData.setDictType("erp_material_unit");
         dictData.setStatus("0");
@@ -152,7 +152,7 @@ class MaterialServiceImplBizGuardTest
         existing.setId(1L);
         existing.setBaseUnitId(100L);
         when(materialMapper.selectById(1L)).thenReturn(existing);
-        SysDictData dictData = unitDict();
+        DictData dictData = unitDict();
         dictData.setDictCode(200L);
         when(dictDataMapper.selectDictDataById(200L)).thenReturn(dictData);
         inject("materialReferenceGuards", List.<com.bory.material.service.MaterialReferenceGuard>of(

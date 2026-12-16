@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import com.bory.common.event.ProductionOrderStatusEvent;
-import com.bory.pmc.domain.PmcScheduleTask;
-import com.bory.pmc.mapper.PmcScheduleTaskMapper;
+import com.bory.pmc.domain.ScheduleTask;
+import com.bory.pmc.mapper.ScheduleTaskMapper;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -23,13 +23,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * 工单状态事件 → 排程任务状态回写（Q094 / BORY-12-0173）：
- * 监听器用与只读派生聚合同一映射（PmcScheduleExecRules.deriveExecStatus）推进
+ * 监听器用与只读派生聚合同一映射（ScheduleExecRules.deriveExecStatus）推进
  * task_status；更新条件锁定 production_order_id 且排除已等值状态（幂等），
  * 字典外 mo_status 与缺关联的事件不回写。
  */
 class ProductionOrderTaskStatusListenerTest
 {
-    private PmcScheduleTaskMapper taskMapper;
+    private ScheduleTaskMapper taskMapper;
 
     private ProductionOrderTaskStatusListener listener;
 
@@ -37,8 +37,8 @@ class ProductionOrderTaskStatusListenerTest
     void setUp()
     {
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""),
-                PmcScheduleTask.class);
-        taskMapper = mock(PmcScheduleTaskMapper.class);
+                ScheduleTask.class);
+        taskMapper = mock(ScheduleTaskMapper.class);
         listener = new ProductionOrderTaskStatusListener(taskMapper);
     }
 
@@ -49,9 +49,9 @@ class ProductionOrderTaskStatusListenerTest
     }
 
     @SuppressWarnings("unchecked")
-    private LambdaUpdateWrapper<PmcScheduleTask> captureUpdate()
+    private LambdaUpdateWrapper<ScheduleTask> captureUpdate()
     {
-        ArgumentCaptor<LambdaUpdateWrapper<PmcScheduleTask>> captor =
+        ArgumentCaptor<LambdaUpdateWrapper<ScheduleTask>> captor =
                 ArgumentCaptor.forClass((Class) LambdaUpdateWrapper.class);
         verify(taskMapper).update(isNull(), captor.capture());
         return captor.getValue();
@@ -62,7 +62,7 @@ class ProductionOrderTaskStatusListenerTest
     {
         listener.onProductionOrderStatus(event(77L, "RELEASED"));
 
-        LambdaUpdateWrapper<PmcScheduleTask> wrapper = captureUpdate();
+        LambdaUpdateWrapper<ScheduleTask> wrapper = captureUpdate();
         String sql = wrapper.getSqlSegment();
         assertTrue(sql.contains("production_order_id ="), sql);
         assertTrue(sql.contains("task_status <>"), sql);

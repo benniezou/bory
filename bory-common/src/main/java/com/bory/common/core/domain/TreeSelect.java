@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.bory.common.constant.UserConstants;
-import com.bory.common.core.domain.entity.SysDept;
-import com.bory.common.core.domain.entity.SysMenu;
+import com.bory.common.core.domain.entity.Dept;
+import com.bory.common.core.domain.entity.Menu;
 import com.bory.common.utils.StringUtils;
 
 /**
@@ -36,7 +36,7 @@ public class TreeSelect implements Serializable
 
     }
 
-    public TreeSelect(SysDept dept)
+    public TreeSelect(Dept dept)
     {
         this.id = dept.getDeptId();
         this.label = dept.getDeptName();
@@ -44,7 +44,7 @@ public class TreeSelect implements Serializable
         this.children = dept.getChildren().stream().map(TreeSelect::new).collect(Collectors.toList());
     }
 
-    public TreeSelect(SysMenu menu)
+    public TreeSelect(Menu menu)
     {
         this.id = menu.getMenuId();
         this.label = menu.getMenuName();

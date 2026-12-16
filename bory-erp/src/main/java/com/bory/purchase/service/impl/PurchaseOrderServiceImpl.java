@@ -42,7 +42,7 @@ import com.bory.purchase.service.support.PurchaseInfoFiller;
 import com.bory.supplier.domain.Supplier;
 import com.bory.supplier.mapper.SupplierMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -164,7 +164,7 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     private SupplierMapper supplierMapper;
 
     @Autowired
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     /** 采购订单变更单（已审批订单的合法变更通道，只追加审批状态不物理删除） */
     @Autowired

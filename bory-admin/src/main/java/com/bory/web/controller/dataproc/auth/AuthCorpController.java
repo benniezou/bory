@@ -6,11 +6,11 @@ import com.bory.dataproc.service.IAuthCorpService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
 import com.bory.common.utils.poi.ExcelUtil;
-import com.bory.system.service.ISysUserService;
+import com.bory.system.service.IUserService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -46,7 +46,7 @@ public class AuthCorpController extends BaseController
 
     /** 用户服务，用于列表查询时按ID填充创建人/更新人名称 */
     @Autowired
-    private ISysUserService userService;
+    private IUserService userService;
 
     /**
      * 查询公司信息列表（分页）
@@ -80,7 +80,7 @@ public class AuthCorpController extends BaseController
         }
         if (!cache.containsKey(userId))
         {
-            SysUser user = userService.selectUserById(userId);
+            User user = userService.selectUserById(userId);
             cache.put(userId, user != null ? user.getUserName() : null);
         }
         return cache.get(userId);

@@ -3,7 +3,7 @@ package com.bory.hrm.person.vo;
 import java.time.LocalDate;
 import java.util.Date;
 
-import com.bory.hrm.person.domain.HrEmployee;
+import com.bory.hrm.person.domain.Employee;
 
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
@@ -11,7 +11,7 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
 /**
  * 员工出参 VO（spec §5.3，Ruling S）。
  * <p>
- * 读路径（分页/详情/回写）一律返回本 VO，HTTP 响应绝不出现 HrEmployee 实体：
+ * 读路径（分页/详情/回写）一律返回本 VO，HTTP 响应绝不出现 Employee 实体：
  * 无任何账号字段、无 idNoHmac、无 idNoEncrypted 原文，证件号只回显服务端掩码后的
  * idNoMasked（掩码由 EmployeeServiceImpl.mask 生成后注入，Ruling Q）。
  * </p>
@@ -68,7 +68,7 @@ public class EmployeeVo
      * 实体转 VO（不含证件掩码：掩码规则由 EmployeeServiceImpl.mask 持有，
      * 服务层组装时通过 {@link #setIdNoMasked(String)} 注入——Ruling Q/S）。
      */
-    public static EmployeeVo from(HrEmployee employee)
+    public static EmployeeVo from(Employee employee)
     {
         if (employee == null)
         {

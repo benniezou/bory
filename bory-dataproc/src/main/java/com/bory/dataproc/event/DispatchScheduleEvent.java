@@ -6,7 +6,7 @@ import com.bory.dataproc.domain.DispatchInfo;
  * 数据调度配置变更事件。
  *
  * <p>调度单保存/删除后由 dataproc 侧发布，Quartz 侧监听并落到 sys_job。
- * 走事件而不是直接注入 ISysJobService，是因为模块依赖方向只有 quartz → dataproc：
+ * 走事件而不是直接注入 IScheduleJobService，是因为模块依赖方向只有 quartz → dataproc：
  * dataproc 反向 import quartz 会形成 Maven 反应堆循环，注解处理阶段直接失败。</p>
  *
  * <p>事件刻意只带同步调度所需的快照字段，不把 DispatchInfo 实体整体传出，

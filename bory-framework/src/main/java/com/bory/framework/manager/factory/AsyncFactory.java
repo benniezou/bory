@@ -11,10 +11,10 @@ import com.bory.common.utils.http.UserAgentUtils;
 import com.bory.common.utils.ip.AddressUtils;
 import com.bory.common.utils.ip.IpUtils;
 import com.bory.common.utils.spring.SpringUtils;
-import com.bory.system.domain.SysLogininfor;
-import com.bory.system.domain.SysOperLog;
-import com.bory.system.service.ISysLogininforService;
-import com.bory.system.service.ISysOperLogService;
+import com.bory.system.domain.Logininfor;
+import com.bory.system.domain.OperLog;
+import com.bory.system.service.ILogininforService;
+import com.bory.system.service.IOperLogService;
 
 /**
  * 异步工厂（产生任务用）
@@ -58,7 +58,7 @@ public class AsyncFactory
                 // 获取客户端浏览器
                 String browser = UserAgentUtils.getBrowser(userAgent);
                 // 封装对象
-                SysLogininfor logininfor = new SysLogininfor();
+                Logininfor logininfor = new Logininfor();
                 logininfor.setUserName(username);
                 logininfor.setIpaddr(ip);
                 logininfor.setLoginLocation(address);
@@ -75,7 +75,7 @@ public class AsyncFactory
                     logininfor.setStatus(Constants.FAIL);
                 }
                 // 插入数据
-                SpringUtils.getBean(ISysLogininforService.class).insertLogininfor(logininfor);
+                SpringUtils.getBean(ILogininforService.class).insertLogininfor(logininfor);
             }
         };
     }
@@ -86,7 +86,7 @@ public class AsyncFactory
      * @param operLog 操作日志信息
      * @return 任务task
      */
-    public static TimerTask recordOper(final SysOperLog operLog)
+    public static TimerTask recordOper(final OperLog operLog)
     {
         return new TimerTask()
         {
@@ -95,7 +95,7 @@ public class AsyncFactory
             {
                 // 远程查询操作地点
                 operLog.setOperLocation(AddressUtils.getRealAddressByIP(operLog.getOperIp()));
-                SpringUtils.getBean(ISysOperLogService.class).insertOperlog(operLog);
+                SpringUtils.getBean(IOperLogService.class).insertOperlog(operLog);
             }
         };
     }

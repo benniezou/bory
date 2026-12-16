@@ -7,7 +7,7 @@ import java.util.List;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.mes.production.domain.ProdEmployee;
 import com.bory.mes.production.domain.ProdEmployeeSkill;
@@ -15,9 +15,9 @@ import com.bory.mes.production.mapper.ProdEmployeeMapper;
 import com.bory.mes.production.mapper.ProdEmployeeSkillMapper;
 import com.bory.mes.production.mapper.ProdTeamMemberMapper;
 import com.bory.mes.production.service.impl.ProdEmployeeServiceImpl;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.mapper.UserMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,11 +49,11 @@ class ProdEmployeeMasterGuardTest
 
     private ProdTeamMemberMapper teamMemberMapper;
 
-    private SysUserMapper sysUserMapper;
+    private UserMapper sysUserMapper;
 
     private BusinessNumberService businessNumberService;
 
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     private ProdEmployeeServiceImpl service;
 
@@ -67,9 +67,9 @@ class ProdEmployeeMasterGuardTest
         employeeMapper = mock(ProdEmployeeMapper.class);
         skillMapper = mock(ProdEmployeeSkillMapper.class);
         teamMemberMapper = mock(ProdTeamMemberMapper.class);
-        sysUserMapper = mock(SysUserMapper.class);
+        sysUserMapper = mock(UserMapper.class);
         businessNumberService = mock(BusinessNumberService.class);
-        deleteLogService = mock(ISysDeleteLogService.class);
+        deleteLogService = mock(IDeleteLogService.class);
         service = new ProdEmployeeServiceImpl();
         inject(service, "employeeMapper", employeeMapper);
         inject(service, "skillMapper", skillMapper);
@@ -93,9 +93,9 @@ class ProdEmployeeMasterGuardTest
         }
     }
 
-    private static SysUser user(Long id, String status)
+    private static User user(Long id, String status)
     {
-        SysUser u = new SysUser();
+        User u = new User();
         u.setUserId(id);
         u.setUserName("zhangsan" + id);
         u.setCnName("张三" + id);

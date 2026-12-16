@@ -15,9 +15,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
-import com.bory.system.service.ISysUserService;
+import com.bory.system.service.IUserService;
 
 /**
  * S7112-001：认证阶段保留密码散列，认证成功后再清除，Redis 会话不得携带密码散列。
@@ -40,7 +40,7 @@ class LoginUserPasswordSanitizeTest
     void authenticationSucceedsWhenPasswordHashIsKept()
     {
         String rawPassword = "valid1";
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(2L);
         user.setUserName("tester");
         user.setPassword(new BCryptPasswordEncoder().encode(rawPassword));
@@ -74,7 +74,7 @@ class LoginUserPasswordSanitizeTest
         UserDetailsServiceImpl service = new UserDetailsServiceImpl();
         ReflectionTestUtils.setField(service, "permissionService", new StubPermissionService());
 
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(2L);
         user.setUserName("tester");
         user.setPassword(PASSWORD_HASH);
@@ -82,26 +82,26 @@ class LoginUserPasswordSanitizeTest
         return (LoginUser) service.createLoginUser(user);
     }
 
-    private static ISysUserService userServiceReturning(SysUser user)
+    private static IUserService userServiceReturning(User user)
     {
-        return (ISysUserService) Proxy.newProxyInstance(
-                ISysUserService.class.getClassLoader(),
-                new Class<?>[] { ISysUserService.class },
+        return (IUserService) Proxy.newProxyInstance(
+                IUserService.class.getClassLoader(),
+                new Class<?>[] { IUserService.class },
                 (proxy, method, args) -> "selectUserByUserName".equals(method.getName()) ? user : null);
     }
 
-    private static class NoopPasswordService extends SysPasswordService
+    private static class NoopPasswordService extends PasswordService
     {
         @Override
-        public void validate(SysUser user)
+        public void validate(User user)
         {
         }
     }
 
-    private static class StubPermissionService extends SysPermissionService
+    private static class StubPermissionService extends UserPermissionService
     {
         @Override
-        public Set<String> getMenuPermission(SysUser user)
+        public Set<String> getMenuPermission(User user)
         {
             return new HashSet<>();
         }

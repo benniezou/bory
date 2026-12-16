@@ -12,12 +12,12 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.position.domain.HrJobLevel;
-import com.bory.hrm.position.domain.HrPosition;
-import com.bory.hrm.position.mapper.HrJobLevelMapper;
-import com.bory.hrm.position.mapper.HrPositionMapper;
+import com.bory.hrm.position.domain.JobLevel;
+import com.bory.hrm.position.domain.Position;
+import com.bory.hrm.position.mapper.JobLevelMapper;
+import com.bory.hrm.position.mapper.PositionMapper;
 import com.bory.hrm.position.service.IPositionService;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.support.CompanyContext;
 
 /**
  * 岗位服务实现（标准分页 CRUD，薄封装 Mapper 直编）。
@@ -38,15 +38,15 @@ public class PositionServiceImpl implements IPositionService
     /** 生效中的职级才允许被岗位引用 */
     private static final String STATUS_ACTIVE = "ACTIVE";
 
-    private final HrPositionMapper positionMapper;
+    private final PositionMapper positionMapper;
 
-    private final HrJobLevelMapper jobLevelMapper;
+    private final JobLevelMapper jobLevelMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
-    public PositionServiceImpl(HrPositionMapper positionMapper,
-                               HrJobLevelMapper jobLevelMapper,
-                               HrmCompanyContext companyContext)
+    public PositionServiceImpl(PositionMapper positionMapper,
+                               JobLevelMapper jobLevelMapper,
+                               CompanyContext companyContext)
     {
         this.positionMapper = positionMapper;
         this.jobLevelMapper = jobLevelMapper;
@@ -54,25 +54,25 @@ public class PositionServiceImpl implements IPositionService
     }
 
     @Override
-    public Page<HrPosition> selectPage(Page<HrPosition> page, HrPosition query)
+    public Page<Position> selectPage(Page<Position> page, Position query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrPosition q = query == null ? new HrPosition() : query;
-        LambdaQueryWrapper<HrPosition> wrapper = Wrappers.<HrPosition>lambdaQuery()
-                .eq(HrPosition::getCompanyId, companyId)
-                .like(StringUtils.hasText(q.getPositionName()), HrPosition::getPositionName, q.getPositionName())
-                .like(StringUtils.hasText(q.getPositionCode()), HrPosition::getPositionCode, q.getPositionCode())
-                .eq(StringUtils.hasText(q.getStatus()), HrPosition::getStatus, q.getStatus())
-                .orderByAsc(HrPosition::getPositionCode)
-                .orderByAsc(HrPosition::getId);
+        Position q = query == null ? new Position() : query;
+        LambdaQueryWrapper<Position> wrapper = Wrappers.<Position>lambdaQuery()
+                .eq(Position::getCompanyId, companyId)
+                .like(StringUtils.hasText(q.getPositionName()), Position::getPositionName, q.getPositionName())
+                .like(StringUtils.hasText(q.getPositionCode()), Position::getPositionCode, q.getPositionCode())
+                .eq(StringUtils.hasText(q.getStatus()), Position::getStatus, q.getStatus())
+                .orderByAsc(Position::getPositionCode)
+                .orderByAsc(Position::getId);
         return positionMapper.selectPage(page, wrapper);
     }
 
     @Override
-    public HrPosition getInfo(Long id)
+    public Position getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrPosition position = id == null ? null : positionMapper.selectById(id);
+        Position position = id == null ? null : positionMapper.selectById(id);
         if (position == null || (position.getCompanyId() != null && !companyId.equals(position.getCompanyId())))
         {
             throw new ServiceException("岗位不存在");
@@ -84,7 +84,7 @@ public class PositionServiceImpl implements IPositionService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrPosition create(HrPosition position, Long operatorId)
+    public Position create(Position position, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
@@ -117,7 +117,7 @@ public class PositionServiceImpl implements IPositionService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrPosition update(HrPosition position, Long operatorId)
+    public Position update(Position position, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         if (position.getId() == null)
@@ -125,7 +125,7 @@ public class PositionServiceImpl implements IPositionService
             throw new ServiceException("岗位ID不能为空");
         }
         Long companyId = companyContext.getCompanyId();
-        HrPosition existing = positionMapper.selectById(position.getId());
+        Position existing = positionMapper.selectById(position.getId());
         if (existing == null || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
             throw new ServiceException("岗位不存在");
@@ -162,13 +162,13 @@ public class PositionServiceImpl implements IPositionService
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
-        HrPosition existing = id == null ? null : positionMapper.selectById(id);
+        Position existing = id == null ? null : positionMapper.selectById(id);
         if (existing == null || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
             throw new ServiceException("岗位不存在");
         }
         // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
-        HrPosition del = new HrPosition();
+        Position del = new Position();
         del.setId(id);
         del.setUpdateBy(operator);
         del.setGmtModified(new Date());
@@ -182,7 +182,7 @@ public class PositionServiceImpl implements IPositionService
         {
             return;
         }
-        HrJobLevel level = jobLevelMapper.selectById(jobLevelId);
+        JobLevel level = jobLevelMapper.selectById(jobLevelId);
         if (level == null || !STATUS_ACTIVE.equals(level.getStatus())
                 || (level.getCompanyId() != null && !companyId.equals(level.getCompanyId())))
         {
@@ -197,7 +197,7 @@ public class PositionServiceImpl implements IPositionService
         {
             return;
         }
-        HrPosition parent = positionMapper.selectById(parentPositionId);
+        Position parent = positionMapper.selectById(parentPositionId);
         if (parent == null || (parent.getCompanyId() != null && !companyId.equals(parent.getCompanyId())))
         {
             throw new ServiceException("上级岗位不存在");

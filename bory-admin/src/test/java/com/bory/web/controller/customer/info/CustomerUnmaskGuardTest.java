@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Set;
 
 import com.bory.common.core.domain.AjaxResult;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.customer.domain.Customer;
@@ -116,7 +116,7 @@ class CustomerUnmaskGuardTest
 
     private void loginAs(long userId, Set<String> permissions)
     {
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(userId);
         user.setUserName("operator" + userId);
         LoginUser loginUser = new LoginUser(userId, 100L, user, permissions);

@@ -1,9 +1,9 @@
 package com.bory.hrm.person.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.hrm.person.domain.HrEmployeeContract;
-import com.bory.hrm.person.dto.HrmContractDtos.ContractSaveDTO;
-import com.bory.hrm.person.dto.HrmContractDtos.ContractUpdateDTO;
+import com.bory.hrm.person.domain.EmployeeContract;
+import com.bory.hrm.person.dto.ContractDtos.ContractSaveDTO;
+import com.bory.hrm.person.dto.ContractDtos.ContractUpdateDTO;
 
 /**
  * 劳动合同服务（spec §4.2 hr_employee_contract）。
@@ -23,16 +23,16 @@ import com.bory.hrm.person.dto.HrmContractDtos.ContractUpdateDTO;
 public interface IContractService
 {
     /** 合同分页（本公司 + 可选 employeeId/employmentId/contractStatus/contractType/endDate 精确）。 */
-    Page<HrEmployeeContract> selectPage(Page<HrEmployeeContract> page, HrEmployeeContract query);
+    Page<EmployeeContract> selectPage(Page<EmployeeContract> page, EmployeeContract query);
 
     /** 合同详情（校验公司归属）。 */
-    HrEmployeeContract getInfo(Long id);
+    EmployeeContract getInfo(Long id);
 
     /** 新建合同（校验链 → 取号 → 落库，默认 DRAFT）。 */
-    HrEmployeeContract create(ContractSaveDTO dto, Long operatorId);
+    EmployeeContract create(ContractSaveDTO dto, Long operatorId);
 
     /** 修改合同（employeeId/employmentId/contractNo 冻结；稀疏条件更新 rows==1）。 */
-    HrEmployeeContract update(ContractUpdateDTO dto, Long operatorId);
+    EmployeeContract update(ContractUpdateDTO dto, Long operatorId);
 
     /** 删除合同（逻辑删除 del_flag=2，带审计）。 */
     void remove(Long id, Long operatorId);

@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.inventory.mapper.QmHoldGuardMapper;
+import com.bory.inventory.mapper.HoldGuardMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 public class InventoryFreezeGuard
 {
     @Autowired
-    private QmHoldGuardMapper holdGuardMapper;
+    private HoldGuardMapper holdGuardMapper;
 
     /**
      * 默认口径：预占/出库/调拨通道命中冻结即拒绝。盘亏核销、红冲等处置通道

@@ -10,14 +10,14 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.person.domain.HrEmployee;
-import com.bory.hrm.person.domain.HrEmployeeSkill;
-import com.bory.hrm.person.dto.HrmSkillDtos.SkillSaveDTO;
-import com.bory.hrm.person.dto.HrmSkillDtos.SkillUpdateDTO;
-import com.bory.hrm.person.mapper.HrEmployeeMapper;
-import com.bory.hrm.person.mapper.HrEmployeeSkillMapper;
+import com.bory.hrm.person.domain.Employee;
+import com.bory.hrm.person.domain.EmployeeSkill;
+import com.bory.hrm.person.dto.SkillDtos.SkillSaveDTO;
+import com.bory.hrm.person.dto.SkillDtos.SkillUpdateDTO;
+import com.bory.hrm.person.mapper.EmployeeMapper;
+import com.bory.hrm.person.mapper.EmployeeSkillMapper;
 import com.bory.hrm.person.service.ISkillService;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.support.CompanyContext;
 
 /**
  * 员工技能服务实现（spec §4.2，Ruling AD）。
@@ -45,15 +45,15 @@ public class SkillServiceImpl implements ISkillService
     /** 技能状态默认值 */
     private static final String STATUS_ACTIVE = "ACTIVE";
 
-    private final HrEmployeeSkillMapper skillMapper;
+    private final EmployeeSkillMapper skillMapper;
 
-    private final HrEmployeeMapper employeeMapper;
+    private final EmployeeMapper employeeMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
-    public SkillServiceImpl(HrEmployeeSkillMapper skillMapper,
-                            HrEmployeeMapper employeeMapper,
-                            HrmCompanyContext companyContext)
+    public SkillServiceImpl(EmployeeSkillMapper skillMapper,
+                            EmployeeMapper employeeMapper,
+                            CompanyContext companyContext)
     {
         this.skillMapper = skillMapper;
         this.employeeMapper = employeeMapper;
@@ -61,27 +61,27 @@ public class SkillServiceImpl implements ISkillService
     }
 
     @Override
-    public Page<HrEmployeeSkill> selectPage(Page<HrEmployeeSkill> page, HrEmployeeSkill query)
+    public Page<EmployeeSkill> selectPage(Page<EmployeeSkill> page, EmployeeSkill query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeSkill q = query == null ? new HrEmployeeSkill() : query;
-        LambdaQueryWrapper<HrEmployeeSkill> wrapper = Wrappers.<HrEmployeeSkill>lambdaQuery()
-                .eq(HrEmployeeSkill::getCompanyId, companyId)
-                .eq(q.getEmployeeId() != null, HrEmployeeSkill::getEmployeeId, q.getEmployeeId())
-                .eq(StringUtils.hasText(q.getSkillCode()), HrEmployeeSkill::getSkillCode, q.getSkillCode())
+        EmployeeSkill q = query == null ? new EmployeeSkill() : query;
+        LambdaQueryWrapper<EmployeeSkill> wrapper = Wrappers.<EmployeeSkill>lambdaQuery()
+                .eq(EmployeeSkill::getCompanyId, companyId)
+                .eq(q.getEmployeeId() != null, EmployeeSkill::getEmployeeId, q.getEmployeeId())
+                .eq(StringUtils.hasText(q.getSkillCode()), EmployeeSkill::getSkillCode, q.getSkillCode())
                 .eq(StringUtils.hasText(q.getVerificationStatus()),
-                        HrEmployeeSkill::getVerificationStatus, q.getVerificationStatus())
+                        EmployeeSkill::getVerificationStatus, q.getVerificationStatus())
                 .eq(StringUtils.hasText(q.getSkillStatus()),
-                        HrEmployeeSkill::getSkillStatus, q.getSkillStatus())
-                .orderByDesc(HrEmployeeSkill::getId);
+                        EmployeeSkill::getSkillStatus, q.getSkillStatus())
+                .orderByDesc(EmployeeSkill::getId);
         return skillMapper.selectPage(page, wrapper);
     }
 
     @Override
-    public HrEmployeeSkill getInfo(Long id)
+    public EmployeeSkill getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeSkill skill = id == null ? null : skillMapper.selectById(id);
+        EmployeeSkill skill = id == null ? null : skillMapper.selectById(id);
         if (skill == null || (skill.getCompanyId() != null && !companyId.equals(skill.getCompanyId())))
         {
             throw new ServiceException("技能不存在");
@@ -91,7 +91,7 @@ public class SkillServiceImpl implements ISkillService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployeeSkill create(SkillSaveDTO dto, Long operatorId)
+    public EmployeeSkill create(SkillSaveDTO dto, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
@@ -100,7 +100,7 @@ public class SkillServiceImpl implements ISkillService
         {
             throw new ServiceException("员工ID不能为空");
         }
-        HrEmployee employee = employeeMapper.selectById(dto.getEmployeeId());
+        Employee employee = employeeMapper.selectById(dto.getEmployeeId());
         if (employee == null
                 || (employee.getCompanyId() != null && !companyId.equals(employee.getCompanyId())))
         {
@@ -116,7 +116,7 @@ public class SkillServiceImpl implements ISkillService
             throw new ServiceException("技能状态不能为空");
         }
         // 3. 落库：核验状态强制 PENDING（核验结果只经 verify 动作产生）
-        HrEmployeeSkill skill = new HrEmployeeSkill();
+        EmployeeSkill skill = new EmployeeSkill();
         skill.setCompanyId(companyId);
         skill.setEmployeeId(dto.getEmployeeId());
         skill.setSkillCode(dto.getSkillCode());
@@ -137,7 +137,7 @@ public class SkillServiceImpl implements ISkillService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployeeSkill update(SkillUpdateDTO dto, Long operatorId)
+    public EmployeeSkill update(SkillUpdateDTO dto, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         if (dto.getId() == null)
@@ -145,7 +145,7 @@ public class SkillServiceImpl implements ISkillService
             throw new ServiceException("技能ID不能为空");
         }
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeSkill existing = skillMapper.selectById(dto.getId());
+        EmployeeSkill existing = skillMapper.selectById(dto.getId());
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
@@ -153,7 +153,7 @@ public class SkillServiceImpl implements ISkillService
         }
         // 稀疏 patch 条件更新：employeeId/skillCode 与核验列（verificationStatus/verifiedBy/
         // verifiedTime）冻结，绝不进 SET——核验结果不可手改
-        HrEmployeeSkill patch = new HrEmployeeSkill();
+        EmployeeSkill patch = new EmployeeSkill();
         patch.setId(existing.getId());
         if (dto.getSkillName() != null)
         {
@@ -189,9 +189,9 @@ public class SkillServiceImpl implements ISkillService
         }
         patch.setUpdateBy(operator);
         patch.setGmtModified(new Date());
-        int rows = skillMapper.update(patch, Wrappers.<HrEmployeeSkill>lambdaUpdate()
-                .eq(HrEmployeeSkill::getId, existing.getId())
-                .eq(HrEmployeeSkill::getCompanyId, companyId));
+        int rows = skillMapper.update(patch, Wrappers.<EmployeeSkill>lambdaUpdate()
+                .eq(EmployeeSkill::getId, existing.getId())
+                .eq(EmployeeSkill::getCompanyId, companyId));
         if (rows != 1)
         {
             throw new ServiceException("技能不存在或已变更，请刷新后重试");
@@ -232,7 +232,7 @@ public class SkillServiceImpl implements ISkillService
     {
         requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeSkill existing = id == null ? null : skillMapper.selectById(id);
+        EmployeeSkill existing = id == null ? null : skillMapper.selectById(id);
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
@@ -249,7 +249,7 @@ public class SkillServiceImpl implements ISkillService
         requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
         // 预检：存在 + 公司归属 + 待核验（已核验不必踏 SQL，直接拒绝）
-        HrEmployeeSkill skill = skillId == null ? null : skillMapper.selectById(skillId);
+        EmployeeSkill skill = skillId == null ? null : skillMapper.selectById(skillId);
         if (skill == null
                 || (skill.getCompanyId() != null && !companyId.equals(skill.getCompanyId())))
         {

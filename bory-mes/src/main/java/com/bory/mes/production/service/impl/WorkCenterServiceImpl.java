@@ -22,7 +22,7 @@ import com.bory.mes.production.service.IWorkCenterService;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,7 +59,7 @@ public class WorkCenterServiceImpl implements IWorkCenterService
     private BusinessNumberService businessNumberService;
 
     @Autowired
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     @Override
     public IPage<WorkCenter> selectWorkCenterPage(Page<WorkCenter> page, WorkCenter query)

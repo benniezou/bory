@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * 数据集成(DI)运行参数：从 sys_config 读取，带 60 秒本地缓存。
  *
- * <p>bory-quartz 只依赖 bory-common（不含 bory-system），因此不走 ISysConfigService，
+ * <p>bory-quartz 只依赖 bory-common（不含 bory-system），因此不走 IConfigService，
  * 而是与 {@code DispatchSqlExecutorService} 解析 dat_source 相同的方式直连主库读取配置项。
  * 读取失败一律回落到安全默认值，绝不让同步因为配置读不到而中断。</p>
  *

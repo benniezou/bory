@@ -9,7 +9,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.util.PatternMatchUtils;
 import com.bory.common.constant.Constants;
 import com.bory.common.constant.HttpStatus;
-import com.bory.common.core.domain.entity.SysRole;
+import com.bory.common.core.domain.entity.Role;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.exception.ServiceException;
 
@@ -167,8 +167,8 @@ public class SecurityUtils
      */
     public static boolean hasRole(String role)
     {
-        List<SysRole> roleList = getLoginUser().getUser().getRoles();
-        Collection<String> roles = roleList.stream().map(SysRole::getRoleKey).collect(Collectors.toSet());
+        List<Role> roleList = getLoginUser().getUser().getRoles();
+        Collection<String> roles = roleList.stream().map(Role::getRoleKey).collect(Collectors.toSet());
         return hasRole(roles, role);
     }
 

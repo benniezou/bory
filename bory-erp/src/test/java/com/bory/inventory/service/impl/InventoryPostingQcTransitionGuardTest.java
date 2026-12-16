@@ -133,7 +133,7 @@ class InventoryPostingQcTransitionGuardTest
     @Test
     void qcTransitionAllowsTheThreeConsumerPairs()
     {
-        // QmsOutboxConsumeTask 依赖的三条配对必须放行：PASS→AVAILABLE、FAIL→REJECTED、REJECTED→SCRAP
+        // OutboxConsumeTask 依赖的三条配对必须放行：PASS→AVAILABLE、FAIL→REJECTED、REJECTED→SCRAP
         InventoryBalance s1 = balance(9001L, "IQC_PENDING", "5", "0", "0");
         InventoryBalance s2 = balance(9002L, "IQC_PENDING", "4", "0", "0");
         InventoryBalance s3 = balance(9003L, "REJECTED", "2", "0", "0");

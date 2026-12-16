@@ -18,7 +18,7 @@ import com.bory.pmc.mrp.service.IMrpService;
 import com.bory.pmc.mrp.service.MrpRunRecorder;
 import com.bory.pmc.mrp.service.MrpWriteGuard;
 import com.bory.system.service.IBusinessCodeService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -55,7 +55,7 @@ class MrpPlanRunFailurePreservesCauseTest
     private IBusinessCodeService businessCodeService;
 
     @Mock
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     @InjectMocks
     private MrpPlanServiceImpl mrpPlanService;

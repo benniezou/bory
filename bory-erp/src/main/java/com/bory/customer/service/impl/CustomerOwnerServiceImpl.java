@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -22,7 +22,7 @@ import com.bory.customer.mapper.CustomerMapper;
 import com.bory.customer.mapper.CustomerOwnerMapper;
 import com.bory.customer.service.ICustomerChangeLogService;
 import com.bory.customer.service.ICustomerOwnerService;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.mapper.UserMapper;
 
 /**
  * 客户负责人履历Service业务层处理
@@ -50,7 +50,7 @@ public class CustomerOwnerServiceImpl extends ServiceImpl<CustomerOwnerMapper, C
     private CustomerMapper customerMapper;
 
     @Autowired
-    private SysUserMapper sysUserMapper;
+    private UserMapper sysUserMapper;
 
     @Autowired
     private ICustomerChangeLogService changeLogService;
@@ -98,7 +98,7 @@ public class CustomerOwnerServiceImpl extends ServiceImpl<CustomerOwnerMapper, C
             }
         }
 
-        SysUser owner = null;
+        User owner = null;
         if (ownerUserId != null)
         {
             owner = sysUserMapper.selectById(ownerUserId);

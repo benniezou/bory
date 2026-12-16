@@ -11,10 +11,10 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.position.domain.HrJobLevel;
-import com.bory.hrm.position.mapper.HrJobLevelMapper;
+import com.bory.hrm.position.domain.JobLevel;
+import com.bory.hrm.position.mapper.JobLevelMapper;
 import com.bory.hrm.position.service.IJobLevelService;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.support.CompanyContext;
 
 /**
  * 职级服务实现（标准分页 CRUD，薄封装 Mapper 直编）。
@@ -34,36 +34,36 @@ public class JobLevelServiceImpl implements IJobLevelService
     /** 新增默认状态 */
     private static final String STATUS_ACTIVE = "ACTIVE";
 
-    private final HrJobLevelMapper jobLevelMapper;
+    private final JobLevelMapper jobLevelMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
-    public JobLevelServiceImpl(HrJobLevelMapper jobLevelMapper, HrmCompanyContext companyContext)
+    public JobLevelServiceImpl(JobLevelMapper jobLevelMapper, CompanyContext companyContext)
     {
         this.jobLevelMapper = jobLevelMapper;
         this.companyContext = companyContext;
     }
 
     @Override
-    public Page<HrJobLevel> selectPage(Page<HrJobLevel> page, HrJobLevel query)
+    public Page<JobLevel> selectPage(Page<JobLevel> page, JobLevel query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrJobLevel q = query == null ? new HrJobLevel() : query;
-        LambdaQueryWrapper<HrJobLevel> wrapper = Wrappers.<HrJobLevel>lambdaQuery()
-                .eq(HrJobLevel::getCompanyId, companyId)
-                .like(StringUtils.hasText(q.getLevelName()), HrJobLevel::getLevelName, q.getLevelName())
-                .like(StringUtils.hasText(q.getLevelCode()), HrJobLevel::getLevelCode, q.getLevelCode())
-                .eq(StringUtils.hasText(q.getStatus()), HrJobLevel::getStatus, q.getStatus())
-                .orderByAsc(HrJobLevel::getLevelRank)
-                .orderByAsc(HrJobLevel::getId);
+        JobLevel q = query == null ? new JobLevel() : query;
+        LambdaQueryWrapper<JobLevel> wrapper = Wrappers.<JobLevel>lambdaQuery()
+                .eq(JobLevel::getCompanyId, companyId)
+                .like(StringUtils.hasText(q.getLevelName()), JobLevel::getLevelName, q.getLevelName())
+                .like(StringUtils.hasText(q.getLevelCode()), JobLevel::getLevelCode, q.getLevelCode())
+                .eq(StringUtils.hasText(q.getStatus()), JobLevel::getStatus, q.getStatus())
+                .orderByAsc(JobLevel::getLevelRank)
+                .orderByAsc(JobLevel::getId);
         return jobLevelMapper.selectPage(page, wrapper);
     }
 
     @Override
-    public HrJobLevel getInfo(Long id)
+    public JobLevel getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrJobLevel level = id == null ? null : jobLevelMapper.selectById(id);
+        JobLevel level = id == null ? null : jobLevelMapper.selectById(id);
         if (level == null || (level.getCompanyId() != null && !companyId.equals(level.getCompanyId())))
         {
             throw new ServiceException("职级不存在");
@@ -73,7 +73,7 @@ public class JobLevelServiceImpl implements IJobLevelService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrJobLevel create(HrJobLevel jobLevel, Long operatorId)
+    public JobLevel create(JobLevel jobLevel, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
@@ -104,7 +104,7 @@ public class JobLevelServiceImpl implements IJobLevelService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrJobLevel update(HrJobLevel jobLevel, Long operatorId)
+    public JobLevel update(JobLevel jobLevel, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         if (jobLevel.getId() == null)
@@ -112,7 +112,7 @@ public class JobLevelServiceImpl implements IJobLevelService
             throw new ServiceException("职级ID不能为空");
         }
         Long companyId = companyContext.getCompanyId();
-        HrJobLevel existing = jobLevelMapper.selectById(jobLevel.getId());
+        JobLevel existing = jobLevelMapper.selectById(jobLevel.getId());
         if (existing == null || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
             throw new ServiceException("职级不存在");
@@ -143,13 +143,13 @@ public class JobLevelServiceImpl implements IJobLevelService
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
-        HrJobLevel existing = id == null ? null : jobLevelMapper.selectById(id);
+        JobLevel existing = id == null ? null : jobLevelMapper.selectById(id);
         if (existing == null || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
             throw new ServiceException("职级不存在");
         }
         // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
-        HrJobLevel del = new HrJobLevel();
+        JobLevel del = new JobLevel();
         del.setId(id);
         del.setUpdateBy(operator);
         del.setGmtModified(new Date());

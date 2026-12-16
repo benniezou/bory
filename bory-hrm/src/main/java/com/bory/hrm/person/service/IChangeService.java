@@ -1,8 +1,8 @@
 package com.bory.hrm.person.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.hrm.person.domain.HrEmployeeChange;
-import com.bory.hrm.person.dto.HrmPersonDtos.ChangeSaveDTO;
+import com.bory.hrm.person.domain.EmployeeChange;
+import com.bory.hrm.person.dto.PersonDtos.ChangeSaveDTO;
 
 /**
  * 人事异动服务（spec §4.2 hr_employee_change，审批/执行双轨）。
@@ -30,13 +30,13 @@ import com.bory.hrm.person.dto.HrmPersonDtos.ChangeSaveDTO;
 public interface IChangeService
 {
     /** 异动分页（本公司 + 可选 employeeId/changeType/approvalStatus/executeStatus 精确）。 */
-    Page<HrEmployeeChange> selectPage(Page<HrEmployeeChange> page, HrEmployeeChange query);
+    Page<EmployeeChange> selectPage(Page<EmployeeChange> page, EmployeeChange query);
 
     /** 异动详情（校验公司归属）。 */
-    HrEmployeeChange getInfo(Long id);
+    EmployeeChange getInfo(Long id);
 
     /** 新建异动单（员工存在+本公司、类型白名单、生效日期必填，默认 DRAFT + PENDING）。 */
-    HrEmployeeChange create(ChangeSaveDTO dto, Long operatorId);
+    EmployeeChange create(ChangeSaveDTO dto, Long operatorId);
 
     /** 审批通过：条件更新 DRAFT/PENDING → APPROVED，rows!=1 抛「异动单当前状态不可审批」。 */
     void approve(Long changeId, Long operatorId);

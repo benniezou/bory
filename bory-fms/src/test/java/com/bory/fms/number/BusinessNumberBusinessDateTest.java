@@ -6,16 +6,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import com.bory.common.exception.ServiceException;
-import com.bory.system.number.domain.SysNumberLog;
-import com.bory.system.number.domain.SysNumberRule;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberLog;
+import com.bory.system.number.domain.NumberRule;
+import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.engine.AllocatedSequence;
 import com.bory.system.number.engine.NumberCodeRenderer;
 import com.bory.system.number.engine.NumberRenderContext;
 import com.bory.system.number.engine.NumberRuleResolver;
 import com.bory.system.number.engine.NumberSequenceAllocator;
 import com.bory.system.number.engine.ResolvedNumberRule;
-import com.bory.system.number.mapper.SysNumberLogMapper;
+import com.bory.system.number.mapper.NumberLogMapper;
 import com.bory.system.number.service.impl.BusinessNumberServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,7 +50,7 @@ class BusinessNumberBusinessDateTest
     private NumberCodeRenderer codeRenderer;
 
     @Mock
-    private SysNumberLogMapper numberLogMapper;
+    private NumberLogMapper numberLogMapper;
 
     @InjectMocks
     private BusinessNumberServiceImpl service;
@@ -59,17 +59,17 @@ class BusinessNumberBusinessDateTest
     void setUp()
     {
         MockitoAnnotations.openMocks(this);
-        SysNumberRule rule = new SysNumberRule();
+        NumberRule rule = new NumberRule();
         rule.setId(1L);
         rule.setRuleCode("FM_VOUCHER");
         rule.setBusinessType("FM_VOUCHER");
         rule.setVersion(1);
-        List<SysNumberRuleSegment> segments = List.of(new SysNumberRuleSegment());
+        List<NumberRuleSegment> segments = List.of(new NumberRuleSegment());
         when(ruleResolver.resolve(eq("FM_VOUCHER"), any())).thenReturn(new ResolvedNumberRule(rule, segments));
         when(sequenceAllocator.allocate(any(), anyMap(), any(LocalDate.class)))
                 .thenReturn(new AllocatedSequence(1L, "00001", "FM_VOUCHER:202603", "202603"));
         when(codeRenderer.render(any(), any())).thenReturn("PV-202603-00001");
-        when(numberLogMapper.insert(any(SysNumberLog.class))).thenReturn(1);
+        when(numberLogMapper.insert(any(NumberLog.class))).thenReturn(1);
     }
 
     @Test
@@ -126,7 +126,7 @@ class BusinessNumberBusinessDateTest
     @Test
     void previewUsesBusinessDateToo()
     {
-        SysNumberRule rule = new SysNumberRule();
+        NumberRule rule = new NumberRule();
         rule.setId(1L);
         rule.setRuleCode("FM_VOUCHER");
         when(sequenceAllocator.previewNext(any(), anyMap(), any(LocalDate.class)))
@@ -135,7 +135,7 @@ class BusinessNumberBusinessDateTest
         Map<String, Object> context = new HashMap<>();
         context.put("businessDate", LocalDate.of(2026, 1, 31));
 
-        service.previewDraft(rule, List.of(new SysNumberRuleSegment()), context);
+        service.previewDraft(rule, List.of(new NumberRuleSegment()), context);
 
         ArgumentCaptor<LocalDate> dateCaptor = ArgumentCaptor.forClass(LocalDate.class);
         verify(sequenceAllocator).previewNext(any(), anyMap(), dateCaptor.capture());

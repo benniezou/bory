@@ -11,12 +11,12 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.organization.domain.HrOrg;
-import com.bory.hrm.organization.mapper.HrOrgMapper;
-import com.bory.hrm.position.domain.HrOrgPosition;
-import com.bory.hrm.position.mapper.HrOrgPositionMapper;
+import com.bory.hrm.organization.domain.Org;
+import com.bory.hrm.organization.mapper.OrgMapper;
+import com.bory.hrm.position.domain.OrgPosition;
+import com.bory.hrm.position.mapper.OrgPositionMapper;
 import com.bory.hrm.position.service.IOrgPositionService;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.support.CompanyContext;
 
 /**
  * 组织岗位编制服务实现（标准分页 CRUD，薄封装 Mapper 直编）。
@@ -38,15 +38,15 @@ public class OrgPositionServiceImpl implements IOrgPositionService
     /** 新增默认状态 */
     private static final String STATUS_ACTIVE = "ACTIVE";
 
-    private final HrOrgPositionMapper orgPositionMapper;
+    private final OrgPositionMapper orgPositionMapper;
 
-    private final HrOrgMapper orgMapper;
+    private final OrgMapper orgMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
-    public OrgPositionServiceImpl(HrOrgPositionMapper orgPositionMapper,
-                                  HrOrgMapper orgMapper,
-                                  HrmCompanyContext companyContext)
+    public OrgPositionServiceImpl(OrgPositionMapper orgPositionMapper,
+                                  OrgMapper orgMapper,
+                                  CompanyContext companyContext)
     {
         this.orgPositionMapper = orgPositionMapper;
         this.orgMapper = orgMapper;
@@ -54,25 +54,25 @@ public class OrgPositionServiceImpl implements IOrgPositionService
     }
 
     @Override
-    public Page<HrOrgPosition> selectPage(Page<HrOrgPosition> page, HrOrgPosition query)
+    public Page<OrgPosition> selectPage(Page<OrgPosition> page, OrgPosition query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrOrgPosition q = query == null ? new HrOrgPosition() : query;
-        LambdaQueryWrapper<HrOrgPosition> wrapper = Wrappers.<HrOrgPosition>lambdaQuery()
-                .eq(HrOrgPosition::getCompanyId, companyId)
-                .eq(q.getOrgId() != null, HrOrgPosition::getOrgId, q.getOrgId())
-                .eq(q.getPositionId() != null, HrOrgPosition::getPositionId, q.getPositionId())
-                .eq(StringUtils.hasText(q.getStatus()), HrOrgPosition::getStatus, q.getStatus())
-                .orderByDesc(HrOrgPosition::getEffectiveStart)
-                .orderByDesc(HrOrgPosition::getId);
+        OrgPosition q = query == null ? new OrgPosition() : query;
+        LambdaQueryWrapper<OrgPosition> wrapper = Wrappers.<OrgPosition>lambdaQuery()
+                .eq(OrgPosition::getCompanyId, companyId)
+                .eq(q.getOrgId() != null, OrgPosition::getOrgId, q.getOrgId())
+                .eq(q.getPositionId() != null, OrgPosition::getPositionId, q.getPositionId())
+                .eq(StringUtils.hasText(q.getStatus()), OrgPosition::getStatus, q.getStatus())
+                .orderByDesc(OrgPosition::getEffectiveStart)
+                .orderByDesc(OrgPosition::getId);
         return orgPositionMapper.selectPage(page, wrapper);
     }
 
     @Override
-    public HrOrgPosition getInfo(Long id)
+    public OrgPosition getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrOrgPosition orgPosition = id == null ? null : orgPositionMapper.selectById(id);
+        OrgPosition orgPosition = id == null ? null : orgPositionMapper.selectById(id);
         if (orgPosition == null
                 || (orgPosition.getCompanyId() != null && !companyId.equals(orgPosition.getCompanyId())))
         {
@@ -83,7 +83,7 @@ public class OrgPositionServiceImpl implements IOrgPositionService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrOrgPosition create(HrOrgPosition orgPosition, Long operatorId)
+    public OrgPosition create(OrgPosition orgPosition, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         // Ruling T：先人数（null 视为 0），再组织；唯一性交给 DB 唯一键
@@ -103,7 +103,7 @@ public class OrgPositionServiceImpl implements IOrgPositionService
             throw new ServiceException("失效日期早于生效日期");
         }
         Long companyId = companyContext.getCompanyId();
-        HrOrg org = orgPosition.getOrgId() == null ? null : orgMapper.selectById(orgPosition.getOrgId());
+        Org org = orgPosition.getOrgId() == null ? null : orgMapper.selectById(orgPosition.getOrgId());
         if (org == null || !STATUS_ACTIVE.equals(org.getStatus())
                 || (org.getCompanyId() != null && !companyId.equals(org.getCompanyId())))
         {
@@ -133,7 +133,7 @@ public class OrgPositionServiceImpl implements IOrgPositionService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrOrgPosition update(HrOrgPosition orgPosition, Long operatorId)
+    public OrgPosition update(OrgPosition orgPosition, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         if (orgPosition.getId() == null)
@@ -141,7 +141,7 @@ public class OrgPositionServiceImpl implements IOrgPositionService
             throw new ServiceException("组织岗位编制ID不能为空");
         }
         Long companyId = companyContext.getCompanyId();
-        HrOrgPosition existing = orgPositionMapper.selectById(orgPosition.getId());
+        OrgPosition existing = orgPositionMapper.selectById(orgPosition.getId());
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
@@ -183,14 +183,14 @@ public class OrgPositionServiceImpl implements IOrgPositionService
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
-        HrOrgPosition existing = id == null ? null : orgPositionMapper.selectById(id);
+        OrgPosition existing = id == null ? null : orgPositionMapper.selectById(id);
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
             throw new ServiceException("组织岗位编制不存在");
         }
         // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
-        HrOrgPosition del = new HrOrgPosition();
+        OrgPosition del = new OrgPosition();
         del.setId(id);
         del.setUpdateBy(operator);
         del.setGmtModified(new Date());

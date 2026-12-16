@@ -15,16 +15,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.alibaba.fastjson2.JSON;
 import com.bory.common.exception.ServiceException;
-import com.bory.system.number.domain.SysNumberLog;
-import com.bory.system.number.domain.SysNumberRule;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberLog;
+import com.bory.system.number.domain.NumberRule;
+import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.engine.AllocatedSequence;
 import com.bory.system.number.engine.NumberCodeRenderer;
 import com.bory.system.number.engine.NumberRenderContext;
 import com.bory.system.number.engine.NumberRuleResolver;
 import com.bory.system.number.engine.NumberSequenceAllocator;
 import com.bory.system.number.engine.ResolvedNumberRule;
-import com.bory.system.number.mapper.SysNumberLogMapper;
+import com.bory.system.number.mapper.NumberLogMapper;
 import com.bory.system.number.service.BusinessNumberService;
 
 /**
@@ -56,7 +56,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
     private NumberCodeRenderer codeRenderer;
 
     @Autowired
-    private SysNumberLogMapper numberLogMapper;
+    private NumberLogMapper numberLogMapper;
 
     /**
      * {@inheritDoc}
@@ -83,7 +83,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
     public String generate(String businessType, Map<String, Object> context, Long businessId)
     {
         ResolvedNumberRule resolved = ruleResolver.resolve(businessType, context);
-        SysNumberRule rule = resolved.getRule();
+        NumberRule rule = resolved.getRule();
         Map<String, Object> safeContext = context == null ? new HashMap<>() : context;
         LocalDate businessDate = resolveBusinessDate(safeContext);
 
@@ -95,7 +95,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
         String code = codeRenderer.render(resolved, renderContext);
 
         // 3. 写生成日志（记录规则版本与上下文快照，供历史单据溯源）
-        SysNumberLog numberLog = new SysNumberLog();
+        NumberLog numberLog = new NumberLog();
         numberLog.setRuleId(rule.getId());
         numberLog.setRuleCode(rule.getRuleCode());
         numberLog.setRuleVersion(rule.getVersion());
@@ -144,7 +144,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
      * {@inheritDoc}
      */
     @Override
-    public String previewDraft(SysNumberRule rule, List<SysNumberRuleSegment> segments, Map<String, Object> context)
+    public String previewDraft(NumberRule rule, List<NumberRuleSegment> segments, Map<String, Object> context)
     {
         if (rule == null)
         {
@@ -154,9 +154,9 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
         {
             throw new ServiceException("预览规则没有编码片段");
         }
-        List<SysNumberRuleSegment> ordered = segments.stream()
+        List<NumberRuleSegment> ordered = segments.stream()
                 .filter(Objects::nonNull)
-                .sorted(Comparator.comparing(SysNumberRuleSegment::getSegmentOrder,
+                .sorted(Comparator.comparing(NumberRuleSegment::getSegmentOrder,
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
         return doPreview(new ResolvedNumberRule(rule, ordered), context);
@@ -167,7 +167,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
      */
     private String doPreview(ResolvedNumberRule resolved, Map<String, Object> context)
     {
-        SysNumberRule rule = resolved.getRule();
+        NumberRule rule = resolved.getRule();
         Map<String, Object> safeContext = context == null ? new HashMap<>() : context;
         LocalDate businessDate = resolveBusinessDate(safeContext);
         AllocatedSequence next = sequenceAllocator.previewNext(rule, safeContext, businessDate);
@@ -177,7 +177,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
         return codeRenderer.render(resolved, renderContext);
     }
 
-    private NumberRenderContext buildRenderContext(SysNumberRule rule, Map<String, Object> context,
+    private NumberRenderContext buildRenderContext(NumberRule rule, Map<String, Object> context,
             LocalDate businessDate, AllocatedSequence allocated)
     {
         NumberRenderContext renderContext = new NumberRenderContext(rule, context, businessDate);

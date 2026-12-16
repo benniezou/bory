@@ -5,14 +5,14 @@ import java.util.List;
 
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.material.domain.Material;
 import com.bory.material.service.IMaterialService;
 import com.bory.purchase.domain.vo.PurchaseUnitOptionVO;
 import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.supplier.domain.Supplier;
 import com.bory.supplier.service.ISupplierService;
-import com.bory.system.service.ISysDictTypeService;
+import com.bory.system.service.IDictTypeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -50,7 +50,7 @@ public class PurchaseOptionController extends BaseController
     private IPurchaseOrderService purchaseOrderService;
 
     @Autowired
-    private ISysDictTypeService sysDictTypeService;
+    private IDictTypeService sysDictTypeService;
 
     /**
      * 物料选择器（启用状态，最多 50 条）
@@ -89,11 +89,11 @@ public class PurchaseOptionController extends BaseController
     @GetMapping("/unit")
     public AjaxResult unit()
     {
-        List<SysDictData> dictData = sysDictTypeService.selectDictDataByType(DICT_MATERIAL_UNIT);
+        List<DictData> dictData = sysDictTypeService.selectDictDataByType(DICT_MATERIAL_UNIT);
         List<PurchaseUnitOptionVO> options = new ArrayList<>();
         if (dictData != null)
         {
-            for (SysDictData data : dictData)
+            for (DictData data : dictData)
             {
                 if (!DICT_STATUS_NORMAL.equals(data.getStatus()))
                 {

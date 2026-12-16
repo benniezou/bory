@@ -1,9 +1,9 @@
 package com.bory.hrm.person.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.hrm.person.domain.HrEmployeeSkill;
-import com.bory.hrm.person.dto.HrmSkillDtos.SkillSaveDTO;
-import com.bory.hrm.person.dto.HrmSkillDtos.SkillUpdateDTO;
+import com.bory.hrm.person.domain.EmployeeSkill;
+import com.bory.hrm.person.dto.SkillDtos.SkillSaveDTO;
+import com.bory.hrm.person.dto.SkillDtos.SkillUpdateDTO;
 
 /**
  * 员工技能服务（spec §4.2 hr_employee_skill）。
@@ -23,16 +23,16 @@ import com.bory.hrm.person.dto.HrmSkillDtos.SkillUpdateDTO;
 public interface ISkillService
 {
     /** 技能分页（本公司 + 可选 employeeId/skillCode/verificationStatus/skillStatus 过滤）。 */
-    Page<HrEmployeeSkill> selectPage(Page<HrEmployeeSkill> page, HrEmployeeSkill query);
+    Page<EmployeeSkill> selectPage(Page<EmployeeSkill> page, EmployeeSkill query);
 
     /** 技能详情（校验公司归属）。 */
-    HrEmployeeSkill getInfo(Long id);
+    EmployeeSkill getInfo(Long id);
 
     /** 新建技能（员工校验 → 落库，核验 PENDING、技能默认 ACTIVE）。 */
-    HrEmployeeSkill create(SkillSaveDTO dto, Long operatorId);
+    EmployeeSkill create(SkillSaveDTO dto, Long operatorId);
 
     /** 修改技能（冻结 employeeId/skillCode 与核验列；稀疏条件更新 rows==1）。 */
-    HrEmployeeSkill update(SkillUpdateDTO dto, Long operatorId);
+    EmployeeSkill update(SkillUpdateDTO dto, Long operatorId);
 
     /** 删除技能（物理删除，DDL 无逻辑删除列）。 */
     void remove(Long id, Long operatorId);

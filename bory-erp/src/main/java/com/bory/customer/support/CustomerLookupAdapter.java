@@ -2,7 +2,7 @@ package com.bory.customer.support;
 
 import com.bory.customer.domain.Customer;
 import com.bory.customer.service.ICustomerService;
-import com.bory.pm.service.PmCustomerLookup;
+import com.bory.pm.service.CustomerLookup;
 import org.springframework.stereotype.Service;
 
 /**
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
  * @date 2026-12-16
  */
 @Service
-public class CustomerLookupAdapter implements PmCustomerLookup
+public class CustomerLookupAdapter implements CustomerLookup
 {
     private final ICustomerService customerService;
 

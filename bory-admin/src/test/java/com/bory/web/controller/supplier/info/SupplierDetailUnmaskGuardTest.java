@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.supplier.domain.Supplier;
@@ -110,7 +110,7 @@ class SupplierDetailUnmaskGuardTest
 
     private void loginAs(long userId, Set<String> permissions)
     {
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(userId);
         user.setUserName("operator" + userId);
         LoginUser loginUser = new LoginUser(userId, 100L, user, permissions);

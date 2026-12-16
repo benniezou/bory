@@ -6,7 +6,7 @@ import java.util.LinkedList;
 import java.util.List;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.spring.SpringUtils;
-import com.bory.quartz.domain.SysJob;
+import com.bory.quartz.domain.ScheduleJob;
 
 /**
  * 任务执行工具
@@ -20,7 +20,7 @@ public class JobInvokeUtil
      *
      * @param sysJob 系统任务
      */
-    public static void invokeMethod(SysJob sysJob) throws Exception
+    public static void invokeMethod(ScheduleJob sysJob) throws Exception
     {
         String invokeTarget = sysJob.getInvokeTarget();
         String beanName = getBeanName(invokeTarget);

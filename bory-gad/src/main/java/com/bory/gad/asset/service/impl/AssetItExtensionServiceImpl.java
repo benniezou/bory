@@ -33,13 +33,13 @@ import com.bory.gad.asset.mapper.AssetTransferLogMapper;
 import com.bory.gad.asset.service.IAssetItExtensionService;
 import com.bory.gad.asset.service.IAssetServerInfoService;
 import com.bory.gad.asset.service.impl.support.AssetDeviceCodeSupport;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.system.service.IBusinessCodeService;
 import com.bory.system.domain.PlatformOrg;
 import com.bory.system.organization.IOrgReadService;
-import com.bory.system.service.ISysUserService;
+import com.bory.system.service.IUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -119,7 +119,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     private final AssetServerConfigHistoryMapper serverConfigHistoryMapper;
     private final AssetConfigSnapshotSupport snapshotSupport;
     private final AssetSiteSupport siteSupport;
-    private final ISysUserService userService;
+    private final IUserService userService;
     private final IOrgReadService orgReadService;
     private final IBusinessCodeService businessCodeService;
     private final IAssetServerInfoService serverInfoService;
@@ -137,7 +137,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
             AssetServerConfigHistoryMapper serverConfigHistoryMapper,
             AssetConfigSnapshotSupport snapshotSupport,
             AssetSiteSupport siteSupport,
-            ISysUserService userService,
+            IUserService userService,
             IOrgReadService orgReadService,
             IBusinessCodeService businessCodeService,
             IAssetServerInfoService serverInfoService,
@@ -661,7 +661,7 @@ public class AssetItExtensionServiceImpl implements IAssetItExtensionService
     /** 回填使用人（ID 必填）；姓名快照取 cnName，空则登录名 */
     private void applyUser(AssetInfo asset, Long userId)
     {
-        SysUser user = userService.selectUserById(userId);
+        User user = userService.selectUserById(userId);
         if (user == null)
         {
             throw new ServiceException("使用人不存在：" + userId);

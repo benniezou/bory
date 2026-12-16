@@ -4,13 +4,13 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.bory.common.exception.ServiceException;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.utils.DistributedLockUtils;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.system.service.IBusinessCodeService;
-import com.bory.system.service.ISysUserService;
+import com.bory.system.service.IUserService;
 import com.bory.dataproc.config.DispatchSyncSettings;
 import com.bory.dataproc.domain.DispatchLog;
 import com.bory.dataproc.domain.DispatchRunError;
@@ -93,7 +93,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
 
     /** 按用户名反查操作人ID（调度/异步线程无登录态时，组织域受控写入仍需记录操作人） */
     @Autowired(required = false)
-    private ISysUserService sysUserService;
+    private IUserService sysUserService;
 
     /** 异步同步默认并发线程数(sys_config 不可用时) */
     private static final int DEFAULT_SYNC_THREADS = 4;
@@ -1479,7 +1479,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         try
         {
-            SysUser user = sysUserService.selectUserByUserName(username);
+            User user = sysUserService.selectUserByUserName(username);
             return user == null ? null : user.getUserId();
         }
         catch (Exception e)

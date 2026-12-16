@@ -2,7 +2,7 @@ package com.bory.system.number.engine;
 
 import java.time.LocalDate;
 import java.util.Map;
-import com.bory.system.number.domain.SysNumberRule;
+import com.bory.system.number.domain.NumberRule;
 
 /**
  * 片段渲染上下文
@@ -15,7 +15,7 @@ import com.bory.system.number.domain.SysNumberRule;
 public class NumberRenderContext
 {
     /** 命中的规则（含版本） */
-    private final SysNumberRule rule;
+    private final NumberRule rule;
 
     /** 业务上下文（字段目录内取值） */
     private final Map<String, Object> context;
@@ -41,14 +41,14 @@ public class NumberRenderContext
      */
     private boolean previewMode;
 
-    public NumberRenderContext(SysNumberRule rule, Map<String, Object> context, LocalDate businessDate)
+    public NumberRenderContext(NumberRule rule, Map<String, Object> context, LocalDate businessDate)
     {
         this.rule = rule;
         this.context = context;
         this.businessDate = businessDate;
     }
 
-    public SysNumberRule getRule() { return rule; }
+    public NumberRule getRule() { return rule; }
 
     public Map<String, Object> getContext() { return context; }
 

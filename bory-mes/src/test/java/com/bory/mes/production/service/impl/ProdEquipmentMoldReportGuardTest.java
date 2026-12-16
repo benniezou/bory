@@ -22,7 +22,7 @@ import com.bory.mes.production.mapper.ProductionWorkReportMapper;
 import com.bory.mes.production.mapper.WorkCenterMapper;
 import com.bory.mes.production.service.ProductionOrderStateLogWriter;
 import com.bory.mes.production.service.impl.ProductionOrderServiceImpl;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.mapper.UserMapper;
 import com.bory.system.number.service.BusinessNumberService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,7 +79,7 @@ class ProdEquipmentMoldReportGuardTest
         inject(service, "businessNumberService", numberService);
         inject(service, "stateLogWriter", stateLogWriter);
         inject(service, "workCenterMapper", mock(WorkCenterMapper.class));
-        inject(service, "sysUserMapper", mock(SysUserMapper.class));
+        inject(service, "sysUserMapper", mock(UserMapper.class));
         inject(service, "prodEmployeeMapper", mock(ProdEmployeeMapper.class));
         inject(service, "eamEquipmentMapper", eamEquipmentMapper);
         inject(service, "moldMapper", moldMapper);

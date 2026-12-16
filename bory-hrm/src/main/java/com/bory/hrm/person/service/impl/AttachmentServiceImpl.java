@@ -12,14 +12,14 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.person.domain.HrEmployee;
-import com.bory.hrm.person.domain.HrEmployeeAttachment;
-import com.bory.hrm.person.dto.HrmAttachmentDtos.AttachmentSaveDTO;
-import com.bory.hrm.person.dto.HrmAttachmentDtos.AttachmentUpdateDTO;
-import com.bory.hrm.person.mapper.HrEmployeeAttachmentMapper;
-import com.bory.hrm.person.mapper.HrEmployeeMapper;
+import com.bory.hrm.person.domain.Employee;
+import com.bory.hrm.person.domain.EmployeeAttachment;
+import com.bory.hrm.person.dto.AttachmentDtos.AttachmentSaveDTO;
+import com.bory.hrm.person.dto.AttachmentDtos.AttachmentUpdateDTO;
+import com.bory.hrm.person.mapper.EmployeeAttachmentMapper;
+import com.bory.hrm.person.mapper.EmployeeMapper;
 import com.bory.hrm.person.service.IAttachmentService;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.support.CompanyContext;
 
 /**
  * 员工附件元数据服务实现（spec §4.2，Ruling V：以冻结 DDL 为准）。
@@ -49,18 +49,18 @@ public class AttachmentServiceImpl implements IAttachmentService
     /** 密级白名单（Ruling AG：本表 DDL 无 CHECK，服务层白名单收口） */
     private static final Set<String> SECURITY_LEVELS = Set.of("PUBLIC", "INTERNAL", "PRIVATE");
 
-    private final HrEmployeeAttachmentMapper attachmentMapper;
+    private final EmployeeAttachmentMapper attachmentMapper;
 
-    private final HrEmployeeMapper employeeMapper;
+    private final EmployeeMapper employeeMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
     /** 合法上传路径前缀（Ruling AG：file_path 必须落在系统上传根下；生产按环境覆盖） */
     private final String pathPrefix;
 
-    public AttachmentServiceImpl(HrEmployeeAttachmentMapper attachmentMapper,
-                                 HrEmployeeMapper employeeMapper,
-                                 HrmCompanyContext companyContext,
+    public AttachmentServiceImpl(EmployeeAttachmentMapper attachmentMapper,
+                                 EmployeeMapper employeeMapper,
+                                 CompanyContext companyContext,
                                  @Value("${bory.hrm.attachment.path-prefix:/profile/}") String pathPrefix)
     {
         this.attachmentMapper = attachmentMapper;
@@ -70,26 +70,26 @@ public class AttachmentServiceImpl implements IAttachmentService
     }
 
     @Override
-    public Page<HrEmployeeAttachment> selectPage(Page<HrEmployeeAttachment> page, HrEmployeeAttachment query)
+    public Page<EmployeeAttachment> selectPage(Page<EmployeeAttachment> page, EmployeeAttachment query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeAttachment q = query == null ? new HrEmployeeAttachment() : query;
-        LambdaQueryWrapper<HrEmployeeAttachment> wrapper = Wrappers.<HrEmployeeAttachment>lambdaQuery()
-                .eq(HrEmployeeAttachment::getCompanyId, companyId)
-                .eq(q.getEmployeeId() != null, HrEmployeeAttachment::getEmployeeId, q.getEmployeeId())
-                .eq(q.getEmploymentId() != null, HrEmployeeAttachment::getEmploymentId, q.getEmploymentId())
+        EmployeeAttachment q = query == null ? new EmployeeAttachment() : query;
+        LambdaQueryWrapper<EmployeeAttachment> wrapper = Wrappers.<EmployeeAttachment>lambdaQuery()
+                .eq(EmployeeAttachment::getCompanyId, companyId)
+                .eq(q.getEmployeeId() != null, EmployeeAttachment::getEmployeeId, q.getEmployeeId())
+                .eq(q.getEmploymentId() != null, EmployeeAttachment::getEmploymentId, q.getEmploymentId())
                 .eq(StringUtils.hasText(q.getAttachmentType()),
-                        HrEmployeeAttachment::getAttachmentType, q.getAttachmentType())
-                .orderByDesc(HrEmployeeAttachment::getUploadTime)
-                .orderByDesc(HrEmployeeAttachment::getId);
+                        EmployeeAttachment::getAttachmentType, q.getAttachmentType())
+                .orderByDesc(EmployeeAttachment::getUploadTime)
+                .orderByDesc(EmployeeAttachment::getId);
         return attachmentMapper.selectPage(page, wrapper);
     }
 
     @Override
-    public HrEmployeeAttachment getInfo(Long id)
+    public EmployeeAttachment getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeAttachment attachment = id == null ? null : attachmentMapper.selectById(id);
+        EmployeeAttachment attachment = id == null ? null : attachmentMapper.selectById(id);
         if (attachment == null
                 || (attachment.getCompanyId() != null && !companyId.equals(attachment.getCompanyId())))
         {
@@ -100,7 +100,7 @@ public class AttachmentServiceImpl implements IAttachmentService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployeeAttachment create(AttachmentSaveDTO dto, Long operatorId)
+    public EmployeeAttachment create(AttachmentSaveDTO dto, Long operatorId)
     {
         requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
@@ -109,7 +109,7 @@ public class AttachmentServiceImpl implements IAttachmentService
         {
             throw new ServiceException("员工ID不能为空");
         }
-        HrEmployee employee = employeeMapper.selectById(dto.getEmployeeId());
+        Employee employee = employeeMapper.selectById(dto.getEmployeeId());
         if (employee == null
                 || (employee.getCompanyId() != null && !companyId.equals(employee.getCompanyId())))
         {
@@ -126,7 +126,7 @@ public class AttachmentServiceImpl implements IAttachmentService
         validateFilePath(dto.getFilePath());
         String securityLevel = resolveSecurityLevel(dto.getSecurityLevel());
         // 4. 落库：上传人/上传时间服务端盖章，密级默认 PRIVATE
-        HrEmployeeAttachment attachment = new HrEmployeeAttachment();
+        EmployeeAttachment attachment = new EmployeeAttachment();
         attachment.setCompanyId(companyId);
         attachment.setEmployeeId(dto.getEmployeeId());
         attachment.setEmploymentId(dto.getEmploymentId());
@@ -146,7 +146,7 @@ public class AttachmentServiceImpl implements IAttachmentService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployeeAttachment update(AttachmentUpdateDTO dto, Long operatorId)
+    public EmployeeAttachment update(AttachmentUpdateDTO dto, Long operatorId)
     {
         requireOperator(operatorId);
         if (dto.getId() == null)
@@ -154,14 +154,14 @@ public class AttachmentServiceImpl implements IAttachmentService
             throw new ServiceException("附件ID不能为空");
         }
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeAttachment existing = attachmentMapper.selectById(dto.getId());
+        EmployeeAttachment existing = attachmentMapper.selectById(dto.getId());
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
             throw new ServiceException("附件不存在");
         }
         // 仅 file_name/security_level/remark 可改；路径/哈希等元数据不可改（防替换攻击面）
-        HrEmployeeAttachment patch = new HrEmployeeAttachment();
+        EmployeeAttachment patch = new EmployeeAttachment();
         patch.setId(existing.getId());
         boolean changed = false;
         if (dto.getFileName() != null)
@@ -188,9 +188,9 @@ public class AttachmentServiceImpl implements IAttachmentService
         {
             throw new ServiceException("没有需要修改的字段");
         }
-        int rows = attachmentMapper.update(patch, Wrappers.<HrEmployeeAttachment>lambdaUpdate()
-                .eq(HrEmployeeAttachment::getId, existing.getId())
-                .eq(HrEmployeeAttachment::getCompanyId, companyId));
+        int rows = attachmentMapper.update(patch, Wrappers.<EmployeeAttachment>lambdaUpdate()
+                .eq(EmployeeAttachment::getId, existing.getId())
+                .eq(EmployeeAttachment::getCompanyId, companyId));
         if (rows != 1)
         {
             throw new ServiceException("附件不存在或已变更，请刷新后重试");
@@ -217,7 +217,7 @@ public class AttachmentServiceImpl implements IAttachmentService
     {
         requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeAttachment existing = id == null ? null : attachmentMapper.selectById(id);
+        EmployeeAttachment existing = id == null ? null : attachmentMapper.selectById(id);
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {

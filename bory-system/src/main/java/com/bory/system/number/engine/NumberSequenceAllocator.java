@@ -10,12 +10,12 @@ import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.system.number.domain.SysNumberRule;
-import com.bory.system.number.domain.SysNumberSequence;
+import com.bory.system.number.domain.NumberRule;
+import com.bory.system.number.domain.NumberSequence;
 import com.bory.system.number.dto.NumberScopeFields;
 import com.bory.system.number.enums.NumberResetType;
 import com.bory.system.number.enums.NumberSequenceScope;
-import com.bory.system.number.mapper.SysNumberSequenceMapper;
+import com.bory.system.number.mapper.NumberSequenceMapper;
 
 /**
  * 流水号分配器（§6.3 第 5 步 / §6.4 并发控制）
@@ -35,12 +35,12 @@ public class NumberSequenceAllocator
     private static final String GLOBAL_KEY = "GLOBAL";
 
     @Autowired
-    private SysNumberSequenceMapper sequenceMapper;
+    private NumberSequenceMapper sequenceMapper;
 
     /**
      * 正式分配（必须在事务内调用；行锁持有到事务提交）
      */
-    public AllocatedSequence allocate(SysNumberRule rule, Map<String, Object> context, LocalDate businessDate)
+    public AllocatedSequence allocate(NumberRule rule, Map<String, Object> context, LocalDate businessDate)
     {
         NumberResetType resetType = requireResetType(rule);
         String periodKey = resetType.periodKey(businessDate);
@@ -50,7 +50,7 @@ public class NumberSequenceAllocator
 
         // 原子分配：首次插入即分配 startValue，后续 current_value + step
         sequenceMapper.insertOrIncrement(IdWorker.getId(), rule.getId(), sequenceKey, periodKey, startValue, step);
-        SysNumberSequence row = sequenceMapper.selectForUpdate(rule.getId(), sequenceKey, periodKey);
+        NumberSequence row = sequenceMapper.selectForUpdate(rule.getId(), sequenceKey, periodKey);
         if (row == null || row.getCurrentValue() == null)
         {
             throw new ServiceException(String.format("编码规则【%s】的流水行读取失败", rule.getRuleCode()));
@@ -64,7 +64,7 @@ public class NumberSequenceAllocator
      * 抬升流水下界：存量单号由迁移/手工导入产生、序列落后时，先对齐再分配，
      * 避免生成已存在的业务编码。仅抬升不降低；不分配流水、不写生成日志。
      */
-    public void ensureMinimum(SysNumberRule rule, Map<String, Object> context, LocalDate businessDate,
+    public void ensureMinimum(NumberRule rule, Map<String, Object> context, LocalDate businessDate,
             long minimumValue)
     {
         if (minimumValue < 1)
@@ -83,7 +83,7 @@ public class NumberSequenceAllocator
      * 预览下一个流水值（不锁行、不递增）；
      * 预览对缺失的范围字段宽容处理为 [field] 占位符，因此取不到历史行，回落起始值
      */
-    public AllocatedSequence previewNext(SysNumberRule rule, Map<String, Object> context, LocalDate businessDate)
+    public AllocatedSequence previewNext(NumberRule rule, Map<String, Object> context, LocalDate businessDate)
     {
         NumberResetType resetType = requireResetType(rule);
         String periodKey = resetType.periodKey(businessDate);
@@ -91,7 +91,7 @@ public class NumberSequenceAllocator
         long startValue = requireStartValue(rule);
         int step = requireStep(rule);
 
-        SysNumberSequence row = sequenceMapper.selectByKey(rule.getId(), sequenceKey, periodKey);
+        NumberSequence row = sequenceMapper.selectByKey(rule.getId(), sequenceKey, periodKey);
         long nextValue = row == null || row.getCurrentValue() == null
                 ? startValue
                 : row.getCurrentValue().longValue() + step;
@@ -102,12 +102,12 @@ public class NumberSequenceAllocator
      * 解析流水范围键：字段按名称排序后拼成 field=value 串，值做字符白名单清洗，
      * 防止分隔符注入导致不同范围串键
      */
-    public String resolveSequenceKey(SysNumberRule rule, Map<String, Object> context)
+    public String resolveSequenceKey(NumberRule rule, Map<String, Object> context)
     {
         return resolveSequenceKey(rule, context, false);
     }
 
-    private String resolveSequenceKey(SysNumberRule rule, Map<String, Object> context, boolean lenient)
+    private String resolveSequenceKey(NumberRule rule, Map<String, Object> context, boolean lenient)
     {
         List<String> fields = resolveScopeFields(rule);
         if (fields.isEmpty())
@@ -136,7 +136,7 @@ public class NumberSequenceAllocator
     /**
      * 解析参与流水隔离的字段：scope_fields 优先，否则按范围类型取默认字段
      */
-    public List<String> resolveScopeFields(SysNumberRule rule)
+    public List<String> resolveScopeFields(NumberRule rule)
     {
         NumberSequenceScope scope = NumberSequenceScope.fromCode(rule.getSequenceScope());
         if (scope == null)
@@ -164,7 +164,7 @@ public class NumberSequenceAllocator
     /**
      * 流水补零与溢出处理：长度不足补零；超出按 overflow_policy 报错或直接扩位
      */
-    public String formatSerial(SysNumberRule rule, long value)
+    public String formatSerial(NumberRule rule, long value)
     {
         int length = rule.getSequenceLength() == null ? 4 : rule.getSequenceLength().intValue();
         if (length < 1 || length > MAX_SEQUENCE_LENGTH)
@@ -209,7 +209,7 @@ public class NumberSequenceAllocator
         }
     }
 
-    private void checkMax(SysNumberRule rule, long value)
+    private void checkMax(NumberRule rule, long value)
     {
         if (rule.getSequenceMax() != null && value > rule.getSequenceMax().longValue())
         {
@@ -218,7 +218,7 @@ public class NumberSequenceAllocator
         }
     }
 
-    private NumberResetType requireResetType(SysNumberRule rule)
+    private NumberResetType requireResetType(NumberRule rule)
     {
         NumberResetType resetType = NumberResetType.fromCode(rule.getResetType());
         if (resetType == null)
@@ -229,7 +229,7 @@ public class NumberSequenceAllocator
         return resetType;
     }
 
-    private long requireStartValue(SysNumberRule rule)
+    private long requireStartValue(NumberRule rule)
     {
         if (rule.getSequenceStart() == null || rule.getSequenceStart().longValue() < 1)
         {
@@ -239,7 +239,7 @@ public class NumberSequenceAllocator
         return rule.getSequenceStart().longValue();
     }
 
-    private int requireStep(SysNumberRule rule)
+    private int requireStep(NumberRule rule)
     {
         if (rule.getSequenceStep() == null || rule.getSequenceStep().intValue() < 1)
         {

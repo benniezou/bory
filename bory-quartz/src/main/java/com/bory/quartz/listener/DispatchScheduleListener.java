@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 import com.bory.common.constant.ScheduleConstants;
 import com.bory.common.utils.StringUtils;
 import com.bory.dataproc.event.DispatchScheduleEvent;
-import com.bory.quartz.domain.SysJob;
-import com.bory.quartz.service.ISysJobService;
+import com.bory.quartz.domain.ScheduleJob;
+import com.bory.quartz.service.IScheduleJobService;
 
 /**
  * 数据调度变更监听器。
@@ -31,7 +31,7 @@ public class DispatchScheduleListener
     public static final String DI_JOB_GROUP = "DI_DISPATCH";
 
     @Autowired
-    private ISysJobService sysJobService;
+    private IScheduleJobService sysJobService;
 
     @EventListener
     public void onDispatchScheduleChanged(DispatchScheduleEvent event)
@@ -70,7 +70,7 @@ public class DispatchScheduleListener
         boolean hasCron = StringUtils.isNotEmpty(cron) && sysJobService.checkCronExpressionIsValid(cron);
         boolean enabled = "0".equals(event.getStatus());
 
-        SysJob exist = sysJobService.selectJobByGroupAndName(DI_JOB_GROUP, jobName);
+        ScheduleJob exist = sysJobService.selectJobByGroupAndName(DI_JOB_GROUP, jobName);
         if (!hasCron)
         {
             // 调度单去掉了 cron：旧任务不能再留在调度器里空跑
@@ -84,7 +84,7 @@ public class DispatchScheduleListener
         String operator = event.getOperator();
         if (exist == null)
         {
-            SysJob job = new SysJob();
+            ScheduleJob job = new ScheduleJob();
             job.setJobName(jobName);
             job.setJobGroup(DI_JOB_GROUP);
             job.setInvokeTarget(invokeTarget);
@@ -132,7 +132,7 @@ public class DispatchScheduleListener
     /** 调度单删除后摘除对应任务 */
     private void removeJob(Long dispatchId) throws Exception
     {
-        SysJob exist = sysJobService.selectJobByGroupAndName(DI_JOB_GROUP, jobNameOf(dispatchId));
+        ScheduleJob exist = sysJobService.selectJobByGroupAndName(DI_JOB_GROUP, jobNameOf(dispatchId));
         if (exist != null)
         {
             sysJobService.deleteJob(exist);

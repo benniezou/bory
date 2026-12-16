@@ -21,7 +21,7 @@ import com.bory.material.mapper.MaterialAttrDefMapper;
 import com.bory.material.mapper.MaterialAttrValueMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.IMaterialAttrService;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -81,7 +81,7 @@ public class MaterialAttrServiceImpl implements IMaterialAttrService
     private MaterialMapper materialMapper;
 
     @Autowired
-    private SysDictDataMapper dictDataMapper;
+    private DictDataMapper dictDataMapper;
 
     @Override
     public List<MaterialAttrDef> selectAttrDefList(MaterialAttrDef query)

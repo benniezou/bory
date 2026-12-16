@@ -6,7 +6,7 @@ import java.util.List;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.material.domain.Material;
 import com.bory.material.domain.MaterialAttrDef;
@@ -14,7 +14,7 @@ import com.bory.material.domain.MaterialAttrValue;
 import com.bory.material.mapper.MaterialAttrDefMapper;
 import com.bory.material.mapper.MaterialAttrValueMapper;
 import com.bory.material.mapper.MaterialMapper;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +46,7 @@ class MaterialAttrServiceImplGuardTest
 
     private MaterialMapper materialMapper;
 
-    private SysDictDataMapper dictDataMapper;
+    private DictDataMapper dictDataMapper;
 
     private MaterialAttrServiceImpl service;
 
@@ -60,7 +60,7 @@ class MaterialAttrServiceImplGuardTest
         attrDefMapper = mock(MaterialAttrDefMapper.class);
         attrValueMapper = mock(MaterialAttrValueMapper.class);
         materialMapper = mock(MaterialMapper.class);
-        dictDataMapper = mock(SysDictDataMapper.class);
+        dictDataMapper = mock(DictDataMapper.class);
         service = new MaterialAttrServiceImpl();
         inject("attrDefMapper", attrDefMapper);
         inject("attrValueMapper", attrValueMapper);
@@ -93,9 +93,9 @@ class MaterialAttrServiceImplGuardTest
         return d;
     }
 
-    private SysDictData dictValue(String value)
+    private DictData dictValue(String value)
     {
-        SysDictData dictData = new SysDictData();
+        DictData dictData = new DictData();
         dictData.setDictType("erp_env_grade");
         dictData.setDictValue(value);
         dictData.setStatus("0");

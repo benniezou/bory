@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import com.alibaba.fastjson2.JSONArray;
 import com.bory.common.constant.CacheConstants;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.core.service.DictDataReadThrough;
 import com.bory.common.utils.spring.SpringUtils;
@@ -34,7 +34,7 @@ public class DictUtils
      * @param key 参数键
      * @param dictDatas 字典数据列表
      */
-    public static void setDictCache(String key, List<SysDictData> dictDatas)
+    public static void setDictCache(String key, List<DictData> dictDatas)
     {
         RedisCache redisCache = SpringUtils.getBean(RedisCache.class);
         if (StringUtils.isEmpty(dictDatas))
@@ -89,12 +89,12 @@ public class DictUtils
      * @param key 参数键
      * @return dictDatas 字典数据列表
      */
-    public static List<SysDictData> getDictCache(String key)
+    public static List<DictData> getDictCache(String key)
     {
         JSONArray arrayCache = SpringUtils.getBean(RedisCache.class).getCacheObject(getCacheKey(key));
         if (StringUtils.isNotNull(arrayCache))
         {
-            return arrayCache.toList(SysDictData.class);
+            return arrayCache.toList(DictData.class);
         }
         return null;
     }
@@ -105,9 +105,9 @@ public class DictUtils
      * @param key 参数键
      * @return dictDatas 字典数据列表
      */
-    public static List<SysDictData> getDictCacheWithReload(String key)
+    public static List<DictData> getDictCacheWithReload(String key)
     {
-        List<SysDictData> dictDatas = getDictCache(key);
+        List<DictData> dictDatas = getDictCache(key);
         if (StringUtils.isNotEmpty(dictDatas))
         {
             return dictDatas;
@@ -175,7 +175,7 @@ public class DictUtils
      */
     public static String getDictLabel(String dictType, String dictValue, String separator, boolean reload)
     {
-        List<SysDictData> datas = reload ? getDictCacheWithReload(dictType) : getDictCache(dictType);
+        List<DictData> datas = reload ? getDictCacheWithReload(dictType) : getDictCache(dictType);
         if (StringUtils.isNull(datas) || StringUtils.isEmpty(dictValue))
         {
             return StringUtils.EMPTY;
@@ -220,7 +220,7 @@ public class DictUtils
      */
     public static String getDictValue(String dictType, String dictLabel, String separator, boolean reload)
     {
-        List<SysDictData> datas = reload ? getDictCacheWithReload(dictType) : getDictCache(dictType);
+        List<DictData> datas = reload ? getDictCacheWithReload(dictType) : getDictCache(dictType);
         if (StringUtils.isNull(datas) || StringUtils.isEmpty(dictLabel))
         {
             return StringUtils.EMPTY;
@@ -250,12 +250,12 @@ public class DictUtils
     public static String getDictValues(String dictType)
     {
         StringBuilder propertyString = new StringBuilder();
-        List<SysDictData> datas = getDictCache(dictType);
+        List<DictData> datas = getDictCache(dictType);
         if (StringUtils.isNull(datas))
         {
             return StringUtils.EMPTY;
         }
-        for (SysDictData dict : datas)
+        for (DictData dict : datas)
         {
             propertyString.append(dict.getDictValue()).append(SEPARATOR);
         }
@@ -283,12 +283,12 @@ public class DictUtils
     public static String getDictLabels(String dictType, boolean reload)
     {
         StringBuilder propertyString = new StringBuilder();
-        List<SysDictData> datas = reload ? getDictCacheWithReload(dictType) : getDictCache(dictType);
+        List<DictData> datas = reload ? getDictCacheWithReload(dictType) : getDictCache(dictType);
         if (StringUtils.isNull(datas))
         {
             return StringUtils.EMPTY;
         }
-        for (SysDictData dict : datas)
+        for (DictData dict : datas)
         {
             propertyString.append(dict.getDictLabel()).append(SEPARATOR);
         }

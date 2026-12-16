@@ -14,7 +14,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.mes.production.domain.ProdEmployee;
 import com.bory.mes.production.domain.ProdTeam;
@@ -27,9 +27,9 @@ import com.bory.mes.production.mapper.WorkCenterMapper;
 import com.bory.mes.production.service.IProdTeamService;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.mapper.SiteMapper;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.mapper.UserMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,13 +73,13 @@ public class ProdTeamServiceImpl implements IProdTeamService
     private SiteMapper siteMapper;
 
     @Autowired
-    private SysUserMapper sysUserMapper;
+    private UserMapper sysUserMapper;
 
     @Autowired
     private BusinessNumberService businessNumberService;
 
     @Autowired
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     @Override
     public IPage<ProdTeam> selectTeamPage(Page<ProdTeam> page, ProdTeam query)
@@ -350,7 +350,7 @@ public class ProdTeamServiceImpl implements IProdTeamService
         {
             return null;
         }
-        SysUser user = sysUserMapper.selectById(leaderUserId);
+        User user = sysUserMapper.selectById(leaderUserId);
         if (user == null)
         {
             throw new ServiceException("班组长对应的系统用户不存在或已删除");

@@ -22,20 +22,20 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.organization.domain.HrOrg;
-import com.bory.hrm.organization.domain.HrOrgChangeLog;
-import com.bory.hrm.organization.domain.HrOrgClosure;
-import com.bory.hrm.organization.domain.HrOrgStructureLock;
-import com.bory.hrm.organization.mapper.HrOrgChangeLogMapper;
-import com.bory.hrm.organization.mapper.HrOrgClosureMapper;
-import com.bory.hrm.organization.mapper.HrOrgMapper;
-import com.bory.hrm.organization.mapper.HrOrgStructureLockMapper;
+import com.bory.hrm.organization.domain.Org;
+import com.bory.hrm.organization.domain.OrgChangeLog;
+import com.bory.hrm.organization.domain.OrgClosure;
+import com.bory.hrm.organization.domain.OrgStructureLock;
+import com.bory.hrm.organization.mapper.OrgChangeLogMapper;
+import com.bory.hrm.organization.mapper.OrgClosureMapper;
+import com.bory.hrm.organization.mapper.OrgMapper;
+import com.bory.hrm.organization.mapper.OrgStructureLockMapper;
 import com.bory.hrm.organization.service.IOrganizationService;
 import com.bory.hrm.organization.support.OrgClosureSupport;
 import com.bory.hrm.organization.support.OrgClosureSupport.ClosureRow;
-import com.bory.hrm.person.domain.HrEmployeeAssignment;
-import com.bory.hrm.person.mapper.HrEmployeeAssignmentMapper;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.person.domain.EmployeeAssignment;
+import com.bory.hrm.person.mapper.EmployeeAssignmentMapper;
+import com.bory.hrm.support.CompanyContext;
 import com.bory.system.domain.OrgReferenceCounts;
 import com.bory.system.organization.IOrgReferenceService;
 
@@ -79,26 +79,26 @@ public class OrganizationServiceImpl implements IOrganizationService
             .defaultTimeZone(TimeZone.getTimeZone("GMT+8"))
             .build();
 
-    private final HrOrgMapper orgMapper;
+    private final OrgMapper orgMapper;
 
-    private final HrOrgClosureMapper closureMapper;
+    private final OrgClosureMapper closureMapper;
 
-    private final HrOrgStructureLockMapper lockMapper;
+    private final OrgStructureLockMapper lockMapper;
 
-    private final HrOrgChangeLogMapper changeLogMapper;
+    private final OrgChangeLogMapper changeLogMapper;
 
-    private final HrEmployeeAssignmentMapper assignmentMapper;
+    private final EmployeeAssignmentMapper assignmentMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
     private final IOrgReferenceService orgReferenceService;
 
-    public OrganizationServiceImpl(HrOrgMapper orgMapper,
-                                   HrOrgClosureMapper closureMapper,
-                                   HrOrgStructureLockMapper lockMapper,
-                                   HrOrgChangeLogMapper changeLogMapper,
-                                   HrEmployeeAssignmentMapper assignmentMapper,
-                                   HrmCompanyContext companyContext,
+    public OrganizationServiceImpl(OrgMapper orgMapper,
+                                   OrgClosureMapper closureMapper,
+                                   OrgStructureLockMapper lockMapper,
+                                   OrgChangeLogMapper changeLogMapper,
+                                   EmployeeAssignmentMapper assignmentMapper,
+                                   CompanyContext companyContext,
                                    IOrgReferenceService orgReferenceService)
     {
         this.orgMapper = orgMapper;
@@ -111,38 +111,38 @@ public class OrganizationServiceImpl implements IOrganizationService
     }
 
     @Override
-    public Page<HrOrg> selectPage(Page<HrOrg> page, HrOrg query)
+    public Page<Org> selectPage(Page<Org> page, Org query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrOrg q = query == null ? new HrOrg() : query;
-        LambdaQueryWrapper<HrOrg> wrapper = Wrappers.<HrOrg>lambdaQuery()
-                .eq(HrOrg::getCompanyId, companyId)
-                .like(StringUtils.hasText(q.getOrgName()), HrOrg::getOrgName, q.getOrgName())
-                .eq(StringUtils.hasText(q.getOrgType()), HrOrg::getOrgType, q.getOrgType())
-                .eq(StringUtils.hasText(q.getStatus()), HrOrg::getStatus, q.getStatus())
-                .orderByAsc(HrOrg::getSortOrder)
-                .orderByAsc(HrOrg::getId);
+        Org q = query == null ? new Org() : query;
+        LambdaQueryWrapper<Org> wrapper = Wrappers.<Org>lambdaQuery()
+                .eq(Org::getCompanyId, companyId)
+                .like(StringUtils.hasText(q.getOrgName()), Org::getOrgName, q.getOrgName())
+                .eq(StringUtils.hasText(q.getOrgType()), Org::getOrgType, q.getOrgType())
+                .eq(StringUtils.hasText(q.getStatus()), Org::getStatus, q.getStatus())
+                .orderByAsc(Org::getSortOrder)
+                .orderByAsc(Org::getId);
         return orgMapper.selectPage(page, wrapper);
     }
 
     @Override
-    public List<HrOrg> listTree()
+    public List<Org> listTree()
     {
         Long companyId = companyContext.getCompanyId();
         // @TableLogic 自动追加 del_flag='0'；排序即同级展示顺序
-        List<HrOrg> all = orgMapper.selectList(Wrappers.<HrOrg>lambdaQuery()
-                .eq(HrOrg::getCompanyId, companyId)
-                .orderByAsc(HrOrg::getSortOrder)
-                .orderByAsc(HrOrg::getId));
-        Map<Long, HrOrg> index = new LinkedHashMap<>(Math.max(all.size(), 1));
-        for (HrOrg org : all)
+        List<Org> all = orgMapper.selectList(Wrappers.<Org>lambdaQuery()
+                .eq(Org::getCompanyId, companyId)
+                .orderByAsc(Org::getSortOrder)
+                .orderByAsc(Org::getId));
+        Map<Long, Org> index = new LinkedHashMap<>(Math.max(all.size(), 1));
+        for (Org org : all)
         {
             index.put(org.getId(), org);
         }
-        List<HrOrg> roots = new ArrayList<>();
-        for (HrOrg org : all)
+        List<Org> roots = new ArrayList<>();
+        for (Org org : all)
         {
-            HrOrg parent = org.getParentId() == null ? null : index.get(org.getParentId());
+            Org parent = org.getParentId() == null ? null : index.get(org.getParentId());
             if (parent == null)
             {
                 // 根组织（parentId=NULL）；异常数据（父不可见/已删）也按根返回，避免节点丢失
@@ -159,10 +159,10 @@ public class OrganizationServiceImpl implements IOrganizationService
     }
 
     @Override
-    public HrOrg getInfo(Long id)
+    public Org getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrOrg org = id == null ? null : orgMapper.selectById(id);
+        Org org = id == null ? null : orgMapper.selectById(id);
         if (org == null || !companyId.equals(org.getCompanyId()))
         {
             throw new ServiceException("组织不存在");
@@ -172,11 +172,11 @@ public class OrganizationServiceImpl implements IOrganizationService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrOrg createRoot(Long operatorId)
+    public Org createRoot(Long operatorId)
     {
         Long companyId = companyContext.getCompanyId();
         lockMapper.insertIgnore(companyId);
-        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        OrgStructureLock lock = lockMapper.lockByCompany(companyId);
         if (lock == null)
         {
             throw new ServiceException("结构锁初始化失败");
@@ -185,7 +185,7 @@ public class OrganizationServiceImpl implements IOrganizationService
         {
             throw new ServiceException("根组织已存在，禁止重复创建");
         }
-        HrOrg org = new HrOrg();
+        Org org = new Org();
         org.setCompanyId(companyId);
         org.setParentId(null);
         org.setOrgType(ROOT_ORG_TYPE);
@@ -208,11 +208,11 @@ public class OrganizationServiceImpl implements IOrganizationService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrOrg create(HrOrg org, Long expectedVersion, Long operatorId)
+    public Org create(Org org, Long expectedVersion, Long operatorId)
     {
         Long companyId = companyContext.getCompanyId();
         lockMapper.insertIgnore(companyId);
-        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        OrgStructureLock lock = lockMapper.lockByCompany(companyId);
         if (lock == null)
         {
             throw new ServiceException("结构锁初始化失败");
@@ -222,7 +222,7 @@ public class OrganizationServiceImpl implements IOrganizationService
             throw new ServiceException("尚未创建根组织，请先创建根组织");
         }
         checkExpectedVersion(lock, expectedVersion);
-        HrOrg parent = org.getParentId() == null ? null : orgMapper.selectById(org.getParentId());
+        Org parent = org.getParentId() == null ? null : orgMapper.selectById(org.getParentId());
         if (parent == null || !STATUS_ACTIVE.equals(parent.getStatus())
                 || (parent.getCompanyId() != null && !companyId.equals(parent.getCompanyId())))
         {
@@ -285,13 +285,13 @@ public class OrganizationServiceImpl implements IOrganizationService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrOrg update(HrOrg org, Long expectedVersion, Long operatorId)
+    public Org update(Org org, Long expectedVersion, Long operatorId)
     {
         Long companyId = companyContext.getCompanyId();
-        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        OrgStructureLock lock = lockMapper.lockByCompany(companyId);
         // spec §5.1：普通「改」同样校验 structureVersion（Ruling H）
         checkExpectedVersion(lock, expectedVersion);
-        HrOrg existing = requireOrg(companyId, org.getId());
+        Org existing = requireOrg(companyId, org.getId());
         String beforeSnapshot = toJsonOrNull(existing);
         // orgCode / orgType / parentId / status 冻结：与 orgCode 同口径沿用库中原值——
         // orgCode 服务端/创建时生成后不可改；orgType 是编码前缀与分类语义，不允许常规编辑改类型；
@@ -333,9 +333,9 @@ public class OrganizationServiceImpl implements IOrganizationService
     public void move(Long orgId, Long newParentId, Long expectedVersion, Long operatorId)
     {
         Long companyId = companyContext.getCompanyId();
-        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        OrgStructureLock lock = lockMapper.lockByCompany(companyId);
         checkExpectedVersion(lock, expectedVersion);
-        HrOrg org = requireOrg(companyId, orgId);
+        Org org = requireOrg(companyId, orgId);
         if (Objects.equals(lock.getRootOrgId(), orgId))
         {
             throw new ServiceException("根组织不允许移动");
@@ -353,7 +353,7 @@ public class OrganizationServiceImpl implements IOrganizationService
         {
             throw new ServiceException("不能移动到自身子树内");
         }
-        HrOrg newParent = orgMapper.selectById(newParentId);
+        Org newParent = orgMapper.selectById(newParentId);
         if (newParent == null || !STATUS_ACTIVE.equals(newParent.getStatus())
                 || (newParent.getCompanyId() != null && !companyId.equals(newParent.getCompanyId())))
         {
@@ -385,9 +385,9 @@ public class OrganizationServiceImpl implements IOrganizationService
             throw new ServiceException("组织状态非法（仅支持 ACTIVE/INACTIVE）");
         }
         Long companyId = companyContext.getCompanyId();
-        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        OrgStructureLock lock = lockMapper.lockByCompany(companyId);
         checkExpectedVersion(lock, expectedVersion);
-        HrOrg org = requireOrg(companyId, orgId);
+        Org org = requireOrg(companyId, orgId);
         if (STATUS_INACTIVE.equals(status) && Objects.equals(lock.getRootOrgId(), orgId))
         {
             throw new ServiceException("根组织不允许停用");
@@ -410,7 +410,7 @@ public class OrganizationServiceImpl implements IOrganizationService
     public void delete(Long orgId, Long operatorId)
     {
         Long companyId = companyContext.getCompanyId();
-        HrOrgStructureLock lock = lockMapper.lockByCompany(companyId);
+        OrgStructureLock lock = lockMapper.lockByCompany(companyId);
         if (lock == null)
         {
             throw new ServiceException("组织结构尚未初始化，请先创建根组织");
@@ -420,17 +420,17 @@ public class OrganizationServiceImpl implements IOrganizationService
             throw new ServiceException("根组织不允许删除");
         }
         // 公司归属校验（跨公司 ID 不可删）
-        HrOrg existing = requireOrg(companyId, orgId);
-        if (orgMapper.selectCount(Wrappers.<HrOrg>lambdaQuery()
-                .eq(HrOrg::getCompanyId, companyId).eq(HrOrg::getParentId, orgId)) > 0)
+        Org existing = requireOrg(companyId, orgId);
+        if (orgMapper.selectCount(Wrappers.<Org>lambdaQuery()
+                .eq(Org::getCompanyId, companyId).eq(Org::getParentId, orgId)) > 0)
         {
             throw new ServiceException("存在子组织，禁止删除");
         }
         // Ruling I（T9 回补）：存在 ACTIVE 任职记录的组织禁止删除（@TableLogic 自动附加 del_flag='0'）
-        if (assignmentMapper.selectCount(Wrappers.<HrEmployeeAssignment>lambdaQuery()
-                .eq(HrEmployeeAssignment::getCompanyId, companyId)
-                .eq(HrEmployeeAssignment::getOrgId, orgId)
-                .eq(HrEmployeeAssignment::getAssignmentStatus, "ACTIVE")) > 0)
+        if (assignmentMapper.selectCount(Wrappers.<EmployeeAssignment>lambdaQuery()
+                .eq(EmployeeAssignment::getCompanyId, companyId)
+                .eq(EmployeeAssignment::getOrgId, orgId)
+                .eq(EmployeeAssignment::getAssignmentStatus, "ACTIVE")) > 0)
         {
             throw new ServiceException("存在在职任职记录，禁止删除");
         }
@@ -441,15 +441,15 @@ public class OrganizationServiceImpl implements IOrganizationService
         }
         String beforeSnapshot = toJsonOrNull(existing);
         // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
-        HrOrg del = new HrOrg();
+        Org del = new Org();
         del.setId(orgId);
         del.setUpdateBy(requireOperator(operatorId));
         del.setGmtModified(new Date());
         orgMapper.deleteById(del);
-        closureMapper.delete(Wrappers.<HrOrgClosure>lambdaQuery()
-                .eq(HrOrgClosure::getCompanyId, companyId)
-                .and(w -> w.eq(HrOrgClosure::getAncestorId, orgId).or()
-                        .eq(HrOrgClosure::getDescendantId, orgId)));
+        closureMapper.delete(Wrappers.<OrgClosure>lambdaQuery()
+                .eq(OrgClosure::getCompanyId, companyId)
+                .and(w -> w.eq(OrgClosure::getAncestorId, orgId).or()
+                        .eq(OrgClosure::getDescendantId, orgId)));
         lockMapper.bumpVersion(companyId);
         insertChangeLog(companyId, orgId, "DELETE", beforeSnapshot, null, operatorId);
     }
@@ -460,7 +460,7 @@ public class OrganizationServiceImpl implements IOrganizationService
         Long companyId = companyContext.getCompanyId();
         lockMapper.insertIgnore(companyId);
         // 只读路径不加锁：普通 SELECT（无 FOR UPDATE），避免读接口阻塞结构变更
-        HrOrgStructureLock lock = lockMapper.selectByCompany(companyId);
+        OrgStructureLock lock = lockMapper.selectByCompany(companyId);
         return lock == null ? 1L : lock.getVersion();
     }
 
@@ -468,9 +468,9 @@ public class OrganizationServiceImpl implements IOrganizationService
      * 加载本公司组织；ID 不存在或归属他司一律按「组织不存在」处理（不泄露存在性）。
      * 归属判空：历史/测试数据 companyId 为空时不阻断（闭包与结构锁查询本身按公司隔离）。
      */
-    private HrOrg requireOrg(Long companyId, Long orgId)
+    private Org requireOrg(Long companyId, Long orgId)
     {
-        HrOrg org = orgId == null ? null : orgMapper.selectById(orgId);
+        Org org = orgId == null ? null : orgMapper.selectById(orgId);
         if (org == null || (org.getCompanyId() != null && !companyId.equals(org.getCompanyId())))
         {
             throw new ServiceException("组织不存在");
@@ -479,7 +479,7 @@ public class OrganizationServiceImpl implements IOrganizationService
     }
 
     /** structureVersion 乐观锁：前端未携带（null）时不校验，携带即必须等于当前版本。 */
-    private void checkExpectedVersion(HrOrgStructureLock lock, Long expectedVersion)
+    private void checkExpectedVersion(OrgStructureLock lock, Long expectedVersion)
     {
         if (lock == null)
         {
@@ -532,12 +532,12 @@ public class OrganizationServiceImpl implements IOrganizationService
         {
             throw new ServiceException("组织编码格式不合法（仅支持字母、数字、下划线、中划线，长度1-64）");
         }
-        LambdaQueryWrapper<HrOrg> wrapper = Wrappers.<HrOrg>lambdaQuery()
-                .eq(HrOrg::getCompanyId, companyId)
-                .eq(HrOrg::getOrgCode, requestedOrgCode);
+        LambdaQueryWrapper<Org> wrapper = Wrappers.<Org>lambdaQuery()
+                .eq(Org::getCompanyId, companyId)
+                .eq(Org::getOrgCode, requestedOrgCode);
         if (excludeId != null)
         {
-            wrapper.ne(HrOrg::getId, excludeId);
+            wrapper.ne(Org::getId, excludeId);
         }
         Long count = orgMapper.selectCount(wrapper);
         if (count != null && count > 0)
@@ -553,13 +553,13 @@ public class OrganizationServiceImpl implements IOrganizationService
         {
             return;
         }
-        LambdaQueryWrapper<HrOrg> wrapper = Wrappers.<HrOrg>lambdaQuery()
-                .eq(HrOrg::getCompanyId, companyId)
-                .eq(HrOrg::getParentId, parentId)
-                .eq(HrOrg::getOrgName, orgName);
+        LambdaQueryWrapper<Org> wrapper = Wrappers.<Org>lambdaQuery()
+                .eq(Org::getCompanyId, companyId)
+                .eq(Org::getParentId, parentId)
+                .eq(Org::getOrgName, orgName);
         if (excludeId != null)
         {
-            wrapper.ne(HrOrg::getId, excludeId);
+            wrapper.ne(Org::getId, excludeId);
         }
         Long count = orgMapper.selectCount(wrapper);
         if (count != null && count > 0)
@@ -594,7 +594,7 @@ public class OrganizationServiceImpl implements IOrganizationService
      * <p>只在 create 路径内部调用，入参 org 已由 {@link #applyCreateAudit} 落好数字串操作人，
      * 这里的 updateById 沿用同一实体，不再覆写审计列。</p>
      */
-    private void finalizeOrgCode(HrOrg org)
+    private void finalizeOrgCode(Org org)
     {
         org.setOrgCode(org.getOrgType() + "-" + org.getId());
         orgMapper.updateById(org); // hrm-audit-ok hr_org 审计列沿用调用方 applyCreateAudit 的 operatorId
@@ -618,7 +618,7 @@ public class OrganizationServiceImpl implements IOrganizationService
      * 而 BaseEntity 的审计属性是 String —— 统一落数字串，让 MySQL 严格模式可隐式转 BIGINT，
      * 同时避免 BoryMetaObjectHandler 兜底填入账号名（'admin' 无法进 BIGINT 列）。
      */
-    private void applyCreateAudit(HrOrg org, Long operatorId)
+    private void applyCreateAudit(Org org, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         org.setCreateBy(operator);
@@ -626,7 +626,7 @@ public class OrganizationServiceImpl implements IOrganizationService
     }
 
     /** 更新路径只写 update_by（create_by 不动）。 */
-    private void applyUpdateAudit(HrOrg org, Long operatorId)
+    private void applyUpdateAudit(Org org, Long operatorId)
     {
         org.setUpdateBy(requireOperator(operatorId));
         // updateById 传入的是 selectById 加载的实体，MetaObjectHandler 的 strictUpdateFill
@@ -638,7 +638,7 @@ public class OrganizationServiceImpl implements IOrganizationService
     private void insertChangeLog(Long companyId, Long orgId, String changeType,
                                  String beforeSnapshot, String afterSnapshot, Long operatorId)
     {
-        HrOrgChangeLog log = new HrOrgChangeLog();
+        OrgChangeLog log = new OrgChangeLog();
         log.setCompanyId(companyId);
         log.setOrgId(orgId);
         log.setChangeType(changeType);

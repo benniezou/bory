@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 /**
  * 调度实例自检：心跳登记 + 多实例告警 + 非调度节点待机。
  *
- * <p>多实例同时开调度时，任务级互斥（见 AbstractQuartzJob）保证同一触发时刻只执行一次；
+ * <p>多实例同时开调度时，任务级互斥（见 AbstractJob）保证同一触发时刻只执行一次；
  * 本组件负责把「只应有一个调度节点」的部署约束显性化。</p>
  *
  * @author bory

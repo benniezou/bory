@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bory.gad.asset.domain.AssetDepreciation;
 import com.bory.gad.asset.mapper.AssetDepreciationMapper;
 import com.bory.gad.asset.service.impl.support.AssetDepreciationReversalService;
-import com.bory.system.service.ISysConfigService;
+import com.bory.system.service.IConfigService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,7 +56,7 @@ public class AssetDepreciationWatchdogTask
     private AssetDepreciationReversalService reversalService;
 
     @Autowired
-    private ISysConfigService configService;
+    private IConfigService configService;
 
     /**
      * 扫描并补偿残留批次，返回本轮成功处理的数量。

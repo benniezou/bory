@@ -17,8 +17,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.bory.common.constant.CacheConstants;
 import com.bory.common.constant.Constants;
-import com.bory.common.core.domain.entity.SysRole;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.Role;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.core.redis.RedisCache;
 
@@ -128,12 +128,12 @@ class TokenServiceRevocationTest
         return CacheConstants.LOGIN_TOKEN_KEY + uuid;
     }
 
-    private static class StubPermissionService extends SysPermissionService
+    private static class StubPermissionService extends UserPermissionService
     {
         private int calls;
 
         @Override
-        public Set<String> getMenuPermission(SysUser user)
+        public Set<String> getMenuPermission(User user)
         {
             calls++;
             return Set.of("system:user:list");
@@ -150,14 +150,14 @@ class TokenServiceRevocationTest
 
         void put(String uuid, Long userId, Long... roleIds)
         {
-            SysUser user = new SysUser();
+            User user = new User();
             user.setUserId(userId);
             if (roleIds.length > 0)
             {
-                List<SysRole> roles = new ArrayList<>();
+                List<Role> roles = new ArrayList<>();
                 for (Long roleId : roleIds)
                 {
-                    SysRole role = new SysRole();
+                    Role role = new Role();
                     role.setRoleId(roleId);
                     roles.add(role);
                 }

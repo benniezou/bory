@@ -10,8 +10,8 @@ import com.bory.common.annotation.DataScope;
 import com.bory.common.constant.Constants;
 import com.bory.common.constant.UserConstants;
 import com.bory.common.core.domain.BaseEntity;
-import com.bory.common.core.domain.entity.SysRole;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.Role;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.core.text.Convert;
 import com.bory.common.utils.SecurityUtils;
@@ -45,7 +45,7 @@ public class DataScopeAspect
         LoginUser loginUser = SecurityUtils.getLoginUser();
         if (StringUtils.isNotNull(loginUser))
         {
-            SysUser currentUser = loginUser.getUser();
+            User currentUser = loginUser.getUser();
             // 如果是超级管理员，则不过滤数据
             if (StringUtils.isNotNull(currentUser) && !currentUser.isAdmin())
             {
@@ -64,7 +64,7 @@ public class DataScopeAspect
      * @param userAlias 用户别名
      * @param permission 权限字符
      */
-    public static void dataScopeFilter(JoinPoint joinPoint, SysUser user, String userAlias, String deptAlias, String userField, String deptField, String permission)
+    public static void dataScopeFilter(JoinPoint joinPoint, User user, String userAlias, String deptAlias, String userField, String deptField, String permission)
     {
         StringBuilder sqlString = new StringBuilder();
         List<String> conditions = new ArrayList<String>();
@@ -76,7 +76,7 @@ public class DataScopeAspect
             }
         });
 
-        for (SysRole role : user.getRoles())
+        for (Role role : user.getRoles())
         {
             String dataScope = role.getDataScope();
             if (conditions.contains(dataScope) || StringUtils.equals(role.getStatus(), UserConstants.ROLE_DISABLE))

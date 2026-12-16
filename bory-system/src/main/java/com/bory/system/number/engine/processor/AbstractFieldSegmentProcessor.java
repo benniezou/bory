@@ -2,7 +2,7 @@ package com.bory.system.number.engine.processor;
 
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.engine.NumberRenderContext;
 import com.bory.system.number.engine.NumberSegmentProcessor;
 
@@ -17,7 +17,7 @@ import com.bory.system.number.engine.NumberSegmentProcessor;
 public abstract class AbstractFieldSegmentProcessor implements NumberSegmentProcessor
 {
     /** 片段配置的取值字段，缺省时用 defaultField */
-    protected String resolveField(SysNumberRuleSegment segment, String defaultField)
+    protected String resolveField(NumberRuleSegment segment, String defaultField)
     {
         String field = StringUtils.trimToEmpty(segment.getSourceField());
         return StringUtils.isEmpty(field) ? defaultField : field;
@@ -27,7 +27,7 @@ public abstract class AbstractFieldSegmentProcessor implements NumberSegmentProc
      * 从上下文取字段值并清洗；缺失直接抛，避免生成缺段编码。
      * 预览模式下缺失值返回 [field] 占位符，便于管理员在条件未填全时查看编码骨架。
      */
-    protected String requireValue(SysNumberRuleSegment segment, NumberRenderContext context, String defaultField)
+    protected String requireValue(NumberRuleSegment segment, NumberRenderContext context, String defaultField)
     {
         String field = resolveField(segment, defaultField);
         if (StringUtils.isEmpty(field))

@@ -13,16 +13,16 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.person.domain.HrEmployee;
-import com.bory.hrm.person.domain.HrEmployeeTeamAssignment;
-import com.bory.hrm.person.domain.HrEmployment;
-import com.bory.hrm.person.dto.HrmTeamAssignmentDtos.TeamAssignmentSaveDTO;
-import com.bory.hrm.person.dto.HrmTeamAssignmentDtos.TeamAssignmentUpdateDTO;
-import com.bory.hrm.person.mapper.HrEmployeeMapper;
-import com.bory.hrm.person.mapper.HrEmployeeTeamAssignmentMapper;
-import com.bory.hrm.person.mapper.HrEmploymentMapper;
+import com.bory.hrm.person.domain.Employee;
+import com.bory.hrm.person.domain.EmployeeTeamAssignment;
+import com.bory.hrm.person.domain.Employment;
+import com.bory.hrm.person.dto.TeamAssignmentDtos.TeamAssignmentSaveDTO;
+import com.bory.hrm.person.dto.TeamAssignmentDtos.TeamAssignmentUpdateDTO;
+import com.bory.hrm.person.mapper.EmployeeMapper;
+import com.bory.hrm.person.mapper.EmployeeTeamAssignmentMapper;
+import com.bory.hrm.person.mapper.EmploymentMapper;
 import com.bory.hrm.person.service.ITeamAssignmentService;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.support.CompanyContext;
 
 /**
  * 班组派工服务实现（spec §4.2，Ruling V：以冻结 DDL 为准）。
@@ -61,18 +61,18 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
 
     private static final String SOURCE_HRM = "HRM";
 
-    private final HrEmployeeTeamAssignmentMapper teamAssignmentMapper;
+    private final EmployeeTeamAssignmentMapper teamAssignmentMapper;
 
-    private final HrEmployeeMapper employeeMapper;
+    private final EmployeeMapper employeeMapper;
 
-    private final HrEmploymentMapper employmentMapper;
+    private final EmploymentMapper employmentMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
-    public TeamAssignmentServiceImpl(HrEmployeeTeamAssignmentMapper teamAssignmentMapper,
-                                     HrEmployeeMapper employeeMapper,
-                                     HrEmploymentMapper employmentMapper,
-                                     HrmCompanyContext companyContext)
+    public TeamAssignmentServiceImpl(EmployeeTeamAssignmentMapper teamAssignmentMapper,
+                                     EmployeeMapper employeeMapper,
+                                     EmploymentMapper employmentMapper,
+                                     CompanyContext companyContext)
     {
         this.teamAssignmentMapper = teamAssignmentMapper;
         this.employeeMapper = employeeMapper;
@@ -81,30 +81,30 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
     }
 
     @Override
-    public Page<HrEmployeeTeamAssignment> selectPage(Page<HrEmployeeTeamAssignment> page,
-            HrEmployeeTeamAssignment query)
+    public Page<EmployeeTeamAssignment> selectPage(Page<EmployeeTeamAssignment> page,
+            EmployeeTeamAssignment query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeTeamAssignment q = query == null ? new HrEmployeeTeamAssignment() : query;
-        LambdaQueryWrapper<HrEmployeeTeamAssignment> wrapper =
-                Wrappers.<HrEmployeeTeamAssignment>lambdaQuery()
-                        .eq(HrEmployeeTeamAssignment::getCompanyId, companyId)
+        EmployeeTeamAssignment q = query == null ? new EmployeeTeamAssignment() : query;
+        LambdaQueryWrapper<EmployeeTeamAssignment> wrapper =
+                Wrappers.<EmployeeTeamAssignment>lambdaQuery()
+                        .eq(EmployeeTeamAssignment::getCompanyId, companyId)
                         .eq(q.getEmployeeId() != null,
-                                HrEmployeeTeamAssignment::getEmployeeId, q.getEmployeeId())
+                                EmployeeTeamAssignment::getEmployeeId, q.getEmployeeId())
                         .eq(q.getProductionTeamId() != null,
-                                HrEmployeeTeamAssignment::getProductionTeamId, q.getProductionTeamId())
+                                EmployeeTeamAssignment::getProductionTeamId, q.getProductionTeamId())
                         .eq(StringUtils.hasText(q.getAssignmentStatus()),
-                                HrEmployeeTeamAssignment::getAssignmentStatus, q.getAssignmentStatus())
-                        .orderByDesc(HrEmployeeTeamAssignment::getStartDate)
-                        .orderByDesc(HrEmployeeTeamAssignment::getId);
+                                EmployeeTeamAssignment::getAssignmentStatus, q.getAssignmentStatus())
+                        .orderByDesc(EmployeeTeamAssignment::getStartDate)
+                        .orderByDesc(EmployeeTeamAssignment::getId);
         return teamAssignmentMapper.selectPage(page, wrapper);
     }
 
     @Override
-    public HrEmployeeTeamAssignment getInfo(Long id)
+    public EmployeeTeamAssignment getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeTeamAssignment assignment = id == null ? null : teamAssignmentMapper.selectById(id);
+        EmployeeTeamAssignment assignment = id == null ? null : teamAssignmentMapper.selectById(id);
         if (assignment == null
                 || (assignment.getCompanyId() != null && !companyId.equals(assignment.getCompanyId())))
         {
@@ -115,7 +115,7 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployeeTeamAssignment create(TeamAssignmentSaveDTO dto, Long operatorId)
+    public EmployeeTeamAssignment create(TeamAssignmentSaveDTO dto, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
@@ -124,7 +124,7 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         {
             throw new ServiceException("员工ID不能为空");
         }
-        HrEmployee employee = employeeMapper.selectById(dto.getEmployeeId());
+        Employee employee = employeeMapper.selectById(dto.getEmployeeId());
         if (employee == null
                 || (employee.getCompanyId() != null && !companyId.equals(employee.getCompanyId())))
         {
@@ -132,7 +132,7 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         }
         // 2. 用工关系：FOR UPDATE 锁行（Ruling AF：同员工并发派工经用工行串行化；
         //    公司守卫由 SQL 承担，锁结果即「存在 + 本公司」校验）+ ACTIVE + 员工匹配
-        HrEmployment employment = dto.getEmploymentId() == null
+        Employment employment = dto.getEmploymentId() == null
                 ? null : employmentMapper.selectByIdForUpdate(dto.getEmploymentId(), companyId);
         if (employment == null)
         {
@@ -180,7 +180,7 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
             throw new ServiceException("来源类型不能为空");
         }
         // 7. 落库（默认 PRIMARY/HRM/ACTIVE）
-        HrEmployeeTeamAssignment assignment = new HrEmployeeTeamAssignment();
+        EmployeeTeamAssignment assignment = new EmployeeTeamAssignment();
         assignment.setCompanyId(companyId);
         assignment.setEmployeeId(dto.getEmployeeId());
         assignment.setEmploymentId(dto.getEmploymentId());
@@ -199,7 +199,7 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployeeTeamAssignment update(TeamAssignmentUpdateDTO dto, Long operatorId)
+    public EmployeeTeamAssignment update(TeamAssignmentUpdateDTO dto, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         if (dto.getId() == null)
@@ -207,7 +207,7 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
             throw new ServiceException("派工ID不能为空");
         }
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeTeamAssignment existing = teamAssignmentMapper.selectById(dto.getId());
+        EmployeeTeamAssignment existing = teamAssignmentMapper.selectById(dto.getId());
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
@@ -235,7 +235,7 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         // 再一律以 excludeId=自身、待检期间为结果态重跑同班组期间重叠校验（含重开与改期两种入口）
         if (STATUS_ACTIVE.equals(status))
         {
-            HrEmployment lockedEmployment = existing.getEmploymentId() == null
+            Employment lockedEmployment = existing.getEmploymentId() == null
                     ? null : employmentMapper.selectByIdForUpdate(existing.getEmploymentId(), companyId);
             if (lockedEmployment == null)
             {
@@ -252,7 +252,7 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
             }
         }
         // 稀疏 patch 条件更新：employeeId/employmentId/assignmentType/sourceType 冻结列绝不进 SET
-        HrEmployeeTeamAssignment patch = new HrEmployeeTeamAssignment();
+        EmployeeTeamAssignment patch = new EmployeeTeamAssignment();
         patch.setId(existing.getId());
         if (dto.getProductionTeamId() != null)
         {
@@ -273,9 +273,9 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
         }
         patch.setUpdateBy(operator);
         patch.setGmtModified(new Date());
-        int rows = teamAssignmentMapper.update(patch, Wrappers.<HrEmployeeTeamAssignment>lambdaUpdate()
-                .eq(HrEmployeeTeamAssignment::getId, existing.getId())
-                .eq(HrEmployeeTeamAssignment::getCompanyId, companyId));
+        int rows = teamAssignmentMapper.update(patch, Wrappers.<EmployeeTeamAssignment>lambdaUpdate()
+                .eq(EmployeeTeamAssignment::getId, existing.getId())
+                .eq(EmployeeTeamAssignment::getCompanyId, companyId));
         if (rows != 1)
         {
             throw new ServiceException("班组派工不存在或已变更，请刷新后重试");
@@ -296,7 +296,7 @@ public class TeamAssignmentServiceImpl implements ITeamAssignmentService
     {
         requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeTeamAssignment existing = id == null ? null : teamAssignmentMapper.selectById(id);
+        EmployeeTeamAssignment existing = id == null ? null : teamAssignmentMapper.selectById(id);
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {

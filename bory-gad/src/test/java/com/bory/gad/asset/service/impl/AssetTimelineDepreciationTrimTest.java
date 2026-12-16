@@ -24,7 +24,7 @@ import com.bory.gad.asset.mapper.AssetChangeRecordMapper;
 import com.bory.gad.asset.mapper.AssetDepreciationDetailMapper;
 import com.bory.gad.asset.mapper.AssetInfoMapper;
 import com.bory.gad.asset.mapper.AssetScrapRecordMapper;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.gad.asset.service.impl.AssetInfoServiceImpl;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -131,7 +131,7 @@ class AssetTimelineDepreciationTrimTest
 
     private void loginAs(Set<String> permissions)
     {
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(2L);
         user.setUserName("operator2");
         LoginUser loginUser = new LoginUser(2L, 100L, user, permissions);

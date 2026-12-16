@@ -13,10 +13,10 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.system.domain.SysCodeRule;
-import com.bory.system.domain.SysCodeSequence;
-import com.bory.system.mapper.SysCodeRuleMapper;
-import com.bory.system.mapper.SysCodeSequenceMapper;
+import com.bory.system.domain.CodeRule;
+import com.bory.system.domain.CodeSequence;
+import com.bory.system.mapper.CodeRuleMapper;
+import com.bory.system.mapper.CodeSequenceMapper;
 import com.bory.system.service.IBusinessCodeService;
 
 /**
@@ -30,7 +30,7 @@ import com.bory.system.service.IBusinessCodeService;
  * @author bory
  */
 @Service
-public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysCodeRule> implements IBusinessCodeService
+public class BusinessCodeServiceImpl extends ServiceImpl<CodeRuleMapper, CodeRule> implements IBusinessCodeService
 {
     /** 重置周期：不分周期，全表只用一行流水 */
     private static final String RESET_NEVER = "NEVER";
@@ -62,7 +62,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
 
     /** 流水表：发号只在本簇内部读写，不暴露给业务模块 */
     @Autowired
-    private SysCodeSequenceMapper sequenceMapper;
+    private CodeSequenceMapper sequenceMapper;
 
     /**
      * 业务时区：与 spring.jackson.time-zone 同一份配置，避免接口下发的日期与 period_key 分属两天
@@ -85,7 +85,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
     @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
     public String generate(String ruleCode)
     {
-        SysCodeRule rule = loadEnabledRule(ruleCode);
+        CodeRule rule = loadEnabledRule(ruleCode);
         String resetType = normalizeResetType(rule);
         int sequenceLength = requireSequenceLength(rule);
         // 周期键与日期段共用同一个业务日：跨午夜取号时不能出现「锁 202611 的行、号上写 202612」
@@ -97,7 +97,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
         sequenceMapper.insertIgnoreSequence(IdWorker.getId(), rule.getRuleCode(), periodKey);
 
         // §6.4 第 3 步（后半）：锁行取号。FOR UPDATE 把「同一规则 + 同一周期」的并发请求排成队，锁到事务结束才放
-        SysCodeSequence sequence = sequenceMapper.selectSequenceForUpdate(rule.getRuleCode(), periodKey);
+        CodeSequence sequence = sequenceMapper.selectSequenceForUpdate(rule.getRuleCode(), periodKey);
         if (StringUtils.isNull(sequence) || StringUtils.isNull(sequence.getCurrentValue()))
         {
             throw new ServiceException(String.format("编码规则【%s】周期【%s】的流水行不可用，请核对 sys_code_sequence",
@@ -120,13 +120,13 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
      * 这是文档 §6.6 点名要补的「规则停用检查」——停用规则继续出号，等于让业务方拿着
      * 一个已下架的前缀去打印单据。
      */
-    private SysCodeRule loadEnabledRule(String ruleCode)
+    private CodeRule loadEnabledRule(String ruleCode)
     {
         if (StringUtils.isBlank(ruleCode))
         {
             throw new ServiceException("编码规则标识不能为空");
         }
-        SysCodeRule rule = baseMapper.selectEnabledByRuleCode(ruleCode.trim());
+        CodeRule rule = baseMapper.selectEnabledByRuleCode(ruleCode.trim());
         if (StringUtils.isNull(rule))
         {
             throw new ServiceException(String.format("编码规则【%s】不存在或已停用", ruleCode));
@@ -138,7 +138,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
      * 脏的 reset_type 不能当成 NEVER 放过：那会让所有单据挤到同一行流水上，
      * 位数用满之后才在业务表的唯一索引上炸，排查成本比现在抛要高得多。
      */
-    private String normalizeResetType(SysCodeRule rule)
+    private String normalizeResetType(CodeRule rule)
     {
         String resetType = StringUtils.upperCase(StringUtils.trimToEmpty(rule.getResetType()));
         if (RESET_NEVER.equals(resetType) || RESET_YEAR.equals(resetType)
@@ -155,7 +155,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
      * 周期键只由重置周期推导，不看 date_format——date_format 只管编码上打印的那一段，
      * 两者混用会让「按月重置」和「按天展示」对不上同一行流水。
      */
-    private String resolvePeriodKey(SysCodeRule rule, String resetType, LocalDate businessDay)
+    private String resolvePeriodKey(CodeRule rule, String resetType, LocalDate businessDay)
     {
         if (RESET_NEVER.equals(resetType))
         {
@@ -170,7 +170,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
      * 重发一遍同样的字符串，业务表的编码唯一索引直到 INSERT 才报错——那是最难定位的一类重号。
      * date_format 留空时退回周期键；NEVER 且留空则不带日期段。
      */
-    private String resolveDatePart(SysCodeRule rule, String resetType, String periodKey, LocalDate businessDay)
+    private String resolveDatePart(CodeRule rule, String resetType, String periodKey, LocalDate businessDay)
     {
         String pattern = StringUtils.trimToEmpty(rule.getDateFormat());
         if (StringUtils.isEmpty(pattern))
@@ -188,7 +188,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
     }
 
     /** 流水位数补零（第五步格式化的后半）；位数用满说明当期号段到头，必须停下来人工扩位，不能静默进位 */
-    private String formatSerial(SysCodeRule rule, long nextValue, int sequenceLength)
+    private String formatSerial(CodeRule rule, long nextValue, int sequenceLength)
     {
         String serial = StringUtils.leftPad(String.valueOf(nextValue), sequenceLength, '0');
         if (serial.length() > sequenceLength)
@@ -200,7 +200,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
     }
 
     /** 发号五步之五：拼号 = 前缀 + 日期段 + 固定位数流水；日期段为空时前缀与流水直连（如 B0001），不留分隔符 */
-    private String buildCode(SysCodeRule rule, String datePart, String serial)
+    private String buildCode(CodeRule rule, String datePart, String serial)
     {
         StringBuilder code = new StringBuilder(StringUtils.trimToEmpty(rule.getPrefix()));
         if (StringUtils.isNotEmpty(datePart))
@@ -210,7 +210,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
         return code.append(serial).toString();
     }
 
-    private int requireSequenceLength(SysCodeRule rule)
+    private int requireSequenceLength(CodeRule rule)
     {
         Integer sequenceLength = rule.getSequenceLength();
         if (sequenceLength == null || sequenceLength.intValue() < 1 || sequenceLength.intValue() > MAX_SEQUENCE_LENGTH)
@@ -252,7 +252,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
         return StringUtils.EMPTY;
     }
 
-    private LocalDate businessDate(SysCodeRule rule)
+    private LocalDate businessDate(CodeRule rule)
     {
         try
         {
@@ -265,7 +265,7 @@ public class BusinessCodeServiceImpl extends ServiceImpl<SysCodeRuleMapper, SysC
         }
     }
 
-    private String formatBusinessDate(SysCodeRule rule, LocalDate businessDay, String pattern)
+    private String formatBusinessDate(CodeRule rule, LocalDate businessDay, String pattern)
     {
         try
         {

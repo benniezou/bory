@@ -19,7 +19,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.bory.common.config.BoryConfig;
 import com.bory.common.constant.Constants;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 
 /**
@@ -91,7 +91,7 @@ class CommonControllerDownloadGuardTest
 
     private void loginAs(long userId)
     {
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(userId);
         user.setUserName("user" + userId);
         LoginUser loginUser = new LoginUser(userId, 100L, user, Collections.emptySet());

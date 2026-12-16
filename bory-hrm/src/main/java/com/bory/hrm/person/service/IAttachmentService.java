@@ -1,9 +1,9 @@
 package com.bory.hrm.person.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.hrm.person.domain.HrEmployeeAttachment;
-import com.bory.hrm.person.dto.HrmAttachmentDtos.AttachmentSaveDTO;
-import com.bory.hrm.person.dto.HrmAttachmentDtos.AttachmentUpdateDTO;
+import com.bory.hrm.person.domain.EmployeeAttachment;
+import com.bory.hrm.person.dto.AttachmentDtos.AttachmentSaveDTO;
+import com.bory.hrm.person.dto.AttachmentDtos.AttachmentUpdateDTO;
 
 /**
  * 员工附件元数据服务（spec §4.2 hr_employee_attachment）。
@@ -21,16 +21,16 @@ import com.bory.hrm.person.dto.HrmAttachmentDtos.AttachmentUpdateDTO;
 public interface IAttachmentService
 {
     /** 附件分页（本公司 + 可选 employeeId/attachmentType 过滤）。 */
-    Page<HrEmployeeAttachment> selectPage(Page<HrEmployeeAttachment> page, HrEmployeeAttachment query);
+    Page<EmployeeAttachment> selectPage(Page<EmployeeAttachment> page, EmployeeAttachment query);
 
     /** 附件详情（校验公司归属）。 */
-    HrEmployeeAttachment getInfo(Long id);
+    EmployeeAttachment getInfo(Long id);
 
     /** 新建附件元数据（员工校验 → 服务端盖上传人/时间 → 落库，默认 PRIVATE）。 */
-    HrEmployeeAttachment create(AttachmentSaveDTO dto, Long operatorId);
+    EmployeeAttachment create(AttachmentSaveDTO dto, Long operatorId);
 
     /** 修改附件元数据（仅 file_name/security_level/remark；条件更新 rows==1）。 */
-    HrEmployeeAttachment update(AttachmentUpdateDTO dto, Long operatorId);
+    EmployeeAttachment update(AttachmentUpdateDTO dto, Long operatorId);
 
     /** 删除附件（物理删除，DDL 无逻辑删除列）。 */
     void remove(Long id, Long operatorId);

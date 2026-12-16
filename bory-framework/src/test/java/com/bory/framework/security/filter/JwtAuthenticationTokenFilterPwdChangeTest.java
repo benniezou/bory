@@ -8,7 +8,7 @@ import java.util.Collections;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.framework.web.service.TokenService;
 import org.junit.jupiter.api.AfterEach;
@@ -47,7 +47,7 @@ class JwtAuthenticationTokenFilterPwdChangeTest
 
     private LoginUser loginUser(String pwdChangeRequired)
     {
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(5L);
         user.setUserName("newbie");
         user.setPwdChangeRequired(pwdChangeRequired);

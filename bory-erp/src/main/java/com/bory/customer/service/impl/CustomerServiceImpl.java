@@ -20,7 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -47,7 +47,7 @@ import com.bory.customer.service.ICustomerOwnerService;
 import com.bory.customer.service.ICustomerService;
 import com.bory.customer.service.ICustomerTagService;
 import com.bory.customer.support.CustomerMaskUtils;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.mapper.UserMapper;
 import com.bory.system.service.IBusinessCodeService;
 
 /**
@@ -132,7 +132,7 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
     private CustomerExternalRefMapper externalRefMapper;
 
     @Autowired
-    private SysUserMapper sysUserMapper;
+    private UserMapper sysUserMapper;
 
     @Autowired
     private IBusinessCodeService businessCodeService;
@@ -220,10 +220,10 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
     @Override
     public List<OwnerOption> selectOwnerOptions()
     {
-        List<SysUser> users = sysUserMapper.selectList(new LambdaQueryWrapper<SysUser>()
-                .select(SysUser::getUserId, SysUser::getUserName, SysUser::getCnName)
-                .eq(SysUser::getStatus, "0")
-                .orderByAsc(SysUser::getUserId)
+        List<User> users = sysUserMapper.selectList(new LambdaQueryWrapper<User>()
+                .select(User::getUserId, User::getUserName, User::getCnName)
+                .eq(User::getStatus, "0")
+                .orderByAsc(User::getUserId)
                 .last("LIMIT " + OWNER_OPTION_LIMIT));
         return users.stream()
                 .map(user -> new OwnerOption(user.getUserId(), user.getUserName(), user.getCnName()))
@@ -517,11 +517,11 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
         {
             return;
         }
-        Map<Long, SysUser> userMap = sysUserMapper.selectByIds(ownerIds).stream()
-                .collect(Collectors.toMap(SysUser::getUserId, Function.identity(), (a, b) -> a));
+        Map<Long, User> userMap = sysUserMapper.selectByIds(ownerIds).stream()
+                .collect(Collectors.toMap(User::getUserId, Function.identity(), (a, b) -> a));
         for (Customer customer : customers)
         {
-            SysUser user = userMap.get(customer.getOwnerUserId());
+            User user = userMap.get(customer.getOwnerUserId());
             if (user != null)
             {
                 customer.setOwnerUserName(StringUtils.isNotEmpty(user.getCnName()) ? user.getCnName() : user.getUserName());

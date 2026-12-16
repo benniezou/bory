@@ -24,7 +24,7 @@ import com.bory.purchase.mapper.PurchaseRequisitionMapper;
 import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -67,7 +67,7 @@ class PurchaseRequisitionBatchDeleteResultTest
     private PurchaseInfoFiller infoFiller;
 
     @Mock
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     @InjectMocks
     private PurchaseRequisitionServiceImpl service;

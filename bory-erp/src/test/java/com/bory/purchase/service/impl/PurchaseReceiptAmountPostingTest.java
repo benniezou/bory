@@ -9,7 +9,7 @@ import java.util.Set;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.gad.asset.service.IAssetCapitalizationService;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.exchange.service.IExchangeRateService;
@@ -124,7 +124,7 @@ class PurchaseReceiptAmountPostingTest
         lenient().when(materialInfoFiller.loadUnitNames(any())).thenReturn(Map.of(500L, "PCS"));
         lenient().when(siteMapper.selectById(anyLong())).thenAnswer(inv -> site((Long) inv.getArgument(0)));
         lenient().when(businessCodeService.generate("PURCHASE_RECEIPT")).thenReturn("GR20261210001");
-        SysUser sysUser = new SysUser();
+        User sysUser = new User();
         sysUser.setUserName("tester");
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(new LoginUser(1L, null, sysUser, Set.of()), null));

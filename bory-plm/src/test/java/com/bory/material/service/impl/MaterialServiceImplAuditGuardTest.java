@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.material.domain.Material;
@@ -20,9 +20,9 @@ import com.bory.material.mapper.MaterialBomSubstituteMapper;
 import com.bory.material.mapper.MaterialDrawingMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +58,7 @@ class MaterialServiceImplAuditGuardTest
 
     private BusinessNumberService businessNumberService;
 
-    private SysDictDataMapper dictDataMapper;
+    private DictDataMapper dictDataMapper;
 
     private MaterialServiceImpl service;
 
@@ -71,7 +71,7 @@ class MaterialServiceImplAuditGuardTest
         materialMapper = mock(MaterialMapper.class);
         auditFlowMapper = mock(MaterialAuditFlowMapper.class);
         businessNumberService = mock(BusinessNumberService.class);
-        dictDataMapper = mock(SysDictDataMapper.class);
+        dictDataMapper = mock(DictDataMapper.class);
         service = new MaterialServiceImpl();
         inject("materialMapper", materialMapper);
         inject("auditFlowMapper", auditFlowMapper);
@@ -83,7 +83,7 @@ class MaterialServiceImplAuditGuardTest
         inject("businessNumberService", businessNumberService);
         inject("materialInfoFiller", mock(MaterialInfoFiller.class));
         inject("dictDataMapper", dictDataMapper);
-        inject("deleteLogService", mock(ISysDeleteLogService.class));
+        inject("deleteLogService", mock(IDeleteLogService.class));
         inject("materialReferenceGuards", List.of());
         inject("transactionManager", mock(PlatformTransactionManager.class));
         when(dictDataMapper.selectDictDataById(100L)).thenReturn(unitDict(100L, "个"));
@@ -106,9 +106,9 @@ class MaterialServiceImplAuditGuardTest
         }
     }
 
-    private SysDictData unitDict(Long code, String label)
+    private DictData unitDict(Long code, String label)
     {
-        SysDictData data = new SysDictData();
+        DictData data = new DictData();
         data.setDictCode(code);
         data.setDictLabel(label);
         data.setDictType("erp_material_unit");

@@ -11,7 +11,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.material.domain.Material;
 import com.bory.material.mapper.MaterialMapper;
@@ -31,7 +31,7 @@ import com.bory.qms.inspection.domain.InspectionPlanItem;
 import com.bory.qms.inspection.mapper.InspectionPlanItemMapper;
 import com.bory.qms.inspection.mapper.InspectionPlanMapper;
 import com.bory.system.service.IBusinessCodeService;
-import com.bory.system.service.ISysUserService;
+import com.bory.system.service.IUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -122,7 +122,7 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
     private IBusinessCodeService businessCodeService;
 
     @Autowired
-    private ISysUserService sysUserService;
+    private IUserService sysUserService;
 
     @Override
     public IPage<ProdInspPlan> selectPlanPage(Page<ProdInspPlan> page, ProdInspPlan query)
@@ -515,7 +515,7 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
         {
             return;
         }
-        SysUser user = sysUserService.selectUserById(plan.getOwnerId());
+        User user = sysUserService.selectUserById(plan.getOwnerId());
         if (user != null)
         {
             plan.setOwnerName(StringUtils.hasText(user.getCnName()) ? user.getCnName() : user.getUserName());

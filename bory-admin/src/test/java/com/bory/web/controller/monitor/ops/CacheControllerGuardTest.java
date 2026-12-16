@@ -21,7 +21,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.bory.common.constant.CacheConstants;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.redis.RedisCache;
-import com.bory.system.domain.SysCache;
+import com.bory.system.domain.Cache;
 
 /**
  * P4-039：缓存管理面必须 SCAN 遍历、按已知命名空间白名单读写，clearAll 需二次确认。
@@ -84,7 +84,7 @@ class CacheControllerGuardTest
         AjaxResult result = controller.getCacheValue(CacheConstants.LOGIN_TOKEN_KEY, "login_tokens:abc");
 
         assertTrue(result.isSuccess());
-        SysCache cache = (SysCache) result.get(AjaxResult.DATA_TAG);
+        Cache cache = (Cache) result.get(AjaxResult.DATA_TAG);
         assertEquals("value-1", cache.getCacheValue());
     }
 

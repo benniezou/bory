@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 import com.bory.common.exception.ServiceException;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.enums.NumberSegmentType;
 
 /**
@@ -34,7 +34,7 @@ public class NumberCodeRenderer
     public String render(ResolvedNumberRule resolved, NumberRenderContext context)
     {
         StringBuilder code = new StringBuilder();
-        for (SysNumberRuleSegment segment : resolved.getSegments())
+        for (NumberRuleSegment segment : resolved.getSegments())
         {
             if (segment.getEnabled() != null && segment.getEnabled().intValue() != 1)
             {

@@ -31,7 +31,7 @@ import com.bory.dataproc.domain.DispatchSource;
  * <p>断言内容（均为纯文本/反射断言，不连库）：</p>
  * <ol>
  *   <li>本单收敛的 mapper XML 写入语句不再出现 now()，且至少出现一处 sysdate()；</li>
- *   <li>QmsOutboxMapper 注解 SQL 同上；</li>
+ *   <li>OutboxMapper 注解 SQL 同上；</li>
  *   <li>调度搬运 MYSQL JDBC URL 采用 connectionTimeZone+forceConnectionTimeZoneToSession、
  *       不再使用 serverTimezone 旧别名；</li>
  *   <li>加载 BoryApplication 后 JVM 默认时区为 Asia/Shanghai（未显式 -Duser.timezone 时）。</li>
@@ -45,11 +45,11 @@ class WriteTimeFunctionConsistencyTest
             "mapper/site/SiteUsageMapper.xml",
             "mapper/pmc/mrp/MrpRunLockMapper.xml",
             "mapper/outsource/InvOutsideTransactionMapper.xml",
-            "mapper/pmc/PmcMonitorMapper.xml",
-            "mapper/pmc/PmcMpsDemandRelMapper.xml",
-            "mapper/pmc/PmcScheduleCalendarMapper.xml",
-            "mapper/pmc/PmcScheduleTaskMapper.xml",
-            "mapper/system/SysNumberRuleMapper.xml",
+            "mapper/pmc/MonitorMapper.xml",
+            "mapper/pmc/MpsDemandRelMapper.xml",
+            "mapper/pmc/ScheduleCalendarMapper.xml",
+            "mapper/pmc/ScheduleTaskMapper.xml",
+            "mapper/system/NumberRuleMapper.xml",
             "mapper/mold/MoldMapper.xml",
     };
 
@@ -88,7 +88,7 @@ class WriteTimeFunctionConsistencyTest
     {
         int sysdateStatements = 0;
         int checkedStatements = 0;
-        for (Method m : com.bory.inventory.mapper.QmsOutboxMapper.class.getMethods())
+        for (Method m : com.bory.inventory.mapper.OutboxMapper.class.getMethods())
         {
             String sql = null;
             Update u = m.getAnnotation(Update.class);
@@ -108,14 +108,14 @@ class WriteTimeFunctionConsistencyTest
             checkedStatements++;
             String compact = sql.replaceAll("\\s+", " ");
             assertFalse(compact.matches("(?i).*\\bNOW\\s*\\(.*"),
-                    "QmsOutboxMapper#" + m.getName() + " 注解 SQL 仍使用 NOW()，应统一 sysdate()");
+                    "OutboxMapper#" + m.getName() + " 注解 SQL 仍使用 NOW()，应统一 sysdate()");
             if (compact.matches("(?i).*\\bsysdate\\s*\\(.*"))
             {
                 sysdateStatements++;
             }
         }
-        assertTrue(checkedStatements >= 4, "QmsOutboxMapper 注解 SQL 语句数异常，反射未取全？");
-        assertTrue(sysdateStatements >= 4, "QmsOutboxMapper 应至少 4 处写入/领取语句统一为 sysdate()");
+        assertTrue(checkedStatements >= 4, "OutboxMapper 注解 SQL 语句数异常，反射未取全？");
+        assertTrue(sysdateStatements >= 4, "OutboxMapper 应至少 4 处写入/领取语句统一为 sysdate()");
     }
 
     @Test

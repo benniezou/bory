@@ -17,7 +17,7 @@ import com.bory.common.exception.job.TaskException;
 import com.bory.common.exception.job.TaskException.Code;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.spring.SpringUtils;
-import com.bory.quartz.domain.SysJob;
+import com.bory.quartz.domain.ScheduleJob;
 
 /**
  * 定时任务工具类
@@ -33,10 +33,10 @@ public class ScheduleUtils
      * @param sysJob 执行计划
      * @return 具体执行任务类
      */
-    private static Class<? extends Job> getQuartzJobClass(SysJob sysJob)
+    private static Class<? extends Job> getQuartzJobClass(ScheduleJob sysJob)
     {
         boolean isConcurrent = "0".equals(sysJob.getConcurrent());
-        return isConcurrent ? QuartzJobExecution.class : QuartzDisallowConcurrentExecution.class;
+        return isConcurrent ? JobExecution.class : DisallowConcurrentJobExecution.class;
     }
 
     /**
@@ -58,7 +58,7 @@ public class ScheduleUtils
     /**
      * 创建定时任务
      */
-    public static void createScheduleJob(Scheduler scheduler, SysJob job) throws SchedulerException, TaskException
+    public static void createScheduleJob(Scheduler scheduler, ScheduleJob job) throws SchedulerException, TaskException
     {
         Class<? extends Job> jobClass = getQuartzJobClass(job);
         // 构建job信息
@@ -100,7 +100,7 @@ public class ScheduleUtils
     /**
      * 设置定时任务策略
      */
-    public static CronScheduleBuilder handleCronScheduleMisfirePolicy(SysJob job, CronScheduleBuilder cb)
+    public static CronScheduleBuilder handleCronScheduleMisfirePolicy(ScheduleJob job, CronScheduleBuilder cb)
             throws TaskException
     {
         switch (job.getMisfirePolicy())

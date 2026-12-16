@@ -22,7 +22,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.bory.common.constant.CacheConstants;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.core.service.DictDataReadThrough;
 import com.bory.common.utils.spring.SpringUtils;
@@ -87,7 +87,7 @@ class DictUtilsNegativeCacheTest
     @Test
     void nonEmptyDictClearsNegativeMarkerAndCachesWithFallbackTtl()
     {
-        List<SysDictData> datas = List.of(dictData());
+        List<DictData> datas = List.of(dictData());
 
         DictUtils.setDictCache(DICT_TYPE, datas);
 
@@ -99,7 +99,7 @@ class DictUtilsNegativeCacheTest
     @Test
     void writeFailureEvictsStaleValueAndLogs()
     {
-        List<SysDictData> datas = List.of(dictData());
+        List<DictData> datas = List.of(dictData());
         doThrow(new RuntimeException("redis down")).when(redisCache)
                 .setCacheObject(eq(CACHE_KEY), any(), anyInt(), any());
 
@@ -139,9 +139,9 @@ class DictUtilsNegativeCacheTest
         verifyNoInteractions(readThrough);
     }
 
-    private static SysDictData dictData()
+    private static DictData dictData()
     {
-        SysDictData data = new SysDictData();
+        DictData data = new DictData();
         data.setDictLabel("已完成");
         data.setDictValue("3");
         return data;

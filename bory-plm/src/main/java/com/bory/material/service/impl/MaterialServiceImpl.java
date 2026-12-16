@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -49,9 +49,9 @@ import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.IMaterialService;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.material.service.MaterialReferenceGuard;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 
 /**
  * 物料主档Service业务层处理
@@ -163,10 +163,10 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     private MaterialInfoFiller materialInfoFiller;
 
     @Autowired
-    private SysDictDataMapper dictDataMapper;
+    private DictDataMapper dictDataMapper;
 
     @Autowired
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     /** 导入逐行事务用（与地点档案导入同一套 TransactionTemplate 惯例） */
     @Autowired
@@ -243,13 +243,13 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     public List<MaterialCategoryOptionVO> selectCategoryOptions()
     {
         // 字典查询已限定 status='0' 并按 dict_sort 升序
-        List<SysDictData> dictData = dictDataMapper.selectDictDataByType(DICT_MATERIAL_CATEGORY);
+        List<DictData> dictData = dictDataMapper.selectDictDataByType(DICT_MATERIAL_CATEGORY);
         List<MaterialCategoryOptionVO> options = new ArrayList<>();
         if (dictData == null)
         {
             return options;
         }
-        for (SysDictData data : dictData)
+        for (DictData data : dictData)
         {
             MaterialCategoryOptionVO option = new MaterialCategoryOptionVO();
             option.setValue(data.getDictCode());
@@ -686,7 +686,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             throw new ServiceException("基本计量单位不合法");
         }
-        SysDictData dictData = dictDataMapper.selectDictDataById(unitId);
+        DictData dictData = dictDataMapper.selectDictDataById(unitId);
         if (dictData == null || !DICT_MATERIAL_UNIT.equals(dictData.getDictType())
                 || !DICT_STATUS_NORMAL.equals(dictData.getStatus()))
         {
@@ -700,7 +700,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             return;
         }
-        SysDictData dictData = dictDataMapper.selectDictDataById(categoryId);
+        DictData dictData = dictDataMapper.selectDictDataById(categoryId);
         if (dictData == null || !DICT_MATERIAL_CATEGORY.equals(dictData.getDictType())
                 || !DICT_STATUS_NORMAL.equals(dictData.getStatus()))
         {
@@ -868,12 +868,12 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     private Map<String, Long> loadDictNameToCodeMap(String dictType)
     {
         Map<String, Long> map = new HashMap<>();
-        List<SysDictData> dictData = dictDataMapper.selectDictDataByType(dictType);
+        List<DictData> dictData = dictDataMapper.selectDictDataByType(dictType);
         if (dictData == null)
         {
             return map;
         }
-        for (SysDictData data : dictData)
+        for (DictData data : dictData)
         {
             if (data.getDictCode() == null || !DICT_STATUS_NORMAL.equals(data.getStatus()))
             {

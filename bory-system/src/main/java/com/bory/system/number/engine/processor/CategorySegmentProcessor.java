@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.engine.NumberRenderContext;
 import com.bory.system.number.enums.NumberSegmentType;
 
@@ -27,7 +27,7 @@ public class CategorySegmentProcessor extends AbstractFieldSegmentProcessor
     }
 
     @Override
-    public String render(SysNumberRuleSegment segment, NumberRenderContext context)
+    public String render(NumberRuleSegment segment, NumberRenderContext context)
     {
         String value = requireValue(segment, context, DEFAULT_FIELD);
         // 预览占位符不参与映射：映射表里不可能有 [field] 这样的键
@@ -41,7 +41,7 @@ public class CategorySegmentProcessor extends AbstractFieldSegmentProcessor
     /**
      * 映射缺键时直接报错：静默回退原值会生成与规则预期不符的编码
      */
-    static String applyMapping(SysNumberRuleSegment segment, String value)
+    static String applyMapping(NumberRuleSegment segment, String value)
     {
         String mappingJson = StringUtils.trimToEmpty(segment.getMappingConfig());
         if (StringUtils.isEmpty(mappingJson))

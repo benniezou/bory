@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * BE-03.2.1.3.2 T0 — 真实 BORY 平台上下文的公共支撑（隔离闸门 + 装配面入口）。
  *
- * <p>这里是 T0 与 T1—T7 的本质区别：T1—T7 跑在 {@code HrmSmokeTestApplication}
+ * <p>这里是 T0 与 T1—T7 的本质区别：T1—T7 跑在 {@code SmokeTestApplication}
  * （自建 SqlSessionFactory 配置、原生 {@code PaginationInnerInterceptor}、无 MetaObjectHandler），
  * 本类跑在真正的 {@code BoryApplication} 上，装配面来自 bory-framework 的
  * {@code MybatisPlusConfig} / {@code BoryMetaObjectHandler} 与 application.yml 的 mybatis-plus 段。</p>

@@ -17,14 +17,14 @@ import com.bory.gad.asset.event.AssetChangeEvent;
 import com.bory.gad.asset.mapper.AssetChangeRecordMapper;
 import com.bory.gad.asset.mapper.AssetInfoMapper;
 import com.bory.gad.asset.service.IAssetChangeService;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.system.domain.PlatformOrg;
 import com.bory.system.organization.IOrgReadService;
 import com.bory.system.service.IBusinessCodeService;
-import com.bory.system.service.ISysUserService;
+import com.bory.system.service.IUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -70,7 +70,7 @@ public class AssetChangeServiceImpl implements IAssetChangeService
     private AssetSiteSupport siteSupport;
 
     @Autowired
-    private ISysUserService userService;
+    private IUserService userService;
 
     @Autowired
     private IOrgReadService orgReadService;
@@ -303,7 +303,7 @@ public class AssetChangeServiceImpl implements IAssetChangeService
         {
             return;
         }
-        SysUser user = userService.selectUserById(custodianId);
+        User user = userService.selectUserById(custodianId);
         if (user == null)
         {
             throw new ServiceException("保管人不存在：" + custodianId);

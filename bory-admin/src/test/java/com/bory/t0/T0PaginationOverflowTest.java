@@ -12,8 +12,8 @@ import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.framework.plugin.BoryPaginationInnerInterceptor;
-import com.bory.hrm.attendance.domain.HrShift;
-import com.bory.hrm.attendance.mapper.HrShiftMapper;
+import com.bory.hrm.attendance.domain.Shift;
+import com.bory.hrm.attendance.mapper.ShiftMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -33,11 +33,11 @@ class T0PaginationOverflowTest extends T0PlatformTestSupport {
     private static final int ACTIVE_ROWS = 12;
     private static final int SIZE = 5;
 
-    private HrShiftMapper hrShiftMapper;
+    private ShiftMapper hrShiftMapper;
 
     @BeforeAll
     void seedShiftSample() {
-        hrShiftMapper = context.getBean(HrShiftMapper.class);
+        hrShiftMapper = context.getBean(ShiftMapper.class);
         purgeT0Rows();
         // 12 条生效 + 1 条已逻辑删除：总数必须由 del_flag 口径决定，而不是物理行数
         for (int i = 1; i <= ACTIVE_ROWS; i++) {
@@ -70,7 +70,7 @@ class T0PaginationOverflowTest extends T0PlatformTestSupport {
     @Test
     @DisplayName("T0-2 范围内分页正常：第 2 页 5 条，总数 12（逻辑删除行不计入）")
     void inRangePageReturnsExpectedSlice() {
-        Page<HrShift> page = new Page<>(2, SIZE);
+        Page<Shift> page = new Page<>(2, SIZE);
         hrShiftMapper.selectPage(page, wrapper());
 
         assertEquals(ACTIVE_ROWS, page.getTotal(), "总数应只含 del_flag='0' 的 12 行（逻辑删除口径未生效则会得到 13）");
@@ -82,7 +82,7 @@ class T0PaginationOverflowTest extends T0PlatformTestSupport {
     @Test
     @DisplayName("T0-2 越界页夹回最后一页而不是第一页（平台语义，与 T7 原生拦截器相反）")
     void outOfRangePageClampsToLastPage() {
-        Page<HrShift> page = new Page<>(99, SIZE);
+        Page<Shift> page = new Page<>(99, SIZE);
         hrShiftMapper.selectPage(page, wrapper());
 
         assertEquals(ACTIVE_ROWS, page.getTotal());
@@ -101,7 +101,7 @@ class T0PaginationOverflowTest extends T0PlatformTestSupport {
     @Test
     @DisplayName("T0-2 current=0 归一为第 1 页，不因非法入参落到末页")
     void zeroCurrentNormalizesToFirstPage() {
-        Page<HrShift> page = new Page<>(0, SIZE);
+        Page<Shift> page = new Page<>(0, SIZE);
         hrShiftMapper.selectPage(page, wrapper());
 
         assertEquals(1L, page.getCurrent(), "current<1 应由 Page 自身归一为 1");
@@ -111,7 +111,7 @@ class T0PaginationOverflowTest extends T0PlatformTestSupport {
     @Test
     @DisplayName("T0-2 每页条数超 maxLimit 时被夹到 500（不放大为全表扫描）")
     void oversizePageIsClampedToMaxLimit() {
-        Page<HrShift> page = new Page<>(1, 1000);
+        Page<Shift> page = new Page<>(1, 1000);
         hrShiftMapper.selectPage(page, wrapper());
 
         assertEquals(500L, page.getSize(), "handlerLimit 应把 size 夹到 maxLimit=500");
@@ -120,10 +120,10 @@ class T0PaginationOverflowTest extends T0PlatformTestSupport {
         assertEquals(ACTIVE_ROWS, page.getRecords().size(), "本样本仅 12 行，夹页后仍返回全部生效行");
     }
 
-    private LambdaQueryWrapper<HrShift> wrapper() {
-        return new LambdaQueryWrapper<HrShift>()
-                .eq(HrShift::getCompanyId, T0_COMPANY_ID)
-                .orderByAsc(HrShift::getShiftCode);
+    private LambdaQueryWrapper<Shift> wrapper() {
+        return new LambdaQueryWrapper<Shift>()
+                .eq(Shift::getCompanyId, T0_COMPANY_ID)
+                .orderByAsc(Shift::getShiftCode);
     }
 
     private static boolean readBoolean(Object target, String fieldName) {

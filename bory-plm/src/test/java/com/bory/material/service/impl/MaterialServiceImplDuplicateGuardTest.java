@@ -7,7 +7,7 @@ import java.util.Map;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.material.domain.Material;
@@ -19,9 +19,9 @@ import com.bory.material.mapper.MaterialBomSubstituteMapper;
 import com.bory.material.mapper.MaterialDrawingMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -55,7 +55,7 @@ class MaterialServiceImplDuplicateGuardTest
 
     private MaterialInfoFiller materialInfoFiller;
 
-    private SysDictDataMapper dictDataMapper;
+    private DictDataMapper dictDataMapper;
 
     private MaterialServiceImpl service;
 
@@ -68,7 +68,7 @@ class MaterialServiceImplDuplicateGuardTest
         materialMapper = mock(MaterialMapper.class);
         businessNumberService = mock(BusinessNumberService.class);
         materialInfoFiller = mock(MaterialInfoFiller.class);
-        dictDataMapper = mock(SysDictDataMapper.class);
+        dictDataMapper = mock(DictDataMapper.class);
         service = new MaterialServiceImpl();
         inject("materialMapper", materialMapper);
         inject("bomMapper", mock(MaterialBomMapper.class));
@@ -78,7 +78,7 @@ class MaterialServiceImplDuplicateGuardTest
         inject("businessNumberService", businessNumberService);
         inject("materialInfoFiller", materialInfoFiller);
         inject("dictDataMapper", dictDataMapper);
-        inject("deleteLogService", mock(ISysDeleteLogService.class));
+        inject("deleteLogService", mock(IDeleteLogService.class));
         inject("materialReferenceGuards", List.of());
         inject("transactionManager", mock(PlatformTransactionManager.class));
         when(dictDataMapper.selectDictDataById(100L)).thenReturn(unitDict(100L, "个"));
@@ -101,9 +101,9 @@ class MaterialServiceImplDuplicateGuardTest
         }
     }
 
-    private SysDictData unitDict(Long code, String label)
+    private DictData unitDict(Long code, String label)
     {
-        SysDictData data = new SysDictData();
+        DictData data = new DictData();
         data.setDictCode(code);
         data.setDictLabel(label);
         data.setDictType("erp_material_unit");

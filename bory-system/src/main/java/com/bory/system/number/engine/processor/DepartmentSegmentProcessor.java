@@ -1,7 +1,7 @@
 package com.bory.system.number.engine.processor;
 
 import org.springframework.stereotype.Component;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.engine.NumberRenderContext;
 import com.bory.system.number.enums.NumberSegmentType;
 
@@ -22,7 +22,7 @@ public class DepartmentSegmentProcessor extends AbstractFieldSegmentProcessor
     }
 
     @Override
-    public String render(SysNumberRuleSegment segment, NumberRenderContext context)
+    public String render(NumberRuleSegment segment, NumberRenderContext context)
     {
         return requireValue(segment, context, DEFAULT_FIELD);
     }

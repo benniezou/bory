@@ -2,8 +2,8 @@ package com.bory.system.number.dto;
 
 import java.util.List;
 import java.util.Map;
-import com.bory.system.number.domain.SysNumberRule;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberRule;
+import com.bory.system.number.domain.NumberRuleSegment;
 
 /**
  * 编码预览请求
@@ -21,10 +21,10 @@ public class NumberPreviewRequest
     private String ruleCode;
 
     /** 设计器未保存规则预览（优先于 ruleCode） */
-    private SysNumberRule rule;
+    private NumberRule rule;
 
     /** 设计器未保存片段组合 */
-    private List<SysNumberRuleSegment> segments;
+    private List<NumberRuleSegment> segments;
 
     /** 模拟业务上下文 */
     private Map<String, Object> context;
@@ -32,11 +32,11 @@ public class NumberPreviewRequest
     public String getRuleCode() { return ruleCode; }
     public void setRuleCode(String ruleCode) { this.ruleCode = ruleCode; }
 
-    public SysNumberRule getRule() { return rule; }
-    public void setRule(SysNumberRule rule) { this.rule = rule; }
+    public NumberRule getRule() { return rule; }
+    public void setRule(NumberRule rule) { this.rule = rule; }
 
-    public List<SysNumberRuleSegment> getSegments() { return segments; }
-    public void setSegments(List<SysNumberRuleSegment> segments) { this.segments = segments; }
+    public List<NumberRuleSegment> getSegments() { return segments; }
+    public void setSegments(List<NumberRuleSegment> segments) { this.segments = segments; }
 
     public Map<String, Object> getContext() { return context; }
     public void setContext(Map<String, Object> context) { this.context = context; }

@@ -13,16 +13,16 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.organization.domain.HrOrg;
-import com.bory.hrm.organization.mapper.HrOrgMapper;
-import com.bory.hrm.person.domain.HrEmployeeAssignment;
-import com.bory.hrm.person.domain.HrEmployment;
-import com.bory.hrm.person.dto.HrmPersonDtos.AssignmentSaveDTO;
-import com.bory.hrm.person.dto.HrmPersonDtos.AssignmentUpdateDTO;
-import com.bory.hrm.person.mapper.HrEmployeeAssignmentMapper;
-import com.bory.hrm.person.mapper.HrEmploymentMapper;
+import com.bory.hrm.organization.domain.Org;
+import com.bory.hrm.organization.mapper.OrgMapper;
+import com.bory.hrm.person.domain.EmployeeAssignment;
+import com.bory.hrm.person.domain.Employment;
+import com.bory.hrm.person.dto.PersonDtos.AssignmentSaveDTO;
+import com.bory.hrm.person.dto.PersonDtos.AssignmentUpdateDTO;
+import com.bory.hrm.person.mapper.EmployeeAssignmentMapper;
+import com.bory.hrm.person.mapper.EmploymentMapper;
 import com.bory.hrm.person.service.IAssignmentService;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.support.CompanyContext;
 
 /**
  * 组织任职服务实现（spec §4.2，PRIMARY 同期唯一）。
@@ -56,18 +56,18 @@ public class AssignmentServiceImpl implements IAssignmentService
 
     private static final String STATUS_ACTIVE = "ACTIVE";
 
-    private final HrEmployeeAssignmentMapper assignmentMapper;
+    private final EmployeeAssignmentMapper assignmentMapper;
 
-    private final HrEmploymentMapper employmentMapper;
+    private final EmploymentMapper employmentMapper;
 
-    private final HrOrgMapper orgMapper;
+    private final OrgMapper orgMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
-    public AssignmentServiceImpl(HrEmployeeAssignmentMapper assignmentMapper,
-                                 HrEmploymentMapper employmentMapper,
-                                 HrOrgMapper orgMapper,
-                                 HrmCompanyContext companyContext)
+    public AssignmentServiceImpl(EmployeeAssignmentMapper assignmentMapper,
+                                 EmploymentMapper employmentMapper,
+                                 OrgMapper orgMapper,
+                                 CompanyContext companyContext)
     {
         this.assignmentMapper = assignmentMapper;
         this.employmentMapper = employmentMapper;
@@ -76,28 +76,28 @@ public class AssignmentServiceImpl implements IAssignmentService
     }
 
     @Override
-    public Page<HrEmployeeAssignment> selectPage(Page<HrEmployeeAssignment> page, HrEmployeeAssignment query)
+    public Page<EmployeeAssignment> selectPage(Page<EmployeeAssignment> page, EmployeeAssignment query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeAssignment q = query == null ? new HrEmployeeAssignment() : query;
-        LambdaQueryWrapper<HrEmployeeAssignment> wrapper = Wrappers.<HrEmployeeAssignment>lambdaQuery()
-                .eq(HrEmployeeAssignment::getCompanyId, companyId)
-                .eq(q.getEmployeeId() != null, HrEmployeeAssignment::getEmployeeId, q.getEmployeeId())
-                .eq(q.getOrgId() != null, HrEmployeeAssignment::getOrgId, q.getOrgId())
+        EmployeeAssignment q = query == null ? new EmployeeAssignment() : query;
+        LambdaQueryWrapper<EmployeeAssignment> wrapper = Wrappers.<EmployeeAssignment>lambdaQuery()
+                .eq(EmployeeAssignment::getCompanyId, companyId)
+                .eq(q.getEmployeeId() != null, EmployeeAssignment::getEmployeeId, q.getEmployeeId())
+                .eq(q.getOrgId() != null, EmployeeAssignment::getOrgId, q.getOrgId())
                 .eq(StringUtils.hasText(q.getAssignmentType()),
-                        HrEmployeeAssignment::getAssignmentType, q.getAssignmentType())
+                        EmployeeAssignment::getAssignmentType, q.getAssignmentType())
                 .eq(StringUtils.hasText(q.getAssignmentStatus()),
-                        HrEmployeeAssignment::getAssignmentStatus, q.getAssignmentStatus())
-                .orderByDesc(HrEmployeeAssignment::getStartDate)
-                .orderByDesc(HrEmployeeAssignment::getId);
+                        EmployeeAssignment::getAssignmentStatus, q.getAssignmentStatus())
+                .orderByDesc(EmployeeAssignment::getStartDate)
+                .orderByDesc(EmployeeAssignment::getId);
         return assignmentMapper.selectPage(page, wrapper);
     }
 
     @Override
-    public HrEmployeeAssignment getInfo(Long id)
+    public EmployeeAssignment getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeAssignment assignment = id == null ? null : assignmentMapper.selectById(id);
+        EmployeeAssignment assignment = id == null ? null : assignmentMapper.selectById(id);
         if (assignment == null
                 || (assignment.getCompanyId() != null && !companyId.equals(assignment.getCompanyId())))
         {
@@ -108,7 +108,7 @@ public class AssignmentServiceImpl implements IAssignmentService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployeeAssignment create(AssignmentSaveDTO dto, Long operatorId)
+    public EmployeeAssignment create(AssignmentSaveDTO dto, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
@@ -117,7 +117,7 @@ public class AssignmentServiceImpl implements IAssignmentService
         {
             throw new ServiceException("员工ID不能为空");
         }
-        HrEmployment employment = dto.getEmploymentId() == null
+        Employment employment = dto.getEmploymentId() == null
                 ? null : employmentMapper.selectById(dto.getEmploymentId());
         if (employment == null
                 || (employment.getCompanyId() != null && !companyId.equals(employment.getCompanyId()))
@@ -154,14 +154,14 @@ public class AssignmentServiceImpl implements IAssignmentService
             throw new ServiceException("该员工同期已存在主要任职");
         }
         // 5. 组织：存在 + ACTIVE + 本公司
-        HrOrg org = dto.getOrgId() == null ? null : orgMapper.selectById(dto.getOrgId());
+        Org org = dto.getOrgId() == null ? null : orgMapper.selectById(dto.getOrgId());
         if (org == null || !STATUS_ACTIVE.equals(org.getStatus())
                 || (org.getCompanyId() != null && !companyId.equals(org.getCompanyId())))
         {
             throw new ServiceException("组织不存在或已停用");
         }
         // 6. 落库（默认 ACTIVE，直建任职无 change_id）
-        HrEmployeeAssignment assignment = new HrEmployeeAssignment();
+        EmployeeAssignment assignment = new EmployeeAssignment();
         assignment.setCompanyId(companyId);
         assignment.setEmployeeId(dto.getEmployeeId());
         assignment.setEmploymentId(dto.getEmploymentId());
@@ -180,7 +180,7 @@ public class AssignmentServiceImpl implements IAssignmentService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployeeAssignment update(AssignmentUpdateDTO dto, Long operatorId)
+    public EmployeeAssignment update(AssignmentUpdateDTO dto, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         if (dto.getId() == null)
@@ -188,7 +188,7 @@ public class AssignmentServiceImpl implements IAssignmentService
             throw new ServiceException("任职记录ID不能为空");
         }
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeAssignment existing = assignmentMapper.selectById(dto.getId());
+        EmployeeAssignment existing = assignmentMapper.selectById(dto.getId());
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
@@ -203,7 +203,7 @@ public class AssignmentServiceImpl implements IAssignmentService
         Long orgId = dto.getOrgId() == null ? existing.getOrgId() : dto.getOrgId();
         if (!Objects.equals(orgId, existing.getOrgId()))
         {
-            HrOrg org = orgMapper.selectById(orgId);
+            Org org = orgMapper.selectById(orgId);
             if (org == null || !STATUS_ACTIVE.equals(org.getStatus())
                     || (org.getCompanyId() != null && !companyId.equals(org.getCompanyId())))
             {
@@ -225,7 +225,7 @@ public class AssignmentServiceImpl implements IAssignmentService
         }
         // 稀疏 patch 条件更新：SET 仅 orgId/positionId/endDate/assignmentStatus + updateBy；
         // employeeId/employmentId/changeId/startDate 冻结列绝不进 SET
-        HrEmployeeAssignment patch = new HrEmployeeAssignment();
+        EmployeeAssignment patch = new EmployeeAssignment();
         patch.setId(existing.getId());
         patch.setOrgId(orgId);
         if (dto.getPositionId() != null)
@@ -236,9 +236,9 @@ public class AssignmentServiceImpl implements IAssignmentService
         patch.setAssignmentStatus(status);
         patch.setUpdateBy(operator);
         patch.setGmtModified(new Date());
-        int rows = assignmentMapper.update(patch, Wrappers.<HrEmployeeAssignment>lambdaUpdate()
-                .eq(HrEmployeeAssignment::getId, existing.getId())
-                .eq(HrEmployeeAssignment::getCompanyId, companyId));
+        int rows = assignmentMapper.update(patch, Wrappers.<EmployeeAssignment>lambdaUpdate()
+                .eq(EmployeeAssignment::getId, existing.getId())
+                .eq(EmployeeAssignment::getCompanyId, companyId));
         if (rows != 1)
         {
             throw new ServiceException("任职记录不存在或已变更，请刷新后重试");
@@ -262,14 +262,14 @@ public class AssignmentServiceImpl implements IAssignmentService
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeAssignment existing = id == null ? null : assignmentMapper.selectById(id);
+        EmployeeAssignment existing = id == null ? null : assignmentMapper.selectById(id);
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
             throw new ServiceException("任职记录不存在");
         }
         // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
-        HrEmployeeAssignment del = new HrEmployeeAssignment();
+        EmployeeAssignment del = new EmployeeAssignment();
         del.setId(existing.getId());
         del.setUpdateBy(operator);
         del.setGmtModified(new Date());

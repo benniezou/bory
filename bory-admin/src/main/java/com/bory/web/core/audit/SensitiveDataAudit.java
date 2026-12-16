@@ -6,7 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import com.alibaba.fastjson2.JSON;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.enums.BusinessStatus;
 import com.bory.common.enums.BusinessType;
@@ -17,7 +17,7 @@ import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.ip.IpUtils;
 import com.bory.framework.manager.AsyncManager;
 import com.bory.framework.manager.factory.AsyncFactory;
-import com.bory.system.domain.SysOperLog;
+import com.bory.system.domain.OperLog;
 
 /**
  * 敏感明文访问审计
@@ -50,7 +50,7 @@ public class SensitiveDataAudit
     {
         try
         {
-            SysOperLog operLog = new SysOperLog();
+            OperLog operLog = new OperLog();
             operLog.setStatus(BusinessStatus.SUCCESS.ordinal());
             operLog.setOperIp(IpUtils.getIpAddr());
             operLog.setOperUrl(StringUtils.substring(ServletUtils.getRequest().getRequestURI(), 0, 255));
@@ -58,7 +58,7 @@ public class SensitiveDataAudit
             if (loginUser != null)
             {
                 operLog.setOperName(loginUser.getUsername());
-                SysUser currentUser = loginUser.getUser();
+                User currentUser = loginUser.getUser();
                 if (StringUtils.isNotNull(currentUser) && StringUtils.isNotNull(currentUser.getDept()))
                 {
                     operLog.setDeptName(currentUser.getDept().getDeptName());

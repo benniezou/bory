@@ -3,7 +3,7 @@ package com.bory.system.number.engine.processor;
 import org.springframework.stereotype.Component;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.engine.NumberRenderContext;
 import com.bory.system.number.enums.NumberSegmentType;
 
@@ -22,7 +22,7 @@ public class MappingSegmentProcessor extends AbstractFieldSegmentProcessor
     }
 
     @Override
-    public String render(SysNumberRuleSegment segment, NumberRenderContext context)
+    public String render(NumberRuleSegment segment, NumberRenderContext context)
     {
         String value = requireValue(segment, context, null);
         // 预览占位符不参与映射：映射表里不可能有 [field] 这样的键

@@ -33,7 +33,7 @@ import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.purchase.service.IPurchaseRequisitionService;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -115,7 +115,7 @@ public class PurchaseRequisitionServiceImpl implements IPurchaseRequisitionServi
     private PurchaseInfoFiller infoFiller;
 
     @Autowired
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     @Override
     public List<PurchaseRequisition> selectRequisitionList(PurchaseRequisition query)

@@ -1,16 +1,16 @@
 package com.bory.hrm.person.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.hrm.person.domain.HrEmployee;
-import com.bory.hrm.person.dto.HrmPersonDtos.EmployeeSaveDTO;
+import com.bory.hrm.person.domain.Employee;
+import com.bory.hrm.person.dto.PersonDtos.EmployeeSaveDTO;
 import com.bory.hrm.person.vo.EmployeeVo;
 
 /**
  * 员工身份主档服务（spec §5.3）。
  * <p>
  * 读路径一律返回 {@link EmployeeVo}（无账号字段、无 idNoHmac、无 idNoEncrypted 原文，
- * 证件号仅回显掩码——Ruling S）；公司归属统一来自 HrmCompanyContext；
- * 工号由 HrmNoSequenceService 按 personCategory 取号，证件号 HMAC 由 HrmIdHmacSupport 计算。
+ * 证件号仅回显掩码——Ruling S）；公司归属统一来自 CompanyContext；
+ * 工号由 NoSequenceService 按 personCategory 取号，证件号 HMAC 由 IdHmacSupport 计算。
  * operatorId 由 Controller 从登录态取，必填（Ruling L）。
  * </p>
  *
@@ -20,7 +20,7 @@ import com.bory.hrm.person.vo.EmployeeVo;
 public interface IEmployeeService
 {
     /** 员工分页（本公司 + 可选 employeeName/employeeNo 模糊、personCategory/employeeStatus 精确）。 */
-    Page<EmployeeVo> selectPage(Page<HrEmployee> page, HrEmployee query);
+    Page<EmployeeVo> selectPage(Page<Employee> page, Employee query);
 
     /** 员工详情（校验公司归属，返回脱敏 VO）。 */
     EmployeeVo getInfo(Long id);

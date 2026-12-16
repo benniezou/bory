@@ -1,9 +1,9 @@
 package com.bory.hrm.person.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.hrm.person.domain.HrEmployeeAssignment;
-import com.bory.hrm.person.dto.HrmPersonDtos.AssignmentSaveDTO;
-import com.bory.hrm.person.dto.HrmPersonDtos.AssignmentUpdateDTO;
+import com.bory.hrm.person.domain.EmployeeAssignment;
+import com.bory.hrm.person.dto.PersonDtos.AssignmentSaveDTO;
+import com.bory.hrm.person.dto.PersonDtos.AssignmentUpdateDTO;
 
 /**
  * 组织任职服务（spec §4.2 hr_employee_assignment）。
@@ -24,20 +24,20 @@ import com.bory.hrm.person.dto.HrmPersonDtos.AssignmentUpdateDTO;
 public interface IAssignmentService
 {
     /** 任职分页（本公司 + 可选 employeeId/orgId/assignmentType/assignmentStatus 精确）。 */
-    Page<HrEmployeeAssignment> selectPage(Page<HrEmployeeAssignment> page, HrEmployeeAssignment query);
+    Page<EmployeeAssignment> selectPage(Page<EmployeeAssignment> page, EmployeeAssignment query);
 
     /** 任职详情（校验公司归属）。 */
-    HrEmployeeAssignment getInfo(Long id);
+    EmployeeAssignment getInfo(Long id);
 
     /** 新建任职（PRIMARY 同期唯一校验 + 组织/用工关系有效性校验，状态默认 ACTIVE）。 */
-    HrEmployeeAssignment create(AssignmentSaveDTO dto, Long operatorId);
+    EmployeeAssignment create(AssignmentSaveDTO dto, Long operatorId);
 
     /**
      * 修改任职：只允许改 orgId/positionId/endDate/assignmentStatus；
      * employeeId/employmentId/changeId/startDate 冻结沿用库值；
      * 改 endDate 且仍为 ACTIVE PRIMARY 时以 excludeId=自身 重跑同期重叠校验。
      */
-    HrEmployeeAssignment update(AssignmentUpdateDTO dto, Long operatorId);
+    EmployeeAssignment update(AssignmentUpdateDTO dto, Long operatorId);
 
     /** 逻辑删除任职（del_flag=2，保留审计，不物理删除）。 */
     void remove(Long id, Long operatorId);

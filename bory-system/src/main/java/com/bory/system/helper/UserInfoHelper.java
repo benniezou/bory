@@ -1,9 +1,9 @@
 package com.bory.system.helper;
 
 import com.bory.common.core.domain.BaseEntity;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.entity.UserInfo;
-import com.bory.system.service.ISysUserService;
+import com.bory.system.service.IUserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +24,7 @@ public class UserInfoHelper
     private static final Logger log = LoggerFactory.getLogger(UserInfoHelper.class);
 
     @Autowired
-    private ISysUserService userService;
+    private IUserService userService;
 
     /**
      * 批量解析列表中的 createBy/updateBy → UserInfo，写入每条实体的 createUser/updateUser。
@@ -58,7 +58,7 @@ public class UserInfoHelper
         Map<String, UserInfo> cache = new HashMap<>(codes.size());
         for (String code : codes)
         {
-            SysUser user = userService.selectUserByCode(code);
+            User user = userService.selectUserByCode(code);
             if (user != null)
             {
                 cache.put(code, new UserInfo(user.getUserId(), user.getUserName(), user.getAvatar()));

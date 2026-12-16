@@ -5,10 +5,10 @@ import com.bory.common.constant.ScheduleConstants;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.enums.BusinessType;
-import com.bory.quartz.domain.SysJob;
-import com.bory.quartz.service.ISysJobService;
-import com.bory.system.domain.SysConfig;
-import com.bory.system.service.ISysConfigService;
+import com.bory.quartz.domain.ScheduleJob;
+import com.bory.quartz.service.IScheduleJobService;
+import com.bory.system.domain.Config;
+import com.bory.system.service.IConfigService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -36,9 +36,9 @@ public class DispatchSettingController extends BaseController
     private static final String DI_JOB_GROUP = "DI_DISPATCH";
 
     @Autowired
-    private ISysConfigService configService;
+    private IConfigService configService;
     @Autowired
-    private ISysJobService jobService;
+    private IScheduleJobService jobService;
 
     /**
      * 读取 DI 配置项 + 连接池协调提示
@@ -83,13 +83,13 @@ public class DispatchSettingController extends BaseController
     @GetMapping("/jobs")
     public AjaxResult jobs()
     {
-        SysJob query = new SysJob();
+        ScheduleJob query = new ScheduleJob();
         query.setJobGroup(DI_JOB_GROUP);
-        List<SysJob> all = jobService.selectJobList(query);
-        List<SysJob> di = new ArrayList<>();
+        List<ScheduleJob> all = jobService.selectJobList(query);
+        List<ScheduleJob> di = new ArrayList<>();
         if (all != null)
         {
-            for (SysJob j : all)
+            for (ScheduleJob j : all)
             {
                 if (DI_JOB_GROUP.equals(j.getJobGroup()))
                 {
@@ -106,9 +106,9 @@ public class DispatchSettingController extends BaseController
     @PreAuthorize("@ss.hasPermi('dispatch:setting:execute')")
     @Log(title = "配置中心-任务状态", businessType = BusinessType.UPDATE)
     @PutMapping("/job/status")
-    public AjaxResult changeJobStatus(@RequestBody SysJob job)
+    public AjaxResult changeJobStatus(@RequestBody ScheduleJob job)
     {
-        SysJob db = jobService.selectJobById(job.getJobId());
+        ScheduleJob db = jobService.selectJobById(job.getJobId());
         if (db == null || !DI_JOB_GROUP.equals(db.getJobGroup()))
         {
             return error("DI 调度任务不存在");
@@ -140,7 +140,7 @@ public class DispatchSettingController extends BaseController
     @PostMapping("/job/run/{jobId}")
     public AjaxResult runJob(@PathVariable Long jobId)
     {
-        SysJob db = jobService.selectJobById(jobId);
+        ScheduleJob db = jobService.selectJobById(jobId);
         if (db == null || !DI_JOB_GROUP.equals(db.getJobGroup()))
         {
             return error("DI 调度任务不存在");
@@ -159,12 +159,12 @@ public class DispatchSettingController extends BaseController
     /** 按 configKey 精确更新 sys_config 值 */
     private int updateByKey(String key, String value)
     {
-        SysConfig q = new SysConfig();
+        Config q = new Config();
         q.setConfigKey(key);
-        List<SysConfig> list = configService.selectConfigList(q);
+        List<Config> list = configService.selectConfigList(q);
         if (list != null)
         {
-            for (SysConfig c : list)
+            for (Config c : list)
             {
                 if (key.equals(c.getConfigKey()))
                 {

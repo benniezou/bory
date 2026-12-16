@@ -1,6 +1,6 @@
 package com.bory.hrm.attendance;
 
-import com.bory.hrm.attendance.domain.HrShift;
+import com.bory.hrm.attendance.domain.Shift;
 
 /**
  * 冒烟测试的造数工具。
@@ -17,8 +17,8 @@ final class SmokeFixtures {
     private SmokeFixtures() {
     }
 
-    static HrShift draftShift(String prefix) {
-        HrShift shift = new HrShift();
+    static Shift draftShift(String prefix) {
+        Shift shift = new Shift();
         shift.setCompanyId(SMOKE_COMPANY_ID);
         shift.setShiftCode(unique(prefix));
         shift.setShiftName("冒烟-" + prefix);

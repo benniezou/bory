@@ -9,7 +9,7 @@ import java.util.List;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.poi.ExcelUtil;
@@ -21,9 +21,9 @@ import com.bory.material.mapper.MaterialBomSubstituteMapper;
 import com.bory.material.mapper.MaterialDrawingMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.HttpServletResponse;
@@ -61,7 +61,7 @@ class MaterialServiceImplImportTest
 
     private BusinessNumberService businessNumberService;
 
-    private SysDictDataMapper dictDataMapper;
+    private DictDataMapper dictDataMapper;
 
     private MaterialServiceImpl service;
 
@@ -73,7 +73,7 @@ class MaterialServiceImplImportTest
                 new MapperBuilderAssistant(new MybatisConfiguration(), ""), Material.class);
         materialMapper = mock(MaterialMapper.class);
         businessNumberService = mock(BusinessNumberService.class);
-        dictDataMapper = mock(SysDictDataMapper.class);
+        dictDataMapper = mock(DictDataMapper.class);
         service = new MaterialServiceImpl();
         inject("materialMapper", materialMapper);
         inject("bomMapper", mock(MaterialBomMapper.class));
@@ -83,7 +83,7 @@ class MaterialServiceImplImportTest
         inject("businessNumberService", businessNumberService);
         inject("materialInfoFiller", mock(MaterialInfoFiller.class));
         inject("dictDataMapper", dictDataMapper);
-        inject("deleteLogService", mock(ISysDeleteLogService.class));
+        inject("deleteLogService", mock(IDeleteLogService.class));
         inject("materialReferenceGuards", List.of());
         inject("transactionManager", mock(PlatformTransactionManager.class));
         stubDicts();
@@ -116,9 +116,9 @@ class MaterialServiceImplImportTest
                 .thenReturn(dict(5L, "机加工件", "erp_material_category"));
     }
 
-    private SysDictData dict(Long code, String label, String type)
+    private DictData dict(Long code, String label, String type)
     {
-        SysDictData data = new SysDictData();
+        DictData data = new DictData();
         data.setDictCode(code);
         data.setDictLabel(label);
         data.setDictType(type);

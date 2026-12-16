@@ -2,17 +2,17 @@
 package com.bory.weaver.pojo.yunqiao.res;
 
 import com.bory.weaver.pojo.MessageResult;
-import com.bory.weaver.pojo.yunqiao.res.vo.HrmUserOA;
+import com.bory.weaver.pojo.yunqiao.res.vo.OaUserData;
 
 public class BindUserResultVo
 extends MessageResult {
-    private HrmUserOA data;
+    private OaUserData data;
 
-    public HrmUserOA getData() {
+    public OaUserData getData() {
         return this.data;
     }
 
-    public void setData(HrmUserOA data) {
+    public void setData(OaUserData data) {
         this.data = data;
     }
 }

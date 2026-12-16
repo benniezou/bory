@@ -19,7 +19,7 @@ import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.mes.production.service.impl.ProductionOrderServiceImpl;
 import com.bory.mes.production.service.impl.WorkCenterServiceImpl;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,7 +52,7 @@ class WorkCenterMasterGuardTest
 
     private BusinessNumberService businessNumberService;
 
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     private WorkCenterServiceImpl service;
 
@@ -64,7 +64,7 @@ class WorkCenterMasterGuardTest
         workCenterMapper = mock(WorkCenterMapper.class);
         siteMapper = mock(SiteMapper.class);
         businessNumberService = mock(BusinessNumberService.class);
-        deleteLogService = mock(ISysDeleteLogService.class);
+        deleteLogService = mock(IDeleteLogService.class);
         service = new WorkCenterServiceImpl();
         inject(service, "workCenterMapper", workCenterMapper);
         inject(service, "siteMapper", siteMapper);

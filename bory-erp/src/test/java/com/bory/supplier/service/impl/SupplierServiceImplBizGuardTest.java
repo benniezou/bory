@@ -16,7 +16,7 @@ import com.bory.supplier.domain.Supplier;
 import com.bory.supplier.mapper.SupplierBankAccountMapper;
 import com.bory.supplier.mapper.SupplierContactMapper;
 import com.bory.supplier.mapper.SupplierMapper;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,7 +71,7 @@ class SupplierServiceImplBizGuardTest
         inject("purchaseOrderMapper", purchaseOrderMapper);
         inject("agreementMapper", agreementMapper);
         inject("supplierMaterialMapper", supplierMaterialMapper);
-        inject("deleteLogService", mock(ISysDeleteLogService.class));
+        inject("deleteLogService", mock(IDeleteLogService.class));
     }
 
     private void inject(String field, Object value)

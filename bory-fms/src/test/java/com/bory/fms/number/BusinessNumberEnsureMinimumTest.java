@@ -4,14 +4,14 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import com.bory.system.number.domain.SysNumberLog;
-import com.bory.system.number.domain.SysNumberRule;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberLog;
+import com.bory.system.number.domain.NumberRule;
+import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.engine.NumberCodeRenderer;
 import com.bory.system.number.engine.NumberRuleResolver;
 import com.bory.system.number.engine.NumberSequenceAllocator;
 import com.bory.system.number.engine.ResolvedNumberRule;
-import com.bory.system.number.mapper.SysNumberLogMapper;
+import com.bory.system.number.mapper.NumberLogMapper;
 import com.bory.system.number.service.impl.BusinessNumberServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,24 +46,24 @@ class BusinessNumberEnsureMinimumTest
     private NumberCodeRenderer codeRenderer;
 
     @Mock
-    private SysNumberLogMapper numberLogMapper;
+    private NumberLogMapper numberLogMapper;
 
     @InjectMocks
     private BusinessNumberServiceImpl service;
 
-    private SysNumberRule rule;
+    private NumberRule rule;
 
     @BeforeEach
     void setUp()
     {
         MockitoAnnotations.openMocks(this);
-        rule = new SysNumberRule();
+        rule = new NumberRule();
         rule.setId(1L);
         rule.setRuleCode("PRODUCTION_ORDER");
         rule.setBusinessType("PRODUCTION_ORDER");
         rule.setVersion(1);
         when(ruleResolver.resolve(eq("PRODUCTION_ORDER"), anyMap()))
-                .thenReturn(new ResolvedNumberRule(rule, List.<SysNumberRuleSegment>of()));
+                .thenReturn(new ResolvedNumberRule(rule, List.<NumberRuleSegment>of()));
     }
 
     @Test
@@ -81,7 +81,7 @@ class BusinessNumberEnsureMinimumTest
                 dateCaptor.capture(), eq(41L));
         assertEquals(LocalDate.of(2026, 12, 12), dateCaptor.getValue());
         assertNotNull(contextCaptor.getValue());
-        verify(numberLogMapper, never()).insert(any(SysNumberLog.class));
+        verify(numberLogMapper, never()).insert(any(NumberLog.class));
     }
 
     @Test

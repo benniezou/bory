@@ -7,11 +7,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.system.number.domain.SysNumberRule;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberRule;
+import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.enums.NumberRuleStatus;
-import com.bory.system.number.mapper.SysNumberRuleMapper;
-import com.bory.system.number.mapper.SysNumberRuleSegmentMapper;
+import com.bory.system.number.mapper.NumberRuleMapper;
+import com.bory.system.number.mapper.NumberRuleSegmentMapper;
 
 /**
  * 规则解析器（§6.3 第 2 步）
@@ -25,10 +25,10 @@ import com.bory.system.number.mapper.SysNumberRuleSegmentMapper;
 public class NumberRuleResolver
 {
     @Autowired
-    private SysNumberRuleMapper ruleMapper;
+    private NumberRuleMapper ruleMapper;
 
     @Autowired
-    private SysNumberRuleSegmentMapper segmentMapper;
+    private NumberRuleSegmentMapper segmentMapper;
 
     @Autowired
     private NumberConditionEvaluator conditionEvaluator;
@@ -42,9 +42,9 @@ public class NumberRuleResolver
         {
             throw new ServiceException("业务类型不能为空");
         }
-        List<SysNumberRule> candidates = ruleMapper.selectEnabledByBusinessType(businessType.trim(), new Date());
-        SysNumberRule matched = null;
-        for (SysNumberRule candidate : candidates)
+        List<NumberRule> candidates = ruleMapper.selectEnabledByBusinessType(businessType.trim(), new Date());
+        NumberRule matched = null;
+        for (NumberRule candidate : candidates)
         {
             if (!conditionEvaluator.matches(candidate.getConditionConfig(), context))
             {
@@ -93,7 +93,7 @@ public class NumberRuleResolver
         }
         for (int version = maxVersion; version >= 1; version--)
         {
-            SysNumberRule rule = ruleMapper.selectByRuleCodeAndVersion(ruleCode.trim(), version);
+            NumberRule rule = ruleMapper.selectByRuleCodeAndVersion(ruleCode.trim(), version);
             if (rule == null || !NumberRuleStatus.ENABLED.getCode().equals(rule.getStatus()))
             {
                 continue;
@@ -118,10 +118,10 @@ public class NumberRuleResolver
         {
             throw new ServiceException(String.format("编码规则【%s】不存在", ruleCode));
         }
-        SysNumberRule latest = null;
+        NumberRule latest = null;
         for (int version = maxVersion; version >= 1; version--)
         {
-            SysNumberRule rule = ruleMapper.selectByRuleCodeAndVersion(ruleCode.trim(), version);
+            NumberRule rule = ruleMapper.selectByRuleCodeAndVersion(ruleCode.trim(), version);
             if (rule == null)
             {
                 continue;
@@ -138,10 +138,10 @@ public class NumberRuleResolver
         return new ResolvedNumberRule(latest, loadSegments(latest));
     }
 
-    private List<SysNumberRuleSegment> loadSegments(SysNumberRule rule)
+    private List<NumberRuleSegment> loadSegments(NumberRule rule)
     {
-        List<SysNumberRuleSegment> segments = segmentMapper.selectByRuleId(rule.getId());
-        List<SysNumberRuleSegment> enabled = segments.stream()
+        List<NumberRuleSegment> segments = segmentMapper.selectByRuleId(rule.getId());
+        List<NumberRuleSegment> enabled = segments.stream()
                 .filter(segment -> segment.getEnabled() == null || segment.getEnabled().intValue() == 1)
                 .toList();
         if (enabled.isEmpty())

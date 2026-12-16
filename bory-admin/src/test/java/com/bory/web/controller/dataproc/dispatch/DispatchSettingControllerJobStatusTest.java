@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.bory.common.core.domain.AjaxResult;
-import com.bory.quartz.domain.SysJob;
-import com.bory.quartz.service.ISysJobService;
+import com.bory.quartz.domain.ScheduleJob;
+import com.bory.quartz.service.IScheduleJobService;
 
 /**
  * P4-027：DI 任务状态端点只接受 0（恢复）/1（暂停），
@@ -22,14 +22,14 @@ import com.bory.quartz.service.ISysJobService;
  */
 class DispatchSettingControllerJobStatusTest
 {
-    private ISysJobService jobService;
+    private IScheduleJobService jobService;
 
     private DispatchSettingController controller;
 
     @BeforeEach
     void setUp()
     {
-        jobService = mock(ISysJobService.class);
+        jobService = mock(IScheduleJobService.class);
         controller = new DispatchSettingController();
         ReflectionTestUtils.setField(controller, "jobService", jobService);
     }
@@ -37,14 +37,14 @@ class DispatchSettingControllerJobStatusTest
     @Test
     void rejectsIllegalStatusWithoutTouchingScheduler() throws Exception
     {
-        SysJob db = diJob();
+        ScheduleJob db = diJob();
         when(jobService.selectJobById(11L)).thenReturn(db);
 
         AjaxResult result = controller.changeJobStatus(request("9"));
 
         assertEquals(500, result.get(AjaxResult.CODE_TAG));
         assertTrue(result.get(AjaxResult.MSG_TAG).toString().contains("任务状态"));
-        verify(jobService, never()).changeStatus(any(SysJob.class));
+        verify(jobService, never()).changeStatus(any(ScheduleJob.class));
     }
 
     @Test
@@ -56,18 +56,18 @@ class DispatchSettingControllerJobStatusTest
         assertEquals(200, controller.changeJobStatus(request("0")).get(AjaxResult.CODE_TAG));
     }
 
-    private SysJob diJob()
+    private ScheduleJob diJob()
     {
-        SysJob job = new SysJob();
+        ScheduleJob job = new ScheduleJob();
         job.setJobId(11L);
         job.setJobGroup("DI_DISPATCH");
         job.setStatus("0");
         return job;
     }
 
-    private SysJob request(String status)
+    private ScheduleJob request(String status)
     {
-        SysJob job = new SysJob();
+        ScheduleJob job = new ScheduleJob();
         job.setJobId(11L);
         job.setStatus(status);
         return job;

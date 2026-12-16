@@ -9,10 +9,10 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.material.domain.Material;
 import com.bory.material.mapper.MaterialMapper;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -38,7 +38,7 @@ public class MaterialInfoFiller
     private MaterialMapper materialMapper;
 
     @Autowired
-    private SysDictDataMapper dictDataMapper;
+    private DictDataMapper dictDataMapper;
 
     /**
      * 按ID批量取物料，返回 id -> Material；空集合返回空 Map
@@ -68,7 +68,7 @@ public class MaterialInfoFiller
         {
             return Collections.emptyMap();
         }
-        List<SysDictData> list = dictDataMapper.selectBatchIds(distinct);
+        List<DictData> list = dictDataMapper.selectBatchIds(distinct);
         if (list == null || list.isEmpty())
         {
             return Collections.emptyMap();
@@ -76,7 +76,7 @@ public class MaterialInfoFiller
         return list.stream()
                 .filter(item -> DICT_MATERIAL_UNIT.equals(item.getDictType()))
                 .filter(item -> item.getDictCode() != null && item.getDictLabel() != null)
-                .collect(Collectors.toMap(SysDictData::getDictCode, SysDictData::getDictLabel, (a, b) -> a));
+                .collect(Collectors.toMap(DictData::getDictCode, DictData::getDictLabel, (a, b) -> a));
     }
 
     /** 过滤 null 并去重 */

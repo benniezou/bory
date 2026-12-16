@@ -15,14 +15,14 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.person.domain.HrEmployee;
-import com.bory.hrm.person.domain.HrEmployment;
-import com.bory.hrm.person.dto.HrmPersonDtos.EmploymentSaveDTO;
-import com.bory.hrm.person.mapper.HrEmployeeMapper;
-import com.bory.hrm.person.mapper.HrEmploymentMapper;
+import com.bory.hrm.person.domain.Employee;
+import com.bory.hrm.person.domain.Employment;
+import com.bory.hrm.person.dto.PersonDtos.EmploymentSaveDTO;
+import com.bory.hrm.person.mapper.EmployeeMapper;
+import com.bory.hrm.person.mapper.EmploymentMapper;
 import com.bory.hrm.person.service.IEmploymentService;
-import com.bory.hrm.support.HrmCompanyContext;
-import com.bory.hrm.support.HrmNoSequenceService;
+import com.bory.hrm.support.CompanyContext;
+import com.bory.hrm.support.NoSequenceService;
 
 /**
  * 用工关系服务实现（spec §4.2，E1~E4 + 期间重叠，Ruling U/L）。
@@ -66,18 +66,18 @@ public class EmploymentServiceImpl implements IEmploymentService
 
     private static final String STATUS_ENDED = "ENDED";
 
-    private final HrEmploymentMapper employmentMapper;
+    private final EmploymentMapper employmentMapper;
 
-    private final HrEmployeeMapper employeeMapper;
+    private final EmployeeMapper employeeMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
-    private final HrmNoSequenceService noSequenceService;
+    private final NoSequenceService noSequenceService;
 
-    public EmploymentServiceImpl(HrEmploymentMapper employmentMapper,
-                                 HrEmployeeMapper employeeMapper,
-                                 HrmCompanyContext companyContext,
-                                 HrmNoSequenceService noSequenceService)
+    public EmploymentServiceImpl(EmploymentMapper employmentMapper,
+                                 EmployeeMapper employeeMapper,
+                                 CompanyContext companyContext,
+                                 NoSequenceService noSequenceService)
     {
         this.employmentMapper = employmentMapper;
         this.employeeMapper = employeeMapper;
@@ -86,28 +86,28 @@ public class EmploymentServiceImpl implements IEmploymentService
     }
 
     @Override
-    public Page<HrEmployment> selectPage(Page<HrEmployment> page, HrEmployment query)
+    public Page<Employment> selectPage(Page<Employment> page, Employment query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployment q = query == null ? new HrEmployment() : query;
-        LambdaQueryWrapper<HrEmployment> wrapper = Wrappers.<HrEmployment>lambdaQuery()
-                .eq(HrEmployment::getCompanyId, companyId)
-                .eq(q.getEmployeeId() != null, HrEmployment::getEmployeeId, q.getEmployeeId())
-                .eq(StringUtils.hasText(q.getEmploymentNo()), HrEmployment::getEmploymentNo, q.getEmploymentNo())
-                .eq(StringUtils.hasText(q.getEmploymentType()), HrEmployment::getEmploymentType, q.getEmploymentType())
-                .eq(StringUtils.hasText(q.getSourceType()), HrEmployment::getSourceType, q.getSourceType())
-                .eq(StringUtils.hasText(q.getEmploymentStatus()), HrEmployment::getEmploymentStatus, q.getEmploymentStatus())
-                .eq(q.getProviderId() != null, HrEmployment::getProviderId, q.getProviderId())
-                .orderByDesc(HrEmployment::getStartDate)
-                .orderByDesc(HrEmployment::getId);
+        Employment q = query == null ? new Employment() : query;
+        LambdaQueryWrapper<Employment> wrapper = Wrappers.<Employment>lambdaQuery()
+                .eq(Employment::getCompanyId, companyId)
+                .eq(q.getEmployeeId() != null, Employment::getEmployeeId, q.getEmployeeId())
+                .eq(StringUtils.hasText(q.getEmploymentNo()), Employment::getEmploymentNo, q.getEmploymentNo())
+                .eq(StringUtils.hasText(q.getEmploymentType()), Employment::getEmploymentType, q.getEmploymentType())
+                .eq(StringUtils.hasText(q.getSourceType()), Employment::getSourceType, q.getSourceType())
+                .eq(StringUtils.hasText(q.getEmploymentStatus()), Employment::getEmploymentStatus, q.getEmploymentStatus())
+                .eq(q.getProviderId() != null, Employment::getProviderId, q.getProviderId())
+                .orderByDesc(Employment::getStartDate)
+                .orderByDesc(Employment::getId);
         return employmentMapper.selectPage(page, wrapper);
     }
 
     @Override
-    public HrEmployment getInfo(Long id)
+    public Employment getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployment employment = id == null ? null : employmentMapper.selectById(id);
+        Employment employment = id == null ? null : employmentMapper.selectById(id);
         if (employment == null
                 || (employment.getCompanyId() != null && !companyId.equals(employment.getCompanyId())))
         {
@@ -118,12 +118,12 @@ public class EmploymentServiceImpl implements IEmploymentService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployment create(EmploymentSaveDTO dto, Long operatorId)
+    public Employment create(EmploymentSaveDTO dto, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
         // 1. 员工必须存在、本公司且在职（离职后禁止新建用工关系）
-        HrEmployee employee = dto.getEmployeeId() == null ? null : employeeMapper.selectById(dto.getEmployeeId());
+        Employee employee = dto.getEmployeeId() == null ? null : employeeMapper.selectById(dto.getEmployeeId());
         if (employee == null || !STATUS_ACTIVE.equals(employee.getEmployeeStatus())
                 || (employee.getCompanyId() != null && !companyId.equals(employee.getCompanyId())))
         {
@@ -156,7 +156,7 @@ public class EmploymentServiceImpl implements IEmploymentService
             throw new ServiceException("该期间与既有用工关系重叠");
         }
         // 5. EMPLOYMENT 序列取号 → 落库（默认 ACTIVE）
-        HrEmployment employment = new HrEmployment();
+        Employment employment = new Employment();
         employment.setCompanyId(companyId);
         employment.setEmployeeId(dto.getEmployeeId());
         employment.setEmploymentNo(noSequenceService.nextNo("EMPLOYMENT"));
@@ -185,7 +185,7 @@ public class EmploymentServiceImpl implements IEmploymentService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployment update(EmploymentSaveDTO dto, Long operatorId)
+    public Employment update(EmploymentSaveDTO dto, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         if (dto.getId() == null)
@@ -193,7 +193,7 @@ public class EmploymentServiceImpl implements IEmploymentService
             throw new ServiceException("用工关系ID不能为空");
         }
         Long companyId = companyContext.getCompanyId();
-        HrEmployment existing = employmentMapper.selectById(dto.getId());
+        Employment existing = employmentMapper.selectById(dto.getId());
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
@@ -240,7 +240,7 @@ public class EmploymentServiceImpl implements IEmploymentService
         // I1：稀疏 patch 条件更新。SET 仅 startDate/endDate/settlementPartyType/settlementPartyId
         // + updateBy + gmtModified；employeeId/employmentNo/employmentType/sourceType/providerId/
         // employmentStatus 等冻结列绝不进 SET，状态以 WHERE 条件守护（杜绝 ENDED→ACTIVE 回写）
-        HrEmployment patch = new HrEmployment();
+        Employment patch = new Employment();
         patch.setId(existing.getId());
         patch.setStartDate(startDate);
         patch.setEndDate(endDate);
@@ -248,10 +248,10 @@ public class EmploymentServiceImpl implements IEmploymentService
         patch.setSettlementPartyId(dto.getSettlementPartyId());
         patch.setUpdateBy(operator);
         patch.setGmtModified(new Date());
-        int rows = employmentMapper.update(patch, Wrappers.<HrEmployment>lambdaUpdate()
-                .eq(HrEmployment::getId, existing.getId())
-                .eq(HrEmployment::getCompanyId, companyId)
-                .eq(HrEmployment::getEmploymentStatus, STATUS_ACTIVE));
+        int rows = employmentMapper.update(patch, Wrappers.<Employment>lambdaUpdate()
+                .eq(Employment::getId, existing.getId())
+                .eq(Employment::getCompanyId, companyId)
+                .eq(Employment::getEmploymentStatus, STATUS_ACTIVE));
         if (rows != 1)
         {
             throw new ServiceException("仅生效中的用工关系可编辑");
@@ -272,7 +272,7 @@ public class EmploymentServiceImpl implements IEmploymentService
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
-        HrEmployment existing = employmentId == null ? null : employmentMapper.selectById(employmentId);
+        Employment existing = employmentId == null ? null : employmentMapper.selectById(employmentId);
         if (existing == null
                 || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
         {
@@ -294,17 +294,17 @@ public class EmploymentServiceImpl implements IEmploymentService
         // I1：条件更新迁移 ACTIVE → ENDED（不物理删除）。SET 仅 employmentStatus=ENDED/
         // endDate/terminationReason + updateBy + gmtModified；WHERE 携带 companyId +
         // employment_status='ACTIVE'，并发下影响行数 != 1 即拒绝，杜绝 ENDED→ACTIVE 回写
-        HrEmployment patch = new HrEmployment();
+        Employment patch = new Employment();
         patch.setId(employmentId);
         patch.setEmploymentStatus(STATUS_ENDED);
         patch.setEndDate(endDate);
         patch.setTerminationReason(reason);
         patch.setUpdateBy(operator);
         patch.setGmtModified(new Date());
-        int rows = employmentMapper.update(patch, Wrappers.<HrEmployment>lambdaUpdate()
-                .eq(HrEmployment::getId, employmentId)
-                .eq(HrEmployment::getCompanyId, companyId)
-                .eq(HrEmployment::getEmploymentStatus, STATUS_ACTIVE));
+        int rows = employmentMapper.update(patch, Wrappers.<Employment>lambdaUpdate()
+                .eq(Employment::getId, employmentId)
+                .eq(Employment::getCompanyId, companyId)
+                .eq(Employment::getEmploymentStatus, STATUS_ACTIVE));
         if (rows != 1)
         {
             throw new ServiceException("仅生效中的用工关系可结束");
@@ -312,23 +312,23 @@ public class EmploymentServiceImpl implements IEmploymentService
     }
 
     @Override
-    public HrEmployment getActiveEmployment(Long companyId, Long employeeId, LocalDate date)
+    public Employment getActiveEmployment(Long companyId, Long employeeId, LocalDate date)
     {
         if (companyId == null || employeeId == null)
         {
             return null;
         }
         LocalDate effectiveDate = date == null ? LocalDate.now() : date;
-        LambdaQueryWrapper<HrEmployment> wrapper = Wrappers.<HrEmployment>lambdaQuery()
-                .eq(HrEmployment::getCompanyId, companyId)
-                .eq(HrEmployment::getEmployeeId, employeeId)
-                .eq(HrEmployment::getEmploymentStatus, STATUS_ACTIVE)
-                .le(HrEmployment::getStartDate, effectiveDate)
-                .and(w -> w.isNull(HrEmployment::getEndDate)
-                        .or().gt(HrEmployment::getEndDate, effectiveDate))
-                .orderByDesc(HrEmployment::getStartDate)
+        LambdaQueryWrapper<Employment> wrapper = Wrappers.<Employment>lambdaQuery()
+                .eq(Employment::getCompanyId, companyId)
+                .eq(Employment::getEmployeeId, employeeId)
+                .eq(Employment::getEmploymentStatus, STATUS_ACTIVE)
+                .le(Employment::getStartDate, effectiveDate)
+                .and(w -> w.isNull(Employment::getEndDate)
+                        .or().gt(Employment::getEndDate, effectiveDate))
+                .orderByDesc(Employment::getStartDate)
                 .last("LIMIT 1");
-        List<HrEmployment> list = employmentMapper.selectList(wrapper);
+        List<Employment> list = employmentMapper.selectList(wrapper);
         return list.isEmpty() ? null : list.get(0);
     }
 

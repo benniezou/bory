@@ -18,7 +18,7 @@ import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.utils.sign.Base64;
 import com.bory.common.utils.uuid.IdUtils;
-import com.bory.system.service.ISysConfigService;
+import com.bory.system.service.IConfigService;
 
 /**
  * 验证码操作处理
@@ -38,7 +38,7 @@ public class CaptchaController
     private RedisCache redisCache;
     
     @Autowired
-    private ISysConfigService configService;
+    private IConfigService configService;
     /**
      * 生成验证码
      */

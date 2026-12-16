@@ -11,14 +11,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.bory.common.exception.ServiceException;
-import com.bory.hrm.person.domain.HrEmployee;
-import com.bory.hrm.person.domain.HrEmployment;
-import com.bory.hrm.person.dto.HrmPersonDtos.EmploymentSaveDTO;
-import com.bory.hrm.person.mapper.HrEmployeeMapper;
-import com.bory.hrm.person.mapper.HrEmploymentMapper;
+import com.bory.hrm.person.domain.Employee;
+import com.bory.hrm.person.domain.Employment;
+import com.bory.hrm.person.dto.PersonDtos.EmploymentSaveDTO;
+import com.bory.hrm.person.mapper.EmployeeMapper;
+import com.bory.hrm.person.mapper.EmploymentMapper;
 import com.bory.hrm.person.service.impl.EmploymentServiceImpl;
-import com.bory.hrm.support.HrmCompanyContext;
-import com.bory.hrm.support.HrmNoSequenceService;
+import com.bory.hrm.support.CompanyContext;
+import com.bory.hrm.support.NoSequenceService;
 
 /**
  * 用工关系服务单测（E1~E4 + 期间重叠，Ruling U：create 以 Long operatorId 为末参）。
@@ -32,10 +32,10 @@ import com.bory.hrm.support.HrmNoSequenceService;
 @ExtendWith(MockitoExtension.class)
 class EmploymentServiceImplTest {
 
-    @Mock HrEmploymentMapper employmentMapper;
-    @Mock HrEmployeeMapper employeeMapper;
-    @Mock HrmCompanyContext companyContext;
-    @Mock HrmNoSequenceService noSequenceService;
+    @Mock EmploymentMapper employmentMapper;
+    @Mock EmployeeMapper employeeMapper;
+    @Mock CompanyContext companyContext;
+    @Mock NoSequenceService noSequenceService;
     @InjectMocks EmploymentServiceImpl service;
 
     private EmploymentSaveDTO dto(String type, String source, Long providerId, Long partyId) {
@@ -73,7 +73,7 @@ class EmploymentServiceImplTest {
         when(noSequenceService.nextNo("EMPLOYMENT")).thenReturn("EM000001");
         service.create(dto("LABOR_CONTRACT", "DIRECT", null, 7L), 9L);
         // MP 3.5.18 的 BaseMapper 同时有 insert(T)/insert(Collection<T>) 重载，argThat 需显式类型
-        verify(employmentMapper).insert(ArgumentMatchers.<HrEmployment>argThat(e ->
+        verify(employmentMapper).insert(ArgumentMatchers.<Employment>argThat(e ->
                 "EM000001".equals(e.getEmploymentNo())
                         && "ACTIVE".equals(e.getEmploymentStatus())
                         && "9".equals(e.getCreateBy())
@@ -84,7 +84,7 @@ class EmploymentServiceImplTest {
     void endEmployment_whenAlreadyEnded_shouldReject() {
         // I1：已 ENDED 的关系不可再次结束；预检拒绝后不得触达写路径（状态迁移只走条件更新）
         when(companyContext.getCompanyId()).thenReturn(1L);
-        HrEmployment ended = new HrEmployment();
+        Employment ended = new Employment();
         ended.setId(100L); ended.setCompanyId(1L); ended.setEmployeeId(7L);
         ended.setEmploymentStatus("ENDED");
         ended.setStartDate(LocalDate.of(2026, 12, 1));
@@ -93,11 +93,11 @@ class EmploymentServiceImplTest {
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.endEmployment(100L, LocalDate.of(2027, 1, 1), "个人原因", 9L));
         assertTrue(ex.getMessage().contains("可结束"));
-        verify(employmentMapper, never()).update(any(HrEmployment.class), any());
+        verify(employmentMapper, never()).update(any(Employment.class), any());
     }
 
-    private HrEmployee activeEmployee() {
-        HrEmployee e = new HrEmployee();
+    private Employee activeEmployee() {
+        Employee e = new Employee();
         e.setId(7L); e.setCompanyId(1L); e.setEmployeeStatus("ACTIVE");
         return e;
     }

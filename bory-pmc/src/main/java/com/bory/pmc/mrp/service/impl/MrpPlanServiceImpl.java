@@ -24,7 +24,7 @@ import com.bory.pmc.mrp.service.IMrpService;
 import com.bory.pmc.mrp.service.MrpRunRecorder;
 import com.bory.pmc.mrp.service.MrpWriteGuard;
 import com.bory.system.service.IBusinessCodeService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,7 +82,7 @@ public class MrpPlanServiceImpl implements IMrpPlanService
     private IBusinessCodeService businessCodeService;
 
     @Autowired
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     @Override
     public IPage<MrpPlanVO> selectPlanPage(Page<MrpPlan> page, MrpPlan query)

@@ -12,7 +12,7 @@ import java.util.Set;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.InventoryTransaction;
@@ -122,7 +122,7 @@ class PurchaseReceiptInboundCostTest
         when(materialInfoFiller.loadUnitNames(any())).thenReturn(Map.of(UNIT_ID, "PCS"));
         when(callerSiteMapper.selectById(anyLong())).thenReturn(location());
 
-        SysUser sysUser = new SysUser();
+        User sysUser = new User();
         sysUser.setUserName("tester");
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(new LoginUser(1L, null, sysUser, Set.of()), null));

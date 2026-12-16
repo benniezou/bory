@@ -18,7 +18,7 @@ import com.bory.gad.asset.domain.AssetInfo;
 import com.bory.gad.asset.mapper.AssetCategoryMapper;
 import com.bory.gad.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.gad.asset.mapper.AssetInfoMapper;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.gad.eam.domain.AssetRepairRecord;
 import com.bory.gad.eam.domain.EamCalibrationRecord;
@@ -141,7 +141,7 @@ class EamEquipmentDetailPermiTrimTest
 
     private void loginAs(Set<String> permissions)
     {
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(2L);
         user.setUserName("operator2");
         LoginUser loginUser = new LoginUser(2L, 100L, user, permissions);

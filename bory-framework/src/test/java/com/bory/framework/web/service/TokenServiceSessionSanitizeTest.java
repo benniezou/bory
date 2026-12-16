@@ -19,7 +19,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.util.ReflectionUtils;
 
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.framework.config.FastJson2JsonRedisSerializer;
@@ -28,7 +28,7 @@ import com.bory.framework.config.FastJson2JsonRedisSerializer;
  * BORY-12-0071：会话写入 Redis 前必须剥离口令散列。
  * <p>
  * login_tokens 的唯一写入点是 TokenService.refreshToken。散列剥离必须落在这个咽喉点本身，
- * 而不是只依赖调用方（SysLoginService.login）记得调 eraseCredentials——任何新调用方携带
+ * 而不是只依赖调用方（LoginService.login）记得调 eraseCredentials——任何新调用方携带
  * 未清除散列的 LoginUser 调 setLoginUser/refreshToken 都不允许把 BCrypt 散列持久化进 Redis。
  * 断言对象是 setCacheObject 调用时刻序列化出的真实字节（模拟 FastJson2JsonRedisSerializer
  * 的线上行为），而非事后再看内存对象。
@@ -101,7 +101,7 @@ class TokenServiceSessionSanitizeTest
     }
 
     /**
-     * 探针（红阶段实测）：FastJson2JsonRedisSerializer 2.0.66 目前恰好遵从 SysUser.getPassword()
+     * 探针（红阶段实测）：FastJson2JsonRedisSerializer 2.0.66 目前恰好遵从 User.getPassword()
      * 上的 Jackson @JsonProperty(WRITE_ONLY)，未剥离的散列不会进 JSON 字节——这意味着字节级保护
      * 只是一层注解巧合，注解被删或序列化器更换（如切 GenericJackson2）即裸奔。
      * 故本测试反向防漂移：钉住该注解存在，同时真正的保证是上面的写入瞬间对象剥离。
@@ -109,10 +109,10 @@ class TokenServiceSessionSanitizeTest
     @Test
     void writeOnlyAnnotationOnGetPasswordMustNotBeRemoved()
     {
-        JsonProperty annotation = ReflectionUtils.findMethod(SysUser.class, "getPassword")
+        JsonProperty annotation = ReflectionUtils.findMethod(User.class, "getPassword")
                 .getAnnotation(JsonProperty.class);
 
-        assertNotNull(annotation, "SysUser.getPassword 的 Jackson 出参保护注解不得删除（见方法注释）");
+        assertNotNull(annotation, "User.getPassword 的 Jackson 出参保护注解不得删除（见方法注释）");
         assertEquals(JsonProperty.Access.WRITE_ONLY, annotation.access());
     }
 
@@ -126,7 +126,7 @@ class TokenServiceSessionSanitizeTest
 
     private static LoginUser newSession(String token, String username, String hash)
     {
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(2L);
         user.setUserName(username);
         user.setPassword(hash);
@@ -155,7 +155,7 @@ class TokenServiceSessionSanitizeTest
             values.add(new String(SERIALIZER.serialize(value), StandardCharsets.UTF_8));
             // 存一份写入瞬间的散列快照（后续会被恢复，必须在此刻取值）
             LoginUser src = (LoginUser) value;
-            SysUser copy = new SysUser();
+            User copy = new User();
             copy.setUserId(src.getUserId());
             copy.setUserName(src.getUsername());
             copy.setPassword(src.getUser().getPassword());

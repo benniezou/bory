@@ -72,7 +72,7 @@ import com.bory.gad.asset.service.IAssetCategoryDepreciationService;
 import com.bory.gad.asset.service.IAssetCategoryService;
 import com.bory.gad.asset.service.IAssetInfoService;
 import com.bory.gad.asset.service.impl.support.AssetDeviceCodeSupport;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -80,11 +80,11 @@ import com.bory.material.domain.Material;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.mapper.SiteMapper;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.mapper.UserMapper;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.domain.PlatformOrg;
 import com.bory.system.organization.IOrgReadService;
-import com.bory.system.service.ISysUserService;
+import com.bory.system.service.IUserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -214,11 +214,11 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     private IOrgReadService orgReadService;
 
     @Autowired
-    private ISysUserService userService;
+    private IUserService userService;
 
     /** 导入匹配专用：直查 Mapper 绕过用户列表的数据权限过滤 */
     @Autowired
-    private SysUserMapper userMapper;
+    private UserMapper userMapper;
 
     @Autowired
     private SiteMapper siteMapper;
@@ -481,8 +481,8 @@ public class AssetInfoServiceImpl implements IAssetInfoService
                 deptByName.putIfAbsent(name, dept);
             }
         }
-        Map<String, List<SysUser>> usersByKeyword = new HashMap<>();
-        for (SysUser user : userMapper.selectList(new LambdaQueryWrapper<>()))
+        Map<String, List<User>> usersByKeyword = new HashMap<>();
+        for (User user : userMapper.selectList(new LambdaQueryWrapper<>()))
         {
             addImportUser(usersByKeyword, user.getCnName(), user);
             addImportUser(usersByKeyword, user.getUserName(), user);
@@ -520,7 +520,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     /** 单行导入：组装建档 DTO 并复用 insertAsset/updateAsset 的全部业务校验 */
     private void importAssetRow(AssetInfoExcelVO data, boolean updateSupport,
             Map<String, AssetCategory> categoryByCode, Map<String, PlatformOrg> deptByName,
-            Map<String, List<SysUser>> usersByKeyword, Map<String, Site> siteByCode, int[] counters)
+            Map<String, List<User>> usersByKeyword, Map<String, Site> siteByCode, int[] counters)
     {
         String code = trimToNull(data.getAssetCode());
         String name = trimToNull(data.getAssetName());
@@ -692,7 +692,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
 
     /** 导入归属解析：部门按名称、保管人按姓名/工号、地点按编码，均只认启用数据 */
     private void applyImportOwnership(AssetInfoSaveDTO dto, AssetInfoExcelVO data,
-            Map<String, PlatformOrg> deptByName, Map<String, List<SysUser>> usersByKeyword,
+            Map<String, PlatformOrg> deptByName, Map<String, List<User>> usersByKeyword,
             Map<String, Site> siteByCode)
     {
         String deptName = trimToNull(data.getDeptName());
@@ -712,7 +712,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         String custodian = trimToNull(data.getCustodianName());
         if (custodian != null)
         {
-            List<SysUser> users = usersByKeyword.get(custodian);
+            List<User> users = usersByKeyword.get(custodian);
             if (users == null || users.isEmpty())
             {
                 throw new ServiceException("保管人不存在：" + custodian);
@@ -721,7 +721,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             {
                 throw new ServiceException("保管人存在同名账号，请填写工号：" + custodian);
             }
-            SysUser user = users.get(0);
+            User user = users.get(0);
             if (!"0".equals(user.getStatus()))
             {
                 throw new ServiceException("保管人已停用：" + custodian);
@@ -740,15 +740,15 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         }
     }
 
-    private static void addImportUser(Map<String, List<SysUser>> usersByKeyword, String keyword, SysUser user)
+    private static void addImportUser(Map<String, List<User>> usersByKeyword, String keyword, User user)
     {
         String key = trimToNull(keyword);
         if (key == null)
         {
             return;
         }
-        List<SysUser> users = usersByKeyword.computeIfAbsent(key, unused -> new ArrayList<>());
-        for (SysUser existing : users)
+        List<User> users = usersByKeyword.computeIfAbsent(key, unused -> new ArrayList<>());
+        for (User existing : users)
         {
             if (Objects.equals(existing.getUserId(), user.getUserId()))
             {
@@ -1426,7 +1426,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         }
         if (dto.getCustodianId() != null)
         {
-            SysUser user = userService.selectUserById(dto.getCustodianId());
+            User user = userService.selectUserById(dto.getCustodianId());
             if (user == null)
             {
                 throw new ServiceException("保管人不存在：" + dto.getCustodianId());

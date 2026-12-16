@@ -30,7 +30,7 @@ implements Serializable {
     private String email;
     private Integer dataOrigin;
     private String accountId;
-    private HrmUserOA hrmUserOA;
+    private OaUserData hrmUserOA;
 
     public String getId() {
         return this.id;
@@ -232,11 +232,11 @@ implements Serializable {
         this.accountId = accountId;
     }
 
-    public HrmUserOA getHrmUserOA() {
+    public OaUserData getHrmUserOA() {
         return this.hrmUserOA;
     }
 
-    public void setHrmUserOA(HrmUserOA hrmUserOA) {
+    public void setHrmUserOA(OaUserData hrmUserOA) {
         this.hrmUserOA = hrmUserOA;
     }
 }

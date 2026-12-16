@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.inventory.mapper.QmHoldGuardMapper;
+import com.bory.inventory.mapper.HoldGuardMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -37,7 +37,7 @@ class InventoryFreezeGuardTest
     private static final Long LOCATION_ID = 111L;
 
     @Mock
-    private QmHoldGuardMapper holdGuardMapper;
+    private HoldGuardMapper holdGuardMapper;
 
     @InjectMocks
     private InventoryFreezeGuard guard;

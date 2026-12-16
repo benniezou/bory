@@ -6,7 +6,7 @@ import java.util.List;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.mes.production.domain.ProdEmployee;
 import com.bory.mes.production.domain.ProductionOrder;
@@ -17,7 +17,7 @@ import com.bory.mes.production.mapper.ProductionWorkReportMapper;
 import com.bory.mes.production.mapper.WorkCenterMapper;
 import com.bory.mes.production.service.ProductionOrderStateLogWriter;
 import com.bory.mes.production.service.impl.ProductionOrderServiceImpl;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.mapper.UserMapper;
 import com.bory.system.number.service.BusinessNumberService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +42,7 @@ import static org.mockito.Mockito.when;
  */
 class ProdOperatorReportGuardTest
 {
-    private SysUserMapper sysUserMapper;
+    private UserMapper sysUserMapper;
 
     private ProdEmployeeMapper prodEmployeeMapper;
 
@@ -53,7 +53,7 @@ class ProdOperatorReportGuardTest
     {
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""),
                 ProductionWorkReport.class);
-        sysUserMapper = mock(SysUserMapper.class);
+        sysUserMapper = mock(UserMapper.class);
         prodEmployeeMapper = mock(ProdEmployeeMapper.class);
         ProductionOrderMapper moMapper = mock(ProductionOrderMapper.class);
         ProductionWorkReportMapper reportMapper = mock(ProductionWorkReportMapper.class);
@@ -94,9 +94,9 @@ class ProdOperatorReportGuardTest
         }
     }
 
-    private static SysUser user(Long id, String status)
+    private static User user(Long id, String status)
     {
-        SysUser u = new SysUser();
+        User u = new User();
         u.setUserId(id);
         u.setUserName("wangwu");
         u.setCnName("王五");
@@ -142,7 +142,7 @@ class ProdOperatorReportGuardTest
     @Test
     void reportFallsBackToUserNameWhenCnNameMissing()
     {
-        SysUser noCn = user(9L, "0");
+        User noCn = user(9L, "0");
         noCn.setCnName(null);
         when(sysUserMapper.selectById(9L)).thenReturn(noCn);
 

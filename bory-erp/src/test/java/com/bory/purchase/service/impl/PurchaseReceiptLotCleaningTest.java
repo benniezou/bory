@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.inventory.domain.dto.InboundCommand;
 import com.bory.inventory.domain.dto.InboundLine;
@@ -69,7 +69,7 @@ class PurchaseReceiptLotCleaningTest
         location.setStatus("ENABLED");
         when(siteMapper.selectById(anyLong())).thenReturn(location);
 
-        SysUser sysUser = new SysUser();
+        User sysUser = new User();
         sysUser.setUserName("tester");
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(new LoginUser(1L, null, sysUser, Set.of()), null));

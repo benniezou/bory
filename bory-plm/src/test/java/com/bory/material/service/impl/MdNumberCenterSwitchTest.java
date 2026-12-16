@@ -6,7 +6,7 @@ import java.util.Map;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.material.domain.Material;
 import com.bory.material.domain.MaterialBom;
@@ -17,7 +17,7 @@ import com.bory.material.mapper.MaterialBomSubstituteMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.IMaterialBomEngineService;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import com.bory.system.number.service.BusinessNumberService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -89,7 +89,7 @@ class MdNumberCenterSwitchTest
     void materialInsertRaisesSequenceThenGeneratesViaNumberCenter()
     {
         MaterialMapper materialMapper = mock(MaterialMapper.class);
-        SysDictDataMapper dictDataMapper = mock(SysDictDataMapper.class);
+        DictDataMapper dictDataMapper = mock(DictDataMapper.class);
         BusinessNumberService numberService = mock(BusinessNumberService.class);
         MaterialServiceImpl service = new MaterialServiceImpl();
         inject(service, MaterialServiceImpl.class, "materialMapper", materialMapper);
@@ -128,7 +128,7 @@ class MdNumberCenterSwitchTest
     void materialInsertSkipsEnsureMinimumWhenNoExistingSerial()
     {
         MaterialMapper materialMapper = mock(MaterialMapper.class);
-        SysDictDataMapper dictDataMapper = mock(SysDictDataMapper.class);
+        DictDataMapper dictDataMapper = mock(DictDataMapper.class);
         BusinessNumberService numberService = mock(BusinessNumberService.class);
         MaterialServiceImpl service = new MaterialServiceImpl();
         inject(service, MaterialServiceImpl.class, "materialMapper", materialMapper);
@@ -158,7 +158,7 @@ class MdNumberCenterSwitchTest
     void materialInsertSkipsGuardWhenPreviewUnusable()
     {
         MaterialMapper materialMapper = mock(MaterialMapper.class);
-        SysDictDataMapper dictDataMapper = mock(SysDictDataMapper.class);
+        DictDataMapper dictDataMapper = mock(DictDataMapper.class);
         BusinessNumberService numberService = mock(BusinessNumberService.class);
         MaterialServiceImpl service = new MaterialServiceImpl();
         inject(service, MaterialServiceImpl.class, "materialMapper", materialMapper);
@@ -300,9 +300,9 @@ class MdNumberCenterSwitchTest
         return new Fixture(service, bomMapper, numberService);
     }
 
-    private SysDictData unitDict(Long code)
+    private DictData unitDict(Long code)
     {
-        SysDictData data = new SysDictData();
+        DictData data = new DictData();
         data.setDictCode(code);
         data.setDictLabel("个");
         data.setDictType("erp_material_unit");

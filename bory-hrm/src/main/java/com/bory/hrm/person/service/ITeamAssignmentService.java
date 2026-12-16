@@ -1,9 +1,9 @@
 package com.bory.hrm.person.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.hrm.person.domain.HrEmployeeTeamAssignment;
-import com.bory.hrm.person.dto.HrmTeamAssignmentDtos.TeamAssignmentSaveDTO;
-import com.bory.hrm.person.dto.HrmTeamAssignmentDtos.TeamAssignmentUpdateDTO;
+import com.bory.hrm.person.domain.EmployeeTeamAssignment;
+import com.bory.hrm.person.dto.TeamAssignmentDtos.TeamAssignmentSaveDTO;
+import com.bory.hrm.person.dto.TeamAssignmentDtos.TeamAssignmentUpdateDTO;
 
 /**
  * 班组派工服务（spec §4.2 hr_employee_team_assignment）。
@@ -23,17 +23,17 @@ import com.bory.hrm.person.dto.HrmTeamAssignmentDtos.TeamAssignmentUpdateDTO;
 public interface ITeamAssignmentService
 {
     /** 派工分页（本公司 + 可选 employeeId/productionTeamId/assignmentStatus 过滤）。 */
-    Page<HrEmployeeTeamAssignment> selectPage(Page<HrEmployeeTeamAssignment> page,
-            HrEmployeeTeamAssignment query);
+    Page<EmployeeTeamAssignment> selectPage(Page<EmployeeTeamAssignment> page,
+            EmployeeTeamAssignment query);
 
     /** 派工详情（校验公司归属）。 */
-    HrEmployeeTeamAssignment getInfo(Long id);
+    EmployeeTeamAssignment getInfo(Long id);
 
     /** 新建派工（校验链 → 期间重叠 → 落库，默认 PRIMARY/HRM/ACTIVE）。 */
-    HrEmployeeTeamAssignment create(TeamAssignmentSaveDTO dto, Long operatorId);
+    EmployeeTeamAssignment create(TeamAssignmentSaveDTO dto, Long operatorId);
 
     /** 修改派工（可改 team/期间/状态；期间变化以 excludeId=自身重跑重叠；rows==1）。 */
-    HrEmployeeTeamAssignment update(TeamAssignmentUpdateDTO dto, Long operatorId);
+    EmployeeTeamAssignment update(TeamAssignmentUpdateDTO dto, Long operatorId);
 
     /** 删除派工（物理删除，DDL 无逻辑删除列）。 */
     void remove(Long id, Long operatorId);

@@ -13,7 +13,7 @@ import java.util.Set;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.supplier.domain.SupplierContact;
 import com.bory.supplier.mapper.SupplierContactMapper;
@@ -160,7 +160,7 @@ class SupplierContactServiceImplMaskTest
 
     private void loginAs(long userId)
     {
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(userId);
         user.setUserName("operator" + userId);
         user.setCnName("操作员");

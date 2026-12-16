@@ -7,7 +7,7 @@ import java.util.Map;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.material.domain.Material;
 import com.bory.material.domain.MaterialCategory;
@@ -17,7 +17,7 @@ import com.bory.material.domain.vo.MaterialCategoryTreeVO;
 import com.bory.material.domain.vo.MaterialUncategorizedStatsVO;
 import com.bory.material.mapper.MaterialCategoryMapper;
 import com.bory.material.mapper.MaterialMapper;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,7 +48,7 @@ class MaterialCategoryServiceImplGuardTest
 
     private MaterialMapper materialMapper;
 
-    private SysDictDataMapper dictDataMapper;
+    private DictDataMapper dictDataMapper;
 
     private MaterialCategoryServiceImpl service;
 
@@ -61,7 +61,7 @@ class MaterialCategoryServiceImplGuardTest
         TableInfoHelper.initTableInfo(assistant, Material.class);
         categoryMapper = mock(MaterialCategoryMapper.class);
         materialMapper = mock(MaterialMapper.class);
-        dictDataMapper = mock(SysDictDataMapper.class);
+        dictDataMapper = mock(DictDataMapper.class);
         service = new MaterialCategoryServiceImpl();
         inject("categoryMapper", categoryMapper);
         inject("materialMapper", materialMapper);
@@ -82,9 +82,9 @@ class MaterialCategoryServiceImplGuardTest
         }
     }
 
-    private SysDictData dict(long code, String type, String status)
+    private DictData dict(long code, String type, String status)
     {
-        SysDictData data = new SysDictData();
+        DictData data = new DictData();
         data.setDictCode(code);
         data.setDictType(type);
         data.setStatus(status);

@@ -11,16 +11,16 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.bory.common.exception.ServiceException;
-import com.bory.hrm.organization.domain.HrOrg;
-import com.bory.hrm.organization.mapper.HrOrgMapper;
-import com.bory.hrm.person.domain.HrEmployeeAssignment;
-import com.bory.hrm.person.domain.HrEmployeeChange;
-import com.bory.hrm.person.domain.HrEmployment;
-import com.bory.hrm.person.mapper.HrEmployeeAssignmentMapper;
-import com.bory.hrm.person.mapper.HrEmployeeChangeMapper;
-import com.bory.hrm.person.mapper.HrEmploymentMapper;
+import com.bory.hrm.organization.domain.Org;
+import com.bory.hrm.organization.mapper.OrgMapper;
+import com.bory.hrm.person.domain.EmployeeAssignment;
+import com.bory.hrm.person.domain.EmployeeChange;
+import com.bory.hrm.person.domain.Employment;
+import com.bory.hrm.person.mapper.EmployeeAssignmentMapper;
+import com.bory.hrm.person.mapper.EmployeeChangeMapper;
+import com.bory.hrm.person.mapper.EmploymentMapper;
 import com.bory.hrm.person.service.impl.ChangeServiceImpl;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.support.CompanyContext;
 
 /**
  * 人事异动执行单测（fix 轮 1：入口 FOR UPDATE 行锁、markExecuted CAS、closePrimary 四参、组织校验）。
@@ -34,17 +34,17 @@ import com.bory.hrm.support.HrmCompanyContext;
 @ExtendWith(MockitoExtension.class)
 class ChangeServiceImplTest {
 
-    @Mock HrEmployeeChangeMapper changeMapper;
-    @Mock HrEmployeeAssignmentMapper assignmentMapper;
-    @Mock HrEmploymentMapper employmentMapper;
-    @Mock HrOrgMapper orgMapper;
-    @Mock HrmCompanyContext companyContext;
+    @Mock EmployeeChangeMapper changeMapper;
+    @Mock EmployeeAssignmentMapper assignmentMapper;
+    @Mock EmploymentMapper employmentMapper;
+    @Mock OrgMapper orgMapper;
+    @Mock CompanyContext companyContext;
     @InjectMocks ChangeServiceImpl service;
 
     @Test
     void execute_transferShouldClosePrimaryAndInsertNewAssignment() {
         when(companyContext.getCompanyId()).thenReturn(1L);
-        HrEmployeeChange change = new HrEmployeeChange();
+        EmployeeChange change = new EmployeeChange();
         change.setId(31L); change.setCompanyId(1L); change.setEmployeeId(7L);
         change.setEmploymentId(3L); change.setChangeType("TRANSFER");
         change.setApprovalStatus("APPROVED"); change.setExecuteStatus("PENDING");
@@ -54,14 +54,14 @@ class ChangeServiceImplTest {
         // 入口 FOR UPDATE 行锁读取（company_id 守卫）
         when(changeMapper.selectByIdForUpdate(31L, 1L)).thenReturn(change);
         // 组织校验（I3）：orgId=12 存在 + ACTIVE + 本公司
-        HrOrg org = new HrOrg();
+        Org org = new Org();
         org.setId(12L); org.setCompanyId(1L); org.setStatus("ACTIVE");
         when(orgMapper.selectById(12L)).thenReturn(org);
-        HrEmployment employment = new HrEmployment();
+        Employment employment = new Employment();
         employment.setId(3L); employment.setCompanyId(1L); employment.setEmployeeId(7L);
         employment.setEmploymentStatus("ACTIVE");
         when(employmentMapper.selectById(3L)).thenReturn(employment);
-        HrEmployeeAssignment primary = new HrEmployeeAssignment();
+        EmployeeAssignment primary = new EmployeeAssignment();
         primary.setId(77L); primary.setAssignmentType("PRIMARY");
         primary.setStartDate(LocalDate.of(2026, 1, 1));
         when(assignmentMapper.selectActivePrimary(1L, 7L)).thenReturn(primary);
@@ -75,7 +75,7 @@ class ChangeServiceImplTest {
         // 四参 closePrimary（end_date=生效日前一天，company_id 守卫）
         verify(assignmentMapper).closePrimary(77L, 1L, LocalDate.of(2026, 12, 31), 9L);
         // MP 3.5.18 的 BaseMapper 同时有 insert(T)/insert(Collection<T>) 重载，argThat 需显式类型
-        verify(assignmentMapper).insert(ArgumentMatchers.<HrEmployeeAssignment>argThat(a ->
+        verify(assignmentMapper).insert(ArgumentMatchers.<EmployeeAssignment>argThat(a ->
                 a.getOrgId() == 12L && a.getEmploymentId() == 3L && a.getChangeId() == 31L
                         && a.getStartDate().equals(LocalDate.of(2027, 1, 1))));
         // Ruling X：markExecuted 五参（company_id 进 WHERE）
@@ -85,7 +85,7 @@ class ChangeServiceImplTest {
     @Test
     void execute_whenNotApproved_shouldReject() {
         when(companyContext.getCompanyId()).thenReturn(1L);
-        HrEmployeeChange change = new HrEmployeeChange();
+        EmployeeChange change = new EmployeeChange();
         change.setId(32L); change.setCompanyId(1L); change.setChangeType("TRANSFER");
         change.setApprovalStatus("DRAFT"); change.setExecuteStatus("PENDING");
         when(changeMapper.selectByIdForUpdate(32L, 1L)).thenReturn(change);
@@ -98,7 +98,7 @@ class ChangeServiceImplTest {
     @Test
     void execute_transferWithoutSnapshot_shouldMarkFailed() {
         when(companyContext.getCompanyId()).thenReturn(1L);
-        HrEmployeeChange change = new HrEmployeeChange();
+        EmployeeChange change = new EmployeeChange();
         change.setId(33L); change.setCompanyId(1L); change.setEmployeeId(7L);
         change.setChangeType("TRANSFER");
         change.setApprovalStatus("APPROVED"); change.setExecuteStatus("PENDING");

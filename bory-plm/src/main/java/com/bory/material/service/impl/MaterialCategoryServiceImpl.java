@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -23,7 +23,7 @@ import com.bory.material.domain.vo.MaterialUncategorizedStatsVO;
 import com.bory.material.mapper.MaterialCategoryMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.IMaterialCategoryService;
-import com.bory.system.mapper.SysDictDataMapper;
+import com.bory.system.mapper.DictDataMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -76,7 +76,7 @@ public class MaterialCategoryServiceImpl implements IMaterialCategoryService
     private MaterialMapper materialMapper;
 
     @Autowired
-    private SysDictDataMapper dictDataMapper;
+    private DictDataMapper dictDataMapper;
 
     @Override
     public List<MaterialCategoryTreeVO> selectCategoryTree()
@@ -86,7 +86,7 @@ public class MaterialCategoryServiceImpl implements IMaterialCategoryService
 
         List<MaterialCategoryTreeVO> roots = new ArrayList<>();
         Map<Long, MaterialCategoryTreeVO> voByCode = new LinkedHashMap<>();
-        for (SysDictData data : enabledDictCategories())
+        for (DictData data : enabledDictCategories())
         {
             MaterialCategory node = nodeByCode.get(data.getDictCode());
             MaterialCategoryTreeVO vo = new MaterialCategoryTreeVO();
@@ -310,15 +310,15 @@ public class MaterialCategoryServiceImpl implements IMaterialCategoryService
     }
 
     /** 字典 erp_material_category 启用中的分类（按 dict_sort 升序，Mapper 已限定） */
-    private List<SysDictData> enabledDictCategories()
+    private List<DictData> enabledDictCategories()
     {
-        List<SysDictData> dictData = dictDataMapper.selectDictDataByType(DICT_MATERIAL_CATEGORY);
+        List<DictData> dictData = dictDataMapper.selectDictDataByType(DICT_MATERIAL_CATEGORY);
         return dictData == null ? List.of() : dictData;
     }
 
     private void assertDictCategory(Long dictCode, String message)
     {
-        SysDictData dictData = dictDataMapper.selectDictDataById(dictCode);
+        DictData dictData = dictDataMapper.selectDictDataById(dictCode);
         if (dictData == null || !DICT_MATERIAL_CATEGORY.equals(dictData.getDictType())
                 || !STATUS_NORMAL.equals(dictData.getStatus()))
         {

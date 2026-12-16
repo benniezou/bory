@@ -36,7 +36,7 @@ import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.IMaterialBomService;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 
 /**
  * BOM 主表Service业务层处理
@@ -98,7 +98,7 @@ public class MaterialBomServiceImpl extends ServiceImpl<MaterialBomMapper, Mater
     private MaterialInfoFiller materialInfoFiller;
 
     @Autowired
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     @Override
     public MaterialBom selectBomById(Long id)

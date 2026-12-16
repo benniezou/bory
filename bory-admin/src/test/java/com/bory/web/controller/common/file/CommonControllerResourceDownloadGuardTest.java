@@ -27,12 +27,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.bory.common.config.BoryConfig;
 import com.bory.common.core.domain.AjaxResult;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.framework.config.ServerConfig;
-import com.bory.system.domain.SysUploadFile;
-import com.bory.system.service.ISysUploadFileService;
+import com.bory.system.domain.UploadFile;
+import com.bory.system.service.IUploadFileService;
 
 /**
  * BORY-12-0066 通用上传/下载端点越权守卫单测。
@@ -47,7 +47,7 @@ class CommonControllerResourceDownloadGuardTest
     private Path root;
     private String originalProfile;
     private CommonController controller;
-    private final Map<String, SysUploadFile> registry = new HashMap<>();
+    private final Map<String, UploadFile> registry = new HashMap<>();
     private final AtomicLong fileIdSeq = new AtomicLong(1000L);
 
     @BeforeEach
@@ -58,11 +58,11 @@ class CommonControllerResourceDownloadGuardTest
         new BoryConfig().setProfile(root.toString());
         controller = new CommonController();
 
-        // 模拟登记服务：授权口径与 SysUploadFileServiceImpl 一致（管理员放行/未登记拒绝/归属人放行）
-        ISysUploadFileService service = mock(ISysUploadFileService.class);
+        // 模拟登记服务：授权口径与 UploadFileServiceImpl 一致（管理员放行/未登记拒绝/归属人放行）
+        IUploadFileService service = mock(IUploadFileService.class);
         when(service.register(any(), any(), any())).thenAnswer(inv ->
         {
-            SysUploadFile f = new SysUploadFile();
+            UploadFile f = new UploadFile();
             f.setFileId(fileIdSeq.incrementAndGet());
             f.setResourcePath(inv.getArgument(0));
             f.setOriginalName(inv.getArgument(1));
@@ -74,7 +74,7 @@ class CommonControllerResourceDownloadGuardTest
         when(service.getByResourcePath(any())).thenAnswer(inv -> registry.get((String) inv.getArgument(0)));
         when(service.allowsDownload(any())).thenAnswer(inv ->
         {
-            SysUploadFile f = inv.getArgument(0);
+            UploadFile f = inv.getArgument(0);
             if (SecurityUtils.isAdmin())
             {
                 return true;
@@ -202,7 +202,7 @@ class CommonControllerResourceDownloadGuardTest
         }
         // 已登记且归属本人：仍必须被规范化包含校验拦截（解析后越出 profile）
         loginAs(101L);
-        SysUploadFile f = new SysUploadFile();
+        UploadFile f = new UploadFile();
         f.setFileId(1L);
         f.setResourcePath("/profile/upload/mine.png");
         f.setOwnerUserId(101L);
@@ -271,7 +271,7 @@ class CommonControllerResourceDownloadGuardTest
 
     private void loginAs(long userId)
     {
-        SysUser user = new SysUser();
+        User user = new User();
         user.setUserId(userId);
         user.setUserName("user" + userId);
         LoginUser loginUser = new LoginUser(userId, 100L, user, Collections.emptySet());

@@ -2,8 +2,8 @@ package com.bory.system.number.service;
 
 import java.util.List;
 import java.util.Map;
-import com.bory.system.number.domain.SysNumberRule;
-import com.bory.system.number.domain.SysNumberRuleSegment;
+import com.bory.system.number.domain.NumberRule;
+import com.bory.system.number.domain.NumberRuleSegment;
 
 /**
  * 统一业务编码生成服务（Business Number Engine 对外唯一入口）
@@ -67,5 +67,5 @@ public interface BusinessNumberService
      * @param context  模拟业务上下文
      * @return 预览编码
      */
-    String previewDraft(SysNumberRule rule, List<SysNumberRuleSegment> segments, Map<String, Object> context);
+    String previewDraft(NumberRule rule, List<NumberRuleSegment> segments, Map<String, Object> context);
 }

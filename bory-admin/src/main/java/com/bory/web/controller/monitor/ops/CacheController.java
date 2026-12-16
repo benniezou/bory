@@ -22,7 +22,7 @@ import com.bory.common.constant.CacheConstants;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.utils.StringUtils;
-import com.bory.system.domain.SysCache;
+import com.bory.system.domain.Cache;
 
 /**
  * 缓存监控
@@ -39,17 +39,17 @@ public class CacheController
     @Autowired
     private RedisCache redisCache;
 
-    private final static List<SysCache> caches = new ArrayList<SysCache>();
+    private final static List<Cache> caches = new ArrayList<Cache>();
     {
-        caches.add(new SysCache(CacheConstants.LOGIN_TOKEN_KEY, "用户信息"));
-        caches.add(new SysCache(CacheConstants.SYS_CONFIG_KEY, "配置信息"));
-        caches.add(new SysCache(CacheConstants.SYS_DICT_KEY, "数据字典"));
-        caches.add(new SysCache(CacheConstants.CAPTCHA_CODE_KEY, "验证码"));
-        caches.add(new SysCache(CacheConstants.REPEAT_SUBMIT_KEY, "防重提交"));
-        caches.add(new SysCache(CacheConstants.RATE_LIMIT_KEY, "限流处理"));
-        caches.add(new SysCache(CacheConstants.PWD_ERR_CNT_KEY, "密码错误次数"));
-        caches.add(new SysCache(CacheConstants.SYS_CONFIG_NIL_KEY, "配置空值标记"));
-        caches.add(new SysCache(CacheConstants.SYS_DICT_NIL_KEY, "字典空值标记"));
+        caches.add(new Cache(CacheConstants.LOGIN_TOKEN_KEY, "用户信息"));
+        caches.add(new Cache(CacheConstants.SYS_CONFIG_KEY, "配置信息"));
+        caches.add(new Cache(CacheConstants.SYS_DICT_KEY, "数据字典"));
+        caches.add(new Cache(CacheConstants.CAPTCHA_CODE_KEY, "验证码"));
+        caches.add(new Cache(CacheConstants.REPEAT_SUBMIT_KEY, "防重提交"));
+        caches.add(new Cache(CacheConstants.RATE_LIMIT_KEY, "限流处理"));
+        caches.add(new Cache(CacheConstants.PWD_ERR_CNT_KEY, "密码错误次数"));
+        caches.add(new Cache(CacheConstants.SYS_CONFIG_NIL_KEY, "配置空值标记"));
+        caches.add(new Cache(CacheConstants.SYS_DICT_NIL_KEY, "字典空值标记"));
     }
 
     @SuppressWarnings("deprecation")
@@ -105,7 +105,7 @@ public class CacheController
             return AjaxResult.error("缓存键不在允许的命名空间内");
         }
         String cacheValue = redisCache.getCacheObject(cacheKey);
-        SysCache sysCache = new SysCache(cacheName, cacheKey, cacheValue);
+        Cache sysCache = new Cache(cacheName, cacheKey, cacheValue);
         return AjaxResult.success(sysCache);
     }
 
@@ -153,7 +153,7 @@ public class CacheController
         {
             return false;
         }
-        for (SysCache cache : caches)
+        for (Cache cache : caches)
         {
             if (cache.getCacheName().equals(cacheName))
             {
@@ -169,7 +169,7 @@ public class CacheController
         {
             return false;
         }
-        for (SysCache cache : caches)
+        for (Cache cache : caches)
         {
             if (cacheKey.startsWith(cache.getCacheName()))
             {

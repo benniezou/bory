@@ -12,24 +12,24 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 import com.bory.common.exception.ServiceException;
-import com.bory.hrm.person.domain.HrEmployee;
-import com.bory.hrm.person.dto.HrmPersonDtos.EmployeeSaveDTO;
-import com.bory.hrm.person.mapper.HrEmployeeMapper;
-import com.bory.hrm.person.mapper.HrEmploymentMapper;
+import com.bory.hrm.person.domain.Employee;
+import com.bory.hrm.person.dto.PersonDtos.EmployeeSaveDTO;
+import com.bory.hrm.person.mapper.EmployeeMapper;
+import com.bory.hrm.person.mapper.EmploymentMapper;
 import com.bory.hrm.person.service.impl.EmployeeServiceImpl;
-import com.bory.hrm.support.HrmCompanyContext;
-import com.bory.hrm.support.HrmIdHmacSupport;
-import com.bory.hrm.support.HrmNoSequenceService;
+import com.bory.hrm.support.CompanyContext;
+import com.bory.hrm.support.IdHmacSupport;
+import com.bory.hrm.support.NoSequenceService;
 
 @ExtendWith(MockitoExtension.class)
 class EmployeeServiceImplTest {
 
-    @Mock HrEmployeeMapper employeeMapper;
+    @Mock EmployeeMapper employeeMapper;
     // Task 8 回补：remove 的在职用工校验依赖该 Mapper，注入保持构造器完整（既有用例不触达 remove）
-    @Mock HrEmploymentMapper employmentMapper;
-    @Mock HrmCompanyContext companyContext;
-    @Mock HrmNoSequenceService noSequenceService;
-    @Mock HrmIdHmacSupport hmacSupport;
+    @Mock EmploymentMapper employmentMapper;
+    @Mock CompanyContext companyContext;
+    @Mock NoSequenceService noSequenceService;
+    @Mock IdHmacSupport hmacSupport;
     @InjectMocks EmployeeServiceImpl service;
 
     private EmployeeSaveDTO dto(String category, String idNo) {
@@ -40,8 +40,8 @@ class EmployeeServiceImplTest {
         return d;
     }
 
-    private HrEmployee existing(long id, String employeeNo, String idNoEncrypted, String idNoHmac) {
-        HrEmployee e = new HrEmployee();
+    private Employee existing(long id, String employeeNo, String idNoEncrypted, String idNoHmac) {
+        Employee e = new Employee();
         e.setId(id);
         e.setCompanyId(1L);
         e.setEmployeeNo(employeeNo);
@@ -60,7 +60,7 @@ class EmployeeServiceImplTest {
         when(hmacSupport.hmacOrNull("330100199001011234")).thenReturn("abc123");
         service.create(dto("EMPLOYEE", "330100199001011234"), 9L);
         // MP 3.5.18 的 BaseMapper 同时有 insert(T)/insert(Collection<T>) 重载，argThat 需显式类型
-        verify(employeeMapper).insert(ArgumentMatchers.<HrEmployee>argThat(e ->
+        verify(employeeMapper).insert(ArgumentMatchers.<Employee>argThat(e ->
                 "E000001".equals(e.getEmployeeNo())
                         && "abc123".equals(e.getIdNoHmac())
                         && "EMPLOYEE".equals(e.getPersonCategory())
@@ -72,7 +72,7 @@ class EmployeeServiceImplTest {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(noSequenceService.nextNo("LABOR")).thenReturn("L000001");
         service.create(dto("LABOR", null), 9L);
-        verify(employeeMapper).insert(ArgumentMatchers.<HrEmployee>argThat(e -> "L000001".equals(e.getEmployeeNo())));
+        verify(employeeMapper).insert(ArgumentMatchers.<Employee>argThat(e -> "L000001".equals(e.getEmployeeNo())));
     }
 
     @Test
@@ -80,7 +80,7 @@ class EmployeeServiceImplTest {
         when(companyContext.getCompanyId()).thenReturn(1L);
         when(noSequenceService.nextNo("EMPLOYEE")).thenReturn("E000002");
         when(hmacSupport.hmacOrNull(anyString())).thenReturn("dup");
-        when(employeeMapper.insert(any(HrEmployee.class)))
+        when(employeeMapper.insert(any(Employee.class)))
                 .thenThrow(new DuplicateKeyException("uk_employee_id_hmac"));
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.create(dto("EMPLOYEE", "330100199001011111"), 9L));
@@ -98,7 +98,7 @@ class EmployeeServiceImplTest {
 
         service.update(d, 9L);
 
-        ArgumentCaptor<HrEmployee> captor = ArgumentCaptor.forClass(HrEmployee.class);
+        ArgumentCaptor<Employee> captor = ArgumentCaptor.forClass(Employee.class);
         verify(employeeMapper).updateById(captor.capture());
         assertEquals("newhmac", captor.getValue().getIdNoHmac());
         assertEquals("new", captor.getValue().getIdNoEncrypted());
@@ -116,7 +116,7 @@ class EmployeeServiceImplTest {
 
         service.update(d, 9L);
 
-        ArgumentCaptor<HrEmployee> captor = ArgumentCaptor.forClass(HrEmployee.class);
+        ArgumentCaptor<Employee> captor = ArgumentCaptor.forClass(Employee.class);
         verify(employeeMapper).updateById(captor.capture());
         assertEquals("keep", captor.getValue().getIdNoHmac());
         assertEquals("330100199001011234", captor.getValue().getIdNoEncrypted());

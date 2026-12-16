@@ -19,7 +19,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.event.ProductionOrderStatusEvent;
 import com.bory.common.exception.ServiceException;
 import com.bory.inventory.domain.InventoryBalance;
@@ -71,9 +71,9 @@ import com.bory.qms.hold.domain.QualityHold;
 import com.bory.qms.hold.service.IQualityHoldService;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.mapper.SiteMapper;
-import com.bory.system.mapper.SysUserMapper;
+import com.bory.system.mapper.UserMapper;
 import com.bory.system.number.service.BusinessNumberService;
-import com.bory.system.service.ISysDeleteLogService;
+import com.bory.system.service.IDeleteLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -232,7 +232,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     /** Q090 报工人员事实源：sys_user 存在性校验 + 生产人员档案停用守卫 */
     @Autowired
-    private SysUserMapper sysUserMapper;
+    private UserMapper sysUserMapper;
 
     @Autowired
     private ProdEmployeeMapper prodEmployeeMapper;
@@ -270,7 +270,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     private ProductionOrderStateLogWriter stateLogWriter;
 
     @Autowired
-    private ISysDeleteLogService deleteLogService;
+    private IDeleteLogService deleteLogService;
 
     /** MRP 域出口端口（缺口建议落库 / 忽略 / 作废回滚 / 联动重算，实现位于 bory-pmc） */
     @Autowired
@@ -879,7 +879,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         // 生产人员档案（prod_employee）存在但停用即拒报；未传 ID 沿用自由文本口径
         if (report.getOperatorId() != null)
         {
-            SysUser user = sysUserMapper.selectById(report.getOperatorId());
+            User user = sysUserMapper.selectById(report.getOperatorId());
             if (user == null)
             {
                 throw new ServiceException("报工人员对应的系统用户不存在或已删除");

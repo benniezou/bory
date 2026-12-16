@@ -13,7 +13,7 @@ import java.util.List;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
-import com.bory.common.core.domain.entity.SysDictData;
+import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.core.service.DictDataReadThrough;
 import com.bory.common.utils.spring.SpringUtils;
@@ -117,12 +117,12 @@ class DictUtilsReadThroughTest
         return array;
     }
 
-    private static List<SysDictData> dictDatas()
+    private static List<DictData> dictDatas()
     {
-        SysDictData mild = new SysDictData();
+        DictData mild = new DictData();
         mild.setDictLabel("轻缺陷");
         mild.setDictValue("1");
-        SysDictData severe = new SysDictData();
+        DictData severe = new DictData();
         severe.setDictLabel("重缺陷");
         severe.setDictValue("2");
         return List.of(mild, severe);

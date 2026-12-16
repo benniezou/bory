@@ -18,19 +18,19 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.hrm.organization.domain.HrOrg;
-import com.bory.hrm.organization.mapper.HrOrgMapper;
-import com.bory.hrm.person.domain.HrEmployee;
-import com.bory.hrm.person.domain.HrEmployeeAssignment;
-import com.bory.hrm.person.domain.HrEmployeeChange;
-import com.bory.hrm.person.domain.HrEmployment;
-import com.bory.hrm.person.dto.HrmPersonDtos.ChangeSaveDTO;
-import com.bory.hrm.person.mapper.HrEmployeeAssignmentMapper;
-import com.bory.hrm.person.mapper.HrEmployeeChangeMapper;
-import com.bory.hrm.person.mapper.HrEmployeeMapper;
-import com.bory.hrm.person.mapper.HrEmploymentMapper;
+import com.bory.hrm.organization.domain.Org;
+import com.bory.hrm.organization.mapper.OrgMapper;
+import com.bory.hrm.person.domain.Employee;
+import com.bory.hrm.person.domain.EmployeeAssignment;
+import com.bory.hrm.person.domain.EmployeeChange;
+import com.bory.hrm.person.domain.Employment;
+import com.bory.hrm.person.dto.PersonDtos.ChangeSaveDTO;
+import com.bory.hrm.person.mapper.EmployeeAssignmentMapper;
+import com.bory.hrm.person.mapper.EmployeeChangeMapper;
+import com.bory.hrm.person.mapper.EmployeeMapper;
+import com.bory.hrm.person.mapper.EmploymentMapper;
 import com.bory.hrm.person.service.IChangeService;
-import com.bory.hrm.support.HrmCompanyContext;
+import com.bory.hrm.support.CompanyContext;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -101,24 +101,24 @@ public class ChangeServiceImpl implements IChangeService
             .defaultTimeZone(TimeZone.getTimeZone("GMT+8"))
             .build();
 
-    private final HrEmployeeChangeMapper changeMapper;
+    private final EmployeeChangeMapper changeMapper;
 
-    private final HrEmployeeAssignmentMapper assignmentMapper;
+    private final EmployeeAssignmentMapper assignmentMapper;
 
-    private final HrEmploymentMapper employmentMapper;
+    private final EmploymentMapper employmentMapper;
 
-    private final HrEmployeeMapper employeeMapper;
+    private final EmployeeMapper employeeMapper;
 
-    private final HrOrgMapper orgMapper;
+    private final OrgMapper orgMapper;
 
-    private final HrmCompanyContext companyContext;
+    private final CompanyContext companyContext;
 
-    public ChangeServiceImpl(HrEmployeeChangeMapper changeMapper,
-                             HrEmployeeAssignmentMapper assignmentMapper,
-                             HrEmploymentMapper employmentMapper,
-                             HrEmployeeMapper employeeMapper,
-                             HrOrgMapper orgMapper,
-                             HrmCompanyContext companyContext)
+    public ChangeServiceImpl(EmployeeChangeMapper changeMapper,
+                             EmployeeAssignmentMapper assignmentMapper,
+                             EmploymentMapper employmentMapper,
+                             EmployeeMapper employeeMapper,
+                             OrgMapper orgMapper,
+                             CompanyContext companyContext)
     {
         this.changeMapper = changeMapper;
         this.assignmentMapper = assignmentMapper;
@@ -129,27 +129,27 @@ public class ChangeServiceImpl implements IChangeService
     }
 
     @Override
-    public Page<HrEmployeeChange> selectPage(Page<HrEmployeeChange> page, HrEmployeeChange query)
+    public Page<EmployeeChange> selectPage(Page<EmployeeChange> page, EmployeeChange query)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeChange q = query == null ? new HrEmployeeChange() : query;
-        LambdaQueryWrapper<HrEmployeeChange> wrapper = Wrappers.<HrEmployeeChange>lambdaQuery()
-                .eq(HrEmployeeChange::getCompanyId, companyId)
-                .eq(q.getEmployeeId() != null, HrEmployeeChange::getEmployeeId, q.getEmployeeId())
-                .eq(StringUtils.hasText(q.getChangeType()), HrEmployeeChange::getChangeType, q.getChangeType())
+        EmployeeChange q = query == null ? new EmployeeChange() : query;
+        LambdaQueryWrapper<EmployeeChange> wrapper = Wrappers.<EmployeeChange>lambdaQuery()
+                .eq(EmployeeChange::getCompanyId, companyId)
+                .eq(q.getEmployeeId() != null, EmployeeChange::getEmployeeId, q.getEmployeeId())
+                .eq(StringUtils.hasText(q.getChangeType()), EmployeeChange::getChangeType, q.getChangeType())
                 .eq(StringUtils.hasText(q.getApprovalStatus()),
-                        HrEmployeeChange::getApprovalStatus, q.getApprovalStatus())
+                        EmployeeChange::getApprovalStatus, q.getApprovalStatus())
                 .eq(StringUtils.hasText(q.getExecuteStatus()),
-                        HrEmployeeChange::getExecuteStatus, q.getExecuteStatus())
-                .orderByDesc(HrEmployeeChange::getId);
+                        EmployeeChange::getExecuteStatus, q.getExecuteStatus())
+                .orderByDesc(EmployeeChange::getId);
         return changeMapper.selectPage(page, wrapper);
     }
 
     @Override
-    public HrEmployeeChange getInfo(Long id)
+    public EmployeeChange getInfo(Long id)
     {
         Long companyId = companyContext.getCompanyId();
-        HrEmployeeChange change = id == null ? null : changeMapper.selectById(id);
+        EmployeeChange change = id == null ? null : changeMapper.selectById(id);
         if (change == null || (change.getCompanyId() != null && !companyId.equals(change.getCompanyId())))
         {
             throw new ServiceException("异动单不存在");
@@ -159,12 +159,12 @@ public class ChangeServiceImpl implements IChangeService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public HrEmployeeChange create(ChangeSaveDTO dto, Long operatorId)
+    public EmployeeChange create(ChangeSaveDTO dto, Long operatorId)
     {
         String operator = requireOperator(operatorId);
         Long companyId = companyContext.getCompanyId();
         // 1. 员工必须存在且本公司
-        HrEmployee employee = dto.getEmployeeId() == null ? null : employeeMapper.selectById(dto.getEmployeeId());
+        Employee employee = dto.getEmployeeId() == null ? null : employeeMapper.selectById(dto.getEmployeeId());
         if (employee == null
                 || (employee.getCompanyId() != null && !companyId.equals(employee.getCompanyId())))
         {
@@ -192,7 +192,7 @@ public class ChangeServiceImpl implements IChangeService
             }
         }
         // 5. 落库：DRAFT + PENDING（change_no 服务端生成 "CH"+雪花ID）
-        HrEmployeeChange change = new HrEmployeeChange();
+        EmployeeChange change = new EmployeeChange();
         change.setCompanyId(companyId);
         change.setChangeNo("CH" + IdWorker.getId());
         change.setEmployeeId(dto.getEmployeeId());
@@ -243,7 +243,7 @@ public class ChangeServiceImpl implements IChangeService
         Long companyId = companyContext.getCompanyId();
         // 入口行锁（I1）：company_id 守卫 + FOR UPDATE，并发执行（双击/重试）串行化，
         // 后到请求阻塞至首请求提交后再读，被下方状态预检拒绝
-        HrEmployeeChange change = changeId == null
+        EmployeeChange change = changeId == null
                 ? null : changeMapper.selectByIdForUpdate(changeId, companyId);
         if (change == null || !companyId.equals(change.getCompanyId()))
         {
@@ -299,7 +299,7 @@ public class ChangeServiceImpl implements IChangeService
      * 任职类异动执行：先全部校验、后写库。
      * 校验阶段不触达任何写语句，保证校验失败时库内无部分写入。
      */
-    private void executeAssignmentChange(Long companyId, HrEmployeeChange change, String operator, Long operatorId)
+    private void executeAssignmentChange(Long companyId, EmployeeChange change, String operator, Long operatorId)
     {
         Long employeeId = change.getEmployeeId();
         if (employeeId == null)
@@ -327,7 +327,7 @@ public class ChangeServiceImpl implements IChangeService
             throw new ServiceException("异动快照起始日期必须等于生效日期");
         }
         // 2. 组织：存在 + ACTIVE + 本公司（与直建任职 create 同口径，I3）
-        HrOrg org = orgMapper.selectById(orgId);
+        Org org = orgMapper.selectById(orgId);
         if (org == null || !STATUS_ACTIVE.equals(org.getStatus())
                 || (org.getCompanyId() != null && !companyId.equals(org.getCompanyId())))
         {
@@ -339,7 +339,7 @@ public class ChangeServiceImpl implements IChangeService
         {
             throw new ServiceException("异动单未关联用工关系");
         }
-        HrEmployment employment = employmentMapper.selectById(employmentId);
+        Employment employment = employmentMapper.selectById(employmentId);
         if (employment == null
                 || (employment.getCompanyId() != null && !companyId.equals(employment.getCompanyId()))
                 || !STATUS_ACTIVE.equals(employment.getEmploymentStatus())
@@ -348,7 +348,7 @@ public class ChangeServiceImpl implements IChangeService
             throw new ServiceException("异动关联的用工关系不存在或已结束");
         }
         // 4. 当前 ACTIVE 主职（将被关闭）与同期重叠校验（排除该行，检测「其他」主职）
-        HrEmployeeAssignment currentPrimary = assignmentMapper.selectActivePrimary(companyId, employeeId);
+        EmployeeAssignment currentPrimary = assignmentMapper.selectActivePrimary(companyId, employeeId);
         if (TYPE_PRIMARY.equals(assignmentType))
         {
             Long excludeId = currentPrimary == null ? null : currentPrimary.getId();
@@ -368,14 +368,14 @@ public class ChangeServiceImpl implements IChangeService
             {
                 throw new ServiceException("关闭原主职失败");
             }
-            HrEmployeeChange patch = new HrEmployeeChange();
+            EmployeeChange patch = new EmployeeChange();
             patch.setId(change.getId());
             patch.setBeforeSnapshot(beforeSnapshot);
             patch.setUpdateBy(operator);
             patch.setGmtModified(new Date());
             changeMapper.updateById(patch);
         }
-        HrEmployeeAssignment assignment = new HrEmployeeAssignment();
+        EmployeeAssignment assignment = new EmployeeAssignment();
         assignment.setCompanyId(companyId);
         assignment.setEmployeeId(employeeId);
         assignment.setEmploymentId(employmentId);
@@ -395,14 +395,14 @@ public class ChangeServiceImpl implements IChangeService
      * 稀疏条件更新 SET end_date=生效日（WHERE id+company_id+status='ACTIVE'），
      * rows!=1 → 「未找到生效中的用工关系」；不物理删除。
      */
-    private void executeTermination(Long companyId, HrEmployeeChange change, String operator)
+    private void executeTermination(Long companyId, EmployeeChange change, String operator)
     {
         LocalDate effectiveDate = change.getEffectiveDate();
         if (effectiveDate == null)
         {
             throw new ServiceException("生效日期不能为空");
         }
-        HrEmployment employment;
+        Employment employment;
         if (change.getEmploymentId() != null)
         {
             employment = employmentMapper.selectById(change.getEmploymentId());
@@ -423,14 +423,14 @@ public class ChangeServiceImpl implements IChangeService
             throw new ServiceException("未找到生效中的用工关系");
         }
         // 稀疏条件更新（同 T8 fix 轮惯例）：冻结列不进 SET，状态以 WHERE 条件守护
-        HrEmployment patch = new HrEmployment();
+        Employment patch = new Employment();
         patch.setEndDate(effectiveDate);
         patch.setUpdateBy(operator);
         patch.setGmtModified(new Date());
-        int rows = employmentMapper.update(patch, Wrappers.<HrEmployment>lambdaUpdate()
-                .eq(HrEmployment::getId, employment.getId())
-                .eq(HrEmployment::getCompanyId, companyId)
-                .eq(HrEmployment::getEmploymentStatus, STATUS_ACTIVE));
+        int rows = employmentMapper.update(patch, Wrappers.<Employment>lambdaUpdate()
+                .eq(Employment::getId, employment.getId())
+                .eq(Employment::getCompanyId, companyId)
+                .eq(Employment::getEmploymentStatus, STATUS_ACTIVE));
         if (rows != 1)
         {
             throw new ServiceException("未找到生效中的用工关系");
@@ -438,17 +438,17 @@ public class ChangeServiceImpl implements IChangeService
     }
 
     /** 按员工查 ACTIVE 用工关系（start_date 最新一条），供 TERMINATION 未指定 employmentId 时定位。 */
-    private HrEmployment findActiveEmployment(Long companyId, Long employeeId)
+    private Employment findActiveEmployment(Long companyId, Long employeeId)
     {
         if (employeeId == null)
         {
             return null;
         }
-        List<HrEmployment> list = employmentMapper.selectList(Wrappers.<HrEmployment>lambdaQuery()
-                .eq(HrEmployment::getCompanyId, companyId)
-                .eq(HrEmployment::getEmployeeId, employeeId)
-                .eq(HrEmployment::getEmploymentStatus, STATUS_ACTIVE)
-                .orderByDesc(HrEmployment::getStartDate)
+        List<Employment> list = employmentMapper.selectList(Wrappers.<Employment>lambdaQuery()
+                .eq(Employment::getCompanyId, companyId)
+                .eq(Employment::getEmployeeId, employeeId)
+                .eq(Employment::getEmploymentStatus, STATUS_ACTIVE)
+                .orderByDesc(Employment::getStartDate)
                 .last("LIMIT 1"));
         return list.isEmpty() ? null : list.get(0);
     }
@@ -545,7 +545,7 @@ public class ChangeServiceImpl implements IChangeService
     }
 
     /** 实体快照序列化：失败即业务异常（快照属执行事务的一部分，不能静默丢）。 */
-    private static String toSnapshotJson(HrEmployeeAssignment assignment)
+    private static String toSnapshotJson(EmployeeAssignment assignment)
     {
         try
         {

@@ -5,7 +5,7 @@ import java.util.Date;
 import org.apache.ibatis.reflection.MetaObject;
 import org.springframework.stereotype.Component;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
-import com.bory.common.core.domain.entity.SysUser;
+import com.bory.common.core.domain.entity.User;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 
@@ -13,7 +13,7 @@ import com.bory.common.utils.StringUtils;
  * 审计字段自动填充（文档 §7.2/§9）。
  *
  * 语义是「兜底」而不是「覆盖」：本仓现有 18 个 Mapper 的 service/controller 已经自己在写
- * createBy/gmtCreate（SysUserController:141、SysUserServiceImpl:522 等），
+ * createBy/gmtCreate（UserController:141、UserServiceImpl:522 等），
  * 这里再覆盖一次等于把「谁填的值」变成两个来源，排障时无法判断。
  * 所以四个字段都用 strict*：已有值一律保留，只在为空时补——
  * 效果是新写的 MP 单表 insert/update（不再手写 setCreateBy）自动带上操作人，旧语句行为不变。
@@ -84,7 +84,7 @@ public class BoryMetaObjectHandler implements MetaObjectHandler
     }
 
     /**
-     * 更新人姓名快照：优先中文名（SysUser.cnName），回落登录名，再回落系统操作人。
+     * 更新人姓名快照：优先中文名（User.cnName），回落登录名，再回落系统操作人。
      * 与 currentOperator 分开：create_by/update_by 是账号维度，update_by_name 是展示维度。
      * 只有标了 @TableField(fill = ...) 的实体字段才会被 strict* 填到（如资产模块 9 张表）。
      */
@@ -92,7 +92,7 @@ public class BoryMetaObjectHandler implements MetaObjectHandler
     {
         try
         {
-            SysUser user = SecurityUtils.getLoginUser().getUser();
+            User user = SecurityUtils.getLoginUser().getUser();
             if (user != null && StringUtils.isNotEmpty(user.getCnName()))
             {
                 return user.getCnName();

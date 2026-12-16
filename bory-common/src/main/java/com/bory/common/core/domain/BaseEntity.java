@@ -16,7 +16,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * <p>
  * 审计列：数据库列名统一为 {@code create_time}/{@code update_time}；Java 属性名与前端 JSON
  * 字段沿用 {@code gmtCreate}/{@code gmtModified}，由 {@code @TableField} 显式映射，不能依赖
- * 驼峰推导。非本基类的实体（如 {@code SysCodeRule}、{@code AuthCorp}）也必须显式指定列名。
+ * 驼峰推导。非本基类的实体（如 {@code CodeRule}、{@code AuthCorp}）也必须显式指定列名。
  *
  * @author bory
  */

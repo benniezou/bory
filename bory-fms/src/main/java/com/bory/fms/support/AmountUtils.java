@@ -2,7 +2,7 @@ package com.bory.fms.support;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import com.bory.fms.constant.FmsConstants;
+import com.bory.fms.constant.FinanceConstants;
 
 public final class AmountUtils
 {
@@ -17,7 +17,7 @@ public final class AmountUtils
 
     public static BigDecimal scale(BigDecimal value)
     {
-        return nvl(value).setScale(FmsConstants.AMOUNT_SCALE, RoundingMode.HALF_UP);
+        return nvl(value).setScale(FinanceConstants.AMOUNT_SCALE, RoundingMode.HALF_UP);
     }
 
     public static boolean isZero(BigDecimal value)
