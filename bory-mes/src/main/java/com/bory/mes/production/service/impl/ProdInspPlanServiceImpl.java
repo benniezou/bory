@@ -1,8 +1,8 @@
 package com.bory.mes.production.service.impl;
 
+import java.time.format.DateTimeFormatter;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -15,21 +15,21 @@ import com.bory.common.core.domain.entity.SysUser;
 import com.bory.common.exception.ServiceException;
 import com.bory.material.domain.Material;
 import com.bory.material.mapper.MaterialMapper;
+import com.bory.mes.production.domain.dto.ProdInspPlanSaveDTO;
 import com.bory.mes.production.domain.ProdInspPlan;
 import com.bory.mes.production.domain.ProdInspPlanHistory;
 import com.bory.mes.production.domain.ProductionOrder;
-import com.bory.mes.production.domain.dto.ProdInspPlanSaveDTO;
 import com.bory.mes.production.mapper.ProdInspPlanHistoryMapper;
 import com.bory.mes.production.mapper.ProdInspPlanMapper;
 import com.bory.mes.production.mapper.ProductionOrderMapper;
+import com.bory.mes.production.service.insp.ProdInspScheduleRules;
 import com.bory.mes.production.service.IProdInspPlanService;
 import com.bory.mes.production.service.IProdInspScheduleService;
-import com.bory.mes.production.service.insp.ProdInspScheduleRules;
 import com.bory.qms.constant.QmsStatus;
-import com.bory.qms.domain.QmInspectionPlan;
-import com.bory.qms.domain.QmInspectionPlanItem;
-import com.bory.qms.mapper.QmInspectionPlanItemMapper;
-import com.bory.qms.mapper.QmInspectionPlanMapper;
+import com.bory.qms.Inspection.domain.InspectionPlan;
+import com.bory.qms.Inspection.domain.InspectionPlanItem;
+import com.bory.qms.Inspection.mapper.InspectionPlanItemMapper;
+import com.bory.qms.Inspection.mapper.InspectionPlanMapper;
 import com.bory.system.service.IBusinessCodeService;
 import com.bory.system.service.ISysUserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -110,10 +110,10 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
     private MaterialMapper materialMapper;
 
     @Autowired
-    private QmInspectionPlanMapper inspectionPlanMapper;
+    private InspectionPlanMapper inspectionPlanMapper;
 
     @Autowired
-    private QmInspectionPlanItemMapper inspectionPlanItemMapper;
+    private InspectionPlanItemMapper inspectionPlanItemMapper;
 
     @Autowired
     private IProdInspScheduleService scheduleService;
@@ -283,8 +283,8 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
         if (PLAN_ENABLED.equals(targetStatus))
         {
             validatePlan(plan);
-            Long itemCount = inspectionPlanItemMapper.selectCount(new LambdaQueryWrapper<QmInspectionPlanItem>()
-                    .eq(QmInspectionPlanItem::getPlanId, plan.getBaselineId()));
+            Long itemCount = inspectionPlanItemMapper.selectCount(new LambdaQueryWrapper<InspectionPlanItem>()
+                    .eq(InspectionPlanItem::getPlanId, plan.getBaselineId()));
             if (itemCount == null || itemCount == 0)
             {
                 throw new ServiceException("检验方案未配置检验项目，无法启用计划");
@@ -484,7 +484,7 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
      */
     private void resolveBaseline(ProdInspPlan plan)
     {
-        QmInspectionPlan baseline = inspectionPlanMapper.selectById(plan.getBaselineId());
+        InspectionPlan baseline = inspectionPlanMapper.selectById(plan.getBaselineId());
         if (baseline == null)
         {
             throw new ServiceException("检验方案不存在或已删除");
@@ -493,8 +493,8 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
         {
             throw new ServiceException("检验方案[" + baseline.getPlanName() + "]未发布或已停用，不能用于巡检");
         }
-        Long itemCount = inspectionPlanItemMapper.selectCount(new LambdaQueryWrapper<QmInspectionPlanItem>()
-                .eq(QmInspectionPlanItem::getPlanId, baseline.getId()));
+        Long itemCount = inspectionPlanItemMapper.selectCount(new LambdaQueryWrapper<InspectionPlanItem>()
+                .eq(InspectionPlanItem::getPlanId, baseline.getId()));
         if (itemCount == null || itemCount == 0)
         {
             throw new ServiceException("检验方案[" + baseline.getPlanName() + "]未配置检验项目");

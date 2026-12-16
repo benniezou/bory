@@ -15,9 +15,9 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
-import com.bory.qms.domain.QmInspectionTask;
 import com.bory.qms.domain.dto.QmsDtos.TaskCreateDTO;
-import com.bory.qms.service.IInspectionTaskService;
+import com.bory.qms.Inspection.domain.InspectionTask;
+import com.bory.qms.Inspection.service.IInspectionTaskService;
 
 import jakarta.validation.Valid;
 
@@ -39,7 +39,7 @@ public class QmsTaskController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('qms:task:list')")
     @GetMapping("/list")
-    public TableDataInfo list(QmInspectionTask query)
+    public TableDataInfo list(InspectionTask query)
     {
         return getDataTable(taskService.selectPage(startPage(), query));
     }

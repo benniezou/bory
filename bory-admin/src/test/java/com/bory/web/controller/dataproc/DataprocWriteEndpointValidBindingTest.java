@@ -25,6 +25,21 @@ import com.bory.dataproc.domain.DispatchSqlTemplate;
 import com.bory.dataproc.domain.DispatchSqlView;
 import com.bory.dataproc.domain.DispatchStandard;
 import com.bory.weaver.domain.WeaverApiToken;
+import com.bory.web.controller.dataproc.auth.AuthCorpController;
+import com.bory.web.controller.dataproc.auth.AuthDefinitionController;
+import com.bory.web.controller.dataproc.auth.AuthInfoController;
+import com.bory.web.controller.dataproc.auth.AuthParamController;
+import com.bory.web.controller.dataproc.dashboard.DashboardController;
+import com.bory.web.controller.dataproc.dispatch.DispatchFunctionController;
+import com.bory.web.controller.dataproc.dispatch.DispatchGroupController;
+import com.bory.web.controller.dataproc.dispatch.DispatchInfoController;
+import com.bory.web.controller.dataproc.dispatch.DispatchSourceColumnController;
+import com.bory.web.controller.dataproc.dispatch.DispatchSourceController;
+import com.bory.web.controller.dataproc.dispatch.DispatchSourceTableController;
+import com.bory.web.controller.dataproc.dispatch.DispatchStandardController;
+import com.bory.web.controller.dataproc.sqldev.DispatchSqlTemplateController;
+import com.bory.web.controller.dataproc.sqldev.DispatchSqlViewController;
+import com.bory.web.controller.dataproc.weaver.WeaverApiTokenController;
 
 import jakarta.validation.Valid;
 

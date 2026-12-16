@@ -17,9 +17,9 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
-import com.bory.qms.domain.QmInspectionPlan;
 import com.bory.qms.domain.dto.QmsDtos.PlanSaveDTO;
-import com.bory.qms.service.IInspectionPlanService;
+import com.bory.qms.Inspection.domain.InspectionPlan;
+import com.bory.qms.Inspection.service.IInspectionPlanService;
 
 import jakarta.validation.Valid;
 
@@ -38,7 +38,7 @@ public class QmsPlanController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('qms:plan:list')")
     @GetMapping("/list")
-    public TableDataInfo list(QmInspectionPlan query)
+    public TableDataInfo list(InspectionPlan query)
     {
         return getDataTable(planService.selectPage(startPage(), query));
     }

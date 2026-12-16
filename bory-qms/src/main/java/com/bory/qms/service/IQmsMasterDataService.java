@@ -5,7 +5,7 @@ import java.util.List;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.qms.domain.QmDefectCode;
-import com.bory.qms.domain.QmInspectionItem;
+import com.bory.qms.Inspection.domain.InspectionItem;
 
 /**
  * 质量基础数据服务（检验项目 / 缺陷代码）
@@ -15,15 +15,15 @@ import com.bory.qms.domain.QmInspectionItem;
  */
 public interface IQmsMasterDataService
 {
-    IPage<QmInspectionItem> selectItemPage(Page<QmInspectionItem> page, QmInspectionItem query);
+    IPage<InspectionItem> selectItemPage(Page<InspectionItem> page, InspectionItem query);
 
-    List<QmInspectionItem> selectItemList();
+    List<InspectionItem> selectItemList();
 
-    QmInspectionItem selectItem(Long id);
+    InspectionItem selectItem(Long id);
 
-    void createItem(QmInspectionItem item, Long userId);
+    void createItem(InspectionItem item, Long userId);
 
-    void updateItem(QmInspectionItem item, Long userId);
+    void updateItem(InspectionItem item, Long userId);
 
     void deleteItem(Long id);
 

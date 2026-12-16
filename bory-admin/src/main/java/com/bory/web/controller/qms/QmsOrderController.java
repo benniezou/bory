@@ -16,13 +16,13 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
-import com.bory.qms.domain.QmInspectionOrder;
 import com.bory.qms.domain.dto.QmsDtos.DefectEntryDTO;
 import com.bory.qms.domain.dto.QmsDtos.OrderConfirmDTO;
 import com.bory.qms.domain.dto.QmsDtos.OrderSubmitDTO;
 import com.bory.qms.domain.dto.QmsDtos.ReinspectDTO;
 import com.bory.qms.domain.dto.QmsDtos.ResultSaveDTO;
-import com.bory.qms.service.IInspectionExecutionService;
+import com.bory.qms.Inspection.domain.InspectionOrder;
+import com.bory.qms.Inspection.service.IInspectionExecutionService;
 
 import jakarta.validation.Valid;
 
@@ -44,7 +44,7 @@ public class QmsOrderController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('qms:order:list')")
     @GetMapping("/list")
-    public TableDataInfo list(QmInspectionOrder query)
+    public TableDataInfo list(InspectionOrder query)
     {
         return getDataTable(executionService.selectPage(startPage(), query));
     }

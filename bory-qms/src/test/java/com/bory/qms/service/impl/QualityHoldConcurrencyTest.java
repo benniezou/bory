@@ -14,34 +14,34 @@ import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.List;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.bory.common.exception.ServiceException;
 import com.bory.qms.constant.QmsStatus;
+import com.bory.qms.domain.dto.QmsDtos.HoldReleaseDTO;
 import com.bory.qms.domain.QmIntegrationOutbox;
-import com.bory.qms.domain.QmNonconformance;
 import com.bory.qms.domain.QmQualityHold;
 import com.bory.qms.domain.QmQualityHoldEvent;
-import com.bory.qms.domain.dto.QmsDtos.HoldReleaseDTO;
 import com.bory.qms.mapper.QmIntegrationOutboxMapper;
-import com.bory.qms.mapper.QmNonconformanceMapper;
 import com.bory.qms.mapper.QmQualityHoldEventMapper;
 import com.bory.qms.mapper.QmQualityHoldMapper;
-import com.bory.qms.service.IQualityOutboxService;
+import com.bory.qms.noncon.domain.Nonconformance;
+import com.bory.qms.noncon.mapper.NonconformanceMapper;
 import com.bory.qms.service.IQmsStatusLogService;
+import com.bory.qms.service.IQualityOutboxService;
 import com.bory.system.service.IBusinessCodeService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
 
 /**
  * 冻结释放/取消事件键唯一性（Q157 / SM-5.7-003 单测证据补强）。
@@ -82,7 +82,7 @@ class QualityHoldConcurrencyTest
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
         TableInfoHelper.initTableInfo(assistant, QmQualityHold.class);
         TableInfoHelper.initTableInfo(assistant, QmQualityHoldEvent.class);
-        TableInfoHelper.initTableInfo(assistant, QmNonconformance.class);
+        TableInfoHelper.initTableInfo(assistant, Nonconformance.class);
         TableInfoHelper.initTableInfo(assistant, QmIntegrationOutbox.class);
     }
 
@@ -91,7 +91,7 @@ class QualityHoldConcurrencyTest
     @Mock
     private QmQualityHoldEventMapper eventMapper;
     @Mock
-    private QmNonconformanceMapper ncrMapper;
+    private NonconformanceMapper ncrMapper;
     @Mock
     private IQmsStatusLogService statusLogService;
     @Mock

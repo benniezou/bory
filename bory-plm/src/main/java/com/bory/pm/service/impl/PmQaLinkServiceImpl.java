@@ -4,15 +4,15 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
+import com.bory.pm.domain.dto.PmQaLinkSaveDTO;
 import com.bory.pm.domain.PmProjectPrototype;
 import com.bory.pm.domain.PmProjectQaLink;
-import com.bory.pm.domain.dto.PmQaLinkSaveDTO;
 import com.bory.pm.mapper.PmProjectPrototypeMapper;
 import com.bory.pm.mapper.PmProjectQaLinkMapper;
 import com.bory.pm.service.IPmProjectService;
 import com.bory.pm.service.IPmQaLinkService;
-import com.bory.qms.domain.QmInspectionTask;
-import com.bory.qms.mapper.QmInspectionTaskMapper;
+import com.bory.qms.Inspection.domain.InspectionTask;
+import com.bory.qms.Inspection.mapper.InspectionTaskMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -43,12 +43,12 @@ public class PmQaLinkServiceImpl implements IPmQaLinkService
 
     private final PmProjectQaLinkMapper qaLinkMapper;
     private final PmProjectPrototypeMapper prototypeMapper;
-    private final QmInspectionTaskMapper inspectionTaskMapper;
+    private final InspectionTaskMapper inspectionTaskMapper;
     private final IPmProjectService projectService;
 
     public PmQaLinkServiceImpl(PmProjectQaLinkMapper qaLinkMapper,
                                PmProjectPrototypeMapper prototypeMapper,
-                               QmInspectionTaskMapper inspectionTaskMapper,
+                               InspectionTaskMapper inspectionTaskMapper,
                                IPmProjectService projectService)
     {
         this.qaLinkMapper = qaLinkMapper;
@@ -100,7 +100,7 @@ public class PmQaLinkServiceImpl implements IPmQaLinkService
             throw new ServiceException("检验关联类型取值非法：" + linkType);
         }
         // Q118：跨模块引用守卫——检验批次必须对应 bory-qms 存在且未取消的检验任务，且类型与关联类型一致
-        QmInspectionTask inspTask = inspectionTaskMapper.selectById(dto.getInspLotId());
+        InspectionTask inspTask = inspectionTaskMapper.selectById(dto.getInspLotId());
         if (inspTask == null)
         {
             throw new ServiceException("品质检验批次不存在或已删除：" + dto.getInspLotId());

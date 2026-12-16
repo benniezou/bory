@@ -4,13 +4,12 @@ import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
 
-import com.bory.qms.domain.QmInspectionPlan;
-import com.bory.qms.domain.QmInspectionPlanItem;
-import com.bory.qms.domain.QmInspectionPlanScope;
-import com.bory.qms.domain.QmSamplingPlan;
-import com.bory.qms.domain.QmSamplingRule;
+import com.bory.qms.Inspection.domain.InspectionPlan;
+import com.bory.qms.Inspection.domain.InspectionPlanItem;
+import com.bory.qms.Inspection.domain.InspectionPlanScope;
+import com.bory.qms.sampling.domain.SamplingPlan;
+import com.bory.qms.sampling.domain.SamplingRule;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -18,6 +17,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.Valid;
 
 /**
  * QMS 出入参 DTO（静态内嵌类，避免每表一组文件）
@@ -35,34 +35,34 @@ public final class QmsDtos
     public static class SamplingSaveDTO
     {
         @NotNull(message = "抽样方案编码与名称必填")
-        private QmSamplingPlan plan;
+        private SamplingPlan plan;
 
         @NotEmpty(message = "抽样方案未配置任何抽样规则")
-        private List<@Valid QmSamplingRule> rules;
+        private List<@Valid SamplingRule> rules;
 
-        public QmSamplingPlan getPlan() { return plan; }
-        public void setPlan(QmSamplingPlan v) { this.plan = v; }
-        public List<QmSamplingRule> getRules() { return rules; }
-        public void setRules(List<QmSamplingRule> v) { this.rules = v; }
+        public SamplingPlan getPlan() { return plan; }
+        public void setPlan(SamplingPlan v) { this.plan = v; }
+        public List<SamplingRule> getRules() { return rules; }
+        public void setRules(List<SamplingRule> v) { this.rules = v; }
     }
 
     /** 检验方案保存（主表 + 适用范围 + 项目） */
     public static class PlanSaveDTO
     {
         @NotNull(message = "检验方案编码与名称必填")
-        private QmInspectionPlan plan;
+        private InspectionPlan plan;
 
-        private List<@Valid QmInspectionPlanScope> scopes;
+        private List<@Valid InspectionPlanScope> scopes;
 
         @NotEmpty(message = "检验方案至少配置一个检验项目")
-        private List<@Valid QmInspectionPlanItem> items;
+        private List<@Valid InspectionPlanItem> items;
 
-        public QmInspectionPlan getPlan() { return plan; }
-        public void setPlan(QmInspectionPlan v) { this.plan = v; }
-        public List<QmInspectionPlanScope> getScopes() { return scopes; }
-        public void setScopes(List<QmInspectionPlanScope> v) { this.scopes = v; }
-        public List<QmInspectionPlanItem> getItems() { return items; }
-        public void setItems(List<QmInspectionPlanItem> v) { this.items = v; }
+        public InspectionPlan getPlan() { return plan; }
+        public void setPlan(InspectionPlan v) { this.plan = v; }
+        public List<InspectionPlanScope> getScopes() { return scopes; }
+        public void setScopes(List<InspectionPlanScope> v) { this.scopes = v; }
+        public List<InspectionPlanItem> getItems() { return items; }
+        public void setItems(List<InspectionPlanItem> v) { this.items = v; }
     }
 
     /** 检验任务创建 */
@@ -95,7 +95,6 @@ public final class QmsDtos
         private BigDecimal lotQty;
 
         private Long planId;
-        private Long patrolScheduleId;
         private String priority;
         private Date plannedAt;
         private Date dueAt;
@@ -140,8 +139,6 @@ public final class QmsDtos
         public void setLotQty(BigDecimal v) { this.lotQty = v; }
         public Long getPlanId() { return planId; }
         public void setPlanId(Long v) { this.planId = v; }
-        public Long getPatrolScheduleId() { return patrolScheduleId; }
-        public void setPatrolScheduleId(Long v) { this.patrolScheduleId = v; }
         public String getPriority() { return priority; }
         public void setPriority(String v) { this.priority = v; }
         public Date getPlannedAt() { return plannedAt; }
@@ -618,33 +615,6 @@ public final class QmsDtos
         public void setVerificationComment(String v) { this.verificationComment = v; }
         public Date getNextReviewDate() { return nextReviewDate; }
         public void setNextReviewDate(Date v) { this.nextReviewDate = v; }
-    }
-
-    /** 巡检排程生成 */
-    public static class PatrolGenerateDTO
-    {
-        @NotNull(message = "巡检规则ID必填")
-        private Long ruleId;
-        private Long productionOrderId;
-        private Long productionOperationId;
-        private Long equipmentId;
-        private Date anchorAt;
-
-        @Min(value = 1, message = "排程生成窗口必须大于 0 小时")
-        private Integer horizonHours;
-
-        public Long getRuleId() { return ruleId; }
-        public void setRuleId(Long v) { this.ruleId = v; }
-        public Long getProductionOrderId() { return productionOrderId; }
-        public void setProductionOrderId(Long v) { this.productionOrderId = v; }
-        public Long getProductionOperationId() { return productionOperationId; }
-        public void setProductionOperationId(Long v) { this.productionOperationId = v; }
-        public Long getEquipmentId() { return equipmentId; }
-        public void setEquipmentId(Long v) { this.equipmentId = v; }
-        public Date getAnchorAt() { return anchorAt; }
-        public void setAnchorAt(Date v) { this.anchorAt = v; }
-        public Integer getHorizonHours() { return horizonHours; }
-        public void setHorizonHours(Integer v) { this.horizonHours = v; }
     }
 
     /** 附件登记 */

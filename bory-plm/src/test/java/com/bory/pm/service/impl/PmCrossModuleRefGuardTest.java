@@ -2,27 +2,27 @@ package com.bory.pm.service.impl;
 
 import java.util.List;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.material.domain.MaterialBom;
 import com.bory.material.mapper.MaterialBomMapper;
+import com.bory.pm.domain.dto.PmBomLinkDTO;
+import com.bory.pm.domain.dto.PmQaLinkSaveDTO;
 import com.bory.pm.domain.PmProjectBomHistory;
 import com.bory.pm.domain.PmProjectBomLink;
 import com.bory.pm.domain.PmProjectPrototype;
 import com.bory.pm.domain.PmProjectQaLink;
-import com.bory.pm.domain.dto.PmBomLinkDTO;
-import com.bory.pm.domain.dto.PmQaLinkSaveDTO;
 import com.bory.pm.mapper.PmProjectBomHistoryMapper;
 import com.bory.pm.mapper.PmProjectBomLinkMapper;
 import com.bory.pm.mapper.PmProjectPrototypeMapper;
 import com.bory.pm.mapper.PmProjectQaLinkMapper;
 import com.bory.pm.mapper.PmProjectRdProfileMapper;
 import com.bory.pm.service.IPmProjectService;
-import com.bory.qms.domain.QmInspectionTask;
-import com.bory.qms.mapper.QmInspectionTaskMapper;
+import com.bory.qms.Inspection.domain.InspectionTask;
+import com.bory.qms.Inspection.mapper.InspectionTaskMapper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,7 +62,7 @@ class PmCrossModuleRefGuardTest
     private MaterialBomMapper materialBomMapper;
     private PmProjectQaLinkMapper qaLinkMapper;
     private PmProjectPrototypeMapper prototypeMapper;
-    private QmInspectionTaskMapper inspectionTaskMapper;
+    private InspectionTaskMapper inspectionTaskMapper;
     private IPmProjectService projectService;
     private PmRdServiceImpl rdService;
     private PmQaLinkServiceImpl qaLinkService;
@@ -80,7 +80,7 @@ class PmCrossModuleRefGuardTest
         materialBomMapper = mock(MaterialBomMapper.class);
         qaLinkMapper = mock(PmProjectQaLinkMapper.class);
         prototypeMapper = mock(PmProjectPrototypeMapper.class);
-        inspectionTaskMapper = mock(QmInspectionTaskMapper.class);
+        inspectionTaskMapper = mock(InspectionTaskMapper.class);
         projectService = mock(IPmProjectService.class);
         rdService = new PmRdServiceImpl(rdProfileMapper, bomLinkMapper, bomHistoryMapper,
                 materialBomMapper, projectService);
@@ -150,9 +150,9 @@ class PmCrossModuleRefGuardTest
         return prototype;
     }
 
-    private static QmInspectionTask inspTask(String taskNo, String status, String inspectionType)
+    private static InspectionTask inspTask(String taskNo, String status, String inspectionType)
     {
-        QmInspectionTask task = new QmInspectionTask();
+        InspectionTask task = new InspectionTask();
         task.setId(INSP_LOT_ID);
         task.setTaskNo(taskNo);
         task.setTaskStatus(status);

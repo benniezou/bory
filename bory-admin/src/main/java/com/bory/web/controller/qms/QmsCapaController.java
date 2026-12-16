@@ -16,12 +16,12 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
-import com.bory.qms.domain.QmCapa;
+import com.bory.qms.capa.domain.Capa;
+import com.bory.qms.capa.service.ICapaService;
 import com.bory.qms.domain.dto.QmsDtos.CapaActionCompleteDTO;
 import com.bory.qms.domain.dto.QmsDtos.CapaActionDTO;
 import com.bory.qms.domain.dto.QmsDtos.CapaCreateDTO;
 import com.bory.qms.domain.dto.QmsDtos.CapaVerifyDTO;
-import com.bory.qms.service.ICapaService;
 
 import jakarta.validation.Valid;
 
@@ -40,7 +40,7 @@ public class QmsCapaController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('qms:capa:list')")
     @GetMapping("/list")
-    public TableDataInfo list(QmCapa query)
+    public TableDataInfo list(Capa query)
     {
         return getDataTable(capaService.selectPage(startPage(), query));
     }

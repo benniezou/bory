@@ -243,7 +243,7 @@ class ItEquipmentLinkContractTest
     {
         Path repo = repoRoot();
         String controller = Files.readString(repo.resolve(
-                "bory-admin/src/main/java/com/bory/web/controller/asset/AssetItExtensionController.java"));
+                "bory-admin/src/main/java/com/bory/web/controller/asset/it/AssetItExtensionController.java"));
         assertTrue(controller.contains("@GetMapping(\"/server/{assetId}/detail\")"),
                 "AssetItExtensionController 未暴露 GET /asset/it/server/{assetId}/detail");
         assertTrue(controller.contains("extensionService.getServerDetailByAssetId(assetId)"),

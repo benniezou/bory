@@ -16,28 +16,28 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.util.Date;
 
-import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.bory.common.exception.ServiceException;
 import com.bory.qms.constant.QmsStatus;
-import com.bory.qms.domain.QmNonconformance;
+import com.bory.qms.domain.dto.QmsDtos.HoldCreateDTO;
 import com.bory.qms.domain.QmQualityHold;
 import com.bory.qms.domain.QmQualityHoldEvent;
-import com.bory.qms.domain.dto.QmsDtos.HoldCreateDTO;
-import com.bory.qms.mapper.QmNonconformanceMapper;
 import com.bory.qms.mapper.QmQualityHoldEventMapper;
 import com.bory.qms.mapper.QmQualityHoldMapper;
-import com.bory.qms.service.IQualityOutboxService;
+import com.bory.qms.noncon.domain.Nonconformance;
+import com.bory.qms.noncon.mapper.NonconformanceMapper;
 import com.bory.qms.service.IQmsStatusLogService;
+import com.bory.qms.service.IQualityOutboxService;
 import com.bory.system.service.IBusinessCodeService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mock;
 
 /**
  * 手工冻结创建守卫（BORY-12-0116）：
@@ -61,7 +61,7 @@ class QualityHoldCreateGuardTest
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
         TableInfoHelper.initTableInfo(assistant, QmQualityHold.class);
         TableInfoHelper.initTableInfo(assistant, QmQualityHoldEvent.class);
-        TableInfoHelper.initTableInfo(assistant, QmNonconformance.class);
+        TableInfoHelper.initTableInfo(assistant, Nonconformance.class);
     }
 
     @Mock
@@ -71,7 +71,7 @@ class QualityHoldCreateGuardTest
     private QmQualityHoldEventMapper eventMapper;
 
     @Mock
-    private QmNonconformanceMapper ncrMapper;
+    private NonconformanceMapper ncrMapper;
 
     @Mock
     private IQmsStatusLogService statusLogService;
@@ -161,9 +161,9 @@ class QualityHoldCreateGuardTest
         return dto;
     }
 
-    private QmNonconformance ncr(Long id)
+    private Nonconformance ncr(Long id)
     {
-        QmNonconformance ncr = new QmNonconformance();
+        Nonconformance ncr = new Nonconformance();
         ncr.setId(id);
         ncr.setNcrNo("NCR-202612-0007");
         ncr.setNcrStatus(QmsStatus.NcrStatus.OPEN);

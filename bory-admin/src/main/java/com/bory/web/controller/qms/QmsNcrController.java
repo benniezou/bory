@@ -15,12 +15,12 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
-import com.bory.qms.domain.QmNonconformance;
 import com.bory.qms.domain.dto.QmsDtos.ActionCompleteDTO;
 import com.bory.qms.domain.dto.QmsDtos.DispositionApproveDTO;
 import com.bory.qms.domain.dto.QmsDtos.DispositionCreateDTO;
 import com.bory.qms.domain.dto.QmsDtos.NcrCreateDTO;
-import com.bory.qms.service.INonconformanceService;
+import com.bory.qms.noncon.domain.Nonconformance;
+import com.bory.qms.noncon.service.INonconformanceService;
 
 import jakarta.validation.Valid;
 
@@ -39,7 +39,7 @@ public class QmsNcrController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('qms:ncr:list')")
     @GetMapping("/list")
-    public TableDataInfo list(QmNonconformance query)
+    public TableDataInfo list(Nonconformance query)
     {
         return getDataTable(nonconformanceService.selectPage(startPage(), query));
     }

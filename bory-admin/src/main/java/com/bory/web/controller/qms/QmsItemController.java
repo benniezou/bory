@@ -16,7 +16,7 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
-import com.bory.qms.domain.QmInspectionItem;
+import com.bory.qms.Inspection.domain.InspectionItem;
 import com.bory.qms.service.IQmsMasterDataService;
 
 import jakarta.validation.Valid;
@@ -36,7 +36,7 @@ public class QmsItemController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('qms:item:list')")
     @GetMapping("/list")
-    public TableDataInfo list(QmInspectionItem query)
+    public TableDataInfo list(InspectionItem query)
     {
         return getDataTable(masterDataService.selectItemPage(startPage(), query));
     }
@@ -61,7 +61,7 @@ public class QmsItemController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:item:add')")
     @Log(title = "检验项目", businessType = BusinessType.INSERT)
     @PostMapping
-    public AjaxResult add(@Valid @RequestBody QmInspectionItem item)
+    public AjaxResult add(@Valid @RequestBody InspectionItem item)
     {
         masterDataService.createItem(item, getUserId());
         return success();
@@ -70,7 +70,7 @@ public class QmsItemController extends BaseController
     @PreAuthorize("@ss.hasPermi('qms:item:edit')")
     @Log(title = "检验项目", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@Valid @RequestBody QmInspectionItem item)
+    public AjaxResult edit(@Valid @RequestBody InspectionItem item)
     {
         masterDataService.updateItem(item, getUserId());
         return success();

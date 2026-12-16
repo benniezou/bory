@@ -13,20 +13,20 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
-import com.bory.mes.production.domain.ProdInspTask;
-import com.bory.mes.production.domain.ProdInspTaskItem;
+import com.bory.common.utils.SecurityUtils;
 import com.bory.mes.production.domain.dto.ProdInspTaskItemSubmitDTO;
 import com.bory.mes.production.domain.dto.ProdInspTaskSubmitDTO;
+import com.bory.mes.production.domain.ProdInspTask;
+import com.bory.mes.production.domain.ProdInspTaskItem;
 import com.bory.mes.production.domain.vo.ProdInspTaskDetailVO;
 import com.bory.mes.production.mapper.ProdInspTaskItemMapper;
 import com.bory.mes.production.mapper.ProdInspTaskMapper;
 import com.bory.mes.production.service.IProdInspTaskService;
-import com.bory.qms.domain.QmInspectionPlan;
-import com.bory.qms.domain.QmNonconformance;
 import com.bory.qms.domain.dto.QmsDtos.NcrCreateDTO;
-import com.bory.qms.mapper.QmInspectionPlanMapper;
-import com.bory.qms.service.INonconformanceService;
-import com.bory.common.utils.SecurityUtils;
+import com.bory.qms.Inspection.domain.InspectionPlan;
+import com.bory.qms.Inspection.mapper.InspectionPlanMapper;
+import com.bory.qms.noncon.domain.Nonconformance;
+import com.bory.qms.noncon.service.INonconformanceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -99,7 +99,7 @@ public class ProdInspTaskServiceImpl implements IProdInspTaskService
     private ProdInspTaskItemMapper taskItemMapper;
 
     @Autowired
-    private QmInspectionPlanMapper inspectionPlanMapper;
+    private InspectionPlanMapper inspectionPlanMapper;
 
     @Autowired
     private INonconformanceService nonconformanceService;
@@ -140,7 +140,7 @@ public class ProdInspTaskServiceImpl implements IProdInspTaskService
         ProdInspTaskDetailVO vo = new ProdInspTaskDetailVO();
         vo.setTask(task);
         vo.setItems(items);
-        QmInspectionPlan baseline = task.getBaselineId() == null ? null
+        InspectionPlan baseline = task.getBaselineId() == null ? null
                 : inspectionPlanMapper.selectById(task.getBaselineId());
         vo.setBaselineName(baseline == null ? null : baseline.getPlanName());
         return vo;
@@ -191,7 +191,7 @@ public class ProdInspTaskServiceImpl implements IProdInspTaskService
         task.setBizResult(hasFail ? BIZ_FAIL : BIZ_PASS);
         if (hasFail)
         {
-            QmNonconformance ncr = createNcr(task, dto, items, operator);
+            Nonconformance ncr = createNcr(task, dto, items, operator);
             task.setQcNcrId(ncr.getId());
             task.setQcNcrNo(ncr.getNcrNo());
         }
@@ -347,7 +347,7 @@ public class ProdInspTaskServiceImpl implements IProdInspTaskService
      * 不合格联动：生成 source_type=IPQC 的 QMS 不合格单，不建冻结（不动库存），
      * 不合格数以 1 作批次数占位，批次号沿用生产工单号便于追溯。
      */
-    private QmNonconformance createNcr(ProdInspTask task, ProdInspTaskSubmitDTO dto, List<ProdInspTaskItem> items,
+    private Nonconformance createNcr(ProdInspTask task, ProdInspTaskSubmitDTO dto, List<ProdInspTaskItem> items,
             String operator)
     {
         NcrCreateDTO create = new NcrCreateDTO();

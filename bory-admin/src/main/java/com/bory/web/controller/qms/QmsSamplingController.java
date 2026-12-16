@@ -19,9 +19,9 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
-import com.bory.qms.domain.QmSamplingPlan;
 import com.bory.qms.domain.dto.QmsDtos.SamplingSaveDTO;
-import com.bory.qms.service.ISamplingPlanService;
+import com.bory.qms.sampling.domain.SamplingPlan;
+import com.bory.qms.sampling.service.ISamplingPlanService;
 
 import jakarta.validation.Valid;
 
@@ -40,7 +40,7 @@ public class QmsSamplingController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('qms:sampling:list')")
     @GetMapping("/list")
-    public TableDataInfo list(QmSamplingPlan query)
+    public TableDataInfo list(SamplingPlan query)
     {
         return getDataTable(samplingPlanService.selectPage(startPage(), query));
     }

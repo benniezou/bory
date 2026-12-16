@@ -231,20 +231,6 @@ public final class QmsStatus
         }
     }
 
-    /** 巡检排程状态 */
-    public static final class PatrolStatus
-    {
-        public static final String PENDING = "PENDING";
-        public static final String GENERATED = "GENERATED";
-        public static final String COMPLETED = "COMPLETED";
-        public static final String SKIPPED = "SKIPPED";
-        public static final String OVERDUE = "OVERDUE";
-
-        private PatrolStatus()
-        {
-        }
-    }
-
     /** 任务来源 */
     public static final class SourceType
     {
@@ -253,7 +239,6 @@ public final class QmsStatus
         public static final String MO_OPERATION = "MO_OPERATION";
         public static final String SHIPMENT = "SHIPMENT";
         public static final String MANUAL = "MANUAL";
-        public static final String PATROL = "PATROL";
 
         private SourceType()
         {
@@ -268,7 +253,6 @@ public final class QmsStatus
         public static final String NCR = "NCR";
         public static final String HOLD = "HOLD";
         public static final String CAPA = "CAPA";
-        public static final String PATROL_SCHEDULE = "PATROL_SCHEDULE";
 
         private BusinessType()
         {
@@ -299,7 +283,6 @@ public final class QmsStatus
         public static final String VERIFY = "QMS_VERIFY";
         public static final String ITEM = "QMS_ITEM";
         public static final String PLAN = "QMS_PLAN";
-        public static final String PATROL = "QMS_PATROL";
 
         private CodeRule()
         {

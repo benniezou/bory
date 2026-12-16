@@ -12,15 +12,15 @@ import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.qms.constant.QmsStatus;
 import com.bory.qms.domain.QmDefectCode;
-import com.bory.qms.domain.QmInspectionDefect;
-import com.bory.qms.domain.QmInspectionItem;
-import com.bory.qms.domain.QmInspectionPlanItem;
-import com.bory.qms.domain.QmInspectionTaskItem;
+import com.bory.qms.Inspection.domain.InspectionDefect;
+import com.bory.qms.Inspection.domain.InspectionItem;
+import com.bory.qms.Inspection.domain.InspectionPlanItem;
+import com.bory.qms.Inspection.domain.InspectionTaskItem;
+import com.bory.qms.Inspection.mapper.InspectionDefectMapper;
+import com.bory.qms.Inspection.mapper.InspectionItemMapper;
+import com.bory.qms.Inspection.mapper.InspectionPlanItemMapper;
+import com.bory.qms.Inspection.mapper.InspectionTaskItemMapper;
 import com.bory.qms.mapper.QmDefectCodeMapper;
-import com.bory.qms.mapper.QmInspectionDefectMapper;
-import com.bory.qms.mapper.QmInspectionItemMapper;
-import com.bory.qms.mapper.QmInspectionPlanItemMapper;
-import com.bory.qms.mapper.QmInspectionTaskItemMapper;
 import com.bory.qms.service.IQmsMasterDataService;
 import com.bory.system.service.IBusinessCodeService;
 
@@ -34,50 +34,50 @@ import com.bory.system.service.IBusinessCodeService;
 public class QmsMasterDataServiceImpl implements IQmsMasterDataService
 {
     @Autowired
-    private QmInspectionItemMapper itemMapper;
+    private InspectionItemMapper itemMapper;
 
     @Autowired
     private QmDefectCodeMapper defectCodeMapper;
 
     @Autowired
-    private QmInspectionPlanItemMapper planItemMapper;
+    private InspectionPlanItemMapper planItemMapper;
 
     @Autowired
-    private QmInspectionTaskItemMapper taskItemMapper;
+    private InspectionTaskItemMapper taskItemMapper;
 
     @Autowired
-    private QmInspectionDefectMapper inspectionDefectMapper;
+    private InspectionDefectMapper inspectionDefectMapper;
 
     @Autowired
     private IBusinessCodeService businessCodeService;
 
     @Override
-    public IPage<QmInspectionItem> selectItemPage(Page<QmInspectionItem> page, QmInspectionItem query)
+    public IPage<InspectionItem> selectItemPage(Page<InspectionItem> page, InspectionItem query)
     {
-        QmInspectionItem q = query == null ? new QmInspectionItem() : query;
-        return itemMapper.selectPage(page, new LambdaQueryWrapper<QmInspectionItem>()
-                .like(StringUtils.hasText(q.getItemCode()), QmInspectionItem::getItemCode, q.getItemCode())
-                .like(StringUtils.hasText(q.getItemName()), QmInspectionItem::getItemName, q.getItemName())
-                .eq(StringUtils.hasText(q.getItemCategory()), QmInspectionItem::getItemCategory, q.getItemCategory())
-                .eq(StringUtils.hasText(q.getDataType()), QmInspectionItem::getDataType, q.getDataType())
-                .eq(q.getEnabled() != null, QmInspectionItem::getEnabled, q.getEnabled())
-                .orderByAsc(QmInspectionItem::getSortNo)
-                .orderByDesc(QmInspectionItem::getId));
+        InspectionItem q = query == null ? new InspectionItem() : query;
+        return itemMapper.selectPage(page, new LambdaQueryWrapper<InspectionItem>()
+                .like(StringUtils.hasText(q.getItemCode()), InspectionItem::getItemCode, q.getItemCode())
+                .like(StringUtils.hasText(q.getItemName()), InspectionItem::getItemName, q.getItemName())
+                .eq(StringUtils.hasText(q.getItemCategory()), InspectionItem::getItemCategory, q.getItemCategory())
+                .eq(StringUtils.hasText(q.getDataType()), InspectionItem::getDataType, q.getDataType())
+                .eq(q.getEnabled() != null, InspectionItem::getEnabled, q.getEnabled())
+                .orderByAsc(InspectionItem::getSortNo)
+                .orderByDesc(InspectionItem::getId));
     }
 
     @Override
-    public List<QmInspectionItem> selectItemList()
+    public List<InspectionItem> selectItemList()
     {
-        return itemMapper.selectList(new LambdaQueryWrapper<QmInspectionItem>()
-                .eq(QmInspectionItem::getEnabled, 1)
-                .orderByAsc(QmInspectionItem::getSortNo)
-                .orderByAsc(QmInspectionItem::getItemCode));
+        return itemMapper.selectList(new LambdaQueryWrapper<InspectionItem>()
+                .eq(InspectionItem::getEnabled, 1)
+                .orderByAsc(InspectionItem::getSortNo)
+                .orderByAsc(InspectionItem::getItemCode));
     }
 
     @Override
-    public QmInspectionItem selectItem(Long id)
+    public InspectionItem selectItem(Long id)
     {
-        QmInspectionItem item = itemMapper.selectById(id);
+        InspectionItem item = itemMapper.selectById(id);
         if (item == null)
         {
             throw new ServiceException("检验项目不存在：" + id);
@@ -86,15 +86,15 @@ public class QmsMasterDataServiceImpl implements IQmsMasterDataService
     }
 
     @Override
-    public void createItem(QmInspectionItem item, Long userId)
+    public void createItem(InspectionItem item, Long userId)
     {
         if (item != null && !StringUtils.hasText(item.getItemCode()))
         {
             item.setItemCode(businessCodeService.generate(QmsStatus.CodeRule.ITEM));
         }
         validateItem(item);
-        Long exists = itemMapper.selectCount(new LambdaQueryWrapper<QmInspectionItem>()
-                .eq(QmInspectionItem::getItemCode, item.getItemCode()));
+        Long exists = itemMapper.selectCount(new LambdaQueryWrapper<InspectionItem>()
+                .eq(InspectionItem::getItemCode, item.getItemCode()));
         if (exists != null && exists > 0)
         {
             throw new ServiceException("检验项目编码已存在：" + item.getItemCode());
@@ -114,16 +114,16 @@ public class QmsMasterDataServiceImpl implements IQmsMasterDataService
     }
 
     @Override
-    public void updateItem(QmInspectionItem item, Long userId)
+    public void updateItem(InspectionItem item, Long userId)
     {
         if (item.getId() == null)
         {
             throw new ServiceException("缺少检验项目ID");
         }
         validateItem(item);
-        Long exists = itemMapper.selectCount(new LambdaQueryWrapper<QmInspectionItem>()
-                .eq(QmInspectionItem::getItemCode, item.getItemCode())
-                .ne(QmInspectionItem::getId, item.getId()));
+        Long exists = itemMapper.selectCount(new LambdaQueryWrapper<InspectionItem>()
+                .eq(InspectionItem::getItemCode, item.getItemCode())
+                .ne(InspectionItem::getId, item.getId()));
         if (exists != null && exists > 0)
         {
             throw new ServiceException("检验项目编码已存在：" + item.getItemCode());
@@ -135,10 +135,10 @@ public class QmsMasterDataServiceImpl implements IQmsMasterDataService
     @Override
     public void deleteItem(Long id)
     {
-        Long planRefs = planItemMapper.selectCount(new LambdaQueryWrapper<QmInspectionPlanItem>()
-                .eq(QmInspectionPlanItem::getInspectionItemId, id));
-        Long taskRefs = taskItemMapper.selectCount(new LambdaQueryWrapper<QmInspectionTaskItem>()
-                .eq(QmInspectionTaskItem::getInspectionItemId, id));
+        Long planRefs = planItemMapper.selectCount(new LambdaQueryWrapper<InspectionPlanItem>()
+                .eq(InspectionPlanItem::getInspectionItemId, id));
+        Long taskRefs = taskItemMapper.selectCount(new LambdaQueryWrapper<InspectionTaskItem>()
+                .eq(InspectionTaskItem::getInspectionItemId, id));
         if ((planRefs != null && planRefs > 0) || (taskRefs != null && taskRefs > 0))
         {
             throw new ServiceException("检验项目已被检验方案或任务引用，不能删除；请改为停用");
@@ -221,8 +221,8 @@ public class QmsMasterDataServiceImpl implements IQmsMasterDataService
     @Override
     public void deleteDefect(Long id)
     {
-        Long refs = inspectionDefectMapper.selectCount(new LambdaQueryWrapper<QmInspectionDefect>()
-                .eq(QmInspectionDefect::getDefectCodeId, id));
+        Long refs = inspectionDefectMapper.selectCount(new LambdaQueryWrapper<InspectionDefect>()
+                .eq(InspectionDefect::getDefectCodeId, id));
         if (refs != null && refs > 0)
         {
             throw new ServiceException("缺陷代码已被检验缺陷记录引用，不能删除；请改为停用");
@@ -230,7 +230,7 @@ public class QmsMasterDataServiceImpl implements IQmsMasterDataService
         defectCodeMapper.deleteById(id);
     }
 
-    private void validateItem(QmInspectionItem item)
+    private void validateItem(InspectionItem item)
     {
         if (item == null || !StringUtils.hasText(item.getItemCode()) || !StringUtils.hasText(item.getItemName()))
         {

@@ -17,17 +17,17 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.qms.constant.QmsStatus;
-import com.bory.qms.domain.QmNonconformance;
-import com.bory.qms.domain.QmQualityHold;
-import com.bory.qms.domain.QmQualityHoldEvent;
 import com.bory.qms.domain.dto.QmsDtos.HoldCreateDTO;
 import com.bory.qms.domain.dto.QmsDtos.HoldReleaseDTO;
-import com.bory.qms.mapper.QmNonconformanceMapper;
+import com.bory.qms.domain.QmQualityHold;
+import com.bory.qms.domain.QmQualityHoldEvent;
 import com.bory.qms.mapper.QmQualityHoldEventMapper;
 import com.bory.qms.mapper.QmQualityHoldMapper;
+import com.bory.qms.noncon.domain.Nonconformance;
+import com.bory.qms.noncon.mapper.NonconformanceMapper;
+import com.bory.qms.service.IQmsStatusLogService;
 import com.bory.qms.service.IQualityHoldService;
 import com.bory.qms.service.IQualityOutboxService;
-import com.bory.qms.service.IQmsStatusLogService;
 import com.bory.system.service.IBusinessCodeService;
 
 /**
@@ -50,7 +50,7 @@ public class QualityHoldServiceImpl implements IQualityHoldService
     private QmQualityHoldEventMapper eventMapper;
 
     @Autowired
-    private QmNonconformanceMapper ncrMapper;
+    private NonconformanceMapper ncrMapper;
 
     @Autowired
     private IQmsStatusLogService statusLogService;
@@ -188,7 +188,7 @@ public class QualityHoldServiceImpl implements IQualityHoldService
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long createAutoHold(QmNonconformance ncr, Long userId)
+    public Long createAutoHold(Nonconformance ncr, Long userId)
     {
         if (ncr == null || ncr.getId() == null)
         {

@@ -10,17 +10,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.bory.qms.capa.domain.Capa;
+import com.bory.qms.capa.mapper.CapaMapper;
 import com.bory.qms.constant.QmsStatus;
-import com.bory.qms.domain.QmCapa;
-import com.bory.qms.domain.QmInspectionTask;
-import com.bory.qms.domain.QmNonconformance;
-import com.bory.qms.domain.QmPatrolSchedule;
 import com.bory.qms.domain.QmQualityHold;
-import com.bory.qms.mapper.QmCapaMapper;
-import com.bory.qms.mapper.QmInspectionTaskMapper;
-import com.bory.qms.mapper.QmNonconformanceMapper;
-import com.bory.qms.mapper.QmPatrolScheduleMapper;
+import com.bory.qms.Inspection.domain.InspectionTask;
+import com.bory.qms.Inspection.mapper.InspectionTaskMapper;
 import com.bory.qms.mapper.QmQualityHoldMapper;
+import com.bory.qms.noncon.domain.Nonconformance;
+import com.bory.qms.noncon.mapper.NonconformanceMapper;
 import com.bory.qms.service.IQmsDashboardService;
 
 /**
@@ -33,19 +31,16 @@ import com.bory.qms.service.IQmsDashboardService;
 public class QmsDashboardServiceImpl implements IQmsDashboardService
 {
     @Autowired
-    private QmInspectionTaskMapper taskMapper;
+    private InspectionTaskMapper taskMapper;
 
     @Autowired
-    private QmNonconformanceMapper ncrMapper;
+    private NonconformanceMapper ncrMapper;
 
     @Autowired
     private QmQualityHoldMapper holdMapper;
 
     @Autowired
-    private QmCapaMapper capaMapper;
-
-    @Autowired
-    private QmPatrolScheduleMapper patrolScheduleMapper;
+    private CapaMapper capaMapper;
 
     @Override
     public Map<String, Object> overview()
@@ -58,34 +53,32 @@ public class QmsDashboardServiceImpl implements IQmsDashboardService
         Date todayStart = calendar.getTime();
 
         Map<String, Object> result = new HashMap<>();
-        result.put("pendingTaskCount", taskMapper.selectCount(new LambdaQueryWrapper<QmInspectionTask>()
-                .in(QmInspectionTask::getTaskStatus, QmsStatus.TaskStatus.PENDING, QmsStatus.TaskStatus.ASSIGNED)));
-        result.put("inProgressTaskCount", taskMapper.selectCount(new LambdaQueryWrapper<QmInspectionTask>()
-                .eq(QmInspectionTask::getTaskStatus, QmsStatus.TaskStatus.IN_PROGRESS)));
-        result.put("completedTodayCount", taskMapper.selectCount(new LambdaQueryWrapper<QmInspectionTask>()
-                .eq(QmInspectionTask::getTaskStatus, QmsStatus.TaskStatus.COMPLETED)
-                .ge(QmInspectionTask::getCompletedAt, todayStart)));
-        result.put("openNcrCount", ncrMapper.selectCount(new LambdaQueryWrapper<QmNonconformance>()
-                .notIn(QmNonconformance::getNcrStatus, QmsStatus.NcrStatus.CLOSED, QmsStatus.NcrStatus.CANCELLED)));
+        result.put("pendingTaskCount", taskMapper.selectCount(new LambdaQueryWrapper<InspectionTask>()
+                .in(InspectionTask::getTaskStatus, QmsStatus.TaskStatus.PENDING, QmsStatus.TaskStatus.ASSIGNED)));
+        result.put("inProgressTaskCount", taskMapper.selectCount(new LambdaQueryWrapper<InspectionTask>()
+                .eq(InspectionTask::getTaskStatus, QmsStatus.TaskStatus.IN_PROGRESS)));
+        result.put("completedTodayCount", taskMapper.selectCount(new LambdaQueryWrapper<InspectionTask>()
+                .eq(InspectionTask::getTaskStatus, QmsStatus.TaskStatus.COMPLETED)
+                .ge(InspectionTask::getCompletedAt, todayStart)));
+        result.put("openNcrCount", ncrMapper.selectCount(new LambdaQueryWrapper<Nonconformance>()
+                .notIn(Nonconformance::getNcrStatus, QmsStatus.NcrStatus.CLOSED, QmsStatus.NcrStatus.CANCELLED)));
         result.put("totalNcrCount", ncrMapper.selectCount(new LambdaQueryWrapper<>()));
         result.put("activeHoldCount", holdMapper.selectCount(new LambdaQueryWrapper<QmQualityHold>()
                 .in(QmQualityHold::getHoldStatus, QmsStatus.HoldStatus.HELD, QmsStatus.HoldStatus.PARTIAL_RELEASE)));
-        result.put("activeCapaCount", capaMapper.selectCount(new LambdaQueryWrapper<QmCapa>()
-                .in(QmCapa::getCapaStatus, QmsStatus.CapaStatus.OPEN, QmsStatus.CapaStatus.ANALYZING,
+        result.put("activeCapaCount", capaMapper.selectCount(new LambdaQueryWrapper<Capa>()
+                .in(Capa::getCapaStatus, QmsStatus.CapaStatus.OPEN, QmsStatus.CapaStatus.ANALYZING,
                         QmsStatus.CapaStatus.ACTION, QmsStatus.CapaStatus.VERIFYING)));
-        result.put("pendingPatrolCount", patrolScheduleMapper.selectCount(new LambdaQueryWrapper<QmPatrolSchedule>()
-                .eq(QmPatrolSchedule::getScheduleStatus, QmsStatus.PatrolStatus.PENDING)));
 
-        List<QmInspectionTask> urgentTasks = taskMapper.selectList(new LambdaQueryWrapper<QmInspectionTask>()
-                .in(QmInspectionTask::getTaskStatus, QmsStatus.TaskStatus.PENDING, QmsStatus.TaskStatus.ASSIGNED)
-                .in(QmInspectionTask::getPriority, "HIGH", "URGENT")
-                .orderByAsc(QmInspectionTask::getDueAt)
+        List<InspectionTask> urgentTasks = taskMapper.selectList(new LambdaQueryWrapper<InspectionTask>()
+                .in(InspectionTask::getTaskStatus, QmsStatus.TaskStatus.PENDING, QmsStatus.TaskStatus.ASSIGNED)
+                .in(InspectionTask::getPriority, "HIGH", "URGENT")
+                .orderByAsc(InspectionTask::getDueAt)
                 .last("limit 8"));
         result.put("urgentTasks", urgentTasks);
 
-        List<QmNonconformance> recentNcrs = ncrMapper.selectList(new LambdaQueryWrapper<QmNonconformance>()
-                .notIn(QmNonconformance::getNcrStatus, QmsStatus.NcrStatus.CLOSED, QmsStatus.NcrStatus.CANCELLED)
-                .orderByDesc(QmNonconformance::getReportedAt)
+        List<Nonconformance> recentNcrs = ncrMapper.selectList(new LambdaQueryWrapper<Nonconformance>()
+                .notIn(Nonconformance::getNcrStatus, QmsStatus.NcrStatus.CLOSED, QmsStatus.NcrStatus.CANCELLED)
+                .orderByDesc(Nonconformance::getReportedAt)
                 .last("limit 8"));
         result.put("recentNcrs", recentNcrs);
         return result;

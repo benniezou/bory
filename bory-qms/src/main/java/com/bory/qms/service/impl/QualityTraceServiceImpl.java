@@ -12,14 +12,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.qms.constant.QmsStatus;
-import com.bory.qms.domain.QmInspectionTask;
-import com.bory.qms.domain.QmNonconformance;
 import com.bory.qms.domain.QmQualityHold;
 import com.bory.qms.domain.QmQualityTraceLink;
-import com.bory.qms.mapper.QmInspectionTaskMapper;
-import com.bory.qms.mapper.QmNonconformanceMapper;
+import com.bory.qms.Inspection.domain.InspectionTask;
+import com.bory.qms.Inspection.mapper.InspectionTaskMapper;
 import com.bory.qms.mapper.QmQualityHoldMapper;
 import com.bory.qms.mapper.QmQualityTraceLinkMapper;
+import com.bory.qms.noncon.domain.Nonconformance;
+import com.bory.qms.noncon.mapper.NonconformanceMapper;
 import com.bory.qms.service.IQualityTraceService;
 
 /**
@@ -38,10 +38,10 @@ public class QualityTraceServiceImpl implements IQualityTraceService
     private QmQualityTraceLinkMapper traceLinkMapper;
 
     @Autowired
-    private QmInspectionTaskMapper taskMapper;
+    private InspectionTaskMapper taskMapper;
 
     @Autowired
-    private QmNonconformanceMapper ncrMapper;
+    private NonconformanceMapper ncrMapper;
 
     @Autowired
     private QmQualityHoldMapper holdMapper;
@@ -90,12 +90,12 @@ public class QualityTraceServiceImpl implements IQualityTraceService
         List<QmQualityTraceLink> links = traceLinkMapper.selectList(new LambdaQueryWrapper<QmQualityTraceLink>()
                 .eq(QmQualityTraceLink::getBatchNo, batchNo)
                 .orderByAsc(QmQualityTraceLink::getId));
-        List<QmInspectionTask> tasks = taskMapper.selectList(new LambdaQueryWrapper<QmInspectionTask>()
-                .eq(QmInspectionTask::getBatchNo, batchNo)
-                .orderByDesc(QmInspectionTask::getCreatedAt));
-        List<QmNonconformance> ncrs = ncrMapper.selectList(new LambdaQueryWrapper<QmNonconformance>()
-                .eq(QmNonconformance::getBatchNo, batchNo)
-                .orderByDesc(QmNonconformance::getReportedAt));
+        List<InspectionTask> tasks = taskMapper.selectList(new LambdaQueryWrapper<InspectionTask>()
+                .eq(InspectionTask::getBatchNo, batchNo)
+                .orderByDesc(InspectionTask::getCreatedAt));
+        List<Nonconformance> ncrs = ncrMapper.selectList(new LambdaQueryWrapper<Nonconformance>()
+                .eq(Nonconformance::getBatchNo, batchNo)
+                .orderByDesc(Nonconformance::getReportedAt));
         List<QmQualityHold> holds = holdMapper.selectList(new LambdaQueryWrapper<QmQualityHold>()
                 .eq(QmQualityHold::getBatchNo, batchNo)
                 .orderByDesc(QmQualityHold::getHeldAt));
@@ -128,7 +128,7 @@ public class QualityTraceServiceImpl implements IQualityTraceService
         result.put("links", links);
         if ("NONCONFORMANCE".equals(businessType))
         {
-            QmNonconformance ncr = ncrMapper.selectById(businessId);
+            Nonconformance ncr = ncrMapper.selectById(businessId);
             result.put("ncr", ncr);
             if (ncr != null)
             {

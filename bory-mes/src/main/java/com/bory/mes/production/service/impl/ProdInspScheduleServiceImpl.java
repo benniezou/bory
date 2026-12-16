@@ -1,7 +1,7 @@
 package com.bory.mes.production.service.impl;
 
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -16,12 +16,12 @@ import com.bory.mes.production.domain.ProdInspTaskItem;
 import com.bory.mes.production.mapper.ProdInspPlanMapper;
 import com.bory.mes.production.mapper.ProdInspTaskItemMapper;
 import com.bory.mes.production.mapper.ProdInspTaskMapper;
-import com.bory.mes.production.service.IProdInspScheduleService;
 import com.bory.mes.production.service.insp.ProdInspScheduleRules;
-import com.bory.qms.domain.QmInspectionPlan;
-import com.bory.qms.domain.QmInspectionPlanItem;
-import com.bory.qms.mapper.QmInspectionPlanItemMapper;
-import com.bory.qms.mapper.QmInspectionPlanMapper;
+import com.bory.mes.production.service.IProdInspScheduleService;
+import com.bory.qms.Inspection.domain.InspectionPlan;
+import com.bory.qms.Inspection.domain.InspectionPlanItem;
+import com.bory.qms.Inspection.mapper.InspectionPlanItemMapper;
+import com.bory.qms.Inspection.mapper.InspectionPlanMapper;
 import com.bory.system.service.IBusinessCodeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,10 +93,10 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
     private ProdInspTaskItemMapper taskItemMapper;
 
     @Autowired
-    private QmInspectionPlanMapper inspectionPlanMapper;
+    private InspectionPlanMapper inspectionPlanMapper;
 
     @Autowired
-    private QmInspectionPlanItemMapper inspectionPlanItemMapper;
+    private InspectionPlanItemMapper inspectionPlanItemMapper;
 
     @Autowired
     private IBusinessCodeService businessCodeService;
@@ -125,12 +125,12 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
         {
             return 0;
         }
-        QmInspectionPlan baseline = inspectionPlanMapper.selectById(plan.getBaselineId());
-        List<QmInspectionPlanItem> itemStandards = baseline == null ? new ArrayList<>()
-                : inspectionPlanItemMapper.selectList(new LambdaQueryWrapper<QmInspectionPlanItem>()
-                        .eq(QmInspectionPlanItem::getPlanId, baseline.getId())
-                        .orderByAsc(QmInspectionPlanItem::getSortNo)
-                        .orderByAsc(QmInspectionPlanItem::getId));
+        InspectionPlan baseline = inspectionPlanMapper.selectById(plan.getBaselineId());
+        List<InspectionPlanItem> itemStandards = baseline == null ? new ArrayList<>()
+                : inspectionPlanItemMapper.selectList(new LambdaQueryWrapper<InspectionPlanItem>()
+                        .eq(InspectionPlanItem::getPlanId, baseline.getId())
+                        .orderByAsc(InspectionPlanItem::getSortNo)
+                        .orderByAsc(InspectionPlanItem::getId));
         if (baseline == null || itemStandards.isEmpty())
         {
             log.warn("巡检计划[{}]关联检验方案不存在或无检验项目，跳过任务生成", plan.getPlanCode());
@@ -221,7 +221,7 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
     /**
      * 创建一个任务及其明细快照；任务主档先插入，明细按基线项目逐行展开。
      */
-    private void createTask(ProdInspPlan plan, QmInspectionPlan baseline, List<QmInspectionPlanItem> itemStandards,
+    private void createTask(ProdInspPlan plan, InspectionPlan baseline, List<InspectionPlanItem> itemStandards,
             LocalDateTime scheduledAt, String uniqueKey)
     {
         int allowDelay = plan.getAllowDelayMinutes() == null || plan.getAllowDelayMinutes() < 0 ? 0
@@ -255,7 +255,7 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
         taskMapper.insert(task);
 
         int sort = 0;
-        for (QmInspectionPlanItem standard : itemStandards)
+        for (InspectionPlanItem standard : itemStandards)
         {
             sort++;
             ProdInspTaskItem item = new ProdInspTaskItem();
