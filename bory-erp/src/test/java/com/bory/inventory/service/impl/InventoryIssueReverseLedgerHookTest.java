@@ -26,7 +26,7 @@ import com.bory.inventory.mapper.InventoryTransactionMapper;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.inventory.spi.InventoryIssueReverseHandler;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.site.mapper.SiteMapper;
+import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

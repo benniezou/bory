@@ -4,12 +4,12 @@ import jakarta.validation.Valid;
 
 import java.util.List;
 
-import com.bory.asset.domain.AssetItComputer;
-import com.bory.asset.domain.AssetItInfoDevice;
-import com.bory.asset.domain.AssetItPortable;
-import com.bory.asset.domain.AssetServerInfo;
-import com.bory.asset.domain.AssetTransferLog;
-import com.bory.asset.service.IAssetItExtensionService;
+import com.bory.gad.asset.domain.AssetItComputer;
+import com.bory.gad.asset.domain.AssetItInfoDevice;
+import com.bory.gad.asset.domain.AssetItPortable;
+import com.bory.gad.asset.domain.AssetServerInfo;
+import com.bory.gad.asset.domain.AssetTransferLog;
+import com.bory.gad.asset.service.IAssetItExtensionService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

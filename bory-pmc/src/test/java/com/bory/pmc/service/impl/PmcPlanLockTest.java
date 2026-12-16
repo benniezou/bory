@@ -21,7 +21,7 @@ import com.bory.pmc.mapper.PmcSchedulePlanMapper;
 import com.bory.pmc.mapper.PmcScheduleSourceMapper;
 import com.bory.pmc.mapper.PmcScheduleTaskMapper;
 import com.bory.pmc.service.IPmcScheduleService.AutoScheduleResult;
-import com.bory.production.service.IProductionOrderService;
+import com.bory.mes.production.service.IProductionOrderService;
 import com.bory.system.service.IBusinessCodeService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;

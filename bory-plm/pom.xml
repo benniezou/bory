@@ -21,7 +21,7 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- 与 bory-ams 同口径：Boot 4 BOM 把 JUnit 管理到 6.0.3，离线仓库缺件，
+            <!-- 与 bory-gad 同口径：Boot 4 BOM 把 JUnit 管理到 6.0.3，离线仓库缺件，
                  单测栈锁定到完整可用的 JUnit 5.12.2 / Platform 1.12.2 -->
             <dependency>
                 <groupId>org.junit.jupiter</groupId>
@@ -91,15 +91,10 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-system</artifactId>
         </dependency>
-        <!-- 汇率档案（成本汇率快照）与 BOM 主档 -->
+        <!-- 汇率档案（exchange 已并入 bory-fms）：成本汇率快照 -->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-md</artifactId>
-        </dependency>
-        <!-- 客户主档（客户/销售已并入 bory-erp）：项目必须关联有效客户，保存编码/名称快照 -->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-erp</artifactId>
+            <artifactId>bory-fms</artifactId>
         </dependency>
         <!-- 品质检验批次（QMS 检验任务）：QA 关联必须引用存在且未取消的检验任务，保存单号快照（同 mes → qms 直引先例） -->
         <dependency>

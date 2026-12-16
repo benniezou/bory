@@ -3,7 +3,7 @@ package com.bory.inventory.integration;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.mapper.InventoryBalanceMapper;
-import com.bory.site.service.SiteReferenceGuard;
+import com.bory.gad.site.service.SiteReferenceGuard;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 

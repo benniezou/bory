@@ -2,10 +2,10 @@ package com.bory.web.controller.asset;
 
 import java.util.List;
 
-import com.bory.asset.domain.dto.AssetInfoQuery;
-import com.bory.asset.domain.dto.AssetInfoSaveDTO;
-import com.bory.asset.domain.vo.AssetInfoExcelVO;
-import com.bory.asset.service.IAssetInfoService;
+import com.bory.gad.asset.domain.dto.AssetInfoQuery;
+import com.bory.gad.asset.domain.dto.AssetInfoSaveDTO;
+import com.bory.gad.asset.domain.vo.AssetInfoExcelVO;
+import com.bory.gad.asset.service.IAssetInfoService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

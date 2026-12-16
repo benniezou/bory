@@ -1,12 +1,12 @@
 package com.bory.web.controller.asset;
 
-import com.bory.asset.domain.dto.AssetCategoryDepreciationSaveDTO;
-import com.bory.asset.domain.dto.AssetCategoryMoveDTO;
-import com.bory.asset.domain.dto.AssetCategoryQuery;
-import com.bory.asset.domain.dto.AssetCategorySaveDTO;
-import com.bory.asset.domain.dto.AssetCategoryStatusDTO;
-import com.bory.asset.service.IAssetCategoryDepreciationService;
-import com.bory.asset.service.IAssetCategoryService;
+import com.bory.gad.asset.domain.dto.AssetCategoryDepreciationSaveDTO;
+import com.bory.gad.asset.domain.dto.AssetCategoryMoveDTO;
+import com.bory.gad.asset.domain.dto.AssetCategoryQuery;
+import com.bory.gad.asset.domain.dto.AssetCategorySaveDTO;
+import com.bory.gad.asset.domain.dto.AssetCategoryStatusDTO;
+import com.bory.gad.asset.service.IAssetCategoryDepreciationService;
+import com.bory.gad.asset.service.IAssetCategoryService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.production.mapper.MrpPlanMapper">
+<mapper namespace="com.bory.mes.production.mapper.MrpPlanMapper">
 
     <!-- 按ID锁定计划行 -->
     <select id="selectByIdForUpdate" resultType="MrpPlan">

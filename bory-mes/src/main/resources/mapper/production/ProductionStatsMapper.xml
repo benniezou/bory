@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.production.mapper.ProductionStatsMapper">
+<mapper namespace="com.bory.mes.production.mapper.ProductionStatsMapper">
 
     <!-- 质量·期间侧：报工按 report_time 归期（台账 0082 以报工合格数为质量事实来源），
          仅统计未删除报工行；关联不到未删除工单 → orphanReportRows、工单车间未维护

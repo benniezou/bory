@@ -73,16 +73,10 @@
 
         <!-- 客户模块已并入 bory-erp -->
 
-        <!-- 主数据模块 md（物料主档 + BOM 物料清单 + 图纸，原 bory-material）-->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-md</artifactId>
-        </dependency>
-
         <!-- 资产管理模块（台账/区域/变更/折旧/报废）-->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-ams</artifactId>
+            <artifactId>bory-gad</artifactId>
         </dependency>
 
         <!-- 业务模块（客户/销售/采购/库存/供应商）-->

@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.production.mapper.MrpRunLockMapper">
+<mapper namespace="com.bory.mes.production.mapper.MrpRunLockMapper">
 
     <!-- 锁定闸门单行并返回当前持有批次ID（NULL 表示空闲） -->
     <select id="selectHolderForUpdate" resultType="long">

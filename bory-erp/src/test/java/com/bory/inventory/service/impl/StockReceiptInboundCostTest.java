@@ -1,6 +1,5 @@
 package com.bory.inventory.service.impl;
 
-import java.lang.reflect.Constructor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -25,8 +24,8 @@ import com.bory.inventory.mapper.StockReceiptMapper;
 import com.bory.inventory.service.IInventoryPostingService;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.site.domain.Site;
-import com.bory.site.mapper.SiteMapper;
+import com.bory.gad.site.domain.Site;
+import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;

@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.production.mapper.ProductionWorkReportMapper">
+<mapper namespace="com.bory.mes.production.mapper.ProductionWorkReportMapper">
 
     <!-- 某工单累计报工合格数量 -->
     <select id="sumQualifiedQty" resultType="java.math.BigDecimal">

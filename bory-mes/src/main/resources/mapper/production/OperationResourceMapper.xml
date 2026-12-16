@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.production.mapper.OperationResourceMapper">
+<mapper namespace="com.bory.mes.production.mapper.OperationResourceMapper">
 
     <!-- 工艺工序存在性守卫：mes_routing_operation 无实体，只做计数不映射对象 -->
     <select id="countRoutingOperation" resultType="java.lang.Long">

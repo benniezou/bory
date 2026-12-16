@@ -3,9 +3,9 @@ package com.bory.inventory.integration;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.bory.eam.domain.dto.RepairPartIssueCommand;
-import com.bory.eam.domain.vo.RepairPartIssueDraftView;
-import com.bory.eam.service.IRepairPartIssuePort;
+import com.bory.gad.eam.domain.dto.RepairPartIssueCommand;
+import com.bory.gad.eam.domain.vo.RepairPartIssueDraftView;
+import com.bory.gad.eam.service.IRepairPartIssuePort;
 import com.bory.inventory.domain.InventoryIssue;
 import com.bory.inventory.domain.InventoryIssueItem;
 import com.bory.inventory.service.IInventoryIssueService;

@@ -41,8 +41,8 @@ class WriteTimeFunctionConsistencyTest
 {
     /** Q039 收敛的 mapper XML（classpath 资源路径，经模块依赖进入 bory-admin 测试类路径） */
     private static final String[] Q039_MAPPER_XMLS = {
-            "mapper/md/SiteMapper.xml",
-            "mapper/md/SiteUsageMapper.xml",
+            "mapper/site/SiteMapper.xml",
+            "mapper/site/SiteUsageMapper.xml",
             "mapper/production/MrpRunLockMapper.xml",
             "mapper/outsource/InvOutsideTransactionMapper.xml",
             "mapper/pmc/PmcMonitorMapper.xml",

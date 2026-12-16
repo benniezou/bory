@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.production.mapper.ProdTeamMemberMapper">
+<mapper namespace="com.bory.mes.production.mapper.ProdTeamMemberMapper">
 
     <!-- 同班组同员工的当前在组记录（leave_time 为空即在组），重复入组守卫 -->
     <select id="selectActiveMember" resultType="ProdTeamMember">

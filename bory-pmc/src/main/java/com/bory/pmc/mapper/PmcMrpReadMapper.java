@@ -5,9 +5,9 @@ import java.util.List;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.pmc.domain.vo.PmcShortageSumVO;
-import com.bory.production.domain.MrpPlan;
-import com.bory.production.domain.MrpPlanRun;
-import com.bory.production.domain.MrpShortage;
+import com.bory.mes.production.domain.MrpPlan;
+import com.bory.mes.production.domain.MrpPlanRun;
+import com.bory.mes.production.domain.MrpShortage;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 

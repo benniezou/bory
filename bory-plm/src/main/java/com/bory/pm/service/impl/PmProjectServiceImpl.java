@@ -12,8 +12,6 @@ import com.bory.common.constant.HttpStatus;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.constant.UserConstants;
-import com.bory.customer.domain.Customer;
-import com.bory.customer.service.ICustomerService;
 import com.bory.material.domain.Material;
 import com.bory.material.service.IMaterialService;
 import com.bory.pm.constant.PmConstants;
@@ -36,6 +34,7 @@ import com.bory.pm.mapper.PmProjectMemberMapper;
 import com.bory.pm.mapper.PmProjectStatusLogMapper;
 import com.bory.pm.mapper.PmProjectTaskMapper;
 import com.bory.pm.service.IPmProjectService;
+import com.bory.pm.service.PmCustomerLookup;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysRoleService;
 import com.bory.system.service.ISysUserService;
@@ -71,7 +70,7 @@ public class PmProjectServiceImpl implements IPmProjectService
     private final PmProjectDeliverableMapper deliverableMapper;
     private final PmProjectCostRecordMapper costRecordMapper;
     private final PmProjectBudgetMapper budgetMapper;
-    private final ICustomerService customerService;
+    private final PmCustomerLookup customerLookup;
     private final IMaterialService materialService;
     private final ISysUserService userService;
     private final ISysRoleService roleService;
@@ -85,7 +84,7 @@ public class PmProjectServiceImpl implements IPmProjectService
                                 PmProjectDeliverableMapper deliverableMapper,
                                 PmProjectCostRecordMapper costRecordMapper,
                                 PmProjectBudgetMapper budgetMapper,
-                                ICustomerService customerService,
+                                PmCustomerLookup customerLookup,
                                 IMaterialService materialService,
                                 ISysUserService userService,
                                 ISysRoleService roleService,
@@ -99,7 +98,7 @@ public class PmProjectServiceImpl implements IPmProjectService
         this.deliverableMapper = deliverableMapper;
         this.costRecordMapper = costRecordMapper;
         this.budgetMapper = budgetMapper;
-        this.customerService = customerService;
+        this.customerLookup = customerLookup;
         this.materialService = materialService;
         this.userService = userService;
         this.roleService = roleService;
@@ -306,13 +305,13 @@ public class PmProjectServiceImpl implements IPmProjectService
         {
             throw new ServiceException("计划结束日期不能早于计划开始日期");
         }
-        Customer customer = customerService.selectCustomerById(project.getCustomerId());
+        PmCustomerLookup.CustomerSnapshot customer = customerLookup.findById(project.getCustomerId());
         if (customer == null)
         {
             throw new ServiceException("客户不存在或已停用");
         }
-        project.setCustomerCode(customer.getCustomerCode());
-        project.setCustomerName(customer.getCustomerName());
+        project.setCustomerCode(customer.customerCode());
+        project.setCustomerName(customer.customerName());
         if (project.getProductId() != null)
         {
             Material material = materialService.selectMaterialById(project.getProductId());
@@ -390,14 +389,14 @@ public class PmProjectServiceImpl implements IPmProjectService
         if (project.getCustomerId() != null
                 && !Objects.equals(project.getCustomerId(), existing.getCustomerId()))
         {
-            Customer customer = customerService.selectCustomerById(project.getCustomerId());
+            PmCustomerLookup.CustomerSnapshot customer = customerLookup.findById(project.getCustomerId());
             if (customer == null)
             {
                 throw new ServiceException("客户不存在或已停用");
             }
             existing.setCustomerId(project.getCustomerId());
-            existing.setCustomerCode(customer.getCustomerCode());
-            existing.setCustomerName(customer.getCustomerName());
+            existing.setCustomerCode(customer.customerCode());
+            existing.setCustomerName(customer.customerName());
         }
         if (project.getCustomerContactId() != null)
         {

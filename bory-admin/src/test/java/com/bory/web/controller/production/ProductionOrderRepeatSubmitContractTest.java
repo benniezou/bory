@@ -8,9 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Method;
 
 import com.bory.common.annotation.RepeatSubmit;
-import com.bory.production.domain.ProductionOrder;
-import com.bory.production.domain.ProductionWorkReport;
-import com.bory.production.domain.dto.MoCompleteRequest;
+import com.bory.mes.production.domain.ProductionOrder;
+import com.bory.mes.production.domain.ProductionWorkReport;
+import com.bory.mes.production.domain.dto.MoCompleteRequest;
 import org.junit.jupiter.api.Test;
 
 /**

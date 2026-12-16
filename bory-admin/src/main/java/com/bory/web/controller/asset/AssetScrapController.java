@@ -1,8 +1,8 @@
 package com.bory.web.controller.asset;
 
-import com.bory.asset.domain.AssetScrapRecord;
-import com.bory.asset.domain.dto.AssetScrapDTO;
-import com.bory.asset.service.IAssetScrapService;
+import com.bory.gad.asset.domain.AssetScrapRecord;
+import com.bory.gad.asset.domain.dto.AssetScrapDTO;
+import com.bory.gad.asset.service.IAssetScrapService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

@@ -82,10 +82,10 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-system</artifactId>
         </dependency>
-        <!-- 物料主档快照填充（MaterialInfoFiller）+ 地点树（车间/产线）-->
+        <!-- 物料主档快照填充（MaterialInfoFiller，material 已并入 bory-plm）-->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-md</artifactId>
+            <artifactId>bory-plm</artifactId>
         </dependency>
         <!-- 委外订单/发料/收货与委外对账：库存、供应商（原 bory-outsource 依赖并入）-->
         <dependency>
@@ -95,7 +95,7 @@
         <!-- 委外模具引用与模具预警（原 bory-outsource 依赖并入）-->
         <dependency>
             <groupId>com.bory</groupId>
-            <artifactId>bory-ams</artifactId>
+            <artifactId>bory-gad</artifactId>
         </dependency>
         <!-- 工单创建（createMo，只建 DRAFT）与车间负荷汇总；MRP 结果表按只读复用 -->
         <dependency>

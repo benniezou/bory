@@ -82,11 +82,6 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-common</artifactId>
         </dependency>
-        <!-- 物料主档与组织档案（任务/不合格单的维度快照逻辑引用） -->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-md</artifactId>
-        </dependency>
         <!-- 编码规则发号（IBusinessCodeService） -->
         <dependency>
             <groupId>com.bory</groupId>

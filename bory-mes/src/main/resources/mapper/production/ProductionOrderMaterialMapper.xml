@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.production.mapper.ProductionOrderMaterialMapper">
+<mapper namespace="com.bory.mes.production.mapper.ProductionOrderMaterialMapper">
 
     <!-- 物理删除某工单的全部用料行：仅用于草稿工单编辑重建（uk_mom_line 唯一键约束） -->
     <delete id="deleteByMoIdPhysical">
@@ -10,7 +10,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </delete>
 
     <!-- 未结案工单的物料毛需求：Σ(需求 − 已领 + 已退)，退料视为需要重新补领 -->
-    <select id="selectOpenRequirements" resultType="com.bory.production.domain.vo.MrpRequirementVO">
+    <select id="selectOpenRequirements" resultType="com.bory.mes.production.domain.vo.MrpRequirementVO">
         select m.material_id as materialId,
                max(m.material_code) as materialCode,
                max(m.material_name) as materialName,
@@ -29,7 +29,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <!-- 未结案工单的物料毛需求明细：按「工单 + 物料」分组，保留工单号用于需求树溯源 -->
-    <select id="selectOpenRequirementLines" resultType="com.bory.production.domain.vo.MrpRequirementVO">
+    <select id="selectOpenRequirementLines" resultType="com.bory.mes.production.domain.vo.MrpRequirementVO">
         select m.mo_id as moId,
                o.mo_no as moNo,
                m.material_id as materialId,

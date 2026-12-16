@@ -3,10 +3,10 @@ package com.bory.web.controller.asset;
 import java.util.List;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.asset.domain.vo.ItArchiveComputerVO;
-import com.bory.asset.domain.vo.ItArchivePortableVO;
-import com.bory.asset.domain.vo.ItArchiveServerVO;
-import com.bory.asset.service.IAssetItArchiveService;
+import com.bory.gad.asset.domain.vo.ItArchiveComputerVO;
+import com.bory.gad.asset.domain.vo.ItArchivePortableVO;
+import com.bory.gad.asset.domain.vo.ItArchiveServerVO;
+import com.bory.gad.asset.service.IAssetItArchiveService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

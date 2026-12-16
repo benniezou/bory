@@ -2,11 +2,11 @@ package com.bory.web.controller.asset;
 
 import jakarta.validation.Valid;
 
-import com.bory.asset.domain.AssetCameraInfo;
-import com.bory.asset.domain.AssetCameraSnapshot;
-import com.bory.asset.domain.AssetSurveillanceDevice;
-import com.bory.asset.service.IAssetCameraInfoService;
-import com.bory.asset.service.IAssetSurveillanceDeviceService;
+import com.bory.gad.asset.domain.AssetCameraInfo;
+import com.bory.gad.asset.domain.AssetCameraSnapshot;
+import com.bory.gad.asset.domain.AssetSurveillanceDevice;
+import com.bory.gad.asset.service.IAssetCameraInfoService;
+import com.bory.gad.asset.service.IAssetSurveillanceDeviceService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

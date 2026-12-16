@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.production.mapper.MrpProductionSuggestionMapper">
+<mapper namespace="com.bory.mes.production.mapper.MrpProductionSuggestionMapper">
 
     <!-- 按ID批量锁定建议行（按 id 升序，避免死锁） -->
     <select id="selectByIdsForUpdate" resultType="MrpProductionSuggestion">

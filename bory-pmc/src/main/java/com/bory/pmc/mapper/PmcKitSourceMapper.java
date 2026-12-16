@@ -2,8 +2,8 @@ package com.bory.pmc.mapper;
 
 import java.util.List;
 
-import com.bory.production.domain.ProductionOrder;
-import com.bory.production.domain.ProductionOrderMaterial;
+import com.bory.mes.production.domain.ProductionOrder;
+import com.bory.mes.production.domain.ProductionOrderMaterial;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 

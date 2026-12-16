@@ -8,7 +8,6 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.constant.HttpStatus;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
-import com.bory.customer.service.ICustomerService;
 import com.bory.material.service.IMaterialService;
 import com.bory.pm.constant.PmConstants;
 import com.bory.pm.domain.PmProject;
@@ -22,6 +21,7 @@ import com.bory.pm.mapper.PmProjectMapper;
 import com.bory.pm.mapper.PmProjectMemberMapper;
 import com.bory.pm.mapper.PmProjectStatusLogMapper;
 import com.bory.pm.mapper.PmProjectTaskMapper;
+import com.bory.pm.service.PmCustomerLookup;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.ISysRoleService;
 import com.bory.system.service.ISysUserService;
@@ -79,7 +79,7 @@ class PmProjectWriteAccessGuardTest
                 mock(PmProjectDeliverableMapper.class),
                 mock(PmProjectCostRecordMapper.class),
                 mock(PmProjectBudgetMapper.class),
-                mock(ICustomerService.class),
+                mock(PmCustomerLookup.class),
                 mock(IMaterialService.class),
                 mock(ISysUserService.class),
                 roleService,

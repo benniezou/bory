@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.production.mapper.ProductionOrderMrpRelMapper">
+<mapper namespace="com.bory.mes.production.mapper.ProductionOrderMrpRelMapper">
 
     <!-- 按工单查询其来源建议关系（详情页溯源） -->
     <select id="selectByOrderId" resultType="ProductionOrderMrpRel">

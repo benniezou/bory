@@ -1,13 +1,13 @@
 package com.bory.web.controller.eam;
 
-import com.bory.eam.domain.dto.AssetInspectionRecordBundleDTO;
-import com.bory.eam.domain.dto.AssetInspectionTemplateBundleDTO;
-import com.bory.eam.domain.AssetInspectionItem;
-import com.bory.eam.domain.AssetInspectionRecord;
-import com.bory.eam.domain.AssetInspectionTemplate;
-import com.bory.eam.service.IAssetInspectionItemService;
-import com.bory.eam.service.IAssetInspectionRecordService;
-import com.bory.eam.service.IAssetInspectionTemplateService;
+import com.bory.gad.eam.domain.dto.AssetInspectionRecordBundleDTO;
+import com.bory.gad.eam.domain.dto.AssetInspectionTemplateBundleDTO;
+import com.bory.gad.eam.domain.AssetInspectionItem;
+import com.bory.gad.eam.domain.AssetInspectionRecord;
+import com.bory.gad.eam.domain.AssetInspectionTemplate;
+import com.bory.gad.eam.service.IAssetInspectionItemService;
+import com.bory.gad.eam.service.IAssetInspectionRecordService;
+import com.bory.gad.eam.service.IAssetInspectionTemplateService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

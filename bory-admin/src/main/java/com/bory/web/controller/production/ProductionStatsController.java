@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
-import com.bory.production.service.IProductionStatsReportService;
+import com.bory.mes.production.service.IProductionStatsReportService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;

@@ -212,17 +212,10 @@
 
             <!-- 客户模块已并入 bory-erp（包名保持 com.bory.customer / com.bory.sales）-->
 
-            <!-- 主数据模块 md（物料主档 + BOM 五表 + 图纸，原 bory-material）-->
+            <!-- 泛资产模块 gad（EAM 设备/资产/模具/场地，原 bory-ams 更名）-->
             <dependency>
                 <groupId>com.bory</groupId>
-                <artifactId>bory-md</artifactId>
-                <version>${bory.version}</version>
-            </dependency>
-
-            <!-- 资产管理模块（台账/区域/变更/折旧/报废）-->
-            <dependency>
-                <groupId>com.bory</groupId>
-                <artifactId>bory-ams</artifactId>
+                <artifactId>bory-gad</artifactId>
                 <version>${bory.version}</version>
             </dependency>
 
@@ -310,8 +303,7 @@
         <module>bory-system</module>
         <module>bory-quartz</module>
         <module>bory-dataproc</module>
-        <module>bory-md</module>
-        <module>bory-ams</module>
+        <module>bory-gad</module>
         <module>bory-erp</module>
         <module>bory-qms</module>
         <module>bory-hrm</module>

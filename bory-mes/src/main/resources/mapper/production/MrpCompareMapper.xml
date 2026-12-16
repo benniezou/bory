@@ -2,10 +2,10 @@
 <!DOCTYPE mapper
 PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.production.mapper.MrpCompareMapper">
+<mapper namespace="com.bory.mes.production.mapper.MrpCompareMapper">
 
     <!-- 对比两个批次的物料级需求与建议数量（金额口径统一 DECIMAL(18,6)） -->
-    <select id="compareByRun" resultType="com.bory.production.domain.vo.MrpCompareRowVO">
+    <select id="compareByRun" resultType="com.bory.mes.production.domain.vo.MrpCompareRowVO">
         select m.material_id as materialId,
                max(m.material_code) as materialCode,
                max(m.material_name) as materialName,

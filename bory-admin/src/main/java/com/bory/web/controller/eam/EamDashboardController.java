@@ -2,7 +2,7 @@ package com.bory.web.controller.eam;
 
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
-import com.bory.eam.service.IEamStatisticsService;
+import com.bory.gad.eam.service.IEamStatisticsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;

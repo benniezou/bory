@@ -2,9 +2,9 @@ package com.bory.web.controller.asset;
 
 import jakarta.validation.Valid;
 
-import com.bory.asset.domain.dto.AssetServerSaveDTO;
-import com.bory.asset.domain.AssetServerInfo;
-import com.bory.asset.service.IAssetServerInfoService;
+import com.bory.gad.asset.domain.dto.AssetServerSaveDTO;
+import com.bory.gad.asset.domain.AssetServerInfo;
+import com.bory.gad.asset.service.IAssetServerInfoService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

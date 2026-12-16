@@ -36,7 +36,7 @@ import com.bory.outsource.mapper.OsOrderMapper;
 import com.bory.outsource.mapper.OsOrderMaterialMapper;
 import com.bory.outsource.service.IOutsourceOrderService;
 import com.bory.outsource.service.OutsideStockDomainService;
-import com.bory.site.mapper.SiteMapper;
+import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
