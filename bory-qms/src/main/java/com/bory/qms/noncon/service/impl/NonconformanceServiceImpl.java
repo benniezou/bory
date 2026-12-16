@@ -17,31 +17,31 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.qms.constant.QmsStatus;
-import com.bory.qms.Inspection.domain.InspectionDefect;
-import com.bory.qms.Inspection.domain.InspectionOrder;
-import com.bory.qms.Inspection.domain.InspectionResult;
-import com.bory.qms.Inspection.domain.InspectionTask;
+import com.bory.qms.constant.QualityStatus;
+import com.bory.qms.inspection.domain.InspectionDefect;
+import com.bory.qms.inspection.domain.InspectionOrder;
+import com.bory.qms.inspection.domain.InspectionResult;
+import com.bory.qms.inspection.domain.InspectionTask;
 import com.bory.qms.noncon.domain.Nonconformance;
 import com.bory.qms.noncon.domain.NonconformanceAction;
 import com.bory.qms.noncon.domain.NonconformanceDisposition;
-import com.bory.qms.domain.QmQualityHold;
-import com.bory.qms.domain.dto.QmsDtos.ActionCompleteDTO;
-import com.bory.qms.domain.dto.QmsDtos.DispositionApproveDTO;
-import com.bory.qms.domain.dto.QmsDtos.DispositionCreateDTO;
-import com.bory.qms.domain.dto.QmsDtos.HoldCreateDTO;
-import com.bory.qms.domain.dto.QmsDtos.NcrCreateDTO;
-import com.bory.qms.Inspection.mapper.InspectionDefectMapper;
-import com.bory.qms.Inspection.mapper.InspectionOrderMapper;
-import com.bory.qms.Inspection.mapper.InspectionResultMapper;
-import com.bory.qms.Inspection.mapper.InspectionTaskMapper;
+import com.bory.qms.hold.domain.QualityHold;
+import com.bory.qms.noncon.domain.dto.ActionCompleteDTO;
+import com.bory.qms.noncon.domain.dto.DispositionApproveDTO;
+import com.bory.qms.noncon.domain.dto.DispositionCreateDTO;
+import com.bory.qms.hold.domain.dto.HoldCreateDTO;
+import com.bory.qms.noncon.domain.dto.NcrCreateDTO;
+import com.bory.qms.inspection.mapper.InspectionDefectMapper;
+import com.bory.qms.inspection.mapper.InspectionOrderMapper;
+import com.bory.qms.inspection.mapper.InspectionResultMapper;
+import com.bory.qms.inspection.mapper.InspectionTaskMapper;
 import com.bory.qms.noncon.mapper.NonconformanceActionMapper;
 import com.bory.qms.noncon.mapper.NonconformanceDispositionMapper;
 import com.bory.qms.noncon.mapper.NonconformanceMapper;
 import com.bory.qms.noncon.service.INonconformanceService;
-import com.bory.qms.service.IQualityHoldService;
-import com.bory.qms.service.IQualityOutboxService;
-import com.bory.qms.service.IQmsStatusLogService;
+import com.bory.qms.hold.service.IQualityHoldService;
+import com.bory.qms.outbox.service.IQualityOutboxService;
+import com.bory.qms.statuslog.service.IStatusLogService;
 import com.bory.system.service.IBusinessCodeService;
 
 /**
@@ -61,8 +61,8 @@ public class NonconformanceServiceImpl implements INonconformanceService
             "RETURN", "REWORK", "REPAIR", "SCRAP", "USE_AS_IS", "SORTING");
 
     private static final List<String> ACTIVE_DISPOSITION_STATUSES = List.of(
-            QmsStatus.DispositionStatus.PENDING, QmsStatus.DispositionStatus.APPROVED,
-            QmsStatus.DispositionStatus.EXECUTING);
+            QualityStatus.DispositionStatus.PENDING, QualityStatus.DispositionStatus.APPROVED,
+            QualityStatus.DispositionStatus.EXECUTING);
 
     @Autowired
     private NonconformanceMapper ncrMapper;
@@ -89,7 +89,7 @@ public class NonconformanceServiceImpl implements INonconformanceService
     private IQualityHoldService holdService;
 
     @Autowired
-    private IQmsStatusLogService statusLogService;
+    private IStatusLogService statusLogService;
 
     @Autowired
     private IQualityOutboxService outboxService;
@@ -185,7 +185,7 @@ public class NonconformanceServiceImpl implements INonconformanceService
             throw new ServiceException("受影响数量不能小于不合格数量");
         }
         Nonconformance ncr = new Nonconformance();
-        ncr.setNcrNo(businessCodeService.generate(QmsStatus.CodeRule.NCR));
+        ncr.setNcrNo(businessCodeService.generate(QualityStatus.CodeRule.NCR));
         ncr.setSourceType(dto.getSourceType());
         ncr.setMaterialId(dto.getMaterialId());
         ncr.setMaterialCodeSnapshot(dto.getMaterialCodeSnapshot());
@@ -201,11 +201,11 @@ public class NonconformanceServiceImpl implements INonconformanceService
         ncr.setResponsibleType(dto.getResponsibleType());
         ncr.setResponsibleId(dto.getResponsibleId());
         ncr.setHoldRequired(dto.getHoldRequired() == null || dto.getHoldRequired() ? 1 : 0);
-        ncr.setNcrStatus(QmsStatus.NcrStatus.OPEN);
+        ncr.setNcrStatus(QualityStatus.NcrStatus.OPEN);
         ncr.setReportedBy(userId);
         ncr.setReportedAt(new Date());
         ncrMapper.insert(ncr);
-        statusLogService.log(QmsStatus.BusinessType.NCR, ncr.getId(), null, ncr.getNcrStatus(), "登记不合格单", userId);
+        statusLogService.log(QualityStatus.BusinessType.NCR, ncr.getId(), null, ncr.getNcrStatus(), "登记不合格单", userId);
 
         if (Integer.valueOf(1).equals(ncr.getHoldRequired()))
         {
@@ -243,7 +243,7 @@ public class NonconformanceServiceImpl implements INonconformanceService
                 : (task.getLotQty() == null ? defectQty : task.getLotQty());
 
         Nonconformance ncr = new Nonconformance();
-        ncr.setNcrNo(businessCodeService.generate(QmsStatus.CodeRule.NCR));
+        ncr.setNcrNo(businessCodeService.generate(QualityStatus.CodeRule.NCR));
         ncr.setSourceType(task.getInspectionType());
         ncr.setSourceTaskId(task.getId());
         ncr.setSourceOrderId(order.getId());
@@ -261,11 +261,11 @@ public class NonconformanceServiceImpl implements INonconformanceService
         ncr.setDefectDescription(failReason);
         ncr.setResponsibleType(deriveResponsibleType(task.getSourceType()));
         ncr.setHoldRequired(Integer.valueOf(1).equals(task.getAutoHoldOnFail()) ? 1 : 0);
-        ncr.setNcrStatus(QmsStatus.NcrStatus.OPEN);
+        ncr.setNcrStatus(QualityStatus.NcrStatus.OPEN);
         ncr.setReportedBy(userId);
         ncr.setReportedAt(new Date());
         ncrMapper.insert(ncr);
-        statusLogService.log(QmsStatus.BusinessType.NCR, ncr.getId(), null, ncr.getNcrStatus(),
+        statusLogService.log(QualityStatus.BusinessType.NCR, ncr.getId(), null, ncr.getNcrStatus(),
                 "检验不合格自动生成（任务 " + task.getTaskNo() + "）", userId);
 
         if (Integer.valueOf(1).equals(ncr.getHoldRequired()))
@@ -284,9 +284,9 @@ public class NonconformanceServiceImpl implements INonconformanceService
             throw new ServiceException("不合格单ID必填");
         }
         Nonconformance ncr = get(dto.getNcrId());
-        if (!QmsStatus.NcrStatus.OPEN.equals(ncr.getNcrStatus())
-                && !QmsStatus.NcrStatus.REVIEWING.equals(ncr.getNcrStatus())
-                && !QmsStatus.NcrStatus.PROCESSING.equals(ncr.getNcrStatus()))
+        if (!QualityStatus.NcrStatus.OPEN.equals(ncr.getNcrStatus())
+                && !QualityStatus.NcrStatus.REVIEWING.equals(ncr.getNcrStatus())
+                && !QualityStatus.NcrStatus.PROCESSING.equals(ncr.getNcrStatus()))
         {
             throw new ServiceException("当前不合格单状态不允许新增处置：" + ncr.getNcrStatus());
         }
@@ -310,17 +310,17 @@ public class NonconformanceServiceImpl implements INonconformanceService
         disposition.setDispositionType(dto.getDispositionType());
         disposition.setDispositionQty(dto.getDispositionQty());
         disposition.setDecisionReason(dto.getDecisionReason());
-        disposition.setDecisionStatus(QmsStatus.DispositionStatus.PENDING);
+        disposition.setDecisionStatus(QualityStatus.DispositionStatus.PENDING);
         disposition.setRequestedBy(userId);
         disposition.setRequestedAt(new Date());
         dispositionMapper.insert(disposition);
-        if (QmsStatus.NcrStatus.OPEN.equals(ncr.getNcrStatus()))
+        if (QualityStatus.NcrStatus.OPEN.equals(ncr.getNcrStatus()))
         {
             String from = ncr.getNcrStatus();
-            ncr.setNcrStatus(QmsStatus.NcrStatus.REVIEWING);
+            ncr.setNcrStatus(QualityStatus.NcrStatus.REVIEWING);
             ncr.setUpdatedAt(new Date());
             ncrMapper.updateById(ncr);
-            statusLogService.log(QmsStatus.BusinessType.NCR, ncr.getId(), from, ncr.getNcrStatus(),
+            statusLogService.log(QualityStatus.BusinessType.NCR, ncr.getId(), from, ncr.getNcrStatus(),
                     "开始评审", userId);
         }
         return disposition.getId();
@@ -339,7 +339,7 @@ public class NonconformanceServiceImpl implements INonconformanceService
         {
             throw new ServiceException("处置决定不存在：" + dto.getDispositionId());
         }
-        if (!QmsStatus.DispositionStatus.PENDING.equals(disposition.getDecisionStatus()))
+        if (!QualityStatus.DispositionStatus.PENDING.equals(disposition.getDecisionStatus()))
         {
             throw new ServiceException("只有待审批处置可以审批");
         }
@@ -348,32 +348,32 @@ public class NonconformanceServiceImpl implements INonconformanceService
         disposition.setApprovedAt(new Date());
         disposition.setApprovalRemark(dto.getRemark());
         disposition.setDecisionStatus(dto.getApproved()
-                ? QmsStatus.DispositionStatus.APPROVED : QmsStatus.DispositionStatus.REJECTED);
+                ? QualityStatus.DispositionStatus.APPROVED : QualityStatus.DispositionStatus.REJECTED);
         disposition.setUpdatedAt(new Date());
         dispositionMapper.updateById(disposition);
 
         if (dto.getApproved())
         {
-            if (!QmsStatus.NcrStatus.PROCESSING.equals(ncr.getNcrStatus()))
+            if (!QualityStatus.NcrStatus.PROCESSING.equals(ncr.getNcrStatus()))
             {
                 String from = ncr.getNcrStatus();
-                ncr.setNcrStatus(QmsStatus.NcrStatus.PROCESSING);
+                ncr.setNcrStatus(QualityStatus.NcrStatus.PROCESSING);
                 ncr.setUpdatedAt(new Date());
                 ncrMapper.updateById(ncr);
-                statusLogService.log(QmsStatus.BusinessType.NCR, ncr.getId(), from, ncr.getNcrStatus(),
+                statusLogService.log(QualityStatus.BusinessType.NCR, ncr.getId(), from, ncr.getNcrStatus(),
                         "处置批准，进入执行", userId);
             }
         }
         else
         {
             BigDecimal activeQty = sumDispositionQty(ncr.getId(), ACTIVE_DISPOSITION_STATUSES);
-            if (activeQty.signum() == 0 && QmsStatus.NcrStatus.PROCESSING.equals(ncr.getNcrStatus()))
+            if (activeQty.signum() == 0 && QualityStatus.NcrStatus.PROCESSING.equals(ncr.getNcrStatus()))
             {
                 String from = ncr.getNcrStatus();
-                ncr.setNcrStatus(QmsStatus.NcrStatus.REVIEWING);
+                ncr.setNcrStatus(QualityStatus.NcrStatus.REVIEWING);
                 ncr.setUpdatedAt(new Date());
                 ncrMapper.updateById(ncr);
-                statusLogService.log(QmsStatus.BusinessType.NCR, ncr.getId(), from, ncr.getNcrStatus(),
+                statusLogService.log(QualityStatus.BusinessType.NCR, ncr.getId(), from, ncr.getNcrStatus(),
                         "处置全部被驳回，退回评审", userId);
             }
         }
@@ -389,19 +389,19 @@ public class NonconformanceServiceImpl implements INonconformanceService
         {
             throw new ServiceException("处置决定不存在：" + dispositionId);
         }
-        if (!QmsStatus.DispositionStatus.APPROVED.equals(disposition.getDecisionStatus())
-                && !QmsStatus.DispositionStatus.EXECUTING.equals(disposition.getDecisionStatus()))
+        if (!QualityStatus.DispositionStatus.APPROVED.equals(disposition.getDecisionStatus())
+                && !QualityStatus.DispositionStatus.EXECUTING.equals(disposition.getDecisionStatus()))
         {
             throw new ServiceException("只有已批准处置可以新增执行记录");
         }
         NonconformanceAction action = new NonconformanceAction();
         action.setDispositionId(dispositionId);
-        action.setActionNo(businessCodeService.generate(QmsStatus.CodeRule.DISPOSITION_ACTION));
-        action.setActionStatus(QmsStatus.ActionStatus.PENDING);
+        action.setActionNo(businessCodeService.generate(QualityStatus.CodeRule.DISPOSITION_ACTION));
+        action.setActionStatus(QualityStatus.ActionStatus.PENDING);
         actionMapper.insert(action);
-        if (QmsStatus.DispositionStatus.APPROVED.equals(disposition.getDecisionStatus()))
+        if (QualityStatus.DispositionStatus.APPROVED.equals(disposition.getDecisionStatus()))
         {
-            disposition.setDecisionStatus(QmsStatus.DispositionStatus.EXECUTING);
+            disposition.setDecisionStatus(QualityStatus.DispositionStatus.EXECUTING);
             disposition.setUpdatedAt(new Date());
             dispositionMapper.updateById(disposition);
         }
@@ -421,8 +421,8 @@ public class NonconformanceServiceImpl implements INonconformanceService
         {
             throw new ServiceException("处置执行记录不存在：" + dto.getActionId());
         }
-        if (QmsStatus.ActionStatus.COMPLETED.equals(action.getActionStatus())
-                || QmsStatus.ActionStatus.CANCELLED.equals(action.getActionStatus()))
+        if (QualityStatus.ActionStatus.COMPLETED.equals(action.getActionStatus())
+                || QualityStatus.ActionStatus.CANCELLED.equals(action.getActionStatus()))
         {
             throw new ServiceException("执行记录已结束：" + action.getActionStatus());
         }
@@ -455,23 +455,23 @@ public class NonconformanceServiceImpl implements INonconformanceService
         action.setHandledBy(userId);
         action.setHandledAt(new Date());
         action.setActionStatus(dto.getNeedVerify() != null && dto.getNeedVerify()
-                ? QmsStatus.ActionStatus.WAIT_VERIFY : QmsStatus.ActionStatus.COMPLETED);
+                ? QualityStatus.ActionStatus.WAIT_VERIFY : QualityStatus.ActionStatus.COMPLETED);
         action.setUpdatedAt(new Date());
         actionMapper.updateById(action);
 
-        if (QmsStatus.ActionStatus.COMPLETED.equals(action.getActionStatus()))
+        if (QualityStatus.ActionStatus.COMPLETED.equals(action.getActionStatus()))
         {
             long unfinished = actionMapper.selectCount(new LambdaQueryWrapper<NonconformanceAction>()
                     .eq(NonconformanceAction::getDispositionId, disposition.getId())
                     .ne(NonconformanceAction::getId, action.getId())
-                    .in(NonconformanceAction::getActionStatus, QmsStatus.ActionStatus.PENDING,
-                            QmsStatus.ActionStatus.IN_PROGRESS, QmsStatus.ActionStatus.WAIT_VERIFY));
+                    .in(NonconformanceAction::getActionStatus, QualityStatus.ActionStatus.PENDING,
+                            QualityStatus.ActionStatus.IN_PROGRESS, QualityStatus.ActionStatus.WAIT_VERIFY));
             if (unfinished == 0)
             {
                 BigDecimal handledTotal = sumHandledQty(disposition.getId(), null);
                 if (handledTotal.compareTo(disposition.getDispositionQty()) == 0)
                 {
-                    disposition.setDecisionStatus(QmsStatus.DispositionStatus.COMPLETED);
+                    disposition.setDecisionStatus(QualityStatus.DispositionStatus.COMPLETED);
                     disposition.setUpdatedAt(new Date());
                     dispositionMapper.updateById(disposition);
                 }
@@ -484,8 +484,8 @@ public class NonconformanceServiceImpl implements INonconformanceService
     public void close(Long id, Long userId)
     {
         Nonconformance ncr = get(id);
-        if (QmsStatus.NcrStatus.CLOSED.equals(ncr.getNcrStatus())
-                || QmsStatus.NcrStatus.CANCELLED.equals(ncr.getNcrStatus()))
+        if (QualityStatus.NcrStatus.CLOSED.equals(ncr.getNcrStatus())
+                || QualityStatus.NcrStatus.CANCELLED.equals(ncr.getNcrStatus()))
         {
             throw new ServiceException("不合格单已关闭或已取消");
         }
@@ -499,14 +499,14 @@ public class NonconformanceServiceImpl implements INonconformanceService
         BigDecimal completedQty = BigDecimal.ZERO;
         for (NonconformanceDisposition disposition : dispositions)
         {
-            if (!QmsStatus.DispositionStatus.COMPLETED.equals(disposition.getDecisionStatus())
-                    && !QmsStatus.DispositionStatus.REJECTED.equals(disposition.getDecisionStatus())
-                    && !QmsStatus.DispositionStatus.CANCELLED.equals(disposition.getDecisionStatus()))
+            if (!QualityStatus.DispositionStatus.COMPLETED.equals(disposition.getDecisionStatus())
+                    && !QualityStatus.DispositionStatus.REJECTED.equals(disposition.getDecisionStatus())
+                    && !QualityStatus.DispositionStatus.CANCELLED.equals(disposition.getDecisionStatus()))
             {
                 throw new ServiceException("存在未完成的处置决定（" + disposition.getDispositionType()
                         + " / " + disposition.getDecisionStatus() + "），不能关闭");
             }
-            if (QmsStatus.DispositionStatus.COMPLETED.equals(disposition.getDecisionStatus()))
+            if (QualityStatus.DispositionStatus.COMPLETED.equals(disposition.getDecisionStatus()))
             {
                 completedQty = completedQty.add(disposition.getDispositionQty());
             }
@@ -516,18 +516,18 @@ public class NonconformanceServiceImpl implements INonconformanceService
             throw new ServiceException("已完成处置数量（" + completedQty.toPlainString()
                     + "）不等于不合格数量（" + ncr.getDefectQty().toPlainString() + "），不能关闭");
         }
-        List<QmQualityHold> activeHolds = holdService.selectActiveByNcr(id);
+        List<QualityHold> activeHolds = holdService.selectActiveByNcr(id);
         if (!activeHolds.isEmpty())
         {
             throw new ServiceException("存在未释放的质量冻结（" + activeHolds.get(0).getHoldNo() + "），不能关闭");
         }
         String from = ncr.getNcrStatus();
-        ncr.setNcrStatus(QmsStatus.NcrStatus.CLOSED);
+        ncr.setNcrStatus(QualityStatus.NcrStatus.CLOSED);
         ncr.setClosedBy(userId);
         ncr.setClosedAt(new Date());
         ncr.setUpdatedAt(new Date());
         ncrMapper.updateById(ncr);
-        statusLogService.log(QmsStatus.BusinessType.NCR, id, from, ncr.getNcrStatus(), "不合格单关闭", userId);
+        statusLogService.log(QualityStatus.BusinessType.NCR, id, from, ncr.getNcrStatus(), "不合格单关闭", userId);
 
         JSONObject payload = new JSONObject();
         payload.put("ncrId", String.valueOf(ncr.getId()));
@@ -539,7 +539,7 @@ public class NonconformanceServiceImpl implements INonconformanceService
         payload.put("batchNo", ncr.getBatchNo());
         payload.put("defectQty", ncr.getDefectQty() == null ? null : ncr.getDefectQty().toPlainString());
         payload.put("closedAt", String.valueOf(ncr.getClosedAt().getTime()));
-        outboxService.enqueue("QMS:NCR_CLOSED:" + ncr.getId(), QmsStatus.EventType.NCR_CLOSED,
+        outboxService.enqueue("QMS:NCR_CLOSED:" + ncr.getId(), QualityStatus.EventType.NCR_CLOSED,
                 "NONCONFORMANCE", ncr.getId(), payload.toJSONString());
     }
 
@@ -548,8 +548,8 @@ public class NonconformanceServiceImpl implements INonconformanceService
     public void cancel(Long id, String reason, Long userId)
     {
         Nonconformance ncr = get(id);
-        if (!QmsStatus.NcrStatus.OPEN.equals(ncr.getNcrStatus())
-                && !QmsStatus.NcrStatus.REVIEWING.equals(ncr.getNcrStatus()))
+        if (!QualityStatus.NcrStatus.OPEN.equals(ncr.getNcrStatus())
+                && !QualityStatus.NcrStatus.REVIEWING.equals(ncr.getNcrStatus()))
         {
             throw new ServiceException("只有待评审/评审中不合格单可以取消");
         }
@@ -559,21 +559,21 @@ public class NonconformanceServiceImpl implements INonconformanceService
         }
         long approvedCount = dispositionMapper.selectCount(new LambdaQueryWrapper<NonconformanceDisposition>()
                 .eq(NonconformanceDisposition::getNcrId, id)
-                .in(NonconformanceDisposition::getDecisionStatus, QmsStatus.DispositionStatus.APPROVED,
-                        QmsStatus.DispositionStatus.EXECUTING, QmsStatus.DispositionStatus.COMPLETED));
+                .in(NonconformanceDisposition::getDecisionStatus, QualityStatus.DispositionStatus.APPROVED,
+                        QualityStatus.DispositionStatus.EXECUTING, QualityStatus.DispositionStatus.COMPLETED));
         if (approvedCount > 0)
         {
             throw new ServiceException("已有批准/执行中的处置，不能取消不合格单");
         }
-        for (QmQualityHold hold : holdService.selectActiveByNcr(id))
+        for (QualityHold hold : holdService.selectActiveByNcr(id))
         {
             holdService.cancel(hold.getId(), "不合格单取消：" + reason, userId);
         }
         String from = ncr.getNcrStatus();
-        ncr.setNcrStatus(QmsStatus.NcrStatus.CANCELLED);
+        ncr.setNcrStatus(QualityStatus.NcrStatus.CANCELLED);
         ncr.setUpdatedAt(new Date());
         ncrMapper.updateById(ncr);
-        statusLogService.log(QmsStatus.BusinessType.NCR, id, from, ncr.getNcrStatus(), reason, userId);
+        statusLogService.log(QualityStatus.BusinessType.NCR, id, from, ncr.getNcrStatus(), reason, userId);
     }
 
     private BigDecimal sumDispositionQty(Long ncrId, List<String> statuses)
@@ -611,7 +611,7 @@ public class NonconformanceServiceImpl implements INonconformanceService
     {
         Long count = resultMapper.selectCount(new LambdaQueryWrapper<InspectionResult>()
                 .eq(InspectionResult::getInspectionOrderId, orderId)
-                .eq(InspectionResult::getJudgement, QmsStatus.Judgement.FAIL));
+                .eq(InspectionResult::getJudgement, QualityStatus.Judgement.FAIL));
         return BigDecimal.valueOf(count);
     }
 
@@ -633,11 +633,11 @@ public class NonconformanceServiceImpl implements INonconformanceService
 
     private String deriveResponsibleType(String sourceType)
     {
-        if (QmsStatus.SourceType.PO_RECEIPT.equals(sourceType))
+        if (QualityStatus.SourceType.PO_RECEIPT.equals(sourceType))
         {
             return "SUPPLIER";
         }
-        if (QmsStatus.SourceType.MO.equals(sourceType) || QmsStatus.SourceType.MO_OPERATION.equals(sourceType))
+        if (QualityStatus.SourceType.MO.equals(sourceType) || QualityStatus.SourceType.MO_OPERATION.equals(sourceType))
         {
             return "PRODUCTION";
         }

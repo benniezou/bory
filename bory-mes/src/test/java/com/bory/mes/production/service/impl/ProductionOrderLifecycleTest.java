@@ -26,9 +26,9 @@ import com.bory.mes.production.mapper.ProductionWorkReportMapper;
 import com.bory.mes.production.service.ProductionOrderMrpPort;
 import com.bory.mes.production.service.ProductionOrderStateLogWriter;
 import com.bory.mes.production.service.impl.ProductionOrderServiceImpl;
-import com.bory.qms.constant.QmsStatus;
-import com.bory.qms.domain.QmQualityHold;
-import com.bory.qms.service.IQualityHoldService;
+import com.bory.qms.constant.QualityStatus;
+import com.bory.qms.hold.domain.QualityHold;
+import com.bory.qms.hold.service.IQualityHoldService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -165,11 +165,11 @@ class ProductionOrderLifecycleTest
     private void stubHolds(String blockingStatus)
     {
         when(qualityHoldService.selectPage(any(), any())).thenAnswer(invocation -> {
-            Page<QmQualityHold> page = new Page<>(1, 1);
-            QmQualityHold query = invocation.getArgument(1);
+            Page<QualityHold> page = new Page<>(1, 1);
+            QualityHold query = invocation.getArgument(1);
             if (blockingStatus != null && blockingStatus.equals(query.getHoldStatus()))
             {
-                QmQualityHold hold = new QmQualityHold();
+                QualityHold hold = new QualityHold();
                 hold.setId(31L);
                 hold.setHoldStatus(blockingStatus);
                 page.setRecords(List.of(hold));
@@ -376,7 +376,7 @@ class ProductionOrderLifecycleTest
     void closeRejectsHeldQualityHold()
     {
         stubCleanCloseInputs();
-        stubHolds(QmsStatus.HoldStatus.HELD);
+        stubHolds(QualityStatus.HoldStatus.HELD);
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.closeMo(1L, "订单取消", "tester"));
@@ -389,7 +389,7 @@ class ProductionOrderLifecycleTest
     void closeRejectsPartialReleaseHold()
     {
         stubCleanCloseInputs();
-        stubHolds(QmsStatus.HoldStatus.PARTIAL_RELEASE);
+        stubHolds(QualityStatus.HoldStatus.PARTIAL_RELEASE);
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.closeMo(1L, "订单取消", "tester"));
@@ -406,12 +406,12 @@ class ProductionOrderLifecycleTest
 
         service.closeMo(1L, null, "tester");
 
-        ArgumentCaptor<QmQualityHold> query = ArgumentCaptor.forClass(QmQualityHold.class);
+        ArgumentCaptor<QualityHold> query = ArgumentCaptor.forClass(QualityHold.class);
         verify(qualityHoldService, times(2)).selectPage(any(), query.capture());
         assertEquals(900L, query.getAllValues().get(0).getMaterialId().longValue());
         assertNull(query.getAllValues().get(0).getBatchNo());
-        assertEquals(QmsStatus.HoldStatus.HELD, query.getAllValues().get(0).getHoldStatus());
-        assertEquals(QmsStatus.HoldStatus.PARTIAL_RELEASE, query.getAllValues().get(1).getHoldStatus());
+        assertEquals(QualityStatus.HoldStatus.HELD, query.getAllValues().get(0).getHoldStatus());
+        assertEquals(QualityStatus.HoldStatus.PARTIAL_RELEASE, query.getAllValues().get(1).getHoldStatus());
     }
 
     @Test
@@ -424,7 +424,7 @@ class ProductionOrderLifecycleTest
 
         service.closeMo(1L, null, "tester");
 
-        ArgumentCaptor<QmQualityHold> query = ArgumentCaptor.forClass(QmQualityHold.class);
+        ArgumentCaptor<QualityHold> query = ArgumentCaptor.forClass(QualityHold.class);
         verify(qualityHoldService, times(2)).selectPage(any(), query.capture());
         assertEquals("MO-202612-00001", query.getAllValues().get(0).getBatchNo());
     }

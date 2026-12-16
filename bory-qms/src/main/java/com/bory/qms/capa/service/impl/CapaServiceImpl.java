@@ -14,19 +14,19 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.qms.constant.QmsStatus;
+import com.bory.qms.constant.QualityStatus;
 import com.bory.qms.capa.domain.Capa;
 import com.bory.qms.capa.domain.CapaAction;
 import com.bory.qms.capa.domain.CapaVerification;
-import com.bory.qms.domain.dto.QmsDtos.CapaActionCompleteDTO;
-import com.bory.qms.domain.dto.QmsDtos.CapaActionDTO;
-import com.bory.qms.domain.dto.QmsDtos.CapaCreateDTO;
-import com.bory.qms.domain.dto.QmsDtos.CapaVerifyDTO;
+import com.bory.qms.capa.domain.dto.CapaActionCompleteDTO;
+import com.bory.qms.capa.domain.dto.CapaActionDTO;
+import com.bory.qms.capa.domain.dto.CapaCreateDTO;
+import com.bory.qms.capa.domain.dto.CapaVerifyDTO;
 import com.bory.qms.capa.mapper.CapaActionMapper;
 import com.bory.qms.capa.mapper.CapaMapper;
 import com.bory.qms.capa.mapper.CapaVerificationMapper;
 import com.bory.qms.capa.service.ICapaService;
-import com.bory.qms.service.IQmsStatusLogService;
+import com.bory.qms.statuslog.service.IStatusLogService;
 import com.bory.system.service.IBusinessCodeService;
 
 /**
@@ -50,7 +50,7 @@ public class CapaServiceImpl implements ICapaService
     private CapaVerificationMapper verificationMapper;
 
     @Autowired
-    private IQmsStatusLogService statusLogService;
+    private IStatusLogService statusLogService;
 
     @Autowired
     private IBusinessCodeService businessCodeService;
@@ -111,7 +111,7 @@ public class CapaServiceImpl implements ICapaService
             throw new ServiceException("CAPA 类型非法：" + dto.getCapaType());
         }
         Capa capa = new Capa();
-        capa.setCapaNo(businessCodeService.generate(QmsStatus.CodeRule.CAPA));
+        capa.setCapaNo(businessCodeService.generate(QualityStatus.CodeRule.CAPA));
         capa.setCapaType(dto.getCapaType());
         capa.setSourceType(StringUtils.hasText(dto.getSourceType()) ? dto.getSourceType() : "MANUAL");
         capa.setSourceId(dto.getSourceId());
@@ -122,11 +122,11 @@ public class CapaServiceImpl implements ICapaService
         capa.setOwnerId(dto.getOwnerId() != null ? dto.getOwnerId() : userId);
         capa.setPriority(StringUtils.hasText(dto.getPriority()) ? dto.getPriority() : "NORMAL");
         capa.setTargetDate(dto.getTargetDate());
-        capa.setCapaStatus(QmsStatus.CapaStatus.OPEN);
+        capa.setCapaStatus(QualityStatus.CapaStatus.OPEN);
         capa.setCreatedBy(userId);
         capa.setUpdatedBy(userId);
         capaMapper.insert(capa);
-        statusLogService.log(QmsStatus.BusinessType.CAPA, capa.getId(), null, capa.getCapaStatus(), "创建 CAPA", userId);
+        statusLogService.log(QualityStatus.BusinessType.CAPA, capa.getId(), null, capa.getCapaStatus(), "创建 CAPA", userId);
         return capa.getId();
     }
 
@@ -135,8 +135,8 @@ public class CapaServiceImpl implements ICapaService
     public void update(CapaCreateDTO dto, Long id, Long userId)
     {
         Capa capa = get(id);
-        if (QmsStatus.CapaStatus.CLOSED.equals(capa.getCapaStatus())
-                || QmsStatus.CapaStatus.CANCELLED.equals(capa.getCapaStatus()))
+        if (QualityStatus.CapaStatus.CLOSED.equals(capa.getCapaStatus())
+                || QualityStatus.CapaStatus.CANCELLED.equals(capa.getCapaStatus()))
         {
             throw new ServiceException("已关闭/取消的 CAPA 不能修改");
         }
@@ -159,8 +159,8 @@ public class CapaServiceImpl implements ICapaService
     public void analyze(Long capaId, String rootCauseMethod, String rootCauseDescription, Long userId)
     {
         Capa capa = get(capaId);
-        if (!QmsStatus.CapaStatus.OPEN.equals(capa.getCapaStatus())
-                && !QmsStatus.CapaStatus.ANALYZING.equals(capa.getCapaStatus()))
+        if (!QualityStatus.CapaStatus.OPEN.equals(capa.getCapaStatus())
+                && !QualityStatus.CapaStatus.ANALYZING.equals(capa.getCapaStatus()))
         {
             throw new ServiceException("当前状态不允许原因分析：" + capa.getCapaStatus());
         }
@@ -176,11 +176,11 @@ public class CapaServiceImpl implements ICapaService
         String from = capa.getCapaStatus();
         capa.setRootCauseMethod(rootCauseMethod);
         capa.setRootCauseDescription(rootCauseDescription);
-        capa.setCapaStatus(QmsStatus.CapaStatus.ANALYZING);
+        capa.setCapaStatus(QualityStatus.CapaStatus.ANALYZING);
         capa.setUpdatedBy(userId);
         capa.setUpdatedAt(new Date());
         capaMapper.updateById(capa);
-        statusLogService.log(QmsStatus.BusinessType.CAPA, capaId, from, capa.getCapaStatus(), "原因分析", userId);
+        statusLogService.log(QualityStatus.BusinessType.CAPA, capaId, from, capa.getCapaStatus(), "原因分析", userId);
     }
 
     @Override
@@ -192,9 +192,9 @@ public class CapaServiceImpl implements ICapaService
             throw new ServiceException("CAPA ID必填");
         }
         Capa capa = get(dto.getCapaId());
-        if (!QmsStatus.CapaStatus.OPEN.equals(capa.getCapaStatus())
-                && !QmsStatus.CapaStatus.ANALYZING.equals(capa.getCapaStatus())
-                && !QmsStatus.CapaStatus.ACTION.equals(capa.getCapaStatus()))
+        if (!QualityStatus.CapaStatus.OPEN.equals(capa.getCapaStatus())
+                && !QualityStatus.CapaStatus.ANALYZING.equals(capa.getCapaStatus())
+                && !QualityStatus.CapaStatus.ACTION.equals(capa.getCapaStatus()))
         {
             throw new ServiceException("当前状态不允许新增措施：" + capa.getCapaStatus());
         }
@@ -212,18 +212,18 @@ public class CapaServiceImpl implements ICapaService
         action.setActionDescription(dto.getActionDescription());
         action.setOwnerId(dto.getOwnerId() == null ? capa.getOwnerId() : dto.getOwnerId());
         action.setPlannedDate(dto.getPlannedDate());
-        action.setActionStatus(QmsStatus.CapaActionStatus.PENDING);
+        action.setActionStatus(QualityStatus.CapaActionStatus.PENDING);
         action.setCreatedBy(userId);
         capaActionMapper.insert(action);
 
-        if (!QmsStatus.CapaStatus.ACTION.equals(capa.getCapaStatus()))
+        if (!QualityStatus.CapaStatus.ACTION.equals(capa.getCapaStatus()))
         {
             String from = capa.getCapaStatus();
-            capa.setCapaStatus(QmsStatus.CapaStatus.ACTION);
+            capa.setCapaStatus(QualityStatus.CapaStatus.ACTION);
             capa.setUpdatedBy(userId);
             capa.setUpdatedAt(new Date());
             capaMapper.updateById(capa);
-            statusLogService.log(QmsStatus.BusinessType.CAPA, capa.getId(), from, capa.getCapaStatus(),
+            statusLogService.log(QualityStatus.BusinessType.CAPA, capa.getId(), from, capa.getCapaStatus(),
                     "制定纠正预防措施", userId);
         }
         return action.getId();
@@ -242,8 +242,8 @@ public class CapaServiceImpl implements ICapaService
         {
             throw new ServiceException("CAPA 措施不存在：" + dto.getCapaActionId());
         }
-        if (QmsStatus.CapaActionStatus.COMPLETED.equals(action.getActionStatus())
-                || QmsStatus.CapaActionStatus.CANCELLED.equals(action.getActionStatus()))
+        if (QualityStatus.CapaActionStatus.COMPLETED.equals(action.getActionStatus())
+                || QualityStatus.CapaActionStatus.CANCELLED.equals(action.getActionStatus()))
         {
             throw new ServiceException("措施已结束：" + action.getActionStatus());
         }
@@ -251,27 +251,27 @@ public class CapaServiceImpl implements ICapaService
         {
             throw new ServiceException("措施完成必须填写完成证据");
         }
-        action.setActionStatus(QmsStatus.CapaActionStatus.COMPLETED);
+        action.setActionStatus(QualityStatus.CapaActionStatus.COMPLETED);
         action.setCompletionEvidence(dto.getCompletionEvidence());
         action.setActualCompletedAt(new Date());
         action.setUpdatedAt(new Date());
         capaActionMapper.updateById(action);
 
         Capa capa = get(action.getCapaId());
-        if (QmsStatus.CapaStatus.ACTION.equals(capa.getCapaStatus()))
+        if (QualityStatus.CapaStatus.ACTION.equals(capa.getCapaStatus()))
         {
             long unfinished = capaActionMapper.selectCount(new LambdaQueryWrapper<CapaAction>()
                     .eq(CapaAction::getCapaId, capa.getId())
-                    .in(CapaAction::getActionStatus, QmsStatus.CapaActionStatus.PENDING,
-                            QmsStatus.CapaActionStatus.IN_PROGRESS, QmsStatus.CapaActionStatus.OVERDUE));
+                    .in(CapaAction::getActionStatus, QualityStatus.CapaActionStatus.PENDING,
+                            QualityStatus.CapaActionStatus.IN_PROGRESS, QualityStatus.CapaActionStatus.OVERDUE));
             if (unfinished == 0)
             {
                 String from = capa.getCapaStatus();
-                capa.setCapaStatus(QmsStatus.CapaStatus.VERIFYING);
+                capa.setCapaStatus(QualityStatus.CapaStatus.VERIFYING);
                 capa.setUpdatedBy(userId);
                 capa.setUpdatedAt(new Date());
                 capaMapper.updateById(capa);
-                statusLogService.log(QmsStatus.BusinessType.CAPA, capa.getId(), from, capa.getCapaStatus(),
+                statusLogService.log(QualityStatus.BusinessType.CAPA, capa.getId(), from, capa.getCapaStatus(),
                         "措施全部完成，进入效果验证", userId);
             }
         }
@@ -286,13 +286,13 @@ public class CapaServiceImpl implements ICapaService
             throw new ServiceException("CAPA ID必填");
         }
         Capa capa = get(dto.getCapaId());
-        if (!QmsStatus.CapaStatus.VERIFYING.equals(capa.getCapaStatus()))
+        if (!QualityStatus.CapaStatus.VERIFYING.equals(capa.getCapaStatus()))
         {
             throw new ServiceException("只有效果验证中的 CAPA 可以验证：" + capa.getCapaStatus());
         }
         if (dto.getVerificationResult() == null
-                || !(QmsStatus.VerifyResult.PASS.equals(dto.getVerificationResult())
-                        || QmsStatus.VerifyResult.FAIL.equals(dto.getVerificationResult())))
+                || !(QualityStatus.VerifyResult.PASS.equals(dto.getVerificationResult())
+                        || QualityStatus.VerifyResult.FAIL.equals(dto.getVerificationResult())))
         {
             throw new ServiceException("验证结果必须为 PASS 或 FAIL");
         }
@@ -302,7 +302,7 @@ public class CapaServiceImpl implements ICapaService
         }
         CapaVerification verification = new CapaVerification();
         verification.setCapaId(capa.getId());
-        verification.setVerificationNo(businessCodeService.generate(QmsStatus.CodeRule.VERIFY));
+        verification.setVerificationNo(businessCodeService.generate(QualityStatus.CodeRule.VERIFY));
         verification.setVerificationMethod(dto.getVerificationMethod());
         verification.setVerificationCriteria(dto.getVerificationCriteria());
         verification.setVerificationResult(dto.getVerificationResult());
@@ -313,21 +313,21 @@ public class CapaServiceImpl implements ICapaService
         verificationMapper.insert(verification);
 
         String from = capa.getCapaStatus();
-        if (QmsStatus.VerifyResult.PASS.equals(dto.getVerificationResult()))
+        if (QualityStatus.VerifyResult.PASS.equals(dto.getVerificationResult()))
         {
-            capa.setCapaStatus(QmsStatus.CapaStatus.CLOSED);
+            capa.setCapaStatus(QualityStatus.CapaStatus.CLOSED);
             capa.setClosedAt(new Date());
             capa.setClosedBy(userId);
         }
         else
         {
-            capa.setCapaStatus(QmsStatus.CapaStatus.ACTION);
+            capa.setCapaStatus(QualityStatus.CapaStatus.ACTION);
         }
         capa.setUpdatedBy(userId);
         capa.setUpdatedAt(new Date());
         capaMapper.updateById(capa);
-        statusLogService.log(QmsStatus.BusinessType.CAPA, capa.getId(), from, capa.getCapaStatus(),
-                QmsStatus.VerifyResult.PASS.equals(dto.getVerificationResult())
+        statusLogService.log(QualityStatus.BusinessType.CAPA, capa.getId(), from, capa.getCapaStatus(),
+                QualityStatus.VerifyResult.PASS.equals(dto.getVerificationResult())
                         ? "验证通过，关闭 CAPA" : "验证不通过，退回措施执行", userId);
     }
 
@@ -336,8 +336,8 @@ public class CapaServiceImpl implements ICapaService
     public void cancel(Long id, String reason, Long userId)
     {
         Capa capa = get(id);
-        if (QmsStatus.CapaStatus.CLOSED.equals(capa.getCapaStatus())
-                || QmsStatus.CapaStatus.CANCELLED.equals(capa.getCapaStatus()))
+        if (QualityStatus.CapaStatus.CLOSED.equals(capa.getCapaStatus())
+                || QualityStatus.CapaStatus.CANCELLED.equals(capa.getCapaStatus()))
         {
             throw new ServiceException("CAPA 已关闭或已取消");
         }
@@ -346,10 +346,10 @@ public class CapaServiceImpl implements ICapaService
             throw new ServiceException("取消原因必填");
         }
         String from = capa.getCapaStatus();
-        capa.setCapaStatus(QmsStatus.CapaStatus.CANCELLED);
+        capa.setCapaStatus(QualityStatus.CapaStatus.CANCELLED);
         capa.setUpdatedBy(userId);
         capa.setUpdatedAt(new Date());
         capaMapper.updateById(capa);
-        statusLogService.log(QmsStatus.BusinessType.CAPA, id, from, capa.getCapaStatus(), reason, userId);
+        statusLogService.log(QualityStatus.BusinessType.CAPA, id, from, capa.getCapaStatus(), reason, userId);
     }
 }

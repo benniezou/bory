@@ -66,9 +66,9 @@ import com.bory.mes.production.mapper.WorkCenterMapper;
 import com.bory.mes.production.service.IProductionOrderService;
 import com.bory.mes.production.service.ProductionOrderMrpPort;
 import com.bory.mes.production.service.ProductionOrderStateLogWriter;
-import com.bory.qms.constant.QmsStatus;
-import com.bory.qms.domain.QmQualityHold;
-import com.bory.qms.service.IQualityHoldService;
+import com.bory.qms.constant.QualityStatus;
+import com.bory.qms.hold.domain.QualityHold;
+import com.bory.qms.hold.service.IQualityHoldService;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.system.mapper.SysUserMapper;
@@ -120,7 +120,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     /** 有效质量冻结状态（Q096 关闭前校验：完全冻结与部分释放均仍锁着产出） */
     private static final List<String> ACTIVE_QUALITY_HOLD_STATUSES = List.of(
-            QmsStatus.HoldStatus.HELD, QmsStatus.HoldStatus.PARTIAL_RELEASE);
+            QualityStatus.HoldStatus.HELD, QualityStatus.HoldStatus.PARTIAL_RELEASE);
 
     /** 齐套状态（字典 erp_mo_reserve_status） */
     private static final String KIT_UNRESERVED = "UNRESERVED";
@@ -1360,14 +1360,14 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         boolean batchManaged = YES.equals(product.getIsBatch());
         for (String holdStatus : ACTIVE_QUALITY_HOLD_STATUSES)
         {
-            QmQualityHold query = new QmQualityHold();
+            QualityHold query = new QualityHold();
             query.setMaterialId(mo.getProductId());
             query.setHoldStatus(holdStatus);
             if (batchManaged)
             {
                 query.setBatchNo(mo.getMoNo());
             }
-            IPage<QmQualityHold> holds = qualityHoldService.selectPage(new Page<>(1, 1), query);
+            IPage<QualityHold> holds = qualityHoldService.selectPage(new Page<>(1, 1), query);
             if (holds != null && holds.getRecords() != null && !holds.getRecords().isEmpty())
             {
                 throw new ServiceException("工单【" + mo.getMoNo() + "】产出物料/批次存在有效质量冻结（"

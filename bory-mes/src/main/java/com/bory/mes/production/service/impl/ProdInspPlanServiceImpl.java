@@ -25,11 +25,11 @@ import com.bory.mes.production.mapper.ProductionOrderMapper;
 import com.bory.mes.production.service.insp.ProdInspScheduleRules;
 import com.bory.mes.production.service.IProdInspPlanService;
 import com.bory.mes.production.service.IProdInspScheduleService;
-import com.bory.qms.constant.QmsStatus;
-import com.bory.qms.Inspection.domain.InspectionPlan;
-import com.bory.qms.Inspection.domain.InspectionPlanItem;
-import com.bory.qms.Inspection.mapper.InspectionPlanItemMapper;
-import com.bory.qms.Inspection.mapper.InspectionPlanMapper;
+import com.bory.qms.constant.QualityStatus;
+import com.bory.qms.inspection.domain.InspectionPlan;
+import com.bory.qms.inspection.domain.InspectionPlanItem;
+import com.bory.qms.inspection.mapper.InspectionPlanItemMapper;
+import com.bory.qms.inspection.mapper.InspectionPlanMapper;
 import com.bory.system.service.IBusinessCodeService;
 import com.bory.system.service.ISysUserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -489,7 +489,7 @@ public class ProdInspPlanServiceImpl implements IProdInspPlanService
         {
             throw new ServiceException("检验方案不存在或已删除");
         }
-        if (!QmsStatus.PlanStatus.PUBLISHED.equals(baseline.getStatus()))
+        if (!QualityStatus.PlanStatus.PUBLISHED.equals(baseline.getStatus()))
         {
             throw new ServiceException("检验方案[" + baseline.getPlanName() + "]未发布或已停用，不能用于巡检");
         }

@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import com.bory.qms.constant.QmsStatus;
+import com.bory.qms.constant.QualityStatus;
 import com.bory.qms.sampling.domain.SamplingRule;
 
 /**
@@ -61,14 +61,14 @@ public final class SamplingCalculator
                 throw new IllegalArgumentException("规则 " + ruleNo + " 的批量上限小于下限");
             }
             String mode = rule.getSampleSizeMode();
-            if (QmsStatus.SamplingMode.FIXED.equals(mode))
+            if (QualityStatus.SamplingMode.FIXED.equals(mode))
             {
                 if (rule.getSampleSizeValue() == null || rule.getSampleSizeValue().signum() <= 0)
                 {
                     throw new IllegalArgumentException("规则 " + ruleNo + " 固定样本模式必须配置大于 0 的样本数");
                 }
             }
-            else if (QmsStatus.SamplingMode.PERCENT.equals(mode))
+            else if (QualityStatus.SamplingMode.PERCENT.equals(mode))
             {
                 if (rule.getSampleSizeValue() == null || rule.getSampleSizeValue().signum() <= 0
                         || rule.getSampleSizeValue().compareTo(BigDecimal.valueOf(100)) > 0)
@@ -76,7 +76,7 @@ public final class SamplingCalculator
                     throw new IllegalArgumentException("规则 " + ruleNo + " 百分比模式必须配置 (0,100] 的百分比");
                 }
             }
-            else if (!QmsStatus.SamplingMode.FULL.equals(mode))
+            else if (!QualityStatus.SamplingMode.FULL.equals(mode))
             {
                 throw new IllegalArgumentException("规则 " + ruleNo + " 的样本量模式非法：" + mode);
             }
@@ -185,15 +185,15 @@ public final class SamplingCalculator
         }
         int sample;
         String mode = rule.getSampleSizeMode();
-        if (QmsStatus.SamplingMode.FULL.equals(mode))
+        if (QualityStatus.SamplingMode.FULL.equals(mode))
         {
             sample = lotCeil;
         }
-        else if (QmsStatus.SamplingMode.FIXED.equals(mode))
+        else if (QualityStatus.SamplingMode.FIXED.equals(mode))
         {
             sample = rule.getSampleSizeValue().setScale(0, RoundingMode.CEILING).intValue();
         }
-        else if (QmsStatus.SamplingMode.PERCENT.equals(mode))
+        else if (QualityStatus.SamplingMode.PERCENT.equals(mode))
         {
             BigDecimal pct = rule.getSampleSizeValue();
             sample = lotQty.multiply(pct).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP)

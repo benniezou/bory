@@ -5,10 +5,10 @@ import java.util.Map;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.qms.capa.domain.Capa;
-import com.bory.qms.domain.dto.QmsDtos.CapaActionCompleteDTO;
-import com.bory.qms.domain.dto.QmsDtos.CapaActionDTO;
-import com.bory.qms.domain.dto.QmsDtos.CapaCreateDTO;
-import com.bory.qms.domain.dto.QmsDtos.CapaVerifyDTO;
+import com.bory.qms.capa.domain.dto.CapaActionCompleteDTO;
+import com.bory.qms.capa.domain.dto.CapaActionDTO;
+import com.bory.qms.capa.domain.dto.CapaCreateDTO;
+import com.bory.qms.capa.domain.dto.CapaVerifyDTO;
 
 /**
  * CAPA 服务（OPEN→ANALYZING→ACTION→VERIFYING→CLOSED；验证失败退回 ACTION）

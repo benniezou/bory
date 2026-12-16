@@ -5,13 +5,13 @@ import java.util.Map;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.qms.Inspection.domain.InspectionOrder;
-import com.bory.qms.Inspection.domain.InspectionTask;
+import com.bory.qms.inspection.domain.InspectionOrder;
+import com.bory.qms.inspection.domain.InspectionTask;
 import com.bory.qms.noncon.domain.Nonconformance;
-import com.bory.qms.domain.dto.QmsDtos.ActionCompleteDTO;
-import com.bory.qms.domain.dto.QmsDtos.DispositionApproveDTO;
-import com.bory.qms.domain.dto.QmsDtos.DispositionCreateDTO;
-import com.bory.qms.domain.dto.QmsDtos.NcrCreateDTO;
+import com.bory.qms.noncon.domain.dto.ActionCompleteDTO;
+import com.bory.qms.noncon.domain.dto.DispositionApproveDTO;
+import com.bory.qms.noncon.domain.dto.DispositionCreateDTO;
+import com.bory.qms.noncon.domain.dto.NcrCreateDTO;
 
 /**
  * 不合格品管理（NCR/处置决定/处置执行/关闭）

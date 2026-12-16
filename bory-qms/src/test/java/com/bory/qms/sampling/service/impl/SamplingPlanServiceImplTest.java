@@ -17,7 +17,7 @@ import java.util.List;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.exception.ServiceException;
-import com.bory.qms.constant.QmsStatus;
+import com.bory.qms.constant.QualityStatus;
 import com.bory.qms.sampling.domain.SamplingPlan;
 import com.bory.qms.sampling.domain.SamplingRule;
 import com.bory.qms.sampling.mapper.SamplingPlanMapper;
@@ -106,7 +106,7 @@ class SamplingPlanServiceImplTest
         ArgumentCaptor<SamplingPlan> captor = ArgumentCaptor.forClass(SamplingPlan.class);
         verify(planMapper, times(1)).insert(captor.capture());
         SamplingPlan inserted = captor.getValue();
-        assertEquals(QmsStatus.PlanStatus.DRAFT, inserted.getStatus());
+        assertEquals(QualityStatus.PlanStatus.DRAFT, inserted.getStatus());
         assertEquals(1, inserted.getVersionNo());
         assertEquals(88L, inserted.getCreatedBy());
         verify(ruleMapper, times(2)).insert(any(SamplingRule.class));
@@ -115,7 +115,7 @@ class SamplingPlanServiceImplTest
     @Test
     void updateRejectsInvalidRulesWithServiceException()
     {
-        SamplingPlan exists = existingPlan(10L, QmsStatus.PlanStatus.DRAFT);
+        SamplingPlan exists = existingPlan(10L, QualityStatus.PlanStatus.DRAFT);
         when(planMapper.selectById(10L)).thenReturn(exists);
         SamplingPlan plan = plan();
         plan.setId(10L);
@@ -133,7 +133,7 @@ class SamplingPlanServiceImplTest
     @Test
     void updateSucceedsWithValidRules()
     {
-        SamplingPlan exists = existingPlan(10L, QmsStatus.PlanStatus.DRAFT);
+        SamplingPlan exists = existingPlan(10L, QualityStatus.PlanStatus.DRAFT);
         when(planMapper.selectById(10L)).thenReturn(exists);
         SamplingPlan plan = plan();
         plan.setId(10L);
@@ -146,14 +146,14 @@ class SamplingPlanServiceImplTest
         SamplingPlan updated = captor.getValue();
         assertEquals("SP-001", updated.getSamplingCode());
         assertEquals(1, updated.getVersionNo());
-        assertEquals(QmsStatus.PlanStatus.DRAFT, updated.getStatus());
+        assertEquals(QualityStatus.PlanStatus.DRAFT, updated.getStatus());
         verify(ruleMapper, times(1)).insert(any(SamplingRule.class));
     }
 
     @Test
     void publishRejectsInvalidRulesWithServiceException()
     {
-        SamplingPlan exists = existingPlan(10L, QmsStatus.PlanStatus.DRAFT);
+        SamplingPlan exists = existingPlan(10L, QualityStatus.PlanStatus.DRAFT);
         when(planMapper.selectById(10L)).thenReturn(exists);
         List<SamplingRule> rules = Arrays.asList(
                 fixedRule("R1", "1", "100", "5", 1, 0, 1),
@@ -170,7 +170,7 @@ class SamplingPlanServiceImplTest
     @Test
     void publishSucceedsWithValidRules()
     {
-        SamplingPlan exists = existingPlan(10L, QmsStatus.PlanStatus.DRAFT);
+        SamplingPlan exists = existingPlan(10L, QualityStatus.PlanStatus.DRAFT);
         when(planMapper.selectById(10L)).thenReturn(exists);
         List<SamplingRule> rules = List.of(fixedRule("R1", "1", null, "5", 1, 0, 1));
         when(ruleMapper.selectList(any())).thenReturn(rules);
@@ -180,7 +180,7 @@ class SamplingPlanServiceImplTest
         ArgumentCaptor<SamplingPlan> captor = ArgumentCaptor.forClass(SamplingPlan.class);
         verify(planMapper, times(1)).updateById(captor.capture());
         SamplingPlan published = captor.getValue();
-        assertEquals(QmsStatus.PlanStatus.PUBLISHED, published.getStatus());
+        assertEquals(QualityStatus.PlanStatus.PUBLISHED, published.getStatus());
         assertEquals(88L, published.getPublishedBy());
         assertNotNull(published.getPublishedAt());
         assertNotNull(published.getEffectiveFrom());
@@ -213,7 +213,7 @@ class SamplingPlanServiceImplTest
         rule.setRuleNo(ruleNo);
         rule.setLotQtyMin(new BigDecimal(min));
         rule.setLotQtyMax(max == null ? null : new BigDecimal(max));
-        rule.setSampleSizeMode(QmsStatus.SamplingMode.FIXED);
+        rule.setSampleSizeMode(QualityStatus.SamplingMode.FIXED);
         rule.setSampleSizeValue(new BigDecimal(value));
         rule.setMinSampleQty(minSample);
         rule.setAcceptQty(ac);
