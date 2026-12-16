@@ -1,0 +1,69 @@
+package com.bory.gad.site.office.gateway;
+
+/**
+ * 地点主档校验结果。
+ *
+ * <p>GAD 只消费「能不能用」和展示名，不复制 site 地点主档的任何主数据字段。
+ */
+public class LocationValidationResult {
+
+    private boolean valid;
+
+    private String message;
+
+    private String locationName;
+
+    private String fullPath;
+
+    private String status;
+
+    public LocationValidationResult() {
+    }
+
+    public static LocationValidationResult invalid(String message) {
+        LocationValidationResult result = new LocationValidationResult();
+        result.setValid(false);
+        result.setMessage(message);
+        return result;
+    }
+
+    public boolean isValid() {
+        return valid;
+    }
+
+    public void setValid(boolean valid) {
+        this.valid = valid;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public void setMessage(String message) {
+        this.message = message;
+    }
+
+    public String getLocationName() {
+        return locationName;
+    }
+
+    public void setLocationName(String locationName) {
+        this.locationName = locationName;
+    }
+
+    public String getFullPath() {
+        return fullPath;
+    }
+
+    public void setFullPath(String fullPath) {
+        this.fullPath = fullPath;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+}

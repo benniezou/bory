@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.hrm.person.mapper.EmployeeChangeMapper">
+
+    <!--
+      执行入口行锁：company_id 守卫跨公司单据，FOR UPDATE 串行化并发执行。
+      显式列清单（冻结 DDL 19 列，无 del_flag / 无 execute_time），不依赖 SELECT *。
+    -->
+    <select id="selectByIdForUpdate" resultType="com.bory.hrm.person.domain.EmployeeChange">
+        SELECT id, company_id, change_no, employee_id, employment_id, change_type, effective_date,
+               reason, before_snapshot, after_snapshot, approval_status, approved_by, approved_time,
+               execute_status, execute_remark, create_by, create_time, update_by, update_time
+        FROM hr_employee_change
+        WHERE id = #{changeId} AND company_id = #{companyId}
+        FOR UPDATE
+    </select>
+
+    <!--
+      审批通过：条件更新 DRAFT/PENDING → APPROVED（company_id 守卫跨公司单据）。
+      rows != 1 即状态不可审批（已审批/已驳回/不存在均同一句提示，不泄露存在性）。
+    -->
+    <update id="approve">
+        UPDATE hr_employee_change
+        SET approval_status = 'APPROVED',
+            approved_by = #{operatorId},
+            approved_time = NOW(),
+            update_by = #{operatorId},
+            update_time = NOW()
+        WHERE id = #{changeId}
+          AND company_id = #{companyId}
+          AND approval_status IN ('DRAFT', 'PENDING')
+    </update>
+
+    <!--
+      回写执行结果（Ruling X 四参 + 状态 CAS）：execute_status=#{status}、execute_remark=#{remark}
+      （成功传 null）。WHERE 带 execute_status IN ('PENDING','FAILED')：EXECUTED 单据不可再推进，
+      FAILED 可重试（C1）。WHERE 同样带 company_id 守卫（与 approve/selectByIdForUpdate 同口径，
+      不依赖调用方先校验归属）。本表审计列仅有 update_by/update_time（冻结 DDL 无 execute_time 列）。
+    -->
+    <update id="markExecuted">
+        UPDATE hr_employee_change
+        SET execute_status = #{status},
+            execute_remark = #{remark},
+            update_time = NOW(),
+            update_by = #{operatorId}
+        WHERE id = #{changeId}
+          AND company_id = #{companyId}
+          AND execute_status IN ('PENDING', 'FAILED')
+    </update>
+
+</mapper>

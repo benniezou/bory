@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.hrm.organization.mapper.OrgMapper">
+
+    <!--
+      组织主档的读写全部由 MyBatis-Plus BaseMapper + LambdaQueryWrapper 覆盖
+      （显式列由 MP 依据实体 TableInfo 生成，不会产出 SELECT *），
+      结构锁 / 闭包维护分别在 OrgStructureLockMapper.xml / OrgClosureMapper.xml。
+      本文件仅登记命名空间，禁止在此重复 MP 已覆盖的单表语句。
+    -->
+
+</mapper>
