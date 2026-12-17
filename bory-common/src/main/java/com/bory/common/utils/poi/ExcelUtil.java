@@ -1386,24 +1386,36 @@ public class ExcelUtil<T>
         {
             // 名称已存在，尝试从名称的引用中找到sheet名称
             String refersToFormula = name.getRefersToFormula();
-            if (StringUtils.isNotEmpty(refersToFormula) && refersToFormula.contains("!"))
+            String sheetNameFromFormula = extractSheetNameFromFormula(refersToFormula);
+            if (sheetNameFromFormula != null)
             {
-                String sheetNameFromFormula = refersToFormula.substring(0, refersToFormula.indexOf("!"));
                 hideSheet = wb.getSheet(sheetNameFromFormula);
             }
         }
 
         if (hideSheet == null)
         {
-            hideSheet = wb.createSheet(hideSheetName); // 用于存储 下拉菜单数据
+            int existingIndex = wb.getSheetIndex(hideSheetName);
+            if (existingIndex >= 0)
+            {
+                // 同名隐藏表已存在（名称引用丢失/被外部改名），复用而不是重复 createSheet
+                hideSheet = wb.getSheetAt(existingIndex);
+            }
+            else
+            {
+                hideSheet = wb.createSheet(hideSheetName); // 用于存储 下拉菜单数据
+            }
             for (int i = 0; i < textlist.length; i++)
             {
                 hideSheet.createRow(i).createCell(0).setCellValue(textlist[i]);
             }
-            // 创建名称，可被其他单元格引用
-            name = wb.createName();
-            name.setNameName(hideSheetDataName);
-            name.setRefersToFormula(hideSheetName + "!$A$1:$A$" + textlist.length);
+            if (wb.getName(hideSheetDataName) == null)
+            {
+                // 创建名称，可被其他单元格引用
+                name = wb.createName();
+                name.setNameName(hideSheetDataName);
+                name.setRefersToFormula(hideSheetName + "!$A$1:$A$" + textlist.length);
+            }
         }
 
         DataValidationHelper helper = sheet.getDataValidationHelper();
@@ -1433,6 +1445,31 @@ public class ExcelUtil<T>
         sheet.addValidationData(dataValidation);
         // 设置hiddenSheet隐藏
         wb.setSheetHidden(wb.getSheetIndex(hideSheet), true);
+    }
+
+    static String extractSheetNameFromFormula(String refersToFormula)
+    {
+        if (StringUtils.isEmpty(refersToFormula))
+        {
+            return null;
+        }
+        String formula = refersToFormula.trim();
+        if (formula.startsWith("="))
+        {
+            formula = formula.substring(1).trim();
+        }
+        int bang = formula.indexOf('!');
+        if (bang <= 0)
+        {
+            // 无工作表前缀（或前缀为空）一律视为无名称，不截取、不抛异常
+            return null;
+        }
+        String raw = formula.substring(0, bang).trim();
+        if (raw.length() >= 2 && raw.startsWith("'") && raw.endsWith("'"))
+        {
+            raw = raw.substring(1, raw.length() - 1).replace("''", "'");
+        }
+        return raw.isEmpty() ? null : raw;
     }
 
     /**
