@@ -8,6 +8,8 @@ import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.bory.common.core.domain.entity.User;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 审计字段自动填充（文档 §7.2/§9）。
@@ -31,6 +33,8 @@ import com.bory.common.utils.StringUtils;
 @Component
 public class BoryMetaObjectHandler implements MetaObjectHandler
 {
+    private static final Logger log = LoggerFactory.getLogger(BoryMetaObjectHandler.class);
+
     /**
      * 无登录态时的操作人（定时任务、DI 同步、启动期初始化）。
      * 文档 §9 要求显式系统操作人而不是留空：留 null 会让「谁改的」这一列在审计上等同于没记，
@@ -79,6 +83,7 @@ public class BoryMetaObjectHandler implements MetaObjectHandler
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录账号失败，审计字段操作人回退为 {}", SYSTEM_OPERATOR, e);
             return SYSTEM_OPERATOR;
         }
     }
@@ -101,6 +106,7 @@ public class BoryMetaObjectHandler implements MetaObjectHandler
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录用户姓名失败，审计字段操作人姓名回退为 {}", SYSTEM_OPERATOR, e);
             return SYSTEM_OPERATOR;
         }
     }
