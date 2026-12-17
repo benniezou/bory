@@ -1918,6 +1918,8 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
+            log.warn("读取单元格值失败，返回已解析值：sheet={}, row={}, column={}",
+                    sheet != null ? sheet.getSheetName() : sheetName, row.getRowNum(), column, e);
             return val;
         }
         return val;
@@ -2073,6 +2075,8 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
+            log.warn("获取对象集合大小失败，按 0 处理：targetType={}",
+                    obj == null ? "null" : obj.getClass().getName(), e);
             return 0;
         }
         return max;

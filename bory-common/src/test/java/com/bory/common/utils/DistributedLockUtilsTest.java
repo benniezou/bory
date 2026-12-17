@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -14,11 +15,17 @@ import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
 import java.time.Duration;
+import java.util.List;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.bory.common.utils.spring.SpringUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -35,6 +42,8 @@ class DistributedLockUtilsTest
 
     private StringRedisTemplate redisTemplate;
     private ValueOperations<String, String> valueOperations;
+    private Logger lockLogger;
+    private ListAppender<ILoggingEvent> appender;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -46,11 +55,17 @@ class DistributedLockUtilsTest
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(beanFactory.getBean(StringRedisTemplate.class)).thenReturn(redisTemplate);
         setBeanFactory(beanFactory);
+        lockLogger = (Logger) LoggerFactory.getLogger(DistributedLockUtils.class);
+        appender = new ListAppender<>();
+        appender.start();
+        lockLogger.addAppender(appender);
     }
 
     @AfterEach
     void tearDown() throws Exception
     {
+        lockLogger.detachAppender(appender);
+        appender.stop();
         setBeanFactory(null);
     }
 
@@ -81,6 +96,10 @@ class DistributedLockUtilsTest
                 .thenThrow(new IllegalStateException("redis down"));
 
         assertEquals(UNAVAILABLE, DistributedLockUtils.tryLock(KEY, TTL));
+        assertTrue(appender.list.stream().anyMatch(event -> event.getLevel() == Level.WARN
+                && event.getFormattedMessage().contains(KEY)
+                && event.getThrowableProxy() != null
+                && event.getThrowableProxy().getClassName().equals(IllegalStateException.class.getName())));
     }
 
     @Test
@@ -119,6 +138,10 @@ class DistributedLockUtilsTest
 
         assertDoesNotThrow(() -> DistributedLockUtils.unlock(KEY, "token-a"));
         verify(redisTemplate, never()).delete(anyString());
+        assertTrue(appender.list.stream().anyMatch(event -> event.getLevel() == Level.WARN
+                && event.getFormattedMessage().contains(KEY)
+                && event.getThrowableProxy() != null
+                && event.getThrowableProxy().getClassName().equals(IllegalStateException.class.getName())));
     }
 
     private static void setBeanFactory(ConfigurableListableBeanFactory beanFactory) throws Exception

@@ -1,6 +1,8 @@
 package com.bory.common.config.serializer;
 
 import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.BeanProperty;
@@ -20,6 +22,8 @@ import com.bory.common.utils.SecurityUtils;
  */
 public class SensitiveJsonSerializer extends StdSerializer<String>
 {
+    private static final Logger log = LoggerFactory.getLogger(SensitiveJsonSerializer.class);
+
     private final DesensitizedType desensitizedType;
 
     public SensitiveJsonSerializer()
@@ -71,6 +75,7 @@ public class SensitiveJsonSerializer extends StdSerializer<String>
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录用户失败，脱敏序列化按需脱敏处理：desensitizedType={}", desensitizedType, e);
             return true;
         }
     }

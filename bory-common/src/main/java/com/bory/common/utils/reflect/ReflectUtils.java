@@ -89,7 +89,7 @@ public class ReflectUtils
         }
         catch (IllegalAccessException e)
         {
-            logger.error("不可能抛出的异常{}", e.getMessage());
+            logFieldAccessError("读取", obj, fieldName, e);
         }
         return result;
     }
@@ -112,8 +112,13 @@ public class ReflectUtils
         }
         catch (IllegalAccessException e)
         {
-            logger.error("不可能抛出的异常: {}", e.getMessage());
+            logFieldAccessError("设置", obj, fieldName, e);
         }
+    }
+
+    private static void logFieldAccessError(String action, Object obj, String fieldName, IllegalAccessException e)
+    {
+        logger.error("{}字段失败：targetType={}, fieldName={}", action, obj.getClass().getName(), fieldName, e);
     }
 
     /**

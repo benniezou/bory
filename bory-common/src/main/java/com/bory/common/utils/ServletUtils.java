@@ -198,6 +198,7 @@ public class ServletUtils
         }
         catch (UnsupportedEncodingException e)
         {
+            log.warn("URL 编码失败，返回空串：encoding={}", Constants.UTF8, e);
             return StringUtils.EMPTY;
         }
     }
@@ -216,6 +217,7 @@ public class ServletUtils
         }
         catch (UnsupportedEncodingException e)
         {
+            log.warn("URL 解码失败，返回空串：encoding={}", Constants.UTF8, e);
             return StringUtils.EMPTY;
         }
     }

@@ -14,6 +14,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.ArrayUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.bory.common.config.BoryConfig;
 import com.bory.common.constant.Constants;
 import com.bory.common.utils.DateUtils;
@@ -27,6 +29,8 @@ import com.bory.common.utils.uuid.IdUtils;
  */
 public class FileUtils
 {
+    private static final Logger log = LoggerFactory.getLogger(FileUtils.class);
+
     public static String FILENAME_PATTERN = "[a-zA-Z0-9_\\-\\|\\.\\u4e00-\\u9fa5]+";
 
     /**
@@ -129,6 +133,7 @@ public class FileUtils
         }
         catch (IOException e)
         {
+            log.warn("校验路径是否位于基目录失败，按越界处理：baseDir={}, targetPath={}", baseDir, targetPath, e);
             return false;
         }
     }

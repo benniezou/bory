@@ -36,7 +36,7 @@ public class DistributedLockUtils
         }
         catch (Exception e)
         {
-            log.warn("获取分布式锁失败，按无锁继续: key={}, err={}", key, e.getMessage());
+            log.warn("获取分布式锁失败，按无锁继续: key={}", key, e);
             return UNAVAILABLE_TOKEN;
         }
     }
@@ -60,7 +60,7 @@ public class DistributedLockUtils
         }
         catch (Exception e)
         {
-            log.warn("释放分布式锁失败（由 TTL 兜底）: key={}, err={}", key, e.getMessage());
+            log.warn("释放分布式锁失败（由 TTL 兜底）: key={}", key, e);
         }
     }
 

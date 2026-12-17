@@ -28,6 +28,8 @@ public class Threads
         }
         catch (InterruptedException e)
         {
+            Thread.currentThread().interrupt();
+            logger.warn("线程休眠被中断，已恢复中断标志：millis={}", milliseconds, e);
             return;
         }
     }
@@ -59,6 +61,8 @@ public class Threads
             {
                 pool.shutdownNow();
                 Thread.currentThread().interrupt();
+                logger.warn("等待线程池终止被中断，已强制 shutdownNow 并恢复中断标志：poolType={}",
+                        pool.getClass().getName(), ie);
             }
         }
     }
@@ -89,6 +93,8 @@ public class Threads
             catch (InterruptedException ie)
             {
                 Thread.currentThread().interrupt();
+                logger.warn("等待异步任务结果被中断，已恢复中断标志并跳过异常打印：runnable={}",
+                        r == null ? "null" : r.getClass().getName(), ie);
             }
         }
         if (t != null)
