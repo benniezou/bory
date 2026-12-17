@@ -88,7 +88,8 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
 
     @Override
     public Page<OfficeSiteListVO> pageInCompany(Long companyId, long pageNum, long pageSize,
-                                                String keyword, String purposeCode, String status) {
+                                                String keyword, String purposeCode, String status,
+                                                Long locationId) {
         assertCompany(companyId);
         String keywordValue = trimToNull(keyword);
         String purposeValue = trimToNull(purposeCode);
@@ -101,6 +102,7 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
                 new Page<OfficeSite>(pageNum, pageSize),
                 Wrappers.<OfficeSite>lambdaQuery()
                         .eq(OfficeSite::getCompanyId, companyId)
+                        .eq(locationId != null, OfficeSite::getLocationId, locationId)
                         .eq(purposeValue != null, OfficeSite::getPurposeCode, purposeValue)
                         .eq(statusValue != null, OfficeSite::getStatus, statusValue)
                         .and(keywordValue != null, w -> w

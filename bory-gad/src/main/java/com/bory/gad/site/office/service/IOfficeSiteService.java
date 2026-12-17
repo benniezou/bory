@@ -21,7 +21,8 @@ import java.util.List;
 public interface IOfficeSiteService {
 
     Page<OfficeSiteListVO> pageInCompany(Long companyId, long pageNum, long pageSize,
-                                         String keyword, String purposeCode, String status);
+                                         String keyword, String purposeCode, String status,
+                                         Long locationId);
 
     OfficeSiteDetailVO getDetailInCompany(Long companyId, Long id);
 

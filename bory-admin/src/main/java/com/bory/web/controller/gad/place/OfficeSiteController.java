@@ -49,9 +49,10 @@ public class OfficeSiteController extends BaseController {
                               @RequestParam(value = "pageSize", defaultValue = "20") long pageSize,
                               @RequestParam(value = "keyword", required = false) String keyword,
                               @RequestParam(value = "purposeCode", required = false) String purposeCode,
-                              @RequestParam(value = "status", required = false) String status) {
+                              @RequestParam(value = "status", required = false) String status,
+                              @RequestParam(value = "locationId", required = false) Long locationId) {
         return getDataTable(officeSiteService.pageInCompany(companyId, pageNum, pageSize,
-                keyword, purposeCode, status));
+                keyword, purposeCode, status, locationId));
     }
 
     @PreAuthorize("@ss.hasPermi('gad:base:place:query')")
