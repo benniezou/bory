@@ -195,7 +195,8 @@ public final class ProdInspScheduleRules
         }
         catch (IllegalArgumentException e)
         {
-            LOG.error("巡检计划[{}]时间规则 JSON 解析失败，跳过展开: {}", plan.getPlanCode(), e.getMessage());
+            LOG.error("巡检计划[{}]时间规则 JSON 解析失败，跳过展开：reason={}",
+                    plan.getPlanCode(), e.getMessage(), e);
             return new ArrayList<>();
         }
         return result;

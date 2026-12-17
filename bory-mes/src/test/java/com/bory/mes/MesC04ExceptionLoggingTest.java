@@ -201,6 +201,35 @@ class MesC04ExceptionLoggingTest
         assertNotNull(event.getThrowableProxy(), "日志应携带原始异常堆栈");
     }
 
+    @Test
+    @DisplayName("巡检规则 JSON 解析失败跳过展开：日志含计划编码与异常堆栈")
+    void inspRuleExpandFailureLogsContextAndThrowable()
+    {
+        ProdInspPlan plan = new ProdInspPlan();
+        plan.setPlanCode("PIT-TEST");
+        plan.setRuleType(ProdInspScheduleRules.RULE_FIXED_TIME);
+        plan.setFixedTimes("{\"bad\":true}");
+
+        ListAppender<ILoggingEvent> appender = attach(ProdInspScheduleRules.class);
+        List<LocalDateTime> times;
+        try
+        {
+            times = ProdInspScheduleRules.expand(plan,
+                    LocalDateTime.of(2026, 1, 1, 0, 0), LocalDateTime.of(2026, 1, 1, 23, 59));
+        }
+        finally
+        {
+            detach(ProdInspScheduleRules.class, appender);
+        }
+
+        assertTrue(times.isEmpty());
+        ILoggingEvent event = find(appender.list, "时间规则 JSON 解析失败，跳过展开");
+        assertNotNull(event);
+        assertTrue(event.getFormattedMessage().contains("PIT-TEST"),
+                event.getFormattedMessage());
+        assertNotNull(event.getThrowableProxy(), "日志应携带原始异常堆栈");
+    }
+
     private Object invokeCurrentUserId(Class<?> type) throws Exception
     {
         Method method = type.getDeclaredMethod("currentUserIdQuietly");
