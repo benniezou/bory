@@ -5,13 +5,13 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.gad.affair.inspection.constants.InspectionConstants;
-import com.bory.gad.affair.inspection.domain.InspectionItem;
-import com.bory.gad.affair.inspection.domain.InspectionPlan;
+import com.bory.gad.affair.inspection.domain.AffairInspectionItem;
+import com.bory.gad.affair.inspection.domain.AffairInspectionPlan;
 import com.bory.gad.affair.inspection.dto.InspectionItemInput;
 import com.bory.gad.affair.inspection.dto.InspectionItemsReplaceRequest;
 import com.bory.gad.affair.inspection.dto.InspectionPlanQuery;
 import com.bory.gad.affair.inspection.dto.InspectionPlanUpsertRequest;
-import com.bory.gad.affair.inspection.mapper.InspectionPlanMapper;
+import com.bory.gad.affair.inspection.mapper.AffairInspectionPlanMapper;
 import com.bory.gad.affair.inspection.service.IInspectionPlanService;
 import com.bory.gad.affair.inspection.vo.InspectionItemVO;
 import com.bory.gad.affair.inspection.vo.InspectionPlanVO;
@@ -39,19 +39,19 @@ import java.util.stream.Collectors;
  * 仅 DRAFT/ACTIVE/SUSPENDED 可修改计划与整单替换巡检项目；计划编码同公司唯一、项目编码同计划唯一。
  */
 @Service
-public class InspectionPlanServiceImpl implements IInspectionPlanService {
+public class AffairInspectionPlanServiceImpl implements IInspectionPlanService {
 
     private static final String BIZ = InspectionTxService.BIZ_PLAN;
 
     private final InspectionTxService txService;
 
-    private final InspectionPlanMapper planMapper;
+    private final AffairInspectionPlanMapper planMapper;
 
     private final IdempotencyGuard idempotencyGuard;
 
     private final CompanyScopeResolver companyScopeResolver;
 
-    public InspectionPlanServiceImpl(InspectionTxService txService, InspectionPlanMapper planMapper,
+    public AffairInspectionPlanServiceImpl(InspectionTxService txService, AffairInspectionPlanMapper planMapper,
                                      IdempotencyGuard idempotencyGuard, CompanyScopeResolver companyScopeResolver) {
         this.txService = txService;
         this.planMapper = planMapper;
@@ -67,22 +67,22 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
         Long companyId = requireCompany(query.getCompanyId());
         long pageNum = query.getPageNum() <= 0L ? 1L : query.getPageNum();
         long pageSize = query.getPageSize() <= 0L ? 10L : Math.min(query.getPageSize(), 200L);
-        Page<InspectionPlan> page = new Page<>(pageNum, pageSize);
-        var wrapper = Wrappers.<InspectionPlan>lambdaQuery()
-                .eq(InspectionPlan::getCompanyId, companyId)
-                .eq(StringUtils.hasText(query.getInspectionType()), InspectionPlan::getInspectionType,
+        Page<AffairInspectionPlan> page = new Page<>(pageNum, pageSize);
+        var wrapper = Wrappers.<AffairInspectionPlan>lambdaQuery()
+                .eq(AffairInspectionPlan::getCompanyId, companyId)
+                .eq(StringUtils.hasText(query.getInspectionType()), AffairInspectionPlan::getInspectionType,
                         upperOrNull(query.getInspectionType()))
-                .eq(StringUtils.hasText(query.getPlanStatus()), InspectionPlan::getPlanStatus,
+                .eq(StringUtils.hasText(query.getPlanStatus()), AffairInspectionPlan::getPlanStatus,
                         upperOrNull(query.getPlanStatus()))
-                .eq(StringUtils.hasText(query.getFrequencyType()), InspectionPlan::getFrequencyType,
+                .eq(StringUtils.hasText(query.getFrequencyType()), AffairInspectionPlan::getFrequencyType,
                         upperOrNull(query.getFrequencyType()))
-                .orderByDesc(InspectionPlan::getCreatedAt)
-                .orderByDesc(InspectionPlan::getId);
+                .orderByDesc(AffairInspectionPlan::getCreatedAt)
+                .orderByDesc(AffairInspectionPlan::getId);
         if (StringUtils.hasText(query.getKeyword())) {
             String kw = query.getKeyword().trim();
-            wrapper.and(w -> w.like(InspectionPlan::getPlanCode, kw).or().like(InspectionPlan::getPlanName, kw));
+            wrapper.and(w -> w.like(AffairInspectionPlan::getPlanCode, kw).or().like(AffairInspectionPlan::getPlanName, kw));
         }
-        IPage<InspectionPlan> source = planMapper.selectPage(page, wrapper);
+        IPage<AffairInspectionPlan> source = planMapper.selectPage(page, wrapper);
         Page<InspectionPlanVO> result = new Page<>(source.getCurrent(), source.getSize(), source.getTotal());
         result.setRecords(source.getRecords().stream().map(this::toVO).collect(Collectors.toList()));
         return result;
@@ -108,7 +108,7 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
         if (replayed != null) {
             return String.valueOf(replayed);
         }
-        InspectionPlan plan = new InspectionPlan();
+        AffairInspectionPlan plan = new AffairInspectionPlan();
         plan.setCompanyId(companyId);
         applyPlanFields(plan, request);
         assertPlanCodeUnique(companyId, plan.getPlanCode(), null);
@@ -131,11 +131,11 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
         if (idempotencyGuard.findReplayResult(BIZ, key, fingerprint) != null) {
             return;
         }
-        InspectionPlan current = requirePlan(companyId, planId);
+        AffairInspectionPlan current = requirePlan(companyId, planId);
         if (!InspectionConstants.PLAN_EDITABLE_STATUSES.contains(current.getPlanStatus())) {
             throw new ServiceException("已关闭的巡检计划不可修改，当前状态：" + current.getPlanStatus());
         }
-        InspectionPlan patch = new InspectionPlan();
+        AffairInspectionPlan patch = new AffairInspectionPlan();
         patch.setId(current.getId());
         applyPlanFields(patch, request);
         assertPlanCodeUnique(companyId, patch.getPlanCode(), current.getId());
@@ -156,7 +156,7 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
         if (idempotencyGuard.findReplayResult(BIZ, key, fingerprint) != null) {
             return;
         }
-        InspectionPlan current = requirePlan(companyId, planId);
+        AffairInspectionPlan current = requirePlan(companyId, planId);
         String fromStatus = current.getPlanStatus();
         if (!allowedTargets(fromStatus).contains(target)) {
             throw new ServiceException("巡检计划状态不能从 " + fromStatus + " 变更为 " + target);
@@ -184,12 +184,12 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
         Long id = ValueFormats.requireId(planId, "巡检计划ID");
         companyScopeResolver.assertWritable(operator.getOperatorId(), companyId);
         String key = idempotencyGuard.requireKey(rawKey);
-        List<InspectionItem> items = buildItems(request);
+        List<AffairInspectionItem> items = buildItems(request);
         String fingerprint = itemsFingerprint(companyId, id, items);
         if (idempotencyGuard.findReplayResult(BIZ, key, fingerprint) != null) {
             return mapItems(txService.listItems(id));
         }
-        InspectionPlan plan = requirePlan(companyId, id);
+        AffairInspectionPlan plan = requirePlan(companyId, id);
         if (!InspectionConstants.PLAN_EDITABLE_STATUSES.contains(plan.getPlanStatus())) {
             throw new ServiceException("已关闭的巡检计划不可维护巡检项目，当前状态：" + plan.getPlanStatus());
         }
@@ -197,10 +197,10 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
         return mapItems(txService.listItems(id));
     }
 
-    private List<InspectionItem> buildItems(InspectionItemsReplaceRequest request) {
+    private List<AffairInspectionItem> buildItems(InspectionItemsReplaceRequest request) {
         List<InspectionItemInput> inputs = request.getItems() == null ? new ArrayList<>() : request.getItems();
         Set<String> seenCodes = new HashSet<>();
-        List<InspectionItem> items = new ArrayList<>();
+        List<AffairInspectionItem> items = new ArrayList<>();
         int index = 0;
         for (InspectionItemInput input : inputs) {
             index++;
@@ -211,7 +211,7 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
             if (!seenCodes.add(code)) {
                 throw new ServiceException("检查项目编码重复：" + code);
             }
-            InspectionItem item = new InspectionItem();
+            AffairInspectionItem item = new AffairInspectionItem();
             item.setItemCode(code);
             item.setItemName(ValueFormats.requireText(input.getItemName(), "检查项目名称", 128));
             item.setItemDescription(ValueFormats.trimToNull(input.getItemDescription(), 1000, "检查要求"));
@@ -225,7 +225,7 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
         return items;
     }
 
-    private void applyPlanFields(InspectionPlan target, InspectionPlanUpsertRequest request) {
+    private void applyPlanFields(AffairInspectionPlan target, InspectionPlanUpsertRequest request) {
         target.setPlanCode(ValueFormats.requireText(request.getPlanCode(), "巡检计划编码", 64));
         target.setPlanName(ValueFormats.requireText(request.getPlanName(), "巡检计划名称", 128));
         target.setInspectionType(normalizeInspectionType(request.getInspectionType()));
@@ -245,11 +245,11 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
     }
 
     private void assertPlanCodeUnique(Long companyId, String planCode, Long excludeId) {
-        var wrapper = Wrappers.<InspectionPlan>lambdaQuery()
-                .eq(InspectionPlan::getCompanyId, companyId)
-                .eq(InspectionPlan::getPlanCode, planCode);
+        var wrapper = Wrappers.<AffairInspectionPlan>lambdaQuery()
+                .eq(AffairInspectionPlan::getCompanyId, companyId)
+                .eq(AffairInspectionPlan::getPlanCode, planCode);
         if (excludeId != null) {
-            wrapper.ne(InspectionPlan::getId, excludeId);
+            wrapper.ne(AffairInspectionPlan::getId, excludeId);
         }
         Long count = planMapper.selectCount(wrapper);
         if (count != null && count > 0L) {
@@ -257,9 +257,9 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
         }
     }
 
-    private InspectionPlan requirePlan(Long companyId, Long id) {
+    private AffairInspectionPlan requirePlan(Long companyId, Long id) {
         Long planId = ValueFormats.requireId(id, "巡检计划ID");
-        InspectionPlan plan = txService.selectPlanInCompany(companyId, planId);
+        AffairInspectionPlan plan = txService.selectPlanInCompany(companyId, planId);
         if (plan == null) {
             throw new ServiceException("巡检计划不存在或无权访问");
         }
@@ -287,14 +287,14 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
                 str(request.getEffectiveFrom()), str(request.getEffectiveTo()), trim(request.getRemark())));
     }
 
-    private String itemsFingerprint(Long companyId, Long planId, List<InspectionItem> items) {
+    private String itemsFingerprint(Long companyId, Long planId, List<AffairInspectionItem> items) {
         List<String> parts = new ArrayList<>();
         parts.add(BIZ);
         parts.add(InspectionConstants.ACTION_ITEM_REPLACE);
         parts.add(str(companyId));
         parts.add(str(planId));
         parts.add(String.valueOf(items.size()));
-        for (InspectionItem item : items) {
+        for (AffairInspectionItem item : items) {
             parts.add(str(item.getItemCode()));
             parts.add(str(item.getItemName()));
             parts.add(str(item.getItemDescription()));
@@ -306,14 +306,14 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
         return RequestFingerprint.of(parts);
     }
 
-    private List<InspectionItemVO> mapItems(List<InspectionItem> items) {
+    private List<InspectionItemVO> mapItems(List<AffairInspectionItem> items) {
         if (items == null) {
             return new ArrayList<>();
         }
         return items.stream().map(this::toItemVO).collect(Collectors.toList());
     }
 
-    private InspectionPlanVO toVO(InspectionPlan plan) {
+    private InspectionPlanVO toVO(AffairInspectionPlan plan) {
         InspectionPlanVO vo = new InspectionPlanVO();
         vo.setId(ValueFormats.id(plan.getId()));
         vo.setCompanyId(ValueFormats.id(plan.getCompanyId()));
@@ -335,7 +335,7 @@ public class InspectionPlanServiceImpl implements IInspectionPlanService {
         return vo;
     }
 
-    private InspectionItemVO toItemVO(InspectionItem item) {
+    private InspectionItemVO toItemVO(AffairInspectionItem item) {
         InspectionItemVO vo = new InspectionItemVO();
         vo.setId(ValueFormats.id(item.getId()));
         vo.setPlanId(ValueFormats.id(item.getPlanId()));

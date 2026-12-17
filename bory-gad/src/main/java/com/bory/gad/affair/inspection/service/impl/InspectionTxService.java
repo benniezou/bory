@@ -4,16 +4,16 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.gad.affair.inspection.constants.InspectionConstants;
-import com.bory.gad.affair.inspection.domain.InspectionItem;
-import com.bory.gad.affair.inspection.domain.InspectionPlan;
+import com.bory.gad.affair.inspection.domain.AffairInspectionItem;
+import com.bory.gad.affair.inspection.domain.AffairInspectionPlan;
 import com.bory.gad.affair.inspection.domain.InspectionRecord;
 import com.bory.gad.affair.inspection.domain.InspectionRectification;
-import com.bory.gad.affair.inspection.domain.InspectionResult;
-import com.bory.gad.affair.inspection.mapper.InspectionItemMapper;
-import com.bory.gad.affair.inspection.mapper.InspectionPlanMapper;
+import com.bory.gad.affair.inspection.domain.AffairInspectionResult;
+import com.bory.gad.affair.inspection.mapper.AffairInspectionItemMapper;
+import com.bory.gad.affair.inspection.mapper.AffairInspectionPlanMapper;
+import com.bory.gad.affair.inspection.mapper.AffairInspectionResultMapper;
 import com.bory.gad.affair.inspection.mapper.InspectionRecordMapper;
 import com.bory.gad.affair.inspection.mapper.InspectionRectificationMapper;
-import com.bory.gad.affair.inspection.mapper.InspectionResultMapper;
 import com.bory.gad.common.domain.StatusLog;
 import com.bory.gad.common.support.AuditTrail;
 import com.bory.gad.common.support.IdempotencyGuard;
@@ -49,13 +49,13 @@ public class InspectionTxService {
     /** gad_status_log.reason 为 VARCHAR(500)，超长截断后再落审计。 */
     private static final int STATUS_REASON_MAX_LENGTH = 500;
 
-    private final InspectionPlanMapper planMapper;
+    private final AffairInspectionPlanMapper planMapper;
 
-    private final InspectionItemMapper itemMapper;
+    private final AffairInspectionItemMapper itemMapper;
 
     private final InspectionRecordMapper recordMapper;
 
-    private final InspectionResultMapper resultMapper;
+    private final AffairInspectionResultMapper resultMapper;
 
     private final InspectionRectificationMapper rectificationMapper;
 
@@ -63,8 +63,8 @@ public class InspectionTxService {
 
     private final IdempotencyGuard idempotencyGuard;
 
-    public InspectionTxService(InspectionPlanMapper planMapper, InspectionItemMapper itemMapper,
-                               InspectionRecordMapper recordMapper, InspectionResultMapper resultMapper,
+    public InspectionTxService(AffairInspectionPlanMapper planMapper, AffairInspectionItemMapper itemMapper,
+                               InspectionRecordMapper recordMapper, AffairInspectionResultMapper resultMapper,
                                InspectionRectificationMapper rectificationMapper, AuditTrail auditTrail,
                                IdempotencyGuard idempotencyGuard) {
         this.planMapper = planMapper;
@@ -79,7 +79,7 @@ public class InspectionTxService {
     // ---------------- 巡检计划
 
     @Transactional(rollbackFor = Exception.class)
-    public Long createPlan(InspectionPlan plan, OperatorContext operator, String idempotencyKey, String fingerprint) {
+    public Long createPlan(AffairInspectionPlan plan, OperatorContext operator, String idempotencyKey, String fingerprint) {
         LocalDateTime now = LocalDateTime.now();
         plan.setCreatedAt(now);
         plan.setUpdatedAt(now);
@@ -96,25 +96,25 @@ public class InspectionTxService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void updatePlan(Long companyId, InspectionPlan current, InspectionPlan patch, OperatorContext operator,
+    public void updatePlan(Long companyId, AffairInspectionPlan current, AffairInspectionPlan patch, OperatorContext operator,
                            String idempotencyKey, String fingerprint) {
         LocalDateTime now = LocalDateTime.now();
-        int rows = planMapper.update(null, Wrappers.<InspectionPlan>lambdaUpdate()
-                .set(InspectionPlan::getSiteId, patch.getSiteId())
-                .set(InspectionPlan::getPlanCode, patch.getPlanCode())
-                .set(InspectionPlan::getPlanName, patch.getPlanName())
-                .set(InspectionPlan::getInspectionType, patch.getInspectionType())
-                .set(InspectionPlan::getLocationId, patch.getLocationId())
-                .set(InspectionPlan::getFrequencyType, patch.getFrequencyType())
-                .set(InspectionPlan::getResponsibleDepartmentId, patch.getResponsibleDepartmentId())
-                .set(InspectionPlan::getResponsibleEmployeeId, patch.getResponsibleEmployeeId())
-                .set(InspectionPlan::getEffectiveFrom, patch.getEffectiveFrom())
-                .set(InspectionPlan::getEffectiveTo, patch.getEffectiveTo())
-                .set(InspectionPlan::getRemark, patch.getRemark())
-                .set(InspectionPlan::getUpdatedAt, now)
-                .eq(InspectionPlan::getId, current.getId())
-                .eq(InspectionPlan::getCompanyId, companyId)
-                .eq(InspectionPlan::getPlanStatus, current.getPlanStatus()));
+        int rows = planMapper.update(null, Wrappers.<AffairInspectionPlan>lambdaUpdate()
+                .set(AffairInspectionPlan::getSiteId, patch.getSiteId())
+                .set(AffairInspectionPlan::getPlanCode, patch.getPlanCode())
+                .set(AffairInspectionPlan::getPlanName, patch.getPlanName())
+                .set(AffairInspectionPlan::getInspectionType, patch.getInspectionType())
+                .set(AffairInspectionPlan::getLocationId, patch.getLocationId())
+                .set(AffairInspectionPlan::getFrequencyType, patch.getFrequencyType())
+                .set(AffairInspectionPlan::getResponsibleDepartmentId, patch.getResponsibleDepartmentId())
+                .set(AffairInspectionPlan::getResponsibleEmployeeId, patch.getResponsibleEmployeeId())
+                .set(AffairInspectionPlan::getEffectiveFrom, patch.getEffectiveFrom())
+                .set(AffairInspectionPlan::getEffectiveTo, patch.getEffectiveTo())
+                .set(AffairInspectionPlan::getRemark, patch.getRemark())
+                .set(AffairInspectionPlan::getUpdatedAt, now)
+                .eq(AffairInspectionPlan::getId, current.getId())
+                .eq(AffairInspectionPlan::getCompanyId, companyId)
+                .eq(AffairInspectionPlan::getPlanStatus, current.getPlanStatus()));
         OptimisticLockUtils.checkUpdated(rows, LABEL_PLAN);
         auditTrail.logStatus(companyId, BIZ_PLAN, current.getId(), StatusLog.DIM_BUSINESS,
                 current.getPlanStatus(), current.getPlanStatus(), InspectionConstants.ACTION_UPDATE, operator, null);
@@ -126,40 +126,40 @@ public class InspectionTxService {
     public void transitionPlan(Long companyId, Long id, String fromStatus, String targetStatus,
                                String actionCode, String reason, OperatorContext operator,
                                String idempotencyKey, String fingerprint) {
-        int rows = planMapper.update(null, Wrappers.<InspectionPlan>lambdaUpdate()
-                .set(InspectionPlan::getPlanStatus, targetStatus)
-                .set(InspectionPlan::getUpdatedAt, LocalDateTime.now())
-                .eq(InspectionPlan::getId, id)
-                .eq(InspectionPlan::getCompanyId, companyId)
-                .eq(InspectionPlan::getPlanStatus, fromStatus));
+        int rows = planMapper.update(null, Wrappers.<AffairInspectionPlan>lambdaUpdate()
+                .set(AffairInspectionPlan::getPlanStatus, targetStatus)
+                .set(AffairInspectionPlan::getUpdatedAt, LocalDateTime.now())
+                .eq(AffairInspectionPlan::getId, id)
+                .eq(AffairInspectionPlan::getCompanyId, companyId)
+                .eq(AffairInspectionPlan::getPlanStatus, fromStatus));
         OptimisticLockUtils.checkUpdated(rows, LABEL_PLAN);
         auditTrail.logStatus(companyId, BIZ_PLAN, id, StatusLog.DIM_BUSINESS,
                 fromStatus, targetStatus, actionCode, operator, truncate(reason));
         idempotencyGuard.record(BIZ_PLAN, idempotencyKey, fingerprint, id, companyId, operator.getOperatorId());
     }
 
-    public InspectionPlan selectPlanInCompany(Long companyId, Long id) {
-        return planMapper.selectOne(Wrappers.<InspectionPlan>lambdaQuery()
-                .eq(InspectionPlan::getId, id)
-                .eq(InspectionPlan::getCompanyId, companyId)
+    public AffairInspectionPlan selectPlanInCompany(Long companyId, Long id) {
+        return planMapper.selectOne(Wrappers.<AffairInspectionPlan>lambdaQuery()
+                .eq(AffairInspectionPlan::getId, id)
+                .eq(AffairInspectionPlan::getCompanyId, companyId)
                 .last("LIMIT 1"));
     }
 
     // ---------------- 巡检项目
 
-    public List<InspectionItem> listItems(Long planId) {
-        return itemMapper.selectList(Wrappers.<InspectionItem>lambdaQuery()
-                .eq(InspectionItem::getPlanId, planId)
-                .orderByAsc(InspectionItem::getSortOrder)
-                .orderByAsc(InspectionItem::getId));
+    public List<AffairInspectionItem> listItems(Long planId) {
+        return itemMapper.selectList(Wrappers.<AffairInspectionItem>lambdaQuery()
+                .eq(AffairInspectionItem::getPlanId, planId)
+                .orderByAsc(AffairInspectionItem::getSortOrder)
+                .orderByAsc(AffairInspectionItem::getId));
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void replaceItems(Long companyId, InspectionPlan plan, List<InspectionItem> items,
+    public void replaceItems(Long companyId, AffairInspectionPlan plan, List<AffairInspectionItem> items,
                              OperatorContext operator, String idempotencyKey, String fingerprint) {
-        itemMapper.delete(Wrappers.<InspectionItem>lambdaQuery().eq(InspectionItem::getPlanId, plan.getId()));
+        itemMapper.delete(Wrappers.<AffairInspectionItem>lambdaQuery().eq(AffairInspectionItem::getPlanId, plan.getId()));
         LocalDateTime now = LocalDateTime.now();
-        for (InspectionItem item : items) {
+        for (AffairInspectionItem item : items) {
             item.setPlanId(plan.getId());
             item.setCreatedAt(now);
             itemMapper.insert(item);
@@ -174,7 +174,7 @@ public class InspectionTxService {
     // ---------------- 巡检记录与结果明细
 
     @Transactional(rollbackFor = Exception.class)
-    public Long createRecord(InspectionRecord record, List<InspectionResult> results, OperatorContext operator,
+    public Long createRecord(InspectionRecord record, List<AffairInspectionResult> results, OperatorContext operator,
                              String idempotencyKey, String fingerprint) {
         LocalDateTime now = LocalDateTime.now();
         record.setCreatedAt(now);
@@ -193,7 +193,7 @@ public class InspectionTxService {
 
     @Transactional(rollbackFor = Exception.class)
     public void updateRecord(Long companyId, InspectionRecord current, InspectionRecord patch,
-                             List<InspectionResult> results, OperatorContext operator,
+                             List<AffairInspectionResult> results, OperatorContext operator,
                              String idempotencyKey, String fingerprint) {
         int rows = recordMapper.update(null, Wrappers.<InspectionRecord>lambdaUpdate()
                 .set(InspectionRecord::getPlanId, patch.getPlanId())
@@ -208,8 +208,8 @@ public class InspectionTxService {
                 .eq(InspectionRecord::getCompanyId, companyId)
                 .eq(InspectionRecord::getRecordStatus, InspectionConstants.RECORD_STATUS_DRAFT));
         OptimisticLockUtils.checkUpdated(rows, LABEL_RECORD);
-        resultMapper.delete(Wrappers.<InspectionResult>lambdaQuery()
-                .eq(InspectionResult::getInspectionRecordId, current.getId()));
+        resultMapper.delete(Wrappers.<AffairInspectionResult>lambdaQuery()
+                .eq(AffairInspectionResult::getInspectionRecordId, current.getId()));
         insertResults(current.getId(), results, LocalDateTime.now());
         auditTrail.logStatus(companyId, BIZ_RECORD, current.getId(), StatusLog.DIM_BUSINESS,
                 current.getRecordStatus(), current.getRecordStatus(), InspectionConstants.ACTION_UPDATE,
@@ -285,10 +285,10 @@ public class InspectionTxService {
                 .last("LIMIT 1"));
     }
 
-    public List<InspectionResult> listResults(Long recordId) {
-        return resultMapper.selectList(Wrappers.<InspectionResult>lambdaQuery()
-                .eq(InspectionResult::getInspectionRecordId, recordId)
-                .orderByAsc(InspectionResult::getId));
+    public List<AffairInspectionResult> listResults(Long recordId) {
+        return resultMapper.selectList(Wrappers.<AffairInspectionResult>lambdaQuery()
+                .eq(AffairInspectionResult::getInspectionRecordId, recordId)
+                .orderByAsc(AffairInspectionResult::getId));
     }
 
     // ---------------- 整改记录
@@ -316,11 +316,11 @@ public class InspectionTxService {
                 operator.getOperatorId());
     }
 
-    private void insertResults(Long recordId, List<InspectionResult> results, LocalDateTime now) {
+    private void insertResults(Long recordId, List<AffairInspectionResult> results, LocalDateTime now) {
         if (results == null) {
             return;
         }
-        for (InspectionResult result : results) {
+        for (AffairInspectionResult result : results) {
             result.setInspectionRecordId(recordId);
             result.setCreatedAt(now);
             resultMapper.insert(result);

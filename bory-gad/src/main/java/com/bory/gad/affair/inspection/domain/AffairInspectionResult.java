@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
  * rectification_required=1 仅允许出现在 FAIL 项，巡检完成时自动生成整改记录。
  */
 @TableName("gad_admin_inspection_result")
-public class InspectionResult implements Serializable {
+public class AffairInspectionResult implements Serializable {
 
     private static final long serialVersionUID = 1L;
 

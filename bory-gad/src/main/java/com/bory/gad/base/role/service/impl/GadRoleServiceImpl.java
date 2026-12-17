@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
  * 权限配置为整单全量替换（按 permissionCode 去重），数据范围按 (roleId, domainCode) upsert。
  */
 @Service
-public class RoleServiceImpl implements IRoleService {
+public class GadRoleServiceImpl implements IRoleService {
 
     private static final String BIZ = RoleTxService.BIZ;
 
@@ -67,7 +67,7 @@ public class RoleServiceImpl implements IRoleService {
 
     private final CompanyScopeResolver companyScopeResolver;
 
-    public RoleServiceImpl(RoleTxService txService, GadRoleMapper roleMapper,
+    public GadRoleServiceImpl(RoleTxService txService, GadRoleMapper roleMapper,
                            GadRolePermissionMapper permissionMapper,
                            GadRoleDataScopeMapper dataScopeMapper, IdempotencyGuard idempotencyGuard,
                            CompanyScopeResolver companyScopeResolver) {

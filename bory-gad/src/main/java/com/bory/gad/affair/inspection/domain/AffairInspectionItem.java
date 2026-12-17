@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
  * required_flag=1 的项目在提交巡检完成时必须全部有检查结果。
  */
 @TableName("gad_admin_inspection_item")
-public class InspectionItem implements Serializable {
+public class AffairInspectionItem implements Serializable {
 
     private static final long serialVersionUID = 1L;
 

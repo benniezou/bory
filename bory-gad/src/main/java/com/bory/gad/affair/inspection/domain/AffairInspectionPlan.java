@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
  * 同公司下 plan_code 唯一（手工编码）。
  */
 @TableName("gad_admin_inspection_plan")
-public class InspectionPlan implements Serializable {
+public class AffairInspectionPlan implements Serializable {
 
     private static final long serialVersionUID = 1L;
 

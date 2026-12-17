@@ -4,14 +4,14 @@ import com.bory.common.exception.ServiceException;
 import com.bory.gad.affair.Affair2BGuardTestBase;
 import com.bory.gad.affair.Affair2BTestSupport;
 import com.bory.gad.affair.inspection.constants.InspectionConstants;
-import com.bory.gad.affair.inspection.domain.InspectionItem;
-import com.bory.gad.affair.inspection.domain.InspectionPlan;
+import com.bory.gad.affair.inspection.domain.AffairInspectionItem;
+import com.bory.gad.affair.inspection.domain.AffairInspectionPlan;
 import com.bory.gad.affair.inspection.dto.InspectionItemInput;
 import com.bory.gad.affair.inspection.dto.InspectionItemsReplaceRequest;
 import com.bory.gad.affair.inspection.dto.InspectionPlanQuery;
 import com.bory.gad.affair.inspection.dto.InspectionPlanUpsertRequest;
-import com.bory.gad.affair.inspection.mapper.InspectionPlanMapper;
-import com.bory.gad.affair.inspection.service.impl.InspectionPlanServiceImpl;
+import com.bory.gad.affair.inspection.mapper.AffairInspectionPlanMapper;
+import com.bory.gad.affair.inspection.service.impl.AffairInspectionPlanServiceImpl;
 import com.bory.gad.affair.inspection.service.impl.InspectionTxService;
 import com.bory.gad.affair.inspection.vo.InspectionItemVO;
 import com.bory.gad.common.support.CompanyScopeResolver;
@@ -48,13 +48,13 @@ class InspectionPlanGuardTest extends Affair2BGuardTestBase {
 
     private InspectionTxService txService;
 
-    private InspectionPlanMapper planMapper;
+    private AffairInspectionPlanMapper planMapper;
 
     private IdempotencyGuard idempotencyGuard;
 
     private CompanyScopeResolver companyScopeResolver;
 
-    private InspectionPlanServiceImpl service;
+    private AffairInspectionPlanServiceImpl service;
 
     @BeforeAll
     static void initTables() {
@@ -64,10 +64,10 @@ class InspectionPlanGuardTest extends Affair2BGuardTestBase {
     @BeforeEach
     void setUp() {
         txService = mock(InspectionTxService.class);
-        planMapper = mock(InspectionPlanMapper.class);
+        planMapper = mock(AffairInspectionPlanMapper.class);
         idempotencyGuard = mock(IdempotencyGuard.class);
         companyScopeResolver = mock(CompanyScopeResolver.class);
-        service = new InspectionPlanServiceImpl(txService, planMapper, idempotencyGuard, companyScopeResolver);
+        service = new AffairInspectionPlanServiceImpl(txService, planMapper, idempotencyGuard, companyScopeResolver);
         when(idempotencyGuard.requireKey("k")).thenReturn("k");
         when(idempotencyGuard.findReplayResult(anyString(), anyString(), anyString())).thenReturn(null);
     }
@@ -81,8 +81,8 @@ class InspectionPlanGuardTest extends Affair2BGuardTestBase {
         return request;
     }
 
-    private InspectionPlan plan(long id, String status) {
-        InspectionPlan plan = new InspectionPlan();
+    private AffairInspectionPlan plan(long id, String status) {
+        AffairInspectionPlan plan = new AffairInspectionPlan();
         plan.setId(id);
         plan.setCompanyId(1L);
         plan.setPlanCode("PLAN-001");
@@ -107,8 +107,8 @@ class InspectionPlanGuardTest extends Affair2BGuardTestBase {
         return request;
     }
 
-    private InspectionItem item(long id, String code, String name) {
-        InspectionItem item = new InspectionItem();
+    private AffairInspectionItem item(long id, String code, String name) {
+        AffairInspectionItem item = new AffairInspectionItem();
         item.setId(id);
         item.setPlanId(40L);
         item.setItemCode(code);
@@ -123,14 +123,14 @@ class InspectionPlanGuardTest extends Affair2BGuardTestBase {
     @Test
     void create_generatesDraftPlanWithDefaults() {
         when(planMapper.selectCount(any())).thenReturn(0L);
-        when(txService.createPlan(any(InspectionPlan.class), eq(operator), eq("k"), anyString())).thenReturn(40L);
+        when(txService.createPlan(any(AffairInspectionPlan.class), eq(operator), eq("k"), anyString())).thenReturn(40L);
 
         String result = service.create(createRequest(), "k");
 
         assertEquals("40", result);
-        ArgumentCaptor<InspectionPlan> captor = ArgumentCaptor.forClass(InspectionPlan.class);
+        ArgumentCaptor<AffairInspectionPlan> captor = ArgumentCaptor.forClass(AffairInspectionPlan.class);
         verify(txService).createPlan(captor.capture(), eq(operator), eq("k"), anyString());
-        InspectionPlan saved = captor.getValue();
+        AffairInspectionPlan saved = captor.getValue();
         assertEquals(InspectionConstants.PLAN_STATUS_DRAFT, saved.getPlanStatus());
         assertEquals(InspectionConstants.TYPE_SAFETY, saved.getInspectionType());
         assertEquals(InspectionConstants.FREQUENCY_AD_HOC, saved.getFrequencyType());
@@ -198,16 +198,16 @@ class InspectionPlanGuardTest extends Affair2BGuardTestBase {
     void update_succeedsAndChecksCodeUniqueness() {
         InspectionPlanUpsertRequest request = createRequest();
         request.setPlanCode("PLAN-002");
-        InspectionPlan current = plan(40L, InspectionConstants.PLAN_STATUS_ACTIVE);
+        AffairInspectionPlan current = plan(40L, InspectionConstants.PLAN_STATUS_ACTIVE);
         when(txService.selectPlanInCompany(1L, 40L)).thenReturn(current);
         when(planMapper.selectCount(any())).thenReturn(0L);
 
         service.update(1L, 40L, request, "k");
 
-        ArgumentCaptor<InspectionPlan> captor = ArgumentCaptor.forClass(InspectionPlan.class);
+        ArgumentCaptor<AffairInspectionPlan> captor = ArgumentCaptor.forClass(AffairInspectionPlan.class);
         verify(txService).updatePlan(eq(1L), eq(current), captor.capture(), eq(operator), eq("k"),
                 anyString());
-        InspectionPlan patch = captor.getValue();
+        AffairInspectionPlan patch = captor.getValue();
         assertEquals(40L, patch.getId());
         assertEquals("PLAN-002", patch.getPlanCode());
         assertNotNull(patch.getUpdatedAt());
@@ -316,12 +316,12 @@ class InspectionPlanGuardTest extends Affair2BGuardTestBase {
         assertEquals("ITEM-01", result.get(0).getItemCode());
         assertEquals("消防通道", result.get(0).getItemName());
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<InspectionItem>> captor = ArgumentCaptor.forClass(List.class);
-        verify(txService).replaceItems(eq(1L), any(InspectionPlan.class), captor.capture(), eq(operator),
+        ArgumentCaptor<List<AffairInspectionItem>> captor = ArgumentCaptor.forClass(List.class);
+        verify(txService).replaceItems(eq(1L), any(AffairInspectionPlan.class), captor.capture(), eq(operator),
                 eq("k"), anyString());
-        List<InspectionItem> saved = captor.getValue();
+        List<AffairInspectionItem> saved = captor.getValue();
         assertEquals(1, saved.size());
-        InspectionItem savedItem = saved.get(0);
+        AffairInspectionItem savedItem = saved.get(0);
         assertEquals("ITEM-01", savedItem.getItemCode());
         assertEquals(InspectionConstants.RESULT_TYPE_PASS_FAIL, savedItem.getResultType());
         assertEquals(1, savedItem.getRequiredFlag());

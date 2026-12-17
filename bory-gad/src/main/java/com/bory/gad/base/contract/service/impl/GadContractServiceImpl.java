@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
  * </ol>
  */
 @Service
-public class ContractServiceImpl implements IContractService {
+public class GadContractServiceImpl implements IContractService {
 
     private static final String BIZ = ContractTxService.BIZ;
 
@@ -66,7 +66,7 @@ public class ContractServiceImpl implements IContractService {
 
     private final ObjectMapper objectMapper;
 
-    public ContractServiceImpl(ContractTxService txService, ContractMapper contractMapper,
+    public GadContractServiceImpl(ContractTxService txService, ContractMapper contractMapper,
                                ContractVersionMapper versionMapper, IdempotencyGuard idempotencyGuard,
                                CompanyScopeResolver companyScopeResolver,
                                BusinessNumberGenerator numberGenerator, ObjectMapper objectMapper) {

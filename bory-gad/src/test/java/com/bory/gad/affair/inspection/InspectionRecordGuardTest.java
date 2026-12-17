@@ -6,11 +6,11 @@ import com.bory.gad.affair.Affair2BTestSupport;
 import com.bory.gad.affair.history.constants.AffairHistoryConstants;
 import com.bory.gad.affair.history.service.IAffairHistoryService;
 import com.bory.gad.affair.inspection.constants.InspectionConstants;
-import com.bory.gad.affair.inspection.domain.InspectionItem;
-import com.bory.gad.affair.inspection.domain.InspectionPlan;
+import com.bory.gad.affair.inspection.domain.AffairInspectionItem;
+import com.bory.gad.affair.inspection.domain.AffairInspectionPlan;
 import com.bory.gad.affair.inspection.domain.InspectionRecord;
 import com.bory.gad.affair.inspection.domain.InspectionRectification;
-import com.bory.gad.affair.inspection.domain.InspectionResult;
+import com.bory.gad.affair.inspection.domain.AffairInspectionResult;
 import com.bory.gad.affair.inspection.dto.InspectionRecordActionRequest;
 import com.bory.gad.affair.inspection.dto.InspectionRecordUpsertRequest;
 import com.bory.gad.affair.inspection.dto.InspectionResultInput;
@@ -119,8 +119,8 @@ class InspectionRecordGuardTest extends Affair2BGuardTestBase {
         return record;
     }
 
-    private InspectionPlan plan(long id, String status) {
-        InspectionPlan plan = new InspectionPlan();
+    private AffairInspectionPlan plan(long id, String status) {
+        AffairInspectionPlan plan = new AffairInspectionPlan();
         plan.setId(id);
         plan.setCompanyId(1L);
         plan.setPlanCode("PLAN-001");
@@ -132,8 +132,8 @@ class InspectionRecordGuardTest extends Affair2BGuardTestBase {
         return plan;
     }
 
-    private InspectionItem item(long id, String name, int requiredFlag, String status) {
-        InspectionItem item = new InspectionItem();
+    private AffairInspectionItem item(long id, String name, int requiredFlag, String status) {
+        AffairInspectionItem item = new AffairInspectionItem();
         item.setId(id);
         item.setPlanId(60L);
         item.setItemCode("ITEM-" + id);
@@ -143,9 +143,9 @@ class InspectionRecordGuardTest extends Affair2BGuardTestBase {
         return item;
     }
 
-    private InspectionResult result(long id, Long itemId, String itemName, String status,
+    private AffairInspectionResult result(long id, Long itemId, String itemName, String status,
                                     String problem, Integer rectificationRequired) {
-        InspectionResult result = new InspectionResult();
+        AffairInspectionResult result = new AffairInspectionResult();
         result.setId(id);
         result.setInspectionItemId(itemId);
         result.setItemNameSnapshot(itemName);
@@ -172,7 +172,7 @@ class InspectionRecordGuardTest extends Affair2BGuardTestBase {
         assertEquals("50", result);
         ArgumentCaptor<InspectionRecord> recordCaptor = ArgumentCaptor.forClass(InspectionRecord.class);
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<InspectionResult>> resultsCaptor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<AffairInspectionResult>> resultsCaptor = ArgumentCaptor.forClass(List.class);
         verify(txService).createRecord(recordCaptor.capture(), resultsCaptor.capture(), eq(operator), eq("k"),
                 anyString());
         InspectionRecord saved = recordCaptor.getValue();
@@ -293,7 +293,7 @@ class InspectionRecordGuardTest extends Affair2BGuardTestBase {
         assertEquals("52", service.create(request, "k"));
 
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<InspectionResult>> resultsCaptor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<AffairInspectionResult>> resultsCaptor = ArgumentCaptor.forClass(List.class);
         verify(txService).createRecord(any(InspectionRecord.class), resultsCaptor.capture(), eq(operator),
                 eq("k"), anyString());
         assertEquals("消防通道", resultsCaptor.getValue().get(0).getItemNameSnapshot());

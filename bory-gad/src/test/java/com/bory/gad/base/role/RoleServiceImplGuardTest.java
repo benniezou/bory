@@ -14,7 +14,7 @@ import com.bory.gad.base.role.dto.RoleUpsertRequest;
 import com.bory.gad.base.role.mapper.GadRoleDataScopeMapper;
 import com.bory.gad.base.role.mapper.GadRoleMapper;
 import com.bory.gad.base.role.mapper.GadRolePermissionMapper;
-import com.bory.gad.base.role.service.impl.RoleServiceImpl;
+import com.bory.gad.base.role.service.impl.GadRoleServiceImpl;
 import com.bory.gad.base.role.service.impl.RoleTxService;
 import com.bory.gad.common.support.CompanyScopeResolver;
 import com.bory.gad.common.support.IdempotencyGuard;
@@ -58,7 +58,7 @@ class RoleServiceImplGuardTest extends BaseGuardTestBase {
 
     private CompanyScopeResolver companyScopeResolver;
 
-    private RoleServiceImpl service;
+    private GadRoleServiceImpl service;
 
     @BeforeAll
     static void initTables() {
@@ -73,7 +73,7 @@ class RoleServiceImplGuardTest extends BaseGuardTestBase {
         dataScopeMapper = mock(GadRoleDataScopeMapper.class);
         idempotencyGuard = mock(IdempotencyGuard.class);
         companyScopeResolver = mock(CompanyScopeResolver.class);
-        service = new RoleServiceImpl(txService, roleMapper, permissionMapper, dataScopeMapper,
+        service = new GadRoleServiceImpl(txService, roleMapper, permissionMapper, dataScopeMapper,
                 idempotencyGuard, companyScopeResolver);
         when(idempotencyGuard.requireKey("k")).thenReturn("k");
         when(idempotencyGuard.findReplayResult(anyString(), anyString(), anyString())).thenReturn(null);

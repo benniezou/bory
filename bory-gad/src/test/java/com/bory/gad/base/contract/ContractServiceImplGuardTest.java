@@ -9,7 +9,7 @@ import com.bory.gad.base.contract.domain.ContractVersion;
 import com.bory.gad.base.contract.dto.ContractUpsertRequest;
 import com.bory.gad.base.contract.mapper.ContractMapper;
 import com.bory.gad.base.contract.mapper.ContractVersionMapper;
-import com.bory.gad.base.contract.service.impl.ContractServiceImpl;
+import com.bory.gad.base.contract.service.impl.GadContractServiceImpl;
 import com.bory.gad.base.contract.service.impl.ContractTxService;
 import com.bory.gad.common.support.BusinessNumberGenerator;
 import com.bory.gad.common.support.CompanyScopeResolver;
@@ -57,7 +57,7 @@ class ContractServiceImplGuardTest extends BaseGuardTestBase {
 
     private ObjectMapper objectMapper;
 
-    private ContractServiceImpl service;
+    private GadContractServiceImpl service;
 
     @BeforeAll
     static void initTables() {
@@ -73,7 +73,7 @@ class ContractServiceImplGuardTest extends BaseGuardTestBase {
         companyScopeResolver = mock(CompanyScopeResolver.class);
         numberGenerator = mock(BusinessNumberGenerator.class);
         objectMapper = mock(ObjectMapper.class);
-        service = new ContractServiceImpl(txService, contractMapper, versionMapper, idempotencyGuard,
+        service = new GadContractServiceImpl(txService, contractMapper, versionMapper, idempotencyGuard,
                 companyScopeResolver, numberGenerator, objectMapper);
         when(idempotencyGuard.requireKey("k")).thenReturn("k");
         when(idempotencyGuard.findReplayResult(anyString(), anyString(), anyString())).thenReturn(null);

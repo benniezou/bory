@@ -7,11 +7,11 @@ import com.bory.common.exception.ServiceException;
 import com.bory.gad.affair.history.constants.AffairHistoryConstants;
 import com.bory.gad.affair.history.service.IAffairHistoryService;
 import com.bory.gad.affair.inspection.constants.InspectionConstants;
-import com.bory.gad.affair.inspection.domain.InspectionItem;
-import com.bory.gad.affair.inspection.domain.InspectionPlan;
+import com.bory.gad.affair.inspection.domain.AffairInspectionItem;
+import com.bory.gad.affair.inspection.domain.AffairInspectionPlan;
 import com.bory.gad.affair.inspection.domain.InspectionRecord;
 import com.bory.gad.affair.inspection.domain.InspectionRectification;
-import com.bory.gad.affair.inspection.domain.InspectionResult;
+import com.bory.gad.affair.inspection.domain.AffairInspectionResult;
 import com.bory.gad.affair.inspection.dto.InspectionRecordActionRequest;
 import com.bory.gad.affair.inspection.dto.InspectionRecordQuery;
 import com.bory.gad.affair.inspection.dto.InspectionRecordUpsertRequest;
@@ -127,7 +127,7 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
         InspectionRecord record = requireRecord(company, id);
         InspectionRecordDetailVO vo = new InspectionRecordDetailVO();
         fillVO(vo, record);
-        List<InspectionResult> results = txService.listResults(record.getId());
+        List<AffairInspectionResult> results = txService.listResults(record.getId());
         vo.setResults(results == null ? new ArrayList<>()
                 : results.stream().map(this::toResultVO).collect(Collectors.toList()));
         return vo;
@@ -149,11 +149,11 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
         if (replayed != null) {
             return String.valueOf(replayed);
         }
-        InspectionPlan plan = resolvePlan(companyId, request.getPlanId(), true);
+        AffairInspectionPlan plan = resolvePlan(companyId, request.getPlanId(), true);
         InspectionRecord record = new InspectionRecord();
         record.setCompanyId(companyId);
         applyRecordHeader(record, request, plan);
-        List<InspectionResult> results = buildResults(plan, request.getResults());
+        List<AffairInspectionResult> results = buildResults(plan, request.getResults());
         applySummary(record, results);
         record.setRecordStatus(InspectionConstants.RECORD_STATUS_DRAFT);
         record.setInspectorId(operator.getOperatorId());
@@ -183,11 +183,11 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
         if (!InspectionConstants.RECORD_STATUS_DRAFT.equals(current.getRecordStatus())) {
             throw new ServiceException("仅草稿巡检记录可修改，当前状态：" + current.getRecordStatus());
         }
-        InspectionPlan plan = resolvePlan(companyId, request.getPlanId(), false);
+        AffairInspectionPlan plan = resolvePlan(companyId, request.getPlanId(), false);
         InspectionRecord patch = new InspectionRecord();
         patch.setId(current.getId());
         applyRecordHeader(patch, request, plan);
-        List<InspectionResult> results = buildResults(plan, request.getResults());
+        List<AffairInspectionResult> results = buildResults(plan, request.getResults());
         applySummary(patch, results);
         txService.updateRecord(companyId, current, patch, results, operator, key, fingerprint);
         fillSnapshotFields(patch, current);
@@ -212,16 +212,16 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
         if (!InspectionConstants.RECORD_STATUS_DRAFT.equals(current.getRecordStatus())) {
             throw new ServiceException("仅草稿巡检记录可提交完成，当前状态：" + current.getRecordStatus());
         }
-        List<InspectionResult> results = txService.listResults(recordId);
+        List<AffairInspectionResult> results = txService.listResults(recordId);
         if (results == null || results.isEmpty()) {
             throw new ServiceException("巡检记录至少需要一条检查结果");
         }
-        InspectionPlan plan = current.getPlanId() == null ? null : requirePlan(companyId, current.getPlanId());
+        AffairInspectionPlan plan = current.getPlanId() == null ? null : requirePlan(companyId, current.getPlanId());
         Set<Long> answeredItemIds = new HashSet<>();
         int problemCount = 0;
         boolean anyFail = false;
         boolean anyNotApplicable = false;
-        for (InspectionResult result : results) {
+        for (AffairInspectionResult result : results) {
             String resultStatus = upperOrNull(result.getResultStatus());
             if (resultStatus == null || !InspectionConstants.RESULT_STATUSES.contains(resultStatus)) {
                 throw new ServiceException("检查结果状态不正确，仅支持 PASS/FAIL/NOT_APPLICABLE");
@@ -249,10 +249,10 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
             }
         }
         if (plan != null) {
-            List<InspectionItem> planItems = txService.listItems(plan.getId());
+            List<AffairInspectionItem> planItems = txService.listItems(plan.getId());
             List<String> missing = new ArrayList<>();
             if (planItems != null) {
-                for (InspectionItem item : planItems) {
+                for (AffairInspectionItem item : planItems) {
                     if (InspectionConstants.ITEM_STATUS_ACTIVE.equals(item.getStatus())
                             && item.getRequiredFlag() != null && item.getRequiredFlag() == 1
                             && !answeredItemIds.contains(item.getId())) {
@@ -266,7 +266,7 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
             }
         }
         List<InspectionRectification> rectifications = new ArrayList<>();
-        for (InspectionResult result : results) {
+        for (AffairInspectionResult result : results) {
             if (result.getRectificationRequired() != null && result.getRectificationRequired() == 1) {
                 InspectionRectification rectification = new InspectionRectification();
                 rectification.setRectificationNo(
@@ -358,7 +358,7 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
     // ------------------------------------------------------------ 内部装配与校验
 
     private void applyRecordHeader(InspectionRecord target, InspectionRecordUpsertRequest request,
-                                   InspectionPlan plan) {
+                                   AffairInspectionPlan plan) {
         String rawType = StringUtils.hasText(request.getInspectionType())
                 ? request.getInspectionType() : (plan == null ? null : plan.getInspectionType());
         target.setPlanId(plan == null ? null : plan.getId());
@@ -371,16 +371,16 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
         target.setSummary(ValueFormats.trimToNull(request.getSummary(), 2000, "巡检总结"));
     }
 
-    private List<InspectionResult> buildResults(InspectionPlan plan, List<InspectionResultInput> inputs) {
-        List<InspectionResult> results = new ArrayList<>();
+    private List<AffairInspectionResult> buildResults(AffairInspectionPlan plan, List<InspectionResultInput> inputs) {
+        List<AffairInspectionResult> results = new ArrayList<>();
         if (inputs == null) {
             return results;
         }
-        Map<Long, InspectionItem> planItemMap = new HashMap<>();
+        Map<Long, AffairInspectionItem> planItemMap = new HashMap<>();
         if (plan != null) {
-            List<InspectionItem> planItems = txService.listItems(plan.getId());
+            List<AffairInspectionItem> planItems = txService.listItems(plan.getId());
             if (planItems != null) {
-                for (InspectionItem item : planItems) {
+                for (AffairInspectionItem item : planItems) {
                     if (item.getId() != null) {
                         planItemMap.put(item.getId(), item);
                     }
@@ -391,7 +391,7 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
             if (input == null) {
                 throw new ServiceException("检查结果明细不能为空");
             }
-            InspectionResult result = new InspectionResult();
+            AffairInspectionResult result = new AffairInspectionResult();
             String resultStatus = normalizeResultStatus(input.getResultStatus());
             result.setResultStatus(resultStatus);
             Long itemId = input.getInspectionItemId();
@@ -400,7 +400,7 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
                 if (plan == null) {
                     throw new ServiceException("未关联巡检计划，不能指定检查项目");
                 }
-                InspectionItem planItem = planItemMap.get(itemId);
+                AffairInspectionItem planItem = planItemMap.get(itemId);
                 if (planItem == null) {
                     throw new ServiceException("巡检项目不存在或不属于关联的巡检计划");
                 }
@@ -430,11 +430,11 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
         return results;
     }
 
-    private void applySummary(InspectionRecord record, List<InspectionResult> results) {
+    private void applySummary(InspectionRecord record, List<AffairInspectionResult> results) {
         int problemCount = 0;
         boolean anyFail = false;
         boolean anyNotApplicable = false;
-        for (InspectionResult result : results) {
+        for (AffairInspectionResult result : results) {
             if (InspectionConstants.RESULT_STATUS_FAIL.equals(result.getResultStatus())) {
                 anyFail = true;
                 problemCount++;
@@ -457,19 +457,19 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
         return record;
     }
 
-    private InspectionPlan requirePlan(Long companyId, Long planId) {
-        InspectionPlan plan = txService.selectPlanInCompany(companyId, planId);
+    private AffairInspectionPlan requirePlan(Long companyId, Long planId) {
+        AffairInspectionPlan plan = txService.selectPlanInCompany(companyId, planId);
         if (plan == null) {
             throw new ServiceException("巡检计划不存在或无权访问");
         }
         return plan;
     }
 
-    private InspectionPlan resolvePlan(Long companyId, Long planId, boolean rejectClosed) {
+    private AffairInspectionPlan resolvePlan(Long companyId, Long planId, boolean rejectClosed) {
         if (planId == null) {
             return null;
         }
-        InspectionPlan plan = requirePlan(companyId, planId);
+        AffairInspectionPlan plan = requirePlan(companyId, planId);
         if (rejectClosed && InspectionConstants.PLAN_STATUS_CLOSED.equals(plan.getPlanStatus())) {
             throw new ServiceException("巡检计划已关闭，不能创建巡检记录");
         }
@@ -594,7 +594,7 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
         vo.setCreatedAt(ValueFormats.dateTime(record.getCreatedAt()));
     }
 
-    private InspectionResultVO toResultVO(InspectionResult result) {
+    private InspectionResultVO toResultVO(AffairInspectionResult result) {
         InspectionResultVO vo = new InspectionResultVO();
         vo.setId(ValueFormats.id(result.getId()));
         vo.setInspectionRecordId(ValueFormats.id(result.getInspectionRecordId()));
