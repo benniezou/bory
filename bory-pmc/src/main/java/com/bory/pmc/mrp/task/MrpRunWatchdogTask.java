@@ -1,16 +1,12 @@
 package com.bory.pmc.mrp.task;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.bory.pmc.mrp.domain.MrpPlan;
 import com.bory.pmc.mrp.domain.MrpPlanRun;
-import com.bory.pmc.mrp.mapper.MrpPlanMapper;
 import com.bory.pmc.mrp.mapper.MrpPlanRunMapper;
-import com.bory.pmc.mrp.mapper.MrpRunLockMapper;
+import com.bory.pmc.mrp.service.MrpRunWatchdogTxService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,24 +32,14 @@ public class MrpRunWatchdogTask
 
     private static final String RUN_RUNNING = "RUNNING";
 
-    private static final String RUN_FAILED = "FAILED";
-
-    private static final String OPERATOR_SYSTEM = "system";
-
     /** 超过该分钟数仍未收尾视为残留（全量运算正常在秒级完成，30 分钟足够宽松） */
     private static final int STALE_MINUTES = 30;
-
-    /** error_message 列宽 */
-    private static final int ERROR_MESSAGE_LIMIT = 1000;
 
     @Autowired
     private MrpPlanRunMapper runMapper;
 
     @Autowired
-    private MrpPlanMapper planMapper;
-
-    @Autowired
-    private MrpRunLockMapper runLockMapper;
+    private MrpRunWatchdogTxService watchdogTxService;
 
     /**
      * 扫描并回收超时未收尾的 RUNNING 批次，返回本次回收数量。
@@ -74,9 +60,12 @@ public class MrpRunWatchdogTask
         {
             try
             {
-                if (recover(run))
+                // 经 Spring 代理进入事务服务：单条回收的三步写同事务提交或回滚
+                if (watchdogTxService.recover(run))
                 {
                     recovered++;
+                    log.warn("MRP 残留批次已回收：planId={}, runId={}, runNo={}, startTime={}",
+                            run.getPlanId(), run.getId(), run.getRunNo(), run.getStartTime());
                 }
             }
             catch (Exception e)
@@ -86,40 +75,5 @@ public class MrpRunWatchdogTask
             }
         }
         return recovered;
-    }
-
-    private boolean recover(MrpPlanRun run)
-    {
-        LocalDateTime now = LocalDateTime.now();
-        long costMillis = Math.max(0L, Duration.between(run.getStartTime(), now).toMillis());
-        String message = "看门狗：运算超过 " + STALE_MINUTES + " 分钟仍未收尾，已自动置为失败";
-        int updated = runMapper.update(null, new LambdaUpdateWrapper<MrpPlanRun>()
-                .eq(MrpPlanRun::getId, run.getId())
-                .eq(MrpPlanRun::getStatus, RUN_RUNNING)
-                .set(MrpPlanRun::getStatus, RUN_FAILED)
-                .set(MrpPlanRun::getErrorMessage, truncate(message))
-                .set(MrpPlanRun::getFinishTime, now)
-                .set(MrpPlanRun::getCostMillis, costMillis)
-                .set(MrpPlanRun::getUpdateBy, OPERATOR_SYSTEM));
-        if (updated == 0)
-        {
-            // 已被正常收尾（SUCCESS/FAILED），看门狗不覆盖
-            return false;
-        }
-        MrpPlan planPatch = new MrpPlan();
-        planPatch.setUpdateBy(OPERATOR_SYSTEM);
-        planMapper.update(planPatch, new LambdaUpdateWrapper<MrpPlan>()
-                .eq(MrpPlan::getRunningRunId, run.getId())
-                .set(MrpPlan::getRunningRunId, null));
-        // 回收后同步释放全局闸门（条件释放，不会误清新持有者）
-        runLockMapper.release(run.getId());
-        log.warn("MRP 残留批次已回收：planId={}, runId={}, runNo={}, startTime={}",
-                run.getPlanId(), run.getId(), run.getRunNo(), run.getStartTime());
-        return true;
-    }
-
-    private String truncate(String message)
-    {
-        return message.length() <= ERROR_MESSAGE_LIMIT ? message : message.substring(0, ERROR_MESSAGE_LIMIT);
     }
 }
