@@ -63,7 +63,7 @@ public interface SupplyDashboardMapper {
 
     /** 已验收未入库（02.1.7 前置：验收通过前不得入库，通过后必须入库）。 */
     @Select({"<script>",
-            "SELECT COUNT(1) FROM gad_receipt WHERE del_flag = '0' AND status = 'ACCEPTED' AND inbound_status <> 'COMPLETED'",
+            "SELECT COUNT(1) FROM gad_receipt WHERE del_flag = '0' AND status = 'ACCEPTED' AND inbound_status <![CDATA[<>]]> 'COMPLETED'",
             "AND company_id IN <foreach collection='companyIds' item='c' open='(' separator=',' close=')'>#{c}</foreach>",
             "</script>"})
     Long countPendingInbound(@Param("companyIds") List<Long> companyIds);

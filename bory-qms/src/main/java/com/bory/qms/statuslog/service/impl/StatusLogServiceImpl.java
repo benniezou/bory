@@ -6,8 +6,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.bory.qms.statuslog.domain.StatusLog;
-import com.bory.qms.statuslog.mapper.StatusLogMapper;
+import com.bory.qms.statuslog.domain.QmsStatusLog;
+import com.bory.qms.statuslog.mapper.QmsStatusLogMapper;
 import com.bory.qms.statuslog.service.IStatusLogService;
 
 /**
@@ -20,12 +20,12 @@ import com.bory.qms.statuslog.service.IStatusLogService;
 public class StatusLogServiceImpl implements IStatusLogService
 {
     @Autowired
-    private StatusLogMapper statusLogMapper;
+    private QmsStatusLogMapper statusLogMapper;
 
     @Override
     public void log(String businessType, Long businessId, String fromStatus, String toStatus, String reason, Long operatorId)
     {
-        StatusLog log = new StatusLog();
+        QmsStatusLog log = new QmsStatusLog();
         log.setBusinessType(businessType);
         log.setBusinessId(businessId);
         log.setFromStatus(fromStatus);
@@ -36,12 +36,12 @@ public class StatusLogServiceImpl implements IStatusLogService
     }
 
     @Override
-    public List<StatusLog> listByBusiness(String businessType, Long businessId)
+    public List<QmsStatusLog> listByBusiness(String businessType, Long businessId)
     {
-        return statusLogMapper.selectList(new LambdaQueryWrapper<StatusLog>()
-                .eq(StatusLog::getBusinessType, businessType)
-                .eq(StatusLog::getBusinessId, businessId)
-                .orderByAsc(StatusLog::getOperatedAt)
-                .orderByAsc(StatusLog::getId));
+        return statusLogMapper.selectList(new LambdaQueryWrapper<QmsStatusLog>()
+                .eq(QmsStatusLog::getBusinessType, businessType)
+                .eq(QmsStatusLog::getBusinessId, businessId)
+                .orderByAsc(QmsStatusLog::getOperatedAt)
+                .orderByAsc(QmsStatusLog::getId));
     }
 }
