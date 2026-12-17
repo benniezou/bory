@@ -44,6 +44,8 @@ import com.bory.mes.mold.mapper.MoldStatusLogMapper;
 import com.bory.mes.mold.service.IMoldService;
 import com.bory.mes.mold.service.IMoldStateService;
 import com.bory.mes.mold.service.IMoldTypeConfigService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -64,6 +66,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MoldServiceImpl implements IMoldService
 {
+    private static final Logger log = LoggerFactory.getLogger(MoldServiceImpl.class);
+
     /** 公司自有 */
     private static final String OWNERSHIP_COMPANY = "COMPANY";
 
@@ -912,6 +916,7 @@ public class MoldServiceImpl implements IMoldService
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录用户ID失败，模具主档操作人ID按空值继续", e);
             return null;
         }
     }

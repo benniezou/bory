@@ -793,6 +793,7 @@ public class MoldUsageServiceImpl implements IMoldUsageService
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录用户ID失败，模具使用操作人ID按空值继续", e);
             return null;
         }
     }

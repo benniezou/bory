@@ -13,6 +13,8 @@ import com.bory.mes.mold.enums.MoldStatusEnum;
 import com.bory.mes.mold.mapper.MoldMapper;
 import com.bory.mes.mold.mapper.MoldStatusLogMapper;
 import com.bory.mes.mold.service.IMoldStateService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MoldStateServiceImpl implements IMoldStateService
 {
+    private static final Logger log = LoggerFactory.getLogger(MoldStateServiceImpl.class);
+
     /**
      * 合法迁移表（design §4.3）：key=当前状态，value=允许迁往的目标状态。
      * <ul>
@@ -140,6 +144,7 @@ public class MoldStateServiceImpl implements IMoldStateService
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录用户ID失败，模具状态操作人ID按空值继续", e);
             return null;
         }
     }

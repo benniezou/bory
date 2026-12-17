@@ -530,6 +530,7 @@ public class MoldLifeServiceImpl implements IMoldLifeService
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录用户ID失败，模具寿命操作人ID按空值继续", e);
             return null;
         }
     }

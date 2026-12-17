@@ -154,7 +154,7 @@ public class ProdInspScheduleServiceImpl implements IProdInspScheduleService
             catch (DuplicateKeyException e)
             {
                 // 并发排程命中唯一索引：说明已生成，跳过
-                log.debug("巡检任务[{}]已存在，跳过生成", uniqueKey);
+                log.debug("巡检任务[{}]已存在，跳过生成", uniqueKey, e);
             }
         }
         return created;
