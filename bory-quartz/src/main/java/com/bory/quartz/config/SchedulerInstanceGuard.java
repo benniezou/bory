@@ -65,7 +65,7 @@ public class SchedulerInstanceGuard
         }
         catch (Exception e)
         {
-            log.warn("调度实例自检失败（不影响调度）：{}", e.getMessage());
+            log.warn("调度实例自检失败（不影响调度）：prefix={}", HEARTBEAT_PREFIX, e);
         }
     }
 
@@ -98,14 +98,15 @@ public class SchedulerInstanceGuard
 
     private void registerHeartbeat()
     {
+        String heartbeatKey = ownHeartbeatKey();
         try
         {
-            stringRedisTemplate.opsForValue().set(ownHeartbeatKey(),
+            stringRedisTemplate.opsForValue().set(heartbeatKey,
                     String.valueOf(System.currentTimeMillis()), Duration.ofSeconds(90));
         }
         catch (Exception e)
         {
-            log.warn("调度心跳写入失败：{}", e.getMessage());
+            log.warn("调度心跳写入失败：key={}", heartbeatKey, e);
         }
     }
 
@@ -118,6 +119,7 @@ public class SchedulerInstanceGuard
         }
         catch (Exception e)
         {
+            log.warn("获取本机主机名失败，调度心跳键主机名回退为 unknown", e);
             host = "unknown";
         }
         return HEARTBEAT_PREFIX + host + ":" + serverPort + ":" + ProcessHandle.current().pid();

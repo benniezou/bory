@@ -79,7 +79,7 @@ public class DataMappingTask
         }
         catch (NumberFormatException e)
         {
-            log.error("数据映射任务参数格式错误: {}", mappingIdStr);
+            log.error("数据映射任务参数格式错误: {}", mappingIdStr, e);
         }
     }
 
