@@ -43,7 +43,7 @@ public class ExchangeRateSyncScheduler
         catch (Exception e)
         {
             // 定时任务不向外抛异常：失败信息已落在同步批次与明细里，页面可直接查看
-            log.warn("定时汇率同步未完成：{}", e.getMessage());
+            log.warn("定时汇率同步未完成（trigger=SCHEDULED）", e);
         }
     }
 }

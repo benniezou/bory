@@ -110,7 +110,7 @@ public class FrankfurterExchangeRateProvider implements ExchangeRateProvider
             }
             catch (Exception e)
             {
-                log.warn("数据源 {} 的 request_config 不是合法 JSON，按默认参数名处理", config.getProviderCode());
+                log.warn("数据源 {} 的 request_config 不是合法 JSON，按默认参数名处理", config.getProviderCode(), e);
             }
         }
 

@@ -80,7 +80,7 @@ public class ExchangeRateServiceImpl implements IExchangeRateService
             }
             catch (NumberFormatException e)
             {
-                log.warn("汇率缓存值异常，回源数据库：key={}, value={}", cacheKey, cached);
+                log.warn("汇率缓存值异常，回源数据库：key={}, value={}", cacheKey, cached, e);
             }
         }
 

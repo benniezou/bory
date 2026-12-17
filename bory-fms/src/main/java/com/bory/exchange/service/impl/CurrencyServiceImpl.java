@@ -13,6 +13,8 @@ import com.bory.exchange.constant.ExchangeRateConstants;
 import com.bory.exchange.domain.MdCurrency;
 import com.bory.exchange.mapper.MdCurrencyMapper;
 import com.bory.exchange.service.ICurrencyService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +26,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class CurrencyServiceImpl implements ICurrencyService
 {
+    private static final Logger log = LoggerFactory.getLogger(CurrencyServiceImpl.class);
+
     @Autowired
     private MdCurrencyMapper currencyMapper;
 
@@ -125,6 +129,7 @@ public class CurrencyServiceImpl implements ICurrencyService
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录账号失败，币种更新审计人回退为 SYSTEM", e);
             return "SYSTEM";
         }
     }

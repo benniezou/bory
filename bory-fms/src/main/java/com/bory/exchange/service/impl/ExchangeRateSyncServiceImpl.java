@@ -241,6 +241,7 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
             }
             catch (Exception e)
             {
+                log.warn("汇率同步币种处理失败：batchNo={}, currency={}", batch.getBatchNo(), code, e);
                 String message = errorMessage(e);
                 detail.setExchangeRateId(null);
                 detail.setResultStatus(ExchangeRateConstants.RESULT_FAILED);
@@ -405,6 +406,7 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
         }
         catch (Exception e)
         {
+            log.warn("解析汇率数据源配置失败，同步状态回退为空数据源", e);
             return null;
         }
     }

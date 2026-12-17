@@ -5,6 +5,8 @@ import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 
 import com.bory.fms.base.domain.FinanceBaseEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 /**
  * FMS 操作人取值：与房内审计口径一致（账号维度 update_by，展示维度 update_by_name）。
  * <p>
@@ -13,6 +15,8 @@ import com.bory.fms.base.domain.FinanceBaseEntity;
  */
 public final class AuditSupport
 {
+    private static final Logger log = LoggerFactory.getLogger(AuditSupport.class);
+
     private static final String SYSTEM_OPERATOR = "system";
 
     private AuditSupport()
@@ -28,6 +32,7 @@ public final class AuditSupport
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录用户ID失败，按空值处理", e);
             return null;
         }
     }
@@ -40,6 +45,7 @@ public final class AuditSupport
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录账号失败，操作人回退为 system", e);
             return SYSTEM_OPERATOR;
         }
     }
@@ -57,6 +63,7 @@ public final class AuditSupport
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录用户姓名失败，操作人姓名回退为 system", e);
             return SYSTEM_OPERATOR;
         }
     }

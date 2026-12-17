@@ -28,9 +28,13 @@ import com.bory.exchange.provider.ExchangeRateProvider;
 import com.bory.exchange.service.ExchangeRateNormalizer;
 import com.bory.exchange.service.ICurrencyService;
 import com.bory.exchange.service.IExchangeRateService;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.transaction.TransactionDefinition;
@@ -40,6 +44,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -198,6 +203,39 @@ class ExchangeRateSyncTransactionScopeTest
         int commitAfterUpdate = events.subList(update, events.size()).indexOf("commit") + update;
         assertTrue(detail > fetch && update > detail, "失败明细与批次收敛必须都在拉取失败之后");
         assertTrue(commitAfterUpdate > update, "失败明细与批次状态必须同事务提交");
+    }
+
+    @Test
+    void perCurrencyFailureLogsThrowableWithBatchAndCurrencyContext()
+    {
+        ExchangeRateApiResult partial = apiResult();
+        partial.getRates().remove("EUR");
+        when(adapter.fetchLatest(any(), any())).thenReturn(partial);
+
+        Logger logger = (Logger) LoggerFactory.getLogger(ExchangeRateSyncServiceImpl.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        MdExchangeRateSync batch;
+        try
+        {
+            batch = service.sync("MANUAL");
+        }
+        finally
+        {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+
+        assertEquals(ExchangeRateConstants.SYNC_PARTIAL, batch.getSyncStatus());
+        assertEquals(1, batch.getFailureCount());
+        ILoggingEvent event = appender.list.stream()
+                .filter(e -> e.getFormattedMessage().contains("汇率同步币种处理失败"))
+                .findFirst().orElse(null);
+        assertNotNull(event, "逐币种失败应有 warn 日志");
+        assertTrue(event.getFormattedMessage().contains(batch.getBatchNo()));
+        assertTrue(event.getFormattedMessage().contains("EUR"));
+        assertNotNull(event.getThrowableProxy());
     }
 
     private void inject(String fieldName, Object value) throws Exception
