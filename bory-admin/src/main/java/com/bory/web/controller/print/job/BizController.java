@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -45,6 +47,8 @@ import tools.jackson.databind.json.JsonMapper;
 @RequestMapping("/print/biz")
 public class BizController extends BaseController
 {
+    private static final Logger log = LoggerFactory.getLogger(BizController.class);
+
     /** 采购订单业务类型（与 print_template.biz_type 一致） */
     private static final String BIZ_PURCHASE_ORDER = "PURCHASE_ORDER";
 
@@ -103,6 +107,8 @@ public class BizController extends BaseController
         }
         catch (Exception e)
         {
+            log.warn("打印任务渲染失败：jobId={}, bizType={}, bizNo={}",
+                    job.getId(), job.getBizType(), job.getBizNo(), e);
             data.put("renderError", e.getMessage());
         }
         return success(data);

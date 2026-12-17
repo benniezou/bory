@@ -9,6 +9,8 @@ import com.bory.quartz.domain.ScheduleJob;
 import com.bory.quartz.service.IScheduleJobService;
 import com.bory.system.domain.Config;
 import com.bory.system.service.IConfigService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +31,8 @@ import java.util.Map;
 @RequestMapping("/dispatch/setting")
 public class DispatchSettingController extends BaseController
 {
+    private static final Logger log = LoggerFactory.getLogger(DispatchSettingController.class);
+
     /** DI 配置中心允许读写的 sys_config 键（有序） */
     private static final String[] DI_KEYS = { "di.cache.enabled", "di.cache.ttl", "di.sync.threads" };
 
@@ -127,6 +131,8 @@ public class DispatchSettingController extends BaseController
         }
         catch (Exception e)
         {
+            log.warn("修改 DI 调度任务状态失败：jobId={}, jobName={}, status={}",
+                    db.getJobId(), db.getJobName(), status, e);
             return error("状态修改失败: " + e.getMessage());
         }
         return success();
@@ -152,6 +158,7 @@ public class DispatchSettingController extends BaseController
         }
         catch (Exception e)
         {
+            log.warn("立即执行 DI 调度任务失败：jobId={}, jobName={}", jobId, db.getJobName(), e);
             return error("执行失败: " + e.getMessage());
         }
     }
