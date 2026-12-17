@@ -47,6 +47,8 @@ class AuthInfoServiceImplTest
     private AuthDefinitionMapper definitionMapper;
     @Mock
     private UserInfoHelper userInfoHelper;
+    @Mock
+    private AuthInfoTxService authInfoTxService;
     @Spy
     private CredentialCipher credentialCipher = new CredentialCipher(TEST_KEY);
 

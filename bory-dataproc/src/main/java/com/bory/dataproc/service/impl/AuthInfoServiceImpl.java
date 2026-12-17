@@ -2,19 +2,14 @@ package com.bory.dataproc.service.impl;
 
 import java.util.*;
 import java.util.stream.Collectors;
-import com.bory.common.utils.spring.SpringUtils;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.security.CredentialCipher;
-import com.bory.dataproc.domain.AuthDefinition;
-import com.bory.dataproc.mapper.AuthCorpMapper;
-import com.bory.dataproc.mapper.AuthDefinitionMapper;
-import com.bory.dataproc.service.IAuthDefinitionService;
 import com.bory.system.helper.UserInfoHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.bory.dataproc.mapper.AuthCorpMapper;
 import com.bory.dataproc.mapper.AuthInfoMapper;
 import com.bory.dataproc.domain.AuthInfo;
 import com.bory.dataproc.domain.AuthCorp;
@@ -28,7 +23,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
  * <p>
  * 实现应用信息的 CRUD 操作，包括：
  * - 查询时自动填充关联的公司信息和创建人/更新人信息
- * - 删除时级联删除下属的接口定义和参数（通过 SpringUtils.getBean 解决循环依赖）
+ * - 删除时通过 AuthInfoTxService 在同一事务内级联删除接口定义和参数
  * - 提供选择器查询接口供前端下拉使用
  * </p>
  * 
@@ -46,9 +41,9 @@ public class AuthInfoServiceImpl implements IAuthInfoService
     @Autowired
     private AuthCorpMapper apiCorpMapper;
 
-    /** 接口定义Mapper，用于删除前查询关联的接口定义 */
+    /** 应用删除事务服务 */
     @Autowired
-    private AuthDefinitionMapper definitionMapper;
+    private AuthInfoTxService authInfoTxService;
 
     /** 用户信息解析助手，用于填充创建人/更新人信息 */
     @Autowired
@@ -198,42 +193,19 @@ public class AuthInfoServiceImpl implements IAuthInfoService
     }
 
     /**
-     * 批量删除应用信息（级联删除关联的接口定义和参数）
-     * <p>
-     * 删除流程：
-     * 1. 查询所有属于待删除应用的接口定义
-     * 2. 通过 SpringUtils.getBean 获取接口定义Service（避免循环依赖）
-     * 3. 调用接口定义Service的删除方法（会自动级联删除参数）
-     * 4. 最后删除应用本身
-     * </p>
+     * 批量删除应用信息（由 AuthInfoTxService 代理入口在同一事务内级联删除接口定义和参数）
      *
      * @param ids 需要删除的应用主键ID数组
      * @return 受影响的行数
      */
-    @Transactional(rollbackFor = Exception.class)
     @Override
     public int deleteApiAppByIds(Long[] ids)
     {
-        // 查询待删除应用下的所有接口定义
-        List<AuthDefinition> definitions = definitionMapper.selectList(
-                new LambdaQueryWrapper<AuthDefinition>()
-                        .in(AuthDefinition ::getAppId, List.of(ids)));
-        // 如果存在关联的接口定义，级联删除
-        if (!definitions.isEmpty())
-        {
-            Long[] defIds = definitions.stream()
-                    .map(AuthDefinition ::getId)
-                    .toArray(Long[]::new);
-            // 使用 SpringUtils.getBean 获取代理对象，避免循环依赖
-            IAuthDefinitionService definitionService = SpringUtils.getBean(IAuthDefinitionService.class);
-            definitionService.deleteDefinitionByIds(defIds);
-        }
-        // 删除应用本身
-        return apiAppMapper.deleteByIds(List.of(ids));
+        return authInfoTxService.deleteApiAppByIds(ids);
     }
 
     /**
-     * 删除单个应用信息，委托给批量删除方法
+     * 删除单个应用信息，委托给事务服务
      *
      * @param id 应用主键ID
      * @return 受影响的行数
@@ -241,7 +213,7 @@ public class AuthInfoServiceImpl implements IAuthInfoService
     @Override
     public int deleteApiAppById(Long id)
     {
-        return deleteApiAppByIds(new Long[] { id });
+        return authInfoTxService.deleteApiAppByIds(new Long[] { id });
     }
 
     /**
