@@ -30,6 +30,8 @@ import com.bory.pmc.service.engine.SupplyPoolBuilder;
 import com.bory.mes.production.domain.ProductionOrder;
 import com.bory.mes.production.domain.ProductionOrderMaterial;
 import com.bory.system.service.IBusinessCodeService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -68,6 +70,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class KitCheckServiceImpl implements IKitCheckService
 {
+    private static final Logger log = LoggerFactory.getLogger(KitCheckServiceImpl.class);
+
     /** 编码中心规则：齐套检查单号（KIT-YYYYMM-XXXXX） */
     private static final String RULE_KIT_CHECK = "PMC_KIT_CHECK";
 
@@ -501,9 +505,11 @@ public class KitCheckServiceImpl implements IKitCheckService
                 {
                     vo.setEarliestCoverDate(LocalDate.parse(ecd));
                 }
-                catch (RuntimeException ignored)
+                catch (RuntimeException e)
                 {
                     // 截断残段：还原失败就只留原文 remark
+                    log.warn("齐套来源备注最早覆盖日期解析失败，保留原文备注：remarkLength={}",
+                            remark.length(), e);
                 }
             }
         }
@@ -534,8 +540,10 @@ public class KitCheckServiceImpl implements IKitCheckService
                         date = LocalDate.parse(rest.substring(at + 1));
                     }
                 }
-                catch (RuntimeException ignored)
+                catch (RuntimeException e)
                 {
+                    log.warn("齐套来源备注供应段解析失败，跳过该段：remarkLength={}, sourceType={}",
+                            remark.length(), type, e);
                     continue;
                 }
                 items.add(new SupplyPool.Item(type, SOURCE_LABELS.get(type), date, qty));

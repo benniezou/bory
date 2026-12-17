@@ -42,6 +42,8 @@ import com.bory.pmc.mapper.ScheduleTaskMapper;
 import com.bory.pmc.service.IPlanChangeService;
 import com.bory.system.service.IBusinessCodeService;
 import com.bory.system.service.IDeleteLogService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -79,6 +81,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class PlanChangeServiceImpl implements IPlanChangeService
 {
+    private static final Logger log = LoggerFactory.getLogger(PlanChangeServiceImpl.class);
+
     /** 被变更对象类型：MPS 明细行 */
     private static final String BIZ_MPS_LINE = "MPS_LINE";
 
@@ -659,6 +663,8 @@ public class PlanChangeServiceImpl implements IPlanChangeService
         }
         catch (ServiceException e)
         {
+            log.warn("取消类变更单生效失败，回写失败状态：changeId={}, changeNo={}, sourceDocType={}, sourceDocId={}",
+                    order.getId(), order.getChangeNo(), order.getSourceDocType(), order.getSourceDocId(), e);
             lr.setAppliedFlag(false);
             lr.setApplyResult(e.getMessage());
             result.setAppliedCount(0);
@@ -668,6 +674,8 @@ public class PlanChangeServiceImpl implements IPlanChangeService
         }
         catch (Exception e)
         {
+            log.error("取消类变更单生效异常，回写失败状态：changeId={}, changeNo={}, sourceDocType={}, sourceDocId={}",
+                    order.getId(), order.getChangeNo(), order.getSourceDocType(), order.getSourceDocId(), e);
             lr.setAppliedFlag(false);
             lr.setApplyResult("取消执行异常：" + e.getMessage());
             result.setAppliedCount(0);
@@ -863,10 +871,16 @@ public class PlanChangeServiceImpl implements IPlanChangeService
         }
         catch (ServiceException e)
         {
+            log.warn("计划变更行写回失败：changeId={}, lineId={}, lineNo={}, bizType={}, bizId={}, fieldName={}",
+                    line.getChangeId(), line.getId(), line.getLineNo(), line.getBizType(), line.getBizId(),
+                    line.getFieldName(), e);
             reason = e.getMessage();
         }
         catch (Exception e)
         {
+            log.error("计划变更行写回异常：changeId={}, lineId={}, lineNo={}, bizType={}, bizId={}, fieldName={}",
+                    line.getChangeId(), line.getId(), line.getLineNo(), line.getBizType(), line.getBizId(),
+                    line.getFieldName(), e);
             reason = "写回异常：" + e.getMessage();
         }
         ChangeLine trace = new ChangeLine();
