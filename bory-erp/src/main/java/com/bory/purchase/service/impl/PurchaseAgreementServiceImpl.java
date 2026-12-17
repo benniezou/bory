@@ -361,8 +361,8 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
         change.setChangeNo(businessCodeService.generate(RULE_CHANGE));
         change.setAgreementId(agreement.getId());
         change.setChangeType(changeTypeOf(action));
-        change.setBeforeData(toJson(clauseSnapshot(agreement, from)));
-        change.setAfterData(toJson(clauseSnapshot(agreement, to)));
+        change.setBeforeData(toJson(clauseSnapshot(agreement, from), agreement, action, "beforeData"));
+        change.setAfterData(toJson(clauseSnapshot(agreement, to), agreement, action, "afterData"));
         change.setChangeReason(truncateReason(StringUtils.isNotEmpty(reason) ? reason : "状态流转：" + describe(action)));
         change.setStatus("APPROVED");
         if ("approve".equals(action))
@@ -412,8 +412,8 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
         change.setChangeNo(businessCodeService.generate(RULE_CHANGE));
         change.setAgreementId(agreement.getId());
         change.setChangeType(classifyChangeType(afterDiff.keySet()));
-        change.setBeforeData(toJson(withStatus(beforeDiff, status)));
-        change.setAfterData(toJson(withStatus(afterDiff, status)));
+        change.setBeforeData(toJson(withStatus(beforeDiff, status), agreement, "content", "beforeData"));
+        change.setAfterData(toJson(withStatus(afterDiff, status), agreement, "content", "afterData"));
         String autoReason = "条款变更：" + describeChanges(afterDiff.keySet());
         change.setChangeReason(truncateReason(StringUtils.isNotEmpty(reason) ? reason : autoReason));
         change.setStatus("APPROVED");
@@ -568,7 +568,7 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
      */
     private static final ObjectMapper DEFAULT_MAPPER = new ObjectMapper();
 
-    private String toJson(Map<String, Object> payload)
+    private String toJson(Map<String, Object> payload, Agreement agreement, String scene, String snapshotName)
     {
         try
         {
@@ -577,7 +577,8 @@ public class PurchaseAgreementServiceImpl implements IPurchaseAgreementService
         }
         catch (Exception e)
         {
-            log.warn("合约变更留痕序列化失败，按空快照记录", e);
+            log.warn("合约变更留痕序列化失败，按空快照记录：agreementId={}, agreementNo={}, scene={}, snapshot={}",
+                    agreement.getId(), agreement.getAgreementNo(), scene, snapshotName, e);
             return "{}";
         }
     }

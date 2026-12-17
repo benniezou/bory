@@ -46,7 +46,7 @@ public class PurchaseAgreementExpireScheduler
         }
         catch (Exception e)
         {
-            log.warn("采购协议到期任务未完成：{}", e.getMessage());
+            log.warn("采购协议到期任务未完成（trigger=SCHEDULED）", e);
         }
     }
 }

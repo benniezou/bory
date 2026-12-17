@@ -640,8 +640,8 @@ public class CustomerContractServiceImpl implements ICustomerContractService
         change.setChangeType(changeType);
         change.setBeforeStatus(beforeStatus);
         change.setAfterStatus(afterStatus);
-        change.setBeforeData(toJson(before));
-        change.setAfterData(toJson(after));
+        change.setBeforeData(toJson(before, contract, changeType, "beforeData"));
+        change.setAfterData(toJson(after, contract, changeType, "afterData"));
         change.setChangeSummary(truncate(summary));
         change.setOperator(StringUtils.hasText(operator) ? operator : SYSTEM_OPERATOR);
         change.setOperateTime(new Date());
@@ -775,7 +775,7 @@ public class CustomerContractServiceImpl implements ICustomerContractService
      * 整条留痕 insert 报错、连带回滚业务操作——丢一份快照远好于丢一次业务成功。
      * </p>
      */
-    private String toJson(Object value)
+    private String toJson(Object value, CustomerContract contract, String changeType, String snapshotName)
     {
         if (value == null)
         {
@@ -787,7 +787,8 @@ public class CustomerContractServiceImpl implements ICustomerContractService
         }
         catch (Exception e)
         {
-            log.warn("客户合约变更快照序列化失败，按空快照记录", e);
+            log.warn("客户合约变更快照序列化失败，按空快照记录：contractId={}, code={}, changeType={}, snapshot={}",
+                    contract.getId(), contract.getSystemCode(), changeType, snapshotName, e);
             return null;
         }
     }

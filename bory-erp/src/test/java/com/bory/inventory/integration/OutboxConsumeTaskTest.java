@@ -1,6 +1,8 @@
 package com.bory.inventory.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -15,18 +17,25 @@ import java.util.Date;
 import java.util.List;
 
 import com.alibaba.fastjson2.JSONObject;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.OutboxEvent;
 import com.bory.inventory.domain.dto.QcTransitionCommand;
 import com.bory.inventory.mapper.InventoryBalanceMapper;
 import com.bory.inventory.mapper.OutboxMapper;
 import com.bory.inventory.service.IInventoryPostingService;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 
 /**
  * QMS 发件箱消费：冻结/释放转库存状态搬运，失败保留事件重试，重放按幂等键跳过。
@@ -43,6 +52,29 @@ class OutboxConsumeTaskTest
 
     @InjectMocks
     private OutboxConsumeTask task;
+
+    private static ListAppender<ILoggingEvent> logAppender;
+
+    @BeforeAll
+    static void attachLogAppender()
+    {
+        logAppender = new ListAppender<>();
+        logAppender.start();
+        ((Logger) LoggerFactory.getLogger(OutboxConsumeTask.class)).addAppender(logAppender);
+    }
+
+    @AfterAll
+    static void detachLogAppender()
+    {
+        ((Logger) LoggerFactory.getLogger(OutboxConsumeTask.class)).detachAppender(logAppender);
+        logAppender.stop();
+    }
+
+    @BeforeEach
+    void clearLogAppender()
+    {
+        logAppender.list.clear();
+    }
 
     @Test
     void holdEventMovesAvailableToHold()
@@ -83,6 +115,13 @@ class OutboxConsumeTaskTest
         verify(postingService, never()).postQcStatusTransition(any());
         verify(outboxMapper).markFailed(eq(2L), anyString(), any(Date.class));
         verify(outboxMapper, never()).markSuccess(anyLong());
+        ILoggingEvent logEvent = logAppender.list.stream()
+                .filter(e -> e.getFormattedMessage().contains("QMS 库存联动失败"))
+                .findFirst().orElse(null);
+        assertNotNull(logEvent, "消费失败应有 warn 日志");
+        assertTrue(logEvent.getFormattedMessage().contains("outbox=2"));
+        assertTrue(logEvent.getFormattedMessage().contains("type=QUALITY_HOLD"));
+        assertNotNull(logEvent.getThrowableProxy(), "日志应携带原始异常堆栈");
     }
 
     @Test
@@ -100,6 +139,26 @@ class OutboxConsumeTaskTest
 
         verify(postingService, never()).postQcStatusTransition(any());
         verify(outboxMapper).markSuccess(3L);
+    }
+
+    @Test
+    void corruptedAppliedEventPayloadLogsThrowableWhenReleaseGuardReadsIt()
+    {
+        OutboxEvent event = event(6L, "QUALITY_RELEASE", payload("30"));
+        when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
+        when(outboxMapper.claim(eq(6L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.countAppliedTransition(eq(10L), anyString(), eq("6"))).thenReturn(0L);
+        when(outboxMapper.selectSuccessByHoldId(eq(10L)))
+                .thenReturn(List.of(event(13L, "QUALITY_HOLD", "{bad-json")));
+
+        task.consume();
+
+        verify(outboxMapper).markFailed(eq(6L), anyString(), any(Date.class));
+        assertTrue(logAppender.list.stream().anyMatch(e ->
+                e.getFormattedMessage().contains("QMS 已消费事件数量解析失败")
+                        && e.getFormattedMessage().contains("outbox=13")
+                        && e.getThrowableProxy() != null),
+                "已消费事件数量解析失败应按 0 计入并记录上下文与异常堆栈");
     }
 
     @Test

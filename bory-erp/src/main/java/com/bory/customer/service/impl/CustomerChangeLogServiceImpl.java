@@ -13,6 +13,8 @@ import com.bory.customer.domain.Customer;
 import com.bory.customer.domain.CustomerChangeLog;
 import com.bory.customer.mapper.CustomerChangeLogMapper;
 import com.bory.customer.service.ICustomerChangeLogService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -25,6 +27,8 @@ import tools.jackson.databind.ObjectMapper;
 public class CustomerChangeLogServiceImpl extends ServiceImpl<CustomerChangeLogMapper, CustomerChangeLog>
         implements ICustomerChangeLogService
 {
+    private static final Logger log = LoggerFactory.getLogger(CustomerChangeLogServiceImpl.class);
+
     /** 变更原因列长度上限 */
     private static final int REASON_MAX_LENGTH = 255;
 
@@ -39,17 +43,17 @@ public class CustomerChangeLogServiceImpl extends ServiceImpl<CustomerChangeLogM
         {
             return;
         }
-        CustomerChangeLog log = new CustomerChangeLog();
-        log.setCustomerId(customerId);
-        log.setCustomerCode(StringUtils.isEmpty(customerCode) ? "" : customerCode);
-        log.setModuleType(moduleType);
-        log.setOperationType(operationType);
-        log.setBeforeSnapshot(toJson(before));
-        log.setAfterSnapshot(toJson(after));
-        log.setChangeReason(StringUtils.substring(reason, 0, REASON_MAX_LENGTH));
-        log.setOperator(currentOperator());
-        log.setOperateTime(new Date());
-        baseMapper.insert(log);
+        CustomerChangeLog changeLog = new CustomerChangeLog();
+        changeLog.setCustomerId(customerId);
+        changeLog.setCustomerCode(StringUtils.isEmpty(customerCode) ? "" : customerCode);
+        changeLog.setModuleType(moduleType);
+        changeLog.setOperationType(operationType);
+        changeLog.setBeforeSnapshot(toJson(before, customerId, moduleType, operationType, "beforeSnapshot"));
+        changeLog.setAfterSnapshot(toJson(after, customerId, moduleType, operationType, "afterSnapshot"));
+        changeLog.setChangeReason(StringUtils.substring(reason, 0, REASON_MAX_LENGTH));
+        changeLog.setOperator(currentOperator(customerId));
+        changeLog.setOperateTime(new Date());
+        baseMapper.insert(changeLog);
     }
 
     @Override
@@ -78,7 +82,8 @@ public class CustomerChangeLogServiceImpl extends ServiceImpl<CustomerChangeLogM
                 .last("LIMIT 500"));
     }
 
-    private String toJson(Object value)
+    private String toJson(Object value, Long customerId, String moduleType, String operationType,
+                          String snapshotName)
     {
         if (value == null)
         {
@@ -90,11 +95,13 @@ public class CustomerChangeLogServiceImpl extends ServiceImpl<CustomerChangeLogM
         }
         catch (Exception e)
         {
+            log.warn("客户变更审计快照序列化失败，按字符串兜底：customerId={}, moduleType={}, operationType={}, snapshot={}",
+                    customerId, moduleType, operationType, snapshotName, e);
             return String.valueOf(value);
         }
     }
 
-    private String currentOperator()
+    private String currentOperator(Long customerId)
     {
         try
         {
@@ -102,6 +109,7 @@ public class CustomerChangeLogServiceImpl extends ServiceImpl<CustomerChangeLogM
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录账号失败，客户变更审计操作人回退为 SYSTEM：customerId={}", customerId, e);
             return "SYSTEM";
         }
     }

@@ -117,8 +117,8 @@ public class OutboxConsumeTask
             }
             catch (Exception e)
             {
-                log.warn("QMS 库存联动失败：outbox={} type={} error={}",
-                        event.getId(), event.getEventType(), e.getMessage());
+                log.warn("QMS 库存联动失败，已标记失败待重试：outbox={}, type={}",
+                        event.getId(), event.getEventType(), e);
                 outboxMapper.markFailed(event.getId(),
                         StringUtils.substring(String.valueOf(e.getMessage()), 0, 2000),
                         new Date(System.currentTimeMillis() + RETRY_DELAY_MINUTES * 60_000L));
@@ -551,7 +551,7 @@ public class OutboxConsumeTask
         }
         catch (RuntimeException e)
         {
-            log.warn("QMS 已消费事件数量解析失败，按 0 计入：outbox={} error={}", applied.getId(), e.getMessage());
+            log.warn("QMS 已消费事件数量解析失败，按 0 计入：outbox={}", applied.getId(), e);
             return BigDecimal.ZERO;
         }
     }
