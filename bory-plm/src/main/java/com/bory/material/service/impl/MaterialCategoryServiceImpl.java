@@ -24,6 +24,8 @@ import com.bory.material.mapper.MaterialCategoryMapper;
 import com.bory.material.mapper.MaterialMapper;
 import com.bory.material.service.IMaterialCategoryService;
 import com.bory.system.mapper.DictDataMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MaterialCategoryServiceImpl implements IMaterialCategoryService
 {
+    private static final Logger log = LoggerFactory.getLogger(MaterialCategoryServiceImpl.class);
+
     /** 物料分类字典（material.category_id 存其 dict_code） */
     private static final String DICT_MATERIAL_CATEGORY = "erp_material_category";
 
@@ -429,6 +433,7 @@ public class MaterialCategoryServiceImpl implements IMaterialCategoryService
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录账号失败，物料分类操作人回退为 SYSTEM", e);
             return "SYSTEM";
         }
     }

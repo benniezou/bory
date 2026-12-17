@@ -21,6 +21,8 @@ import java.util.stream.Collectors;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -58,6 +60,8 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleService
 {
+    private static final Logger log = LoggerFactory.getLogger(MaterialBomLifecycleServiceImpl.class);
+
     /** BOM状态：草稿 */
     private static final String BOM_STATUS_DRAFT = "0";
 
@@ -890,6 +894,8 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
         }
         catch (JacksonException e)
         {
+            log.warn("BOM 生命周期快照 JSON 序列化失败，降级为错误占位：type={}",
+                    obj == null ? "null" : obj.getClass().getName(), e);
             return "{\"error\":\"JSON序列化失败\"}";
         }
     }

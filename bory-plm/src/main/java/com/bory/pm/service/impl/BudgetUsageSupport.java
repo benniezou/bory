@@ -11,6 +11,8 @@ import com.bory.pm.domain.vo.BudgetUsageVO;
 import com.bory.pm.mapper.ProjectBudgetMapper;
 import com.bory.pm.mapper.ProjectCostRecordMapper;
 import com.bory.system.service.IConfigService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -34,6 +36,8 @@ import java.util.Map;
 @Service
 public class BudgetUsageSupport
 {
+    private static final Logger log = LoggerFactory.getLogger(BudgetUsageSupport.class);
+
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final int USAGE_PERCENT_SCALE = 1;
 
@@ -93,9 +97,11 @@ public class BudgetUsageSupport
                     return value;
                 }
             }
-            catch (NumberFormatException ignored)
+            catch (NumberFormatException e)
             {
                 // 非法配置回落缺省阈值
+                log.warn("预算预警比例配置非法，回落默认阈值：raw={}, defaultPercent={}",
+                        raw, ProjectConstants.DEFAULT_BUDGET_WARN_RATIO_PERCENT, e);
             }
         }
         return ProjectConstants.DEFAULT_BUDGET_WARN_RATIO_PERCENT;
