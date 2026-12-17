@@ -2,10 +2,13 @@ package com.bory.web.controller.common.auth;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.concurrent.TimeUnit;
 import jakarta.annotation.Resource;
 import javax.imageio.ImageIO;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.FastByteArrayOutputStream;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,6 +31,8 @@ import com.bory.system.service.IConfigService;
 @RestController
 public class CaptchaController
 {
+    private static final Logger log = LoggerFactory.getLogger(CaptchaController.class);
+
     @Resource(name = "captchaProducer")
     private Producer captchaProducer;
 
@@ -80,15 +85,21 @@ public class CaptchaController
         FastByteArrayOutputStream os = new FastByteArrayOutputStream();
         try
         {
-            ImageIO.write(image, "jpg", os);
+            writeJpeg(image, os);
         }
         catch (IOException e)
         {
-            return AjaxResult.error(e.getMessage());
+            log.error("验证码图片生成失败", e);
+            return AjaxResult.error("验证码生成失败，请稍后重试");
         }
 
         ajax.put("uuid", uuid);
         ajax.put("img", Base64.encode(os.toByteArray()));
         return ajax;
+    }
+
+    void writeJpeg(BufferedImage image, OutputStream os) throws IOException
+    {
+        ImageIO.write(image, "jpg", os);
     }
 }

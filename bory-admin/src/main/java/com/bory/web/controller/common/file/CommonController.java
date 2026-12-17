@@ -17,6 +17,9 @@ import org.springframework.web.multipart.MultipartFile;
 import com.bory.common.config.BoryConfig;
 import com.bory.common.constant.Constants;
 import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.exception.base.BaseException;
+import com.bory.common.exception.file.FileUploadException;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.file.FileUploadUtils;
@@ -127,7 +130,7 @@ public class CommonController
         }
         catch (Exception e)
         {
-            return AjaxResult.error(e.getMessage());
+            return AjaxResult.error(uploadErrorMessage(e, file.getOriginalFilename()));
         }
     }
 
@@ -140,6 +143,7 @@ public class CommonController
     public AjaxResult uploadFiles(List<MultipartFile> files,
             @RequestParam(value = "bizType", required = false) String bizType) throws Exception
     {
+        String currentOriginalFilename = null;
         try
         {
             // 上传文件路径
@@ -151,6 +155,7 @@ public class CommonController
             List<String> fileIds = new ArrayList<String>();
             for (MultipartFile file : files)
             {
+                currentOriginalFilename = file.getOriginalFilename();
                 // 上传并返回新文件名称
                 String fileName = FileUploadUtils.upload(filePath, file);
                 // 逐个登记归属（BORY-12-0066）
@@ -172,8 +177,26 @@ public class CommonController
         }
         catch (Exception e)
         {
-            return AjaxResult.error(e.getMessage());
+            return AjaxResult.error(uploadErrorMessage(e, currentOriginalFilename));
         }
+    }
+
+    private String uploadErrorMessage(Exception e, String originalFilename)
+    {
+        for (Throwable current = e; current != null; current = current.getCause())
+        {
+            if (current instanceof ServiceException || current instanceof BaseException
+                    || current instanceof FileUploadException)
+            {
+                String message = current.getMessage();
+                if (StringUtils.isNotEmpty(message))
+                {
+                    return message;
+                }
+            }
+        }
+        log.error("文件上传失败：originalFilename={}", originalFilename, e);
+        return "文件上传失败，请稍后重试";
     }
 
     /**

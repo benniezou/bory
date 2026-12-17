@@ -64,7 +64,7 @@ public class UploadFileServiceImpl implements IUploadFileService
         {
             // 登记失败必须让上传调用方感知：未登记文件后续仅管理员可下载，不能静默成功
             log.error("上传文件登记失败 path={}", resourcePath, e);
-            throw new ServiceException("上传文件登记失败：" + e.getMessage());
+            throw new ServiceException("上传文件登记失败，请稍后重试");
         }
         return file;
     }

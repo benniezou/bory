@@ -119,8 +119,11 @@ class UploadFileServiceImplTest
             su.when(SecurityUtils::getDeptId).thenReturn(200L);
             su.when(SecurityUtils::getUsername).thenReturn("zhangsan");
 
-            assertThrows(ServiceException.class, () -> service.register(PATH, "图纸.png", "common"),
+            ServiceException ex = assertThrows(ServiceException.class,
+                    () -> service.register(PATH, "图纸.png", "common"),
                     "登记失败必须让上传调用方感知，不能静默产生不可下载文件");
+            assertEquals("上传文件登记失败，请稍后重试", ex.getMessage());
+            assertFalse(ex.getMessage().contains("table missing"), "登记异常文案不得携带底层数据库异常原文");
         }
     }
 

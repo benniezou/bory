@@ -7,6 +7,7 @@ import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.dataproc.domain.DispatchLog;
@@ -127,8 +128,12 @@ public class DispatchSqlExecutorController extends BaseController
         }
         catch (Exception e)
         {
-            writeManualMappingLog(request, null, startTime, begin, e.getMessage());
-            return error(e.getMessage());
+            log.error("数据开发-手动映射执行失败 source={}, target={}",
+                    request.getSourceName(), request.getTargetSourceName(), e);
+            String failure = e instanceof ServiceException && StringUtils.isNotEmpty(e.getMessage())
+                    ? e.getMessage() : "数据映射执行失败，请联系管理员";
+            writeManualMappingLog(request, null, startTime, begin, failure);
+            return error(failure);
         }
     }
 
