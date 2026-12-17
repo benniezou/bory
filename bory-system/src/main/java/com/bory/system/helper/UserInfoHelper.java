@@ -92,7 +92,8 @@ public class UserInfoHelper
         }
         catch (Exception e)
         {
-            log.warn("UserInfoHelper 设置 {} 失败: {}", methodName, e.getMessage());
+            log.warn("UserInfoHelper 设置字段失败：methodName={}, targetType={}",
+                    methodName, target.getClass().getName(), e);
         }
     }
 }

@@ -8,6 +8,8 @@ import com.bory.common.utils.StringUtils;
 import com.bory.system.domain.DeleteLog;
 import com.bory.system.mapper.DeleteLogMapper;
 import com.bory.system.service.IDeleteLogService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
@@ -21,6 +23,8 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class DeleteLogServiceImpl implements IDeleteLogService
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(DeleteLogServiceImpl.class);
+
     @Autowired
     private DeleteLogMapper deleteLogMapper;
 
@@ -38,7 +42,8 @@ public class DeleteLogServiceImpl implements IDeleteLogService
         log.setBizCode(bizCode);
         log.setBeforeSnapshot(toJson(beforeSnapshot));
         log.setReason(reason);
-        log.setOperator(StringUtils.isNotEmpty(operator) ? operator : currentOperator());
+        log.setOperator(StringUtils.isNotEmpty(operator)
+                ? operator : currentOperator(module, bizType, bizId));
         log.setOperateTime(new Date());
         deleteLogMapper.insert(log);
     }
@@ -64,7 +69,7 @@ public class DeleteLogServiceImpl implements IDeleteLogService
         }
     }
 
-    private String currentOperator()
+    private String currentOperator(String module, String bizType, Long bizId)
     {
         try
         {
@@ -73,6 +78,8 @@ public class DeleteLogServiceImpl implements IDeleteLogService
         catch (Exception e)
         {
             // 异步任务/无登录上下文：保留删除事实，身份按 SYSTEM 登记
+            LOGGER.warn("获取当前登录账号失败，删除日志操作人回退为 SYSTEM：module={}, bizType={}, bizId={}",
+                    module, bizType, bizId, e);
             return "SYSTEM";
         }
     }

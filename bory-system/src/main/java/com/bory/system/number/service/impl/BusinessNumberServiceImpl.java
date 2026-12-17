@@ -105,7 +105,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
         numberLog.setSequenceValue(allocated.getValue());
         numberLog.setSequenceKey(allocated.getSequenceKey());
         numberLog.setPeriodKey(allocated.getPeriodKey());
-        numberLog.setContextSnapshot(toJson(safeContext));
+        numberLog.setContextSnapshot(toJson(safeContext, rule.getRuleCode(), rule.getBusinessType()));
         numberLogMapper.insert(numberLog);
 
         log.info("业务编码生成成功 businessType={} ruleCode={} V{} code={} sequence={}/{}",
@@ -221,7 +221,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
         throw new ServiceException(String.format("业务日期类型不支持：%s", value.getClass().getName()));
     }
 
-    private String toJson(Map<String, Object> context)
+    private String toJson(Map<String, Object> context, String ruleCode, String businessType)
     {
         try
         {
@@ -230,6 +230,8 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
         catch (Exception e)
         {
             // 快照失败不能阻断发号：日志正文已包含关键结果，快照仅用于辅助排障
+            log.warn("业务编码上下文快照序列化失败，按空快照继续：ruleCode={}, businessType={}",
+                    ruleCode, businessType, e);
             return "";
         }
     }

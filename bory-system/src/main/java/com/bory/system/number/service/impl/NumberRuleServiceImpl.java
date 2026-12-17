@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,8 @@ import com.bory.system.number.service.INumberRuleService;
 @Service
 public class NumberRuleServiceImpl implements INumberRuleService
 {
+    private static final Logger log = LoggerFactory.getLogger(NumberRuleServiceImpl.class);
+
     /** 规则标识：字母开头，字母/数字/下划线 */
     private static final Pattern RULE_CODE_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z0-9_]{1,63}$");
 
@@ -920,6 +924,7 @@ public class NumberRuleServiceImpl implements INumberRuleService
         }
         catch (Exception e)
         {
+            log.warn("获取当前登录用户角色失败，管理员判定按非管理员处理", e);
             return false;
         }
     }
