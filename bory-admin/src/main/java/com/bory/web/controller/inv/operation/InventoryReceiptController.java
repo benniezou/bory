@@ -122,7 +122,7 @@ public class InventoryReceiptController extends BaseController
     @PreAuthorize("@ss.hasPermi('inventory:receipt:post')")
     @Log(title = "仓库入库", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/post")
-    public AjaxResult post(@PathVariable Long id, @RequestBody(required = false) ReceiptPostRequest postRequest)
+    public AjaxResult post(@PathVariable Long id, @RequestBody(required = false) @Valid ReceiptPostRequest postRequest)
     {
         int written = stockReceiptService.postReceipt(id, postRequest, getUsername());
         return AjaxResult.success("过账成功", written);

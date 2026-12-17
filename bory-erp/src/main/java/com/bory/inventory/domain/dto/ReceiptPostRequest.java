@@ -1,5 +1,7 @@
 package com.bory.inventory.domain.dto;
 
+import jakarta.validation.constraints.Size;
+
 /**
  * 入库单过账请求
  * <p>
@@ -14,6 +16,7 @@ package com.bory.inventory.domain.dto;
 public class ReceiptPostRequest
 {
     /** 过账幂等请求号 */
+    @Size(max = 64, message = "过账幂等请求号长度不能超过64个字符")
     private String requestId;
 
     public String getRequestId() { return requestId; }
