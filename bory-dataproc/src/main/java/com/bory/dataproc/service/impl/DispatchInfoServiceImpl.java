@@ -1361,6 +1361,31 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         return i == null ? 0 : i;
     }
 
+    private static String asString(Object value)
+    {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private static int asInt(Object value)
+    {
+        if (value == null)
+        {
+            return 0;
+        }
+        if (value instanceof Number)
+        {
+            return ((Number) value).intValue();
+        }
+        try
+        {
+            return Integer.parseInt(String.valueOf(value).trim());
+        }
+        catch (NumberFormatException e)
+        {
+            return 0;
+        }
+    }
+
     /**
      * 把调度上的同步策略映射到数据映射请求。
      *
@@ -1757,14 +1782,14 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             // 执行数据映射
             Map<String, Object> execResult = sqlExecutorService.executeDataMapping(request);
 
-            int successCount = nz((Integer) execResult.getOrDefault("successCount", 0));
-            int writtenCount = nz((Integer) execResult.getOrDefault("writtenCount", successCount));
-            int failCount = nz((Integer) execResult.getOrDefault("failCount", 0));
-            int skippedCount = nz((Integer) execResult.getOrDefault("skippedCount", 0));
-            int rowsRead = nz((Integer) execResult.getOrDefault("rowsRead", successCount + failCount));
-            int batchCount = nz((Integer) execResult.getOrDefault("batchCount", 0));
+            int successCount = asInt(execResult.get("successCount"));
+            int writtenCount = execResult.get("writtenCount") == null ? successCount : asInt(execResult.get("writtenCount"));
+            int failCount = asInt(execResult.get("failCount"));
+            int skippedCount = asInt(execResult.get("skippedCount"));
+            int rowsRead = execResult.get("rowsRead") == null ? successCount + failCount : asInt(execResult.get("rowsRead"));
+            int batchCount = asInt(execResult.get("batchCount"));
             boolean canceled = Boolean.TRUE.equals(execResult.get("canceled"));
-            String wmTo = (String) execResult.get("wmTo");
+            String wmTo = asString(execResult.get("wmTo"));
             // 上限卡在同一水位值上：引擎已放弃推进，这里按失败上报，避免"成功但位置不动"看起来像正常
             boolean wmStuck = Boolean.TRUE.equals(execResult.get("wmStuck"));
             boolean hasWm = StringUtils.isNotEmpty(request.getWmColumn());
@@ -1786,7 +1811,11 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             result.setBatchCount(batchCount);
             result.setWmTo(wmTo);
             boolean cappedRun = mapping.getMaxRowsPerRun() != null && mapping.getMaxRowsPerRun() > 0;
-            String msg = (String) execResult.getOrDefault("message", "执行完成");
+            String msg = asString(execResult.get("message"));
+            if (StringUtils.isEmpty(msg))
+            {
+                msg = "执行完成";
+            }
             if (hasWm)
             {
                 if (wmTooLong)
@@ -2121,7 +2150,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             Object errs = plan.get("errors");
             boolean hasErrors = !strategyErrors.isEmpty() || (errs instanceof List && !((List<?>) errs).isEmpty());
             result.setSuccess(!hasErrors);
-            String dryMsg = (String) plan.getOrDefault("message", "试跑完成");
+            String msg = asString(plan.get("message"));
+            String dryMsg = StringUtils.isNotEmpty(msg) ? msg : "试跑完成";
             if (StringUtils.isNotEmpty(request.getWmFrom()))
             {
                 dryMsg += "（增量：仅统计 " + request.getWmFrom() + " 之后的新数据）";
