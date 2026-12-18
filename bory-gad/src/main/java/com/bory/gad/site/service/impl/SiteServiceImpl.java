@@ -748,13 +748,13 @@ public class SiteServiceImpl implements ISiteService
         {
             tree = filterByLocationTypes(tree, locationTypes);
         }
+        if (parentId != null && parentId > ROOT_ID)
+        {
+            tree = findSubTree(tree, parentId);
+        }
         if (!Boolean.FALSE.equals(excludeRoots))
         {
             tree = stripNonSelectable(tree);
-        }
-        if (parentId != null && parentId > ROOT_ID)
-        {
-            return findSubTree(tree, parentId);
         }
         return tree;
     }

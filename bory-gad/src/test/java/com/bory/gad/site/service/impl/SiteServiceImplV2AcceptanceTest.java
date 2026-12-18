@@ -1,0 +1,342 @@
+package com.bory.gad.site.service.impl;
+
+import java.lang.reflect.Field;
+
+import com.bory.common.exception.ServiceException;
+import com.bory.gad.site.domain.Site;
+import com.bory.gad.site.domain.SiteChangeLog;
+import com.bory.gad.site.domain.SiteUsage;
+import com.bory.gad.site.domain.dto.SiteFormDTO;
+import com.bory.gad.site.domain.dto.SiteMoveDTO;
+import com.bory.gad.site.domain.dto.SiteUsageDTO;
+import com.bory.gad.site.mapper.SiteChangeLogMapper;
+import com.bory.gad.site.mapper.SiteMapper;
+import com.bory.gad.site.mapper.SiteUsageMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.PlatformTransactionManager;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 地点 V2 验收用例（服务层）：固定五领域根、用途必填与领域兼容、子级类型约束、
+ * 编码不复用、跨域移动拒绝、环校验、删除父节点阻断、系统根不可变。
+ */
+class SiteServiceImplV2AcceptanceTest
+{
+    private SiteMapper siteMapper;
+
+    private SiteUsageMapper siteUsageMapper;
+
+    private SiteChangeLogMapper changeLogMapper;
+
+    private SiteServiceImpl service;
+
+    @BeforeEach
+    void setUp()
+    {
+        siteMapper = mock(SiteMapper.class);
+        siteUsageMapper = mock(SiteUsageMapper.class);
+        changeLogMapper = mock(SiteChangeLogMapper.class);
+        service = new SiteServiceImpl();
+        inject("siteMapper", siteMapper);
+        inject("siteUsageMapper", siteUsageMapper);
+        inject("siteChangeLogMapper", changeLogMapper);
+        inject("objectMapper", mock(ObjectMapper.class));
+        inject("transactionManager", mock(PlatformTransactionManager.class));
+    }
+
+    private void inject(String field, Object value)
+    {
+        try
+        {
+            Field f = SiteServiceImpl.class.getDeclaredField(field);
+            f.setAccessible(true);
+            f.set(service, value);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private Site site(Long id, Long parentId, String code, String domain, String usage,
+                      String type, String status, String path, int level, int selectable)
+    {
+        Site site = new Site();
+        site.setId(id);
+        site.setParentId(parentId);
+        site.setSiteCode(code);
+        site.setSiteName(code);
+        site.setDomainCode(domain);
+        site.setPrimaryUsage(usage);
+        site.setLocationType(type);
+        site.setStatus(status);
+        site.setNodePath(path);
+        site.setNodeLevel(level);
+        site.setIsSelectable(selectable);
+        site.setSortOrder(10);
+        return site;
+    }
+
+    private SiteFormDTO form(Long parentId, String usage, String type)
+    {
+        SiteFormDTO dto = new SiteFormDTO();
+        dto.setParentId(parentId);
+        dto.setSiteName("验收地点");
+        dto.setPrimaryUsage(usage);
+        dto.setLocationType(type);
+        dto.setStatus("ENABLED");
+        return dto;
+    }
+
+    @Test
+    void loc001RejectsCreatingTopLevelNode()
+    {
+        SiteFormDTO dto = form(0L, "OFFICE", "OTHER");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(ex.getMessage().contains("固定五大领域顶级根"));
+
+        dto.setParentId(null);
+        ServiceException nullParent = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(nullParent.getMessage().contains("固定五大领域顶级根"));
+        verify(siteMapper, never()).insert(any(Site.class));
+    }
+
+    @Test
+    void loc002InsertInheritsParentDomain()
+    {
+        Site parent = site(1L, 0L, "TOP-OFFICE", "OFFICE", "SYSTEM", "OTHER",
+                "ENABLED", "/0/1/", 1, 0);
+        when(siteMapper.selectById(1L)).thenReturn(parent);
+        when(siteMapper.countAnyByCode("T-OFFICE-01")).thenReturn(0L);
+        when(siteMapper.insert(any(Site.class))).thenAnswer(invocation -> {
+            Site inserted = invocation.getArgument(0);
+            inserted.setId(501L);
+            return 1;
+        });
+
+        SiteFormDTO dto = form(1L, "OFFICE", "ROOM");
+        dto.setSiteCode("T-OFFICE-01");
+        dto.setQrContent("QR32-012345678901234567890123456");
+        assertEquals(32, dto.getQrContent().length());
+
+        Long id = service.insertSite(dto);
+
+        assertEquals(501L, id);
+        ArgumentCaptor<Site> captor = ArgumentCaptor.forClass(Site.class);
+        verify(siteMapper).insert(captor.capture());
+        Site inserted = captor.getValue();
+        assertEquals("OFFICE", inserted.getDomainCode());
+        assertEquals(1L, inserted.getParentId());
+        assertEquals("/0/1/501/", inserted.getNodePath());
+        assertEquals(2, inserted.getNodeLevel());
+        assertEquals(1, inserted.getIsSelectable());
+        assertEquals("QR32-012345678901234567890123456", inserted.getQrContent());
+        verify(siteMapper).updateById(inserted);
+        verify(siteUsageMapper).insert(any(SiteUsage.class));
+        verify(changeLogMapper).insert(any(SiteChangeLog.class));
+    }
+
+    @Test
+    void loc004RejectsMissingPrimaryUsage()
+    {
+        SiteFormDTO dto = form(1L, null, "ROOM");
+        ServiceException nullUsage = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(nullUsage.getMessage().contains("地点用途不合法"));
+
+        dto.setPrimaryUsage("");
+        ServiceException blankUsage = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(blankUsage.getMessage().contains("地点用途不合法"));
+        verify(siteMapper, never()).selectById(any());
+    }
+
+    @Test
+    void rejectsUsageOutsideParentDomain()
+    {
+        Site officeRoot = site(1L, 0L, "TOP-OFFICE", "OFFICE", "SYSTEM", "OTHER",
+                "ENABLED", "/0/1/", 1, 0);
+        when(siteMapper.selectById(1L)).thenReturn(officeRoot);
+
+        SiteFormDTO dto = form(1L, "PRODUCTION", "ROOM");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(ex.getMessage().contains("领域「办公地点」不允许用途"));
+        verify(siteMapper, never()).insert(any(Site.class));
+    }
+
+    @Test
+    void rejectsIncompatibleChildLocationType()
+    {
+        Site bin = site(10L, 2L, "C101", "WAREHOUSE", "BIN", "BIN",
+                "ENABLED", "/0/2/10/", 3, 1);
+        when(siteMapper.selectById(10L)).thenReturn(bin);
+
+        SiteFormDTO dto = form(10L, "ZONE", "ZONE");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(ex.getMessage().contains("不允许挂接子类型"));
+        verify(siteMapper, never()).insert(any(Site.class));
+    }
+
+    @Test
+    void rejectsReusingDeletedSiteCode()
+    {
+        Site officeRoot = site(1L, 0L, "TOP-OFFICE", "OFFICE", "SYSTEM", "OTHER",
+                "ENABLED", "/0/1/", 1, 0);
+        when(siteMapper.selectById(1L)).thenReturn(officeRoot);
+        when(siteMapper.countAnyByCode("OLD-01")).thenReturn(1L);
+
+        SiteFormDTO dto = form(1L, "OFFICE", "ROOM");
+        dto.setSiteCode("OLD-01");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(ex.getMessage().contains("编码不可复用"));
+        verify(siteMapper, never()).insert(any(Site.class));
+    }
+
+    @Test
+    void rejectsQrContentOver32Characters()
+    {
+        Site officeRoot = site(1L, 0L, "TOP-OFFICE", "OFFICE", "SYSTEM", "OTHER",
+                "ENABLED", "/0/1/", 1, 0);
+        when(siteMapper.selectById(1L)).thenReturn(officeRoot);
+
+        SiteFormDTO dto = form(1L, "OFFICE", "ROOM");
+        dto.setQrContent("123456789012345678901234567890123");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(ex.getMessage().contains("不能超过32个字符"));
+        verify(siteMapper, never()).insert(any(Site.class));
+    }
+
+    @Test
+    void loc003And006RejectCrossDomainMove()
+    {
+        Site warehouseNode = site(20L, 2L, "W1", "WAREHOUSE", "WAREHOUSE", "WAREHOUSE",
+                "ENABLED", "/0/2/20/", 2, 1);
+        Site productionRoot = site(3L, 0L, "TOP-PRODUCTION", "PRODUCTION", "SYSTEM", "OTHER",
+                "ENABLED", "/0/3/", 1, 0);
+        when(siteMapper.selectById(20L)).thenReturn(warehouseNode);
+        when(siteMapper.selectById(3L)).thenReturn(productionRoot);
+
+        SiteMoveDTO move = new SiteMoveDTO();
+        move.setSiteId(20L);
+        move.setTargetParentId(3L);
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.moveSiteNode(move));
+        assertTrue(ex.getMessage().contains("禁止跨顶级领域移动"));
+        verify(siteMapper, never()).updateById(any(Site.class));
+        verify(siteMapper, never()).updateDescendantPaths(any(), any(), anyInt());
+    }
+
+    @Test
+    void loc007RejectsMoveIntoSelfOrDescendant()
+    {
+        Site node = site(20L, 1L, "AREA-1", "OFFICE", "OFFICE", "AREA",
+                "ENABLED", "/0/1/20/", 2, 1);
+        Site descendant = site(21L, 20L, "ROOM-1", "OFFICE", "OFFICE", "ROOM",
+                "ENABLED", "/0/1/20/21/", 3, 1);
+        when(siteMapper.selectById(20L)).thenReturn(node);
+        when(siteMapper.selectById(21L)).thenReturn(descendant);
+
+        SiteMoveDTO intoDescendant = new SiteMoveDTO();
+        intoDescendant.setSiteId(20L);
+        intoDescendant.setTargetParentId(21L);
+        ServiceException descendantEx = assertThrows(ServiceException.class,
+                () -> service.moveSiteNode(intoDescendant));
+        assertTrue(descendantEx.getMessage().contains("子孙节点"));
+
+        SiteMoveDTO intoSelf = new SiteMoveDTO();
+        intoSelf.setSiteId(20L);
+        intoSelf.setTargetParentId(20L);
+        ServiceException selfEx = assertThrows(ServiceException.class, () -> service.moveSiteNode(intoSelf));
+        assertTrue(selfEx.getMessage().contains("移动到自身节点"));
+        verify(siteMapper, never()).updateById(any(Site.class));
+    }
+
+    @Test
+    void loc008RejectsDeletingNodeWithChildren()
+    {
+        Site node = site(20L, 1L, "AREA-1", "OFFICE", "OFFICE", "AREA",
+                "ENABLED", "/0/1/20/", 2, 1);
+        when(siteMapper.selectById(20L)).thenReturn(node);
+        when(siteMapper.selectCount(any())).thenReturn(2L);
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.deleteSite(20L, "测试"));
+        assertTrue(ex.getMessage().contains("存在下级地点"));
+        verify(siteMapper, never()).softDeleteById(any(), any());
+        verify(changeLogMapper, never()).insert(any(SiteChangeLog.class));
+    }
+
+    @Test
+    void systemRootIsImmutable()
+    {
+        Site root = site(1L, 0L, "TOP-WAREHOUSE", "WAREHOUSE", "SYSTEM", "OTHER",
+                "ENABLED", "/0/1/", 1, 0);
+        when(siteMapper.selectById(1L)).thenReturn(root);
+
+        ServiceException updateEx = assertThrows(ServiceException.class,
+                () -> service.updateSite(1L, form(1L, "WAREHOUSE", "OTHER")));
+        assertTrue(updateEx.getMessage().contains("系统顶级领域根不允许编辑"));
+
+        SiteMoveDTO move = new SiteMoveDTO();
+        move.setSiteId(1L);
+        move.setTargetParentId(2L);
+        ServiceException moveEx = assertThrows(ServiceException.class, () -> service.moveSiteNode(move));
+        assertTrue(moveEx.getMessage().contains("系统顶级领域根不允许移动"));
+
+        ServiceException statusEx = assertThrows(ServiceException.class,
+                () -> service.changeSiteStatus(1L, "DISABLED", "测试"));
+        assertTrue(statusEx.getMessage().contains("系统顶级领域根不允许启停"));
+
+        ServiceException deleteEx = assertThrows(ServiceException.class, () -> service.deleteSite(1L, "测试"));
+        assertTrue(deleteEx.getMessage().contains("系统顶级领域根不允许删除"));
+
+        SiteUsageDTO usage = new SiteUsageDTO();
+        usage.setUsageCode("WAREHOUSE");
+        usage.setIsPrimary(1);
+        ServiceException usageEx = assertThrows(ServiceException.class,
+                () -> service.saveSiteUsages(1L, List.of(usage)));
+        assertTrue(usageEx.getMessage().contains("系统顶级领域根不允许配置用途"));
+        verify(siteMapper, never()).updateById(any(Site.class));
+    }
+
+    @Test
+    void updateRejectsUsageOutsideDomain()
+    {
+        Site node = site(20L, 2L, "C1", "WAREHOUSE", "WAREHOUSE", "WAREHOUSE",
+                "ENABLED", "/0/2/20/", 2, 1);
+        when(siteMapper.selectById(20L)).thenReturn(node);
+
+        SiteFormDTO dto = form(2L, "PRODUCTION", "WAREHOUSE");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.updateSite(20L, dto));
+        assertTrue(ex.getMessage().contains("领域「仓库地点」不允许用途"));
+        verify(siteMapper, never()).updateById(any(Site.class));
+    }
+
+    @Test
+    void rejectsMoveIntoDisabledParent()
+    {
+        Site node = site(20L, 1L, "A1", "OFFICE", "OFFICE", "ROOM",
+                "ENABLED", "/0/1/20/", 2, 1);
+        Site disabledTarget = site(21L, 1L, "A2", "OFFICE", "OFFICE", "AREA",
+                "DISABLED", "/0/1/21/", 2, 1);
+        when(siteMapper.selectById(20L)).thenReturn(node);
+        when(siteMapper.selectById(21L)).thenReturn(disabledTarget);
+
+        SiteMoveDTO move = new SiteMoveDTO();
+        move.setSiteId(20L);
+        move.setTargetParentId(21L);
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.moveSiteNode(move));
+        assertTrue(ex.getMessage().contains("目标上级地点处于停用状态"));
+        verify(siteMapper, never()).updateById(any(Site.class));
+    }
+}
