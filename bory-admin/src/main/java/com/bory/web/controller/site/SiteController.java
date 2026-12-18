@@ -64,22 +64,68 @@ public class SiteController extends BaseController
     @GetMapping("/tree")
     public AjaxResult tree(@RequestParam(required = false) String keyword,
                            @RequestParam(required = false) String usageCode,
-                           @RequestParam(required = false) String status)
+                           @RequestParam(required = false) String status,
+                           @RequestParam(required = false) String domainCode,
+                           @RequestParam(required = false) String locationType)
     {
-        return success(siteService.selectSiteTree(keyword, usageCode, status));
+        return success(siteService.selectSiteTree(keyword, usageCode, status, domainCode, locationType));
     }
 
     /**
-     * 统一地点选择器：按用途、启用状态、关键字与父节点过滤
+     * 地点 V2 元数据（领域、用途、物理类型及约束，前后端单一事实源）
+     */
+    @PreAuthorize("@ss.hasPermi('site:info:list')")
+    @GetMapping("/meta")
+    public AjaxResult meta()
+    {
+        return success(siteService.selectSiteMeta());
+    }
+
+    /**
+     * 五大领域顶级根汇总（节点数与启停统计）
+     */
+    @PreAuthorize("@ss.hasPermi('site:info:list')")
+    @GetMapping("/domains")
+    public AjaxResult domains()
+    {
+        return success(siteService.selectDomainSummaries());
+    }
+
+    /**
+     * 统一地点选择器：按用途、领域、物理类型、启用状态、关键字与父节点过滤
      */
     @PreAuthorize("@ss.hasPermi('site:info:list')")
     @GetMapping("/selectable")
     public AjaxResult selectable(@RequestParam(required = false) String usageCode,
                                  @RequestParam(defaultValue = "true") Boolean onlyEnabled,
                                  @RequestParam(required = false) String keyword,
-                                 @RequestParam(required = false) Long parentId)
+                                 @RequestParam(required = false) Long parentId,
+                                 @RequestParam(required = false) String domainCode,
+                                 @RequestParam(required = false) List<String> locationTypes,
+                                 @RequestParam(defaultValue = "true") Boolean excludeRoots)
     {
-        return success(siteService.selectSelectableSites(usageCode, onlyEnabled, keyword, parentId));
+        return success(siteService.selectSelectableSites(
+                usageCode, onlyEnabled, keyword, parentId, domainCode, locationTypes, excludeRoots));
+    }
+
+    /**
+     * 按 ID 回显单个地点（选择器回显用，不要求 is_selectable=1）
+     */
+    @PreAuthorize("@ss.hasPermi('site:info:list')")
+    @GetMapping("/selectable/{id:\\d+}")
+    public AjaxResult selectableById(@PathVariable Long id)
+    {
+        return success(siteService.selectSelectableSite(id));
+    }
+
+    /**
+     * 查询地点结构化业务引用（删除/停用拦截依据）
+     */
+    @PreAuthorize("@ss.hasPermi('site:info:query')")
+    @GetMapping("/{id:\\d+}/references")
+    public AjaxResult references(@PathVariable Long id)
+    {
+        return success(siteService.selectSiteReferences(id));
     }
 
     /**
@@ -91,9 +137,12 @@ public class SiteController extends BaseController
     public void export(HttpServletResponse response,
                        @RequestParam(required = false) String keyword,
                        @RequestParam(required = false) String usageCode,
-                       @RequestParam(required = false) String status)
+                       @RequestParam(required = false) String status,
+                       @RequestParam(required = false) String domainCode,
+                       @RequestParam(required = false) String locationType)
     {
-        List<SiteExcelVO> list = siteService.selectSiteExportList(keyword, usageCode, status);
+        List<SiteExcelVO> list = siteService.selectSiteExportList(
+                keyword, usageCode, status, domainCode, locationType);
         checkExportRows(list, "地点档案");
         ExcelUtil<SiteExcelVO> util = new ExcelUtil<>(SiteExcelVO.class);
         util.exportExcel(response, list, "地点档案");

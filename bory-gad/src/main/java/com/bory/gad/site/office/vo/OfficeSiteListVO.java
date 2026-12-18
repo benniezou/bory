@@ -9,7 +9,7 @@ import java.util.List;
  * <p>JSON 字段保持已交付前端能读的形状：officeLocationCode / officeLocationName / purposeCode，
  * ID 全部序列化为 String，雪花 ID 不进 JS number。
  *
- * <p>数据库列是 site_code / site_name，映射在应用服务里做，不把 DDL 列名泄漏到接口。
+ * <p>数据库列是 site_code，映射在应用服务里做；场所名称与地点名称统一解析自地点主档 site。
  */
 public class OfficeSiteListVO {
 
@@ -39,10 +39,6 @@ public class OfficeSiteListVO {
     private String contactPhone;
 
     private String description;
-
-    private String siteType;
-
-    private String addressDetail;
 
     private String effectiveDate;
 
@@ -160,22 +156,6 @@ public class OfficeSiteListVO {
 
     public void setDescription(String description) {
         this.description = description;
-    }
-
-    public String getSiteType() {
-        return siteType;
-    }
-
-    public void setSiteType(String siteType) {
-        this.siteType = siteType;
-    }
-
-    public String getAddressDetail() {
-        return addressDetail;
-    }
-
-    public void setAddressDetail(String addressDetail) {
-        this.addressDetail = addressDetail;
     }
 
     public String getEffectiveDate() {

@@ -39,17 +39,8 @@ public class OfficeSite implements Serializable {
     @TableField("site_code")
     private String siteCode;
 
-    @TableField("site_name")
-    private String siteName;
-
     @TableField("purpose_code")
     private String purposeCode;
-
-    @TableField("site_type")
-    private String siteType;
-
-    @TableField("address_detail")
-    private String addressDetail;
 
     /** 场所联系人，hr_employee.id。不是 manager_name。 */
     @TableField("contact_employee_id")
@@ -128,36 +119,12 @@ public class OfficeSite implements Serializable {
         this.siteCode = siteCode;
     }
 
-    public String getSiteName() {
-        return siteName;
-    }
-
-    public void setSiteName(String siteName) {
-        this.siteName = siteName;
-    }
-
     public String getPurposeCode() {
         return purposeCode;
     }
 
     public void setPurposeCode(String purposeCode) {
         this.purposeCode = purposeCode;
-    }
-
-    public String getSiteType() {
-        return siteType;
-    }
-
-    public void setSiteType(String siteType) {
-        this.siteType = siteType;
-    }
-
-    public String getAddressDetail() {
-        return addressDetail;
-    }
-
-    public void setAddressDetail(String addressDetail) {
-        this.addressDetail = addressDetail;
     }
 
     public Long getContactEmployeeId() {

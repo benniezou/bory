@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
+import java.math.BigDecimal;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 
@@ -48,8 +49,26 @@ public class Site extends BaseEntity
     /** 同级排序号 */
     private Integer sortOrder;
 
-    /** 主要用途：WAREHOUSE仓库/ZONE库区/BIN库位/PRODUCTION产线/EQUIPMENT设备点/OFFICE办公/SAFETY消防/IT_EQUIPMENT信息设备/GENERAL通用 */
+    /** 主要用途：WAREHOUSE/ZONE/BIN/PRODUCTION/EQUIPMENT/OFFICE/MEETING/TRAINING/DORMITORY/DUTY/SAFETY/IT_EQUIPMENT/GENERAL；系统顶级根为 SYSTEM */
     private String primaryUsage;
+
+    /** 所属顶级领域：OFFICE/WAREHOUSE/DUTY/DORMITORY/PRODUCTION，由顶级领域根决定并向下继承 */
+    private String domainCode;
+
+    /** 物理结构类型：BUILDING/FLOOR/AREA/ROOM/WORKSHOP/LINE/CELL/STATION/DOCK/UTILITY/WAREHOUSE/ZONE/BIN/OTHER */
+    private String locationType;
+
+    /** 业务选择器是否可选：1=可选；系统顶级根固定为 0 */
+    private Integer isSelectable;
+
+    /** 二维码信息存储内容（最多 32 字符，手工录入，不自动生成；仅可选业务节点使用） */
+    private String qrContent;
+
+    /** 经度（WGS84，可选） */
+    private BigDecimal longitude;
+
+    /** 纬度（WGS84，可选） */
+    private BigDecimal latitude;
 
     /** 物理地址或位置描述 */
     private String address;
@@ -145,6 +164,66 @@ public class Site extends BaseEntity
         this.primaryUsage = primaryUsage;
     }
 
+    public String getDomainCode()
+    {
+        return domainCode;
+    }
+
+    public void setDomainCode(String domainCode)
+    {
+        this.domainCode = domainCode;
+    }
+
+    public String getLocationType()
+    {
+        return locationType;
+    }
+
+    public void setLocationType(String locationType)
+    {
+        this.locationType = locationType;
+    }
+
+    public Integer getIsSelectable()
+    {
+        return isSelectable;
+    }
+
+    public void setIsSelectable(Integer isSelectable)
+    {
+        this.isSelectable = isSelectable;
+    }
+
+    public String getQrContent()
+    {
+        return qrContent;
+    }
+
+    public void setQrContent(String qrContent)
+    {
+        this.qrContent = qrContent;
+    }
+
+    public BigDecimal getLongitude()
+    {
+        return longitude;
+    }
+
+    public void setLongitude(BigDecimal longitude)
+    {
+        this.longitude = longitude;
+    }
+
+    public BigDecimal getLatitude()
+    {
+        return latitude;
+    }
+
+    public void setLatitude(BigDecimal latitude)
+    {
+        this.latitude = latitude;
+    }
+
     public String getAddress()
     {
         return address;
@@ -197,6 +276,12 @@ public class Site extends BaseEntity
                 .append("nodeLevel", getNodeLevel())
                 .append("sortOrder", getSortOrder())
                 .append("primaryUsage", getPrimaryUsage())
+                .append("domainCode", getDomainCode())
+                .append("locationType", getLocationType())
+                .append("isSelectable", getIsSelectable())
+                .append("qrContent", getQrContent())
+                .append("longitude", getLongitude())
+                .append("latitude", getLatitude())
                 .append("address", getAddress())
                 .append("managerName", getManagerName())
                 .append("status", getStatus())

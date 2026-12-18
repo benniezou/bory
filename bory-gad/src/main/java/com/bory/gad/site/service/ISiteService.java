@@ -24,8 +24,14 @@ import com.bory.gad.site.domain.vo.SiteTreeVO;
  */
 public interface ISiteService
 {
-    /** 查询地点树（keyword 匹配编码/名称，命中节点保留全部祖先） */
-    List<SiteTreeVO> selectSiteTree(String keyword, String usageCode, String status);
+    /** 查询地点树（keyword 匹配编码/名称，命中节点保留全部祖先；domainCode/locationType 过滤） */
+    List<SiteTreeVO> selectSiteTree(String keyword, String usageCode, String status, String domainCode, String locationType);
+
+    /** 地点 V2 元数据：五大领域、用途、物理类型、领域-用途与上下级类型约束（前后端单一事实源） */
+    java.util.Map<String, Object> selectSiteMeta();
+
+    /** 五大领域顶级根汇总（节点数、启用/停用数） */
+    List<java.util.Map<String, Object>> selectDomainSummaries();
 
     /** 查询地点详情（含用途配置） */
     SiteTreeVO selectSiteDetail(Long id);
@@ -54,11 +60,18 @@ public interface ISiteService
     /** 分页查询变更审计日志 */
     IPage<SiteChangeLog> selectSiteChangeLogs(Long siteId, Page<SiteChangeLog> page);
 
-    /** 统一地点选择器（供仓库、设备、生产、消防、办公等模块复用） */
-    List<SiteTreeVO> selectSelectableSites(String usageCode, Boolean onlyEnabled, String keyword, Long parentId);
+    /** 统一地点选择器（供仓库、设备、生产、消防、办公等模块复用；默认排除系统顶级根） */
+    List<SiteTreeVO> selectSelectableSites(String usageCode, Boolean onlyEnabled, String keyword, Long parentId,
+                                           String domainCode, List<String> locationTypes, Boolean excludeRoots);
+
+    /** 按 ID 查询单个可选地点（选择器回显用，不要求 is_selectable=1） */
+    SiteTreeVO selectSelectableSite(Long id);
+
+    /** 查询地点结构化业务引用（展示 + 删除/停用拦截依据） */
+    List<com.bory.gad.site.domain.vo.SiteReferenceItem> selectSiteReferences(Long siteId);
 
     /** 查询导出用扁平列表（树先序，父节点先于子节点；parentCode 用于导入回写上级关系） */
-    List<SiteExcelVO> selectSiteExportList(String keyword, String usageCode, String status);
+    List<SiteExcelVO> selectSiteExportList(String keyword, String usageCode, String status, String domainCode, String locationType);
 
     /** Excel 批量导入（逐行事务；上级按编码解析并支持文件中前后乱序），返回导入结果摘要 */
     String importSite(List<SiteExcelVO> list, boolean updateSupport);

@@ -20,4 +20,12 @@ public interface SiteReferenceGuard
      * @return 存在引用时返回阻断原因（面向用户展示）；无引用返回 null
      */
     String blockingReason(Long siteId);
+
+    /**
+     * 结构化引用明细（供地点详情「业务引用」页签展示）；默认空列表，由实现按需覆盖。
+     */
+    default java.util.List<com.bory.gad.site.domain.vo.SiteReferenceItem> references(Long siteId)
+    {
+        return java.util.Collections.emptyList();
+    }
 }

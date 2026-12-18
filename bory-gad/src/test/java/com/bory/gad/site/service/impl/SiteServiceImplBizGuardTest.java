@@ -6,6 +6,7 @@ import java.util.List;
 import com.bory.common.exception.ServiceException;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.domain.SiteChangeLog;
+import com.bory.gad.site.domain.dto.SiteFormDTO;
 import com.bory.gad.site.mapper.SiteChangeLogMapper;
 import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.gad.site.mapper.SiteUsageMapper;
@@ -101,6 +102,23 @@ class SiteServiceImplBizGuardTest
                 () -> service.changeSiteStatus(5L, "DISABLED", "测试"));
         assertTrue(ex.getMessage().contains("禁止停用"));
         verify(changeLogMapper, never()).insert(any(SiteChangeLog.class));
+    }
+
+    @Test
+    void updateSiteDisableBlockedByGuard()
+    {
+        when(siteMapper.selectById(5L)).thenReturn(site("ENABLED"));
+        inject("siteReferenceGuards", List.<SiteReferenceGuard>of(
+                siteId -> "库存余额引用（仓库/库区/库位）"));
+        SiteFormDTO dto = new SiteFormDTO();
+        dto.setSiteName("测试地点");
+        dto.setPrimaryUsage("GENERAL");
+        dto.setStatus("DISABLED");
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> service.updateSite(5L, dto));
+        assertTrue(ex.getMessage().contains("禁止停用"));
+        verify(siteMapper, never()).updateById(any(Site.class));
     }
 
     @Test

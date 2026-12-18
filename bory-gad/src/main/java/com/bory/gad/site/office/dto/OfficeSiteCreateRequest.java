@@ -3,10 +3,10 @@ package com.bory.gad.site.office.dto;
 /**
  * 新建办公场所档案请求。
  *
- * <p>字段名保持前端可读口径（officeLocationName / purposeCode），
- * 数据库列 site_name / purpose_code 在应用服务里映射。
+ * <p>场所名称、类型、地址来自地点主档（site），本请求不再接收会与地点主档冲突的副本字段；
+ * 数据库列 purpose_code 在应用服务里映射。
  *
- * <p><b>没有 managerName</b>：DDL 只有 contact_employee_id。
+ * <p><b>没有 managerName</b>：只有 contact_employee_id。
  * 负责人姓名必须由 HRM 公开接口按员工 ID 解析，不能把自由文本姓名写进档案。
  */
 public class OfficeSiteCreateRequest {
@@ -17,17 +17,11 @@ public class OfficeSiteCreateRequest {
 
     private String purposeCode;
 
-    private String officeLocationName;
-
     private Long contactEmployeeId;
 
     private String contactPhone;
 
     private String description;
-
-    private String siteType;
-
-    private String addressDetail;
 
     /** ISO-8601 日期字符串，例如 2026-12-16；空串按 null 处理 */
     private String effectiveDate;
@@ -61,14 +55,6 @@ public class OfficeSiteCreateRequest {
         this.purposeCode = purposeCode;
     }
 
-    public String getOfficeLocationName() {
-        return officeLocationName;
-    }
-
-    public void setOfficeLocationName(String officeLocationName) {
-        this.officeLocationName = officeLocationName;
-    }
-
     public Long getContactEmployeeId() {
         return contactEmployeeId;
     }
@@ -91,22 +77,6 @@ public class OfficeSiteCreateRequest {
 
     public void setDescription(String description) {
         this.description = description;
-    }
-
-    public String getSiteType() {
-        return siteType;
-    }
-
-    public void setSiteType(String siteType) {
-        this.siteType = siteType;
-    }
-
-    public String getAddressDetail() {
-        return addressDetail;
-    }
-
-    public void setAddressDetail(String addressDetail) {
-        this.addressDetail = addressDetail;
     }
 
     public String getEffectiveDate() {

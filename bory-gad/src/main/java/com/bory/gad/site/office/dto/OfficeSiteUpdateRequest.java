@@ -14,17 +14,11 @@ public class OfficeSiteUpdateRequest {
 
     private String purposeCode;
 
-    private String officeLocationName;
-
     private Long contactEmployeeId;
 
     private String contactPhone;
 
     private String description;
-
-    private String siteType;
-
-    private String addressDetail;
 
     private String effectiveDate;
 
@@ -60,14 +54,6 @@ public class OfficeSiteUpdateRequest {
         this.purposeCode = purposeCode;
     }
 
-    public String getOfficeLocationName() {
-        return officeLocationName;
-    }
-
-    public void setOfficeLocationName(String officeLocationName) {
-        this.officeLocationName = officeLocationName;
-    }
-
     public Long getContactEmployeeId() {
         return contactEmployeeId;
     }
@@ -90,22 +76,6 @@ public class OfficeSiteUpdateRequest {
 
     public void setDescription(String description) {
         this.description = description;
-    }
-
-    public String getSiteType() {
-        return siteType;
-    }
-
-    public void setSiteType(String siteType) {
-        this.siteType = siteType;
-    }
-
-    public String getAddressDetail() {
-        return addressDetail;
-    }
-
-    public void setAddressDetail(String addressDetail) {
-        this.addressDetail = addressDetail;
     }
 
     public String getEffectiveDate() {

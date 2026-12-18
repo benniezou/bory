@@ -11,6 +11,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         WHERE del_flag = '0' AND node_path LIKE CONCAT(#{oldPrefix}, '%')
     </update>
 
+    <!-- 批量回填当前节点及全部子孙的所属领域，prefix 必须以 "/" 结尾 -->
+    <update id="updateDescendantDomains">
+        UPDATE site SET domain_code = #{domainCode}, update_time = sysdate()
+        WHERE del_flag = '0' AND node_path LIKE CONCAT(#{prefix}, '%')
+    </update>
+
     <!-- 逻辑删除单个地点（update_time 即删除时间，写审计字段） -->
     <update id="softDeleteById">
         UPDATE site SET del_flag = '2', update_time = sysdate(), update_by = #{operator}

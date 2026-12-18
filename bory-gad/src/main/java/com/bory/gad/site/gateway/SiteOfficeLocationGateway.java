@@ -42,6 +42,9 @@ public class SiteOfficeLocationGateway implements OfficeSiteLocationGateway {
         result.setLocationName(site.getSiteName());
         result.setFullPath(SiteLocationSupport.fullPath(siteMapper, site));
         result.setStatus(site.getStatus());
+        result.setDomainCode(site.getDomainCode());
+        result.setPrimaryUsage(site.getPrimaryUsage());
+        result.setLocationType(site.getLocationType());
         return result;
     }
 }

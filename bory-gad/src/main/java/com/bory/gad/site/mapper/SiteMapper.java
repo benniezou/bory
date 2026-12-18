@@ -26,7 +26,30 @@ public interface SiteMapper extends BaseMapper<Site>
                               @Param("levelDelta") int levelDelta);
 
     /**
+     * 批量回填当前节点及全部子孙的所属领域（兼容历史空领域节点首次挂入领域树）。
+     */
+    int updateDescendantDomains(@Param("prefix") String prefix, @Param("domainCode") String domainCode);
+
+    /**
      * 逻辑删除单个地点（update_time 即删除时间，写审计字段）。
      */
     int softDeleteById(@Param("id") Long id, @Param("operator") String operator);
+
+    /**
+     * 全量编码占用检查（包含逻辑删除行）：地点编码删除后不再复用。
+     */
+    @org.apache.ibatis.annotations.Select("SELECT COUNT(*) FROM site WHERE site_code = #{siteCode}")
+    long countAnyByCode(@Param("siteCode") String siteCode);
+
+    /**
+     * 某上级下全部子节点编码（包含逻辑删除行），用于并发安全取号。
+     */
+    @org.apache.ibatis.annotations.Select("SELECT site_code FROM site WHERE parent_id = #{parentId}")
+    java.util.List<String> selectAllChildCodes(@Param("parentId") Long parentId);
+
+    /**
+     * 系统顶级领域根（parent_id=0 且未删除）编码占用检查。
+     */
+    @org.apache.ibatis.annotations.Select("SELECT COUNT(*) FROM site WHERE site_code = #{siteCode} AND del_flag = '0'")
+    long countActiveByCode(@Param("siteCode") String siteCode);
 }

@@ -40,6 +40,20 @@ public class SiteFormDTO
     @NotBlank(message = "主要用途不能为空")
     private String primaryUsage;
 
+    /** 物理结构类型：BUILDING/FLOOR/.../OTHER（由父级类型约束） */
+    @Size(max = 32, message = "物理类型长度不能超过32个字符")
+    private String locationType;
+
+    /** 二维码存储内容（最多 32 字符，手工录入） */
+    @Size(max = 32, message = "二维码内容长度不能超过32个字符")
+    private String qrContent;
+
+    /** 经度（WGS84，可选） */
+    private java.math.BigDecimal longitude;
+
+    /** 纬度（WGS84，可选） */
+    private java.math.BigDecimal latitude;
+
     /** 物理地址或位置描述 */
     @Size(max = 255, message = "物理位置长度不能超过255个字符")
     private String address;
@@ -113,6 +127,46 @@ public class SiteFormDTO
     public void setPrimaryUsage(String primaryUsage)
     {
         this.primaryUsage = primaryUsage;
+    }
+
+    public String getLocationType()
+    {
+        return locationType;
+    }
+
+    public void setLocationType(String locationType)
+    {
+        this.locationType = locationType;
+    }
+
+    public String getQrContent()
+    {
+        return qrContent;
+    }
+
+    public void setQrContent(String qrContent)
+    {
+        this.qrContent = qrContent;
+    }
+
+    public java.math.BigDecimal getLongitude()
+    {
+        return longitude;
+    }
+
+    public void setLongitude(java.math.BigDecimal longitude)
+    {
+        this.longitude = longitude;
+    }
+
+    public java.math.BigDecimal getLatitude()
+    {
+        return latitude;
+    }
+
+    public void setLatitude(java.math.BigDecimal latitude)
+    {
+        this.latitude = latitude;
     }
 
     public String getAddress()

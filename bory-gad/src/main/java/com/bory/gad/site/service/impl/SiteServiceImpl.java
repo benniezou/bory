@@ -3,6 +3,7 @@ package com.bory.gad.site.service.impl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -32,6 +33,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
+import com.bory.gad.site.constants.SiteV2Constants;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.domain.SiteChangeLog;
 import com.bory.gad.site.domain.SiteUsage;
@@ -39,6 +41,7 @@ import com.bory.gad.site.domain.dto.SiteFormDTO;
 import com.bory.gad.site.domain.dto.SiteMoveDTO;
 import com.bory.gad.site.domain.dto.SiteUsageDTO;
 import com.bory.gad.site.domain.vo.SiteExcelVO;
+import com.bory.gad.site.domain.vo.SiteReferenceItem;
 import com.bory.gad.site.domain.vo.SiteTreeVO;
 import com.bory.gad.site.mapper.SiteChangeLogMapper;
 import com.bory.gad.site.mapper.SiteMapper;
@@ -110,14 +113,10 @@ public class SiteServiceImpl implements ISiteService
      * 属于行为约定而非纯展示配置，故在服务端白名单校验；
      * 字典 erp_site_usage 只负责前端展示文案。
      */
-    private static final Set<String> USAGE_CODES = Set.of(
-            "WAREHOUSE", "ZONE", "BIN", "PRODUCTION", "EQUIPMENT", "OFFICE", "SAFETY", "IT_EQUIPMENT", "GENERAL");
+    private static final Set<String> USAGE_CODES = Set.copyOf(SiteV2Constants.USAGES);
 
     /** 导入时兼容的中文用途名称（与字典 erp_site_usage 的 label 保持一致） */
-    private static final Map<String, String> USAGE_LABELS = Map.of(
-            "仓库", "WAREHOUSE", "库区", "ZONE", "库位", "BIN", "生产产线", "PRODUCTION",
-            "设备点位", "EQUIPMENT", "办公区域", "OFFICE", "消防点位", "SAFETY",
-            "信息设备地点", "IT_EQUIPMENT", "通用地点", "GENERAL");
+    private static final Map<String, String> USAGE_LABELS = SiteV2Constants.USAGE_LABELS;
 
     @Autowired
     private SiteMapper siteMapper;
@@ -139,13 +138,16 @@ public class SiteServiceImpl implements ISiteService
     private List<SiteReferenceGuard> siteReferenceGuards = Collections.emptyList();
 
     @Override
-    public List<SiteTreeVO> selectSiteTree(String keyword, String usageCode, String status)
+    public List<SiteTreeVO> selectSiteTree(String keyword, String usageCode, String status,
+                                           String domainCode, String locationType)
     {
         List<Site> allSites = siteMapper.selectList(new LambdaQueryWrapper<Site>()
                 .orderByAsc(Site::getSortOrder)
                 .orderByAsc(Site::getId));
 
-        boolean hasFilter = StringUtils.isNotEmpty(keyword) || StringUtils.isNotEmpty(usageCode) || StringUtils.isNotEmpty(status);
+        boolean hasFilter = StringUtils.isNotEmpty(keyword) || StringUtils.isNotEmpty(usageCode)
+                || StringUtils.isNotEmpty(status) || StringUtils.isNotEmpty(domainCode)
+                || StringUtils.isNotEmpty(locationType);
         Set<Long> matchedIds = null;
         if (hasFilter)
         {
@@ -167,8 +169,10 @@ public class SiteServiceImpl implements ISiteService
                         || site.getSiteName().toLowerCase(Locale.ROOT).contains(lowerKeyword);
                 boolean statusOk = StringUtils.isEmpty(status) || status.equals(site.getStatus());
                 boolean usageOk = usageMatchedSiteIds == null || usageMatchedSiteIds.contains(site.getId());
+                boolean domainOk = StringUtils.isEmpty(domainCode) || domainCode.equals(site.getDomainCode());
+                boolean typeOk = StringUtils.isEmpty(locationType) || locationType.equals(site.getLocationType());
 
-                if (keywordOk && statusOk && usageOk)
+                if (keywordOk && statusOk && usageOk && domainOk && typeOk)
                 {
                     matchedIds.add(site.getId());
                     // 命中节点保留全部祖先，保证树路径完整
@@ -194,6 +198,93 @@ public class SiteServiceImpl implements ISiteService
     }
 
     @Override
+    public Map<String, Object> selectSiteMeta()
+    {
+        Map<String, Object> meta = new LinkedHashMap<>();
+        List<Map<String, Object>> domains = new ArrayList<>();
+        for (String domainCode : SiteV2Constants.DOMAINS)
+        {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("code", domainCode);
+            item.put("label", SiteV2Constants.DOMAIN_LABELS.get(domainCode));
+            item.put("rootCode", SiteV2Constants.DOMAIN_ROOT_CODES.get(domainCode));
+            item.put("allowedUsages", SiteV2Constants.DOMAIN_USAGES.get(domainCode));
+            domains.add(item);
+        }
+        meta.put("domains", domains);
+
+        List<Map<String, Object>> usages = new ArrayList<>();
+        for (String usageCode : SiteV2Constants.USAGES)
+        {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("code", usageCode);
+            item.put("label", SiteV2Constants.USAGE_LABELS.get(usageCode));
+            usages.add(item);
+        }
+        meta.put("usages", usages);
+
+        List<Map<String, Object>> locationTypes = new ArrayList<>();
+        for (String typeCode : SiteV2Constants.LOCATION_TYPES)
+        {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("code", typeCode);
+            item.put("label", SiteV2Constants.LOCATION_TYPE_LABELS.get(typeCode));
+            locationTypes.add(item);
+        }
+        meta.put("locationTypes", locationTypes);
+        meta.put("domainUsages", SiteV2Constants.DOMAIN_USAGES);
+        meta.put("childTypes", SiteV2Constants.CHILD_TYPES);
+        meta.put("systemRootUsage", SiteV2Constants.PRIMARY_USAGE_SYSTEM);
+        return meta;
+    }
+
+    @Override
+    public List<Map<String, Object>> selectDomainSummaries()
+    {
+        List<Site> allSites = siteMapper.selectList(new LambdaQueryWrapper<Site>()
+                .orderByAsc(Site::getSortOrder)
+                .orderByAsc(Site::getId));
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (String domainCode : SiteV2Constants.DOMAINS)
+        {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("domainCode", domainCode);
+            item.put("label", SiteV2Constants.DOMAIN_LABELS.get(domainCode));
+            Site root = null;
+            long total = 0;
+            long enabled = 0;
+            long disabled = 0;
+            for (Site site : allSites)
+            {
+                if (SiteV2Constants.isSystemRoot(site) && domainCode.equals(site.getDomainCode()))
+                {
+                    root = site;
+                }
+                if (domainCode.equals(site.getDomainCode()))
+                {
+                    total++;
+                    if (STATUS_ENABLED.equals(site.getStatus()))
+                    {
+                        enabled++;
+                    }
+                    else if (STATUS_DISABLED.equals(site.getStatus()))
+                    {
+                        disabled++;
+                    }
+                }
+            }
+            item.put("rootId", root == null ? null : String.valueOf(root.getId()));
+            item.put("rootCode", root == null ? SiteV2Constants.DOMAIN_ROOT_CODES.get(domainCode) : root.getSiteCode());
+            item.put("rootName", root == null ? null : root.getSiteName());
+            item.put("totalCount", total);
+            item.put("enabledCount", enabled);
+            item.put("disabledCount", disabled);
+            result.add(item);
+        }
+        return result;
+    }
+
+    @Override
     public SiteTreeVO selectSiteDetail(Long id)
     {
         Site site = requireSite(id);
@@ -212,39 +303,59 @@ public class SiteServiceImpl implements ISiteService
         validateStatus(status);
         String operator = currentOperator();
 
-        String parentPath = ROOT_PATH;
-        int parentLevel = 0;
-        Site parent = null;
-        if (dto.getParentId() != null && dto.getParentId() > ROOT_ID)
+        // 地点 V2 固定五个系统顶级领域根，业务上不再允许新增顶级节点
+        if (dto.getParentId() == null || dto.getParentId() <= ROOT_ID)
         {
-            parent = requireSite(dto.getParentId());
-            if (STATUS_DISABLED.equals(parent.getStatus()))
-            {
-                throw new ServiceException("父级地点已停用，禁止在其下新增子地点");
-            }
-            parentPath = parent.getNodePath();
-            parentLevel = parent.getNodeLevel();
+            throw new ServiceException("地点 V2 已固定五大领域顶级根，不允许新增顶级地点，请在具体领域根下新增下级");
         }
+        Site parent = requireSite(dto.getParentId());
+        if (STATUS_DISABLED.equals(parent.getStatus()))
+        {
+            throw new ServiceException("父级地点已停用，禁止在其下新增子地点");
+        }
+        String domainCode = parent.getDomainCode();
+        validateUsageForDomain(domainCode, dto.getPrimaryUsage());
 
-        // 编码留空自动生成（一级分配 A-Z 字母，下级为「上级编码 + 两位序号」）；手工填写优先
+        String locationType = normalizeLocationType(dto.getLocationType());
+        if (locationType != null && !SiteV2Constants.isLocationType(locationType))
+        {
+            throw new ServiceException("地点物理类型不合法：" + dto.getLocationType());
+        }
+        if (!SiteV2Constants.childTypeAllowed(parent.getLocationType(), locationType))
+        {
+            throw new ServiceException("上级物理类型「" + parent.getLocationType() + "」不允许挂接子类型「"
+                    + locationType + "」");
+        }
+        String qrContent = trimToNull(dto.getQrContent());
+        if (qrContent != null && qrContent.length() > 32)
+        {
+            throw new ServiceException("二维码内容长度不能超过32个字符");
+        }
+        validateCoordinates(dto.getLongitude(), dto.getLatitude());
+
+        // 编码留空自动生成（上级编码 + 两位序号）；手工填写优先；编码删除后不再复用（查重含已删除行）
         String siteCode = StringUtils.isEmpty(dto.getSiteCode())
                 ? generateSiteCode(parent)
                 : dto.getSiteCode().trim();
-        long duplicates = siteMapper.selectCount(new LambdaQueryWrapper<Site>()
-                .eq(Site::getSiteCode, siteCode));
-        if (duplicates > 0)
+        if (siteMapper.countAnyByCode(siteCode) > 0)
         {
-            throw new ServiceException("地点编码已存在：" + siteCode);
+            throw new ServiceException("地点编码已存在（含已删除档案，编码不可复用）：" + siteCode);
         }
 
         Site site = new Site();
         site.setSiteCode(siteCode);
         site.setSiteName(dto.getSiteName().trim());
-        site.setParentId(dto.getParentId() == null ? ROOT_ID : dto.getParentId());
-        site.setNodePath(parentPath);
-        site.setNodeLevel(parentLevel + 1);
+        site.setParentId(parent.getId());
+        site.setNodePath(parent.getNodePath());
+        site.setNodeLevel(parent.getNodeLevel() + 1);
         site.setSortOrder(dto.getSortOrder() == null ? DEFAULT_SORT_ORDER : dto.getSortOrder());
         site.setPrimaryUsage(dto.getPrimaryUsage());
+        site.setDomainCode(domainCode);
+        site.setLocationType(locationType);
+        site.setIsSelectable(1);
+        site.setQrContent(qrContent);
+        site.setLongitude(dto.getLongitude());
+        site.setLatitude(dto.getLatitude());
         site.setAddress(dto.getAddress());
         site.setManagerName(dto.getManagerName());
         site.setStatus(status);
@@ -262,7 +373,7 @@ public class SiteServiceImpl implements ISiteService
         }
 
         // 物化路径依赖自增主键，插入拿到 ID 后回填
-        site.setNodePath(parentPath + site.getId() + "/");
+        site.setNodePath(parent.getNodePath() + site.getId() + "/");
         siteMapper.updateById(site);
 
         // 初始化主要用途记录（主用途 primary_guard 固定 1）
@@ -281,26 +392,15 @@ public class SiteServiceImpl implements ISiteService
     }
 
     /**
-     * 自动生成地点编码：
-     * - 一级地点：按 A~Z 取第一个未被使用的字母；
-     * - 下级地点：上级编码 + 两位序号（01 起），序号取同级已有编码尾两位的最大值 +1。
-     * <p>唯一索引 uk_site_code 建在生成列 code_active 上，只约束未删除行（已删编码可复用），
-     * 因此取号仅统计存活行；同一上级下并发建档时锁父行串行化取号。</p>
+     * 自动生成下级地点编码：上级编码 + 两位序号（01 起），序号取同级全部编码
+     * （含逻辑删除行）尾两位的最大值 +1；地点编码删除后不再复用。
+     * 同一上级下并发建档时锁父行串行化取号。
      */
     private String generateSiteCode(Site parent)
     {
         if (parent == null)
         {
-            for (char letter = 'A'; letter <= 'Z'; letter++)
-            {
-                String candidate = String.valueOf(letter);
-                if (siteMapper.selectCount(new LambdaQueryWrapper<Site>()
-                        .eq(Site::getSiteCode, candidate)) == 0)
-                {
-                    return candidate;
-                }
-            }
-            throw new ServiceException("一级地点编码 A-Z 已全部使用，请手工指定地点编码");
+            throw new ServiceException("地点 V2 不允许新增顶级地点");
         }
 
         // 锁父行：同一上级下的并发新增串行取号，避免生成重复序号
@@ -310,11 +410,9 @@ public class SiteServiceImpl implements ISiteService
 
         String prefix = parent.getSiteCode();
         int maxSeq = 0;
-        for (Site sibling : siteMapper.selectList(new LambdaQueryWrapper<Site>()
-                .select(Site::getSiteCode)
-                .eq(Site::getParentId, parent.getId())))
+        List<String> childCodes = siteMapper.selectAllChildCodes(parent.getId());
+        for (String childCode : childCodes == null ? Collections.<String>emptyList() : childCodes)
         {
-            String childCode = sibling.getSiteCode();
             if (childCode == null || childCode.length() != prefix.length() + 2
                     || !childCode.startsWith(prefix))
             {
@@ -331,7 +429,18 @@ public class SiteServiceImpl implements ISiteService
             throw new ServiceException("上级地点「" + parent.getSiteName()
                     + "」下的两位序号已用完，请手工指定地点编码");
         }
-        return prefix + String.format("%02d", maxSeq + 1);
+        String candidate = prefix + String.format("%02d", maxSeq + 1);
+        while (siteMapper.countAnyByCode(candidate) > 0)
+        {
+            maxSeq++;
+            if (maxSeq >= 99)
+            {
+                throw new ServiceException("上级地点「" + parent.getSiteName()
+                        + "」下的两位序号已用完，请手工指定地点编码");
+            }
+            candidate = prefix + String.format("%02d", maxSeq + 1);
+        }
+        return candidate;
     }
 
     @Override
@@ -340,12 +449,69 @@ public class SiteServiceImpl implements ISiteService
     {
         validateUsageCode(dto.getPrimaryUsage());
         Site existing = requireSite(id);
+        assertNotSystemRoot(existing, "编辑");
+        validateUsageForDomain(existing.getDomainCode(), dto.getPrimaryUsage());
+        String targetStatus = StringUtils.isEmpty(dto.getStatus()) ? existing.getStatus() : dto.getStatus();
+        validateStatus(targetStatus);
+        if (STATUS_DISABLED.equals(targetStatus) && !STATUS_DISABLED.equals(existing.getStatus()))
+        {
+            assertNoBusinessReference(id, "停用");
+        }
         String operator = currentOperator();
         String beforeJson = toJson(siteSnapshot(existing));
+        validateCoordinates(dto.getLongitude(), dto.getLatitude());
 
-        // 编码不可变更：忽略入参中的 siteCode
+        String newLocationType = trimToNull(dto.getLocationType());
+        if (newLocationType != null)
+        {
+            newLocationType = newLocationType.toUpperCase(Locale.ROOT);
+            if (!SiteV2Constants.isLocationType(newLocationType))
+            {
+                throw new ServiceException("地点物理类型不合法：" + dto.getLocationType());
+            }
+        }
+        else
+        {
+            newLocationType = existing.getLocationType();
+        }
+        if (!Objects.equals(newLocationType, existing.getLocationType()))
+        {
+            Site parent = existing.getParentId() != null && existing.getParentId() > ROOT_ID
+                    ? requireSite(existing.getParentId()) : null;
+            if (parent != null && !SiteV2Constants.childTypeAllowed(parent.getLocationType(), newLocationType))
+            {
+                throw new ServiceException("上级物理类型「" + parent.getLocationType() + "」不允许挂接子类型「"
+                        + newLocationType + "」");
+            }
+            List<Site> children = siteMapper.selectList(new LambdaQueryWrapper<Site>()
+                    .eq(Site::getParentId, existing.getId()));
+            for (Site child : children)
+            {
+                if (!SiteV2Constants.childTypeAllowed(newLocationType, child.getLocationType()))
+                {
+                    throw new ServiceException("存在下级节点「" + child.getSiteCode() + " - " + child.getSiteName()
+                            + "」（类型 " + child.getLocationType() + "）与当前物理类型「" + newLocationType
+                            + "」不兼容，请先调整下级类型");
+                }
+            }
+        }
+        String qrContent = trimToNull(dto.getQrContent());
+        if (qrContent != null && qrContent.length() > 32)
+        {
+            throw new ServiceException("二维码内容长度不能超过32个字符");
+        }
+        if (qrContent != null && Integer.valueOf(0).equals(existing.getIsSelectable()))
+        {
+            throw new ServiceException("系统顶级领域根不允许填写二维码内容");
+        }
+
+        // 编码不可变更：忽略入参中的 siteCode；所属领域由顶级根决定，不可在此修改
         existing.setSiteName(dto.getSiteName().trim());
         existing.setSortOrder(dto.getSortOrder() == null ? existing.getSortOrder() : dto.getSortOrder());
+        existing.setLocationType(newLocationType);
+        existing.setQrContent(qrContent);
+        existing.setLongitude(dto.getLongitude());
+        existing.setLatitude(dto.getLatitude());
         existing.setAddress(dto.getAddress());
         existing.setManagerName(dto.getManagerName());
         existing.setRemark(dto.getRemark());
@@ -361,8 +527,6 @@ public class SiteServiceImpl implements ISiteService
         siteMapper.updateById(existing);
         appendLog(existing, OP_UPDATE, beforeJson, toJson(siteSnapshot(existing)), "编辑地点属性", operator);
 
-        String targetStatus = StringUtils.isEmpty(dto.getStatus()) ? existing.getStatus() : dto.getStatus();
-        validateStatus(targetStatus);
         if (!Objects.equals(existing.getStatus(), targetStatus))
         {
             String statusBeforeJson = toJson(siteSnapshot(existing));
@@ -377,9 +541,14 @@ public class SiteServiceImpl implements ISiteService
     public void moveSiteNode(SiteMoveDTO dto)
     {
         Site node = requireSite(dto.getSiteId());
+        assertNotSystemRoot(node, "移动");
         Long targetParentId = dto.getTargetParentId() == null ? ROOT_ID : dto.getTargetParentId();
         String operator = currentOperator();
 
+        if (targetParentId <= ROOT_ID)
+        {
+            throw new ServiceException("地点 V2 不允许移动为顶级节点，请选择具体领域内的目标上级");
+        }
         if (Objects.equals(node.getId(), targetParentId))
         {
             throw new ServiceException("禁止将地点移动到自身节点下");
@@ -389,23 +558,30 @@ public class SiteServiceImpl implements ISiteService
             throw new ServiceException("目标上级节点未发生变化");
         }
 
-        String newParentPath = ROOT_PATH;
-        int newParentLevel = 0;
-        if (targetParentId > ROOT_ID)
+        Site targetParent = requireSite(targetParentId);
+        if (StringUtils.isNotEmpty(targetParent.getNodePath())
+                && targetParent.getNodePath().startsWith(node.getNodePath()))
         {
-            Site targetParent = requireSite(targetParentId);
-            if (StringUtils.isNotEmpty(targetParent.getNodePath())
-                    && targetParent.getNodePath().startsWith(node.getNodePath()))
-            {
-                throw new ServiceException("禁止将地点移动到自身的子孙节点下");
-            }
-            if (STATUS_DISABLED.equals(targetParent.getStatus()))
-            {
-                throw new ServiceException("目标上级地点处于停用状态，不允许移入");
-            }
-            newParentPath = targetParent.getNodePath();
-            newParentLevel = targetParent.getNodeLevel();
+            throw new ServiceException("禁止将地点移动到自身的子孙节点下");
         }
+        if (STATUS_DISABLED.equals(targetParent.getStatus()))
+        {
+            throw new ServiceException("目标上级地点处于停用状态，不允许移入");
+        }
+        // 领域只能从顶级根继承，禁止跨领域搬家；同一领域内移动时类型必须与目标上级兼容
+        if (StringUtils.isNotEmpty(node.getDomainCode()) && StringUtils.isNotEmpty(targetParent.getDomainCode())
+                && !node.getDomainCode().equals(targetParent.getDomainCode()))
+        {
+            throw new ServiceException("禁止跨顶级领域移动地点节点（当前领域 " + node.getDomainCode()
+                    + "，目标上级领域 " + targetParent.getDomainCode() + "）");
+        }
+        if (!SiteV2Constants.childTypeAllowed(targetParent.getLocationType(), node.getLocationType()))
+        {
+            throw new ServiceException("目标上级物理类型「" + targetParent.getLocationType()
+                    + "」不允许挂接子类型「" + node.getLocationType() + "」");
+        }
+        String newParentPath = targetParent.getNodePath();
+        int newParentLevel = targetParent.getNodeLevel();
 
         String beforeJson = toJson(siteSnapshot(node));
         String oldPrefix = node.getNodePath();
@@ -418,6 +594,11 @@ public class SiteServiceImpl implements ISiteService
             node.setSortOrder(dto.getSortOrder());
         }
         node.setUpdateBy(operator);
+        if (node.getDomainCode() == null && targetParent.getDomainCode() != null)
+        {
+            node.setDomainCode(targetParent.getDomainCode());
+            siteMapper.updateDescendantDomains(oldPrefix, targetParent.getDomainCode());
+        }
         siteMapper.updateById(node);
 
         // 当前节点和全部子孙的物化路径、层级一次重算
@@ -433,6 +614,7 @@ public class SiteServiceImpl implements ISiteService
     public void changeSiteStatus(Long id, String status, String reason)
     {
         Site site = requireSite(id);
+        assertNotSystemRoot(site, "启停");
         validateStatus(status);
         if (Objects.equals(site.getStatus(), status))
         {
@@ -455,6 +637,7 @@ public class SiteServiceImpl implements ISiteService
     public void deleteSite(Long id, String reason)
     {
         Site site = requireSite(id);
+        assertNotSystemRoot(site, "删除");
         long childCount = siteMapper.selectCount(new LambdaQueryWrapper<Site>()
                 .eq(Site::getParentId, id));
         if (childCount > 0)
@@ -486,6 +669,7 @@ public class SiteServiceImpl implements ISiteService
     public void saveSiteUsages(Long siteId, List<SiteUsageDTO> usages)
     {
         Site site = requireSite(siteId);
+        assertNotSystemRoot(site, "配置用途");
         if (usages == null || usages.isEmpty())
         {
             throw new ServiceException("至少需要保留一个主要用途");
@@ -500,7 +684,7 @@ public class SiteServiceImpl implements ISiteService
         Set<String> usageCodes = new HashSet<>();
         for (SiteUsageDTO dto : usages)
         {
-            validateUsageCode(dto.getUsageCode());
+            validateUsageForDomain(site.getDomainCode(), dto.getUsageCode());
             if (!usageCodes.add(dto.getUsageCode()))
             {
                 throw new ServiceException("存在重复的用途配置：" + dto.getUsageCode());
@@ -555,10 +739,19 @@ public class SiteServiceImpl implements ISiteService
     }
 
     @Override
-    public List<SiteTreeVO> selectSelectableSites(String usageCode, Boolean onlyEnabled, String keyword, Long parentId)
+    public List<SiteTreeVO> selectSelectableSites(String usageCode, Boolean onlyEnabled, String keyword, Long parentId,
+                                                  String domainCode, List<String> locationTypes, Boolean excludeRoots)
     {
         String statusFilter = Boolean.FALSE.equals(onlyEnabled) ? null : STATUS_ENABLED;
-        List<SiteTreeVO> tree = selectSiteTree(keyword, usageCode, statusFilter);
+        List<SiteTreeVO> tree = selectSiteTree(keyword, usageCode, statusFilter, domainCode, null);
+        if (locationTypes != null && !locationTypes.isEmpty())
+        {
+            tree = filterByLocationTypes(tree, locationTypes);
+        }
+        if (!Boolean.FALSE.equals(excludeRoots))
+        {
+            tree = stripNonSelectable(tree);
+        }
         if (parentId != null && parentId > ROOT_ID)
         {
             return findSubTree(tree, parentId);
@@ -567,7 +760,52 @@ public class SiteServiceImpl implements ISiteService
     }
 
     @Override
-    public List<SiteExcelVO> selectSiteExportList(String keyword, String usageCode, String status)
+    public SiteTreeVO selectSelectableSite(Long id)
+    {
+        Site site = requireSite(id);
+        SiteTreeVO vo = new SiteTreeVO();
+        BeanUtils.copyProperties(site, vo);
+        return vo;
+    }
+
+    @Override
+    public List<SiteReferenceItem> selectSiteReferences(Long siteId)
+    {
+        requireSite(siteId);
+        List<SiteReferenceItem> result = new ArrayList<>();
+        for (SiteReferenceGuard guard : siteReferenceGuards)
+        {
+            try
+            {
+                List<SiteReferenceItem> items = guard.references(siteId);
+                if (items != null)
+                {
+                    result.addAll(items);
+                }
+            }
+            catch (Exception e)
+            {
+                log.warn("地点引用明细查询失败: siteId={}, guard={}", siteId, guard.getClass().getName(), e);
+            }
+            try
+            {
+                String reason = guard.blockingReason(siteId);
+                if (StringUtils.isNotEmpty(reason) && result.stream().noneMatch(item -> reason.equals(item.getLabel())))
+                {
+                    result.add(new SiteReferenceItem("业务模块", "-", reason, 1, reason));
+                }
+            }
+            catch (Exception e)
+            {
+                log.warn("地点引用阻断检查失败: siteId={}, guard={}", siteId, guard.getClass().getName(), e);
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public List<SiteExcelVO> selectSiteExportList(String keyword, String usageCode, String status,
+                                                  String domainCode, String locationType)
     {
         List<Site> allSites = siteMapper.selectList(new LambdaQueryWrapper<Site>()
                 .orderByAsc(Site::getSortOrder)
@@ -597,7 +835,9 @@ public class SiteServiceImpl implements ISiteService
                     || site.getSiteName().toLowerCase(Locale.ROOT).contains(lowerKeyword);
             boolean statusOk = StringUtils.isEmpty(status) || status.equals(site.getStatus());
             boolean usageOk = usageMatchedSiteIds == null || usageMatchedSiteIds.contains(site.getId());
-            if (keywordOk && statusOk && usageOk)
+            boolean domainOk = StringUtils.isEmpty(domainCode) || domainCode.equals(site.getDomainCode());
+            boolean typeOk = StringUtils.isEmpty(locationType) || locationType.equals(site.getLocationType());
+            if (keywordOk && statusOk && usageOk && domainOk && typeOk)
             {
                 matchedIds.add(site.getId());
             }
@@ -747,17 +987,40 @@ public class SiteServiceImpl implements ISiteService
         }
         String usageCode = normalizeUsageCode(data.getPrimaryUsage());
         String status = normalizeStatus(data.getStatus());
+        String domainCode = normalizeDomainCode(data.getDomainCode());
+        String locationType = normalizeLocationType(data.getLocationType());
+        if (locationType != null && !SiteV2Constants.isLocationType(locationType))
+        {
+            throw new ServiceException("地点物理类型不合法：" + data.getLocationType());
+        }
+        String qrContent = trimToNull(data.getQrContent());
+        if (qrContent != null && qrContent.length() > 32)
+        {
+            throw new ServiceException("二维码内容长度不能超过32个字符");
+        }
 
         Site existing = siteByCode.get(row.code);
         if (existing == null)
         {
+            Site parent = requireSite(parentId);
+            String expectedDomain = parent.getDomainCode();
+            if (domainCode != null && expectedDomain != null && !domainCode.equals(expectedDomain))
+            {
+                throw new ServiceException("所属领域 " + domainCode + " 与上级地点所属领域 " + expectedDomain + " 不一致");
+            }
+            String effectiveUsage = usageCode == null ? DEFAULT_USAGE : usageCode;
             SiteFormDTO dto = new SiteFormDTO();
             dto.setSiteCode(row.code);
             dto.setSiteName(name);
             dto.setParentId(parentId);
-            dto.setPrimaryUsage(usageCode == null ? DEFAULT_USAGE : usageCode);
+            dto.setPrimaryUsage(effectiveUsage);
             dto.setStatus(status == null ? STATUS_ENABLED : status);
             dto.setSortOrder(data.getSortOrder());
+            dto.setLocationType(locationType == null
+                    ? SiteV2Constants.legacyUsageToType(effectiveUsage) : locationType);
+            dto.setQrContent(qrContent);
+            dto.setLongitude(data.getLongitude());
+            dto.setLatitude(data.getLatitude());
             dto.setAddress(address);
             dto.setManagerName(managerName);
             dto.setRemark(remark);
@@ -770,6 +1033,12 @@ public class SiteServiceImpl implements ISiteService
         if (!updateSupport)
         {
             throw new ServiceException("地点编码已存在（如需覆盖更新请勾选对应选项）");
+        }
+        if (domainCode != null && existing.getDomainCode() != null
+                && !domainCode.equals(existing.getDomainCode()))
+        {
+            throw new ServiceException("所属领域由顶级领域根继承，不能通过导入修改（当前 "
+                    + existing.getDomainCode() + "，导入 " + domainCode + "）");
         }
         if (parentSpecified && !Objects.equals(existing.getParentId(), parentId))
         {
@@ -785,6 +1054,10 @@ public class SiteServiceImpl implements ISiteService
         dto.setPrimaryUsage(usageCode == null ? existing.getPrimaryUsage() : usageCode);
         dto.setStatus(status);
         dto.setSortOrder(data.getSortOrder());
+        dto.setLocationType(locationType == null ? existing.getLocationType() : locationType);
+        dto.setQrContent(qrContent);
+        dto.setLongitude(data.getLongitude());
+        dto.setLatitude(data.getLatitude());
         dto.setAddress(address);
         dto.setManagerName(managerName);
         dto.setRemark(remark);
@@ -918,11 +1191,16 @@ public class SiteServiceImpl implements ISiteService
         Site parent = site.getParentId() == null || site.getParentId() <= ROOT_ID
                 ? null : siteById.get(site.getParentId());
         row.setParentCode(parent == null ? null : parent.getSiteCode());
+        row.setDomainCode(site.getDomainCode());
+        row.setLocationType(site.getLocationType());
         row.setPrimaryUsage(site.getPrimaryUsage());
         row.setStatus(site.getStatus());
         row.setSortOrder(site.getSortOrder());
         row.setAddress(site.getAddress());
         row.setManagerName(site.getManagerName());
+        row.setQrContent(site.getQrContent());
+        row.setLongitude(site.getLongitude());
+        row.setLatitude(site.getLatitude());
         row.setRemark(site.getRemark());
         return row;
     }
@@ -940,13 +1218,126 @@ public class SiteServiceImpl implements ISiteService
         {
             return code;
         }
-        String mapped = USAGE_LABELS.get(value);
-        if (mapped != null)
+        for (Map.Entry<String, String> entry : USAGE_LABELS.entrySet())
         {
-            return mapped;
+            if (entry.getValue().equals(value))
+            {
+                return entry.getKey();
+            }
         }
         throw new ServiceException("地点用途不合法：" + value
-                + "（可选 WAREHOUSE/ZONE/BIN/PRODUCTION/EQUIPMENT/OFFICE/SAFETY/IT_EQUIPMENT/GENERAL）");
+                + "（可选 " + String.join("/", SiteV2Constants.USAGES) + "）");
+    }
+
+    private String normalizeDomainCode(String raw)
+    {
+        String value = trimToNull(raw);
+        if (value == null)
+        {
+            return null;
+        }
+        String code = value.toUpperCase(Locale.ROOT);
+        if (SiteV2Constants.DOMAIN_LABELS.containsKey(code))
+        {
+            return code;
+        }
+        for (Map.Entry<String, String> entry : SiteV2Constants.DOMAIN_LABELS.entrySet())
+        {
+            if (entry.getValue().equals(value))
+            {
+                return entry.getKey();
+            }
+        }
+        throw new ServiceException("所属领域不合法：" + value + "（可选 "
+                + String.join("/", SiteV2Constants.DOMAINS) + "）");
+    }
+
+    private String domainUsageMessage(String domainCode, String usageCode)
+    {
+        String domainLabel = domainCode == null ? ""
+                : SiteV2Constants.DOMAIN_LABELS.getOrDefault(domainCode, domainCode);
+        String usageLabel = SiteV2Constants.USAGE_LABELS.getOrDefault(usageCode, usageCode);
+        return "领域「" + domainLabel + "」不允许用途「" + usageLabel + "」（" + usageCode + "）";
+    }
+
+    private void validateUsageForDomain(String domainCode, String usageCode)
+    {
+        validateUsageCode(usageCode);
+        if (StringUtils.isNotEmpty(domainCode) && !SiteV2Constants.usageAllowed(domainCode, usageCode))
+        {
+            throw new ServiceException(domainUsageMessage(domainCode, usageCode));
+        }
+    }
+
+    private String normalizeLocationType(String raw)
+    {
+        String value = trimToNull(raw);
+        return value == null ? null : value.toUpperCase(Locale.ROOT);
+    }
+
+    private void validateCoordinates(BigDecimal longitude, BigDecimal latitude)
+    {
+        if (longitude == null && latitude == null)
+        {
+            return;
+        }
+        if (longitude == null || latitude == null)
+        {
+            throw new ServiceException("经度和纬度必须同时填写或同时留空");
+        }
+        if (longitude.compareTo(new BigDecimal("-180")) < 0 || longitude.compareTo(new BigDecimal("180")) > 0)
+        {
+            throw new ServiceException("经度必须在 -180 到 180 之间");
+        }
+        if (latitude.compareTo(new BigDecimal("-90")) < 0 || latitude.compareTo(new BigDecimal("90")) > 0)
+        {
+            throw new ServiceException("纬度必须在 -90 到 90 之间");
+        }
+    }
+
+    private void assertNotSystemRoot(Site site, String action)
+    {
+        if (SiteV2Constants.isSystemRoot(site))
+        {
+            throw new ServiceException("系统顶级领域根不允许" + action + "：" + site.getSiteCode());
+        }
+    }
+
+    private List<SiteTreeVO> filterByLocationTypes(List<SiteTreeVO> nodes, List<String> locationTypes)
+    {
+        List<SiteTreeVO> result = new ArrayList<>();
+        for (SiteTreeVO node : nodes)
+        {
+            List<SiteTreeVO> filteredChildren = filterByLocationTypes(node.getChildren(), locationTypes);
+            node.setChildren(filteredChildren);
+            if (locationTypes.contains(node.getLocationType()) || !filteredChildren.isEmpty())
+            {
+                result.add(node);
+            }
+        }
+        return result;
+    }
+
+    /** 选择器默认剔除不可选节点（如系统顶级根），其下级提升到上一层 */
+    private List<SiteTreeVO> stripNonSelectable(List<SiteTreeVO> nodes)
+    {
+        List<SiteTreeVO> result = new ArrayList<>();
+        for (SiteTreeVO node : nodes)
+        {
+            List<SiteTreeVO> children = stripNonSelectable(node.getChildren());
+            node.setChildren(children);
+            boolean selectable = !Integer.valueOf(0).equals(node.getIsSelectable())
+                    && !SiteV2Constants.isSystemRoot(node);
+            if (selectable)
+            {
+                result.add(node);
+            }
+            else
+            {
+                result.addAll(children);
+            }
+        }
+        return result;
     }
 
     /** 导入时状态兼容 ENABLED/DISABLED 与启用/停用；留空返回 null 表示不指定 */
@@ -1083,6 +1474,12 @@ public class SiteServiceImpl implements ISiteService
         snapshot.put("nodeLevel", site.getNodeLevel());
         snapshot.put("sortOrder", site.getSortOrder());
         snapshot.put("primaryUsage", site.getPrimaryUsage());
+        snapshot.put("domainCode", site.getDomainCode());
+        snapshot.put("locationType", site.getLocationType());
+        snapshot.put("isSelectable", site.getIsSelectable());
+        snapshot.put("qrContent", site.getQrContent());
+        snapshot.put("longitude", site.getLongitude());
+        snapshot.put("latitude", site.getLatitude());
         snapshot.put("address", site.getAddress());
         snapshot.put("managerName", site.getManagerName());
         snapshot.put("status", site.getStatus());

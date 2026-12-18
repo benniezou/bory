@@ -17,6 +17,15 @@ public class LocationValidationResult {
 
     private String status;
 
+    /** 所属领域（V2 固定五大领域），办公场所只允许关联 OFFICE 领域 */
+    private String domainCode;
+
+    /** 主要用途（用于上层做领域用途兼容校验） */
+    private String primaryUsage;
+
+    /** 物理类型 */
+    private String locationType;
+
     public LocationValidationResult() {
     }
 
@@ -65,5 +74,29 @@ public class LocationValidationResult {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getDomainCode() {
+        return domainCode;
+    }
+
+    public void setDomainCode(String domainCode) {
+        this.domainCode = domainCode;
+    }
+
+    public String getPrimaryUsage() {
+        return primaryUsage;
+    }
+
+    public void setPrimaryUsage(String primaryUsage) {
+        this.primaryUsage = primaryUsage;
+    }
+
+    public String getLocationType() {
+        return locationType;
+    }
+
+    public void setLocationType(String locationType) {
+        this.locationType = locationType;
     }
 }

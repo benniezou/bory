@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.gad.site.office.constants.OfficeSiteConstants;
+import com.bory.gad.site.constants.SiteV2Constants;
 import com.bory.gad.site.office.domain.OfficeSite;
 import com.bory.gad.site.office.domain.OfficeSiteHistory;
 import com.bory.gad.site.office.dto.OfficeSiteActionRequest;
@@ -111,17 +112,26 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
                         .eq(purposeValue != null, OfficeSite::getPurposeCode, purposeValue)
                         .eq(statusValue != null, OfficeSite::getStatus, statusValue)
                         .and(keywordValue != null, w -> w
-                                .like(OfficeSite::getSiteName, keywordValue)
-                                .or().like(OfficeSite::getSiteCode, keywordValue)
-                                .or().like(OfficeSite::getAddressDetail, keywordValue))
+                                .like(OfficeSite::getSiteCode, keywordValue)
+                                .or().like(OfficeSite::getDescription, keywordValue))
                         .orderByDesc(OfficeSite::getCreatedAt));
 
         Map<String, String> purposeNames = loadPurposeNames();
         Page<OfficeSiteListVO> result = new Page<OfficeSiteListVO>(
                 page.getCurrent(), page.getSize(), page.getTotal());
         List<OfficeSiteListVO> rows = new ArrayList<OfficeSiteListVO>();
+        Map<Long, String> locationNameCache = new HashMap<Long, String>();
         for (OfficeSite site : page.getRecords()) {
-            rows.add(toListVO(site, purposeNames));
+            OfficeSiteListVO vo = toListVO(site, purposeNames);
+            Long locationIdKey = site.getLocationId();
+            String locationName = locationNameCache.get(locationIdKey);
+            if (locationName == null && !locationNameCache.containsKey(locationIdKey)) {
+                locationName = resolveLocationName(companyId, locationIdKey);
+                locationNameCache.put(locationIdKey, locationName);
+            }
+            vo.setLocationName(locationName);
+            vo.setOfficeLocationName(locationName);
+            rows.add(vo);
         }
         result.setRecords(rows);
         return result;
@@ -131,7 +141,9 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
     public OfficeSiteDetailVO getDetailInCompany(Long companyId, Long id) {
         OfficeSite site = getInCompany(companyId, id);
         OfficeSiteDetailVO vo = toDetailVO(site);
-        vo.setLocationName(resolveLocationName(companyId, site.getLocationId()));
+        String locationName = resolveLocationName(companyId, site.getLocationId());
+        vo.setLocationName(locationName);
+        vo.setOfficeLocationName(locationName);
         return vo;
     }
 
@@ -144,11 +156,8 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
         Long companyId = requireCompany(request.getCompanyId());
         Long locationId = requireId(request.getLocationId(), "地点ID");
         String purposeCode = requireText(request.getPurposeCode(), "用途编码", 64);
-        String siteName = requireText(request.getOfficeLocationName(), "办公场所名称", 128);
         String contactPhone = optionalText(request.getContactPhone(), "联系电话", 32);
         String description = optionalText(request.getDescription(), "场所说明", 1000);
-        String siteType = optionalText(request.getSiteType(), "场所类型", 32);
-        String addressDetail = optionalText(request.getAddressDetail(), "详细地址", 500);
         String remark = optionalText(request.getRemark(), "备注", 500);
         LocalDate effectiveDate = parseDate(request.getEffectiveDate());
 
@@ -164,10 +173,7 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
         // DDL 要求 site_code NOT NULL 且全局唯一；设计文档明确不编业务号，
         // 因此只用 OS+雪花ID 作为稳定技术编号，不引入第二套业务编码语义。
         site.setSiteCode("OS" + id);
-        site.setSiteName(siteName);
         site.setPurposeCode(purposeCode);
-        site.setSiteType(siteType);
-        site.setAddressDetail(addressDetail);
         site.setContactEmployeeId(request.getContactEmployeeId());
         site.setContactPhone(contactPhone);
         site.setDescription(description);
@@ -209,11 +215,8 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
             throw new ServiceException("办公场所用途不允许变更，请另建档案");
         }
 
-        String siteName = requireText(request.getOfficeLocationName(), "办公场所名称", 128);
         String contactPhone = optionalText(request.getContactPhone(), "联系电话", 32);
         String description = optionalText(request.getDescription(), "场所说明", 1000);
-        String siteType = optionalText(request.getSiteType(), "场所类型", 32);
-        String addressDetail = optionalText(request.getAddressDetail(), "详细地址", 500);
         String remark = optionalText(request.getRemark(), "备注", 500);
         LocalDate effectiveDate = parseDate(request.getEffectiveDate());
 
@@ -224,12 +227,9 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
                 .eq(OfficeSite::getId, id)
                 .eq(OfficeSite::getCompanyId, companyId)
                 .eq(OfficeSite::getVersionNo, site.getVersionNo())
-                .set(OfficeSite::getSiteName, siteName)
                 .set(OfficeSite::getContactEmployeeId, request.getContactEmployeeId())
                 .set(OfficeSite::getContactPhone, contactPhone)
                 .set(OfficeSite::getDescription, description)
-                .set(OfficeSite::getSiteType, siteType)
-                .set(OfficeSite::getAddressDetail, addressDetail)
                 .set(OfficeSite::getEffectiveDate, effectiveDate)
                 .set(OfficeSite::getRemark, remark)
                 .set(OfficeSite::getUpdatedBy, userId)
@@ -239,12 +239,9 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
             throw new ServiceException("档案已被他人修改，请刷新后重试");
         }
 
-        site.setSiteName(siteName);
         site.setContactEmployeeId(request.getContactEmployeeId());
         site.setContactPhone(contactPhone);
         site.setDescription(description);
-        site.setSiteType(siteType);
-        site.setAddressDetail(addressDetail);
         site.setEffectiveDate(effectiveDate);
         site.setRemark(remark);
         site.setUpdatedBy(userId);
@@ -439,7 +436,6 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
         OfficeSiteListVO vo = new OfficeSiteListVO();
         vo.setId(idToString(site.getId()));
         vo.setOfficeLocationCode(site.getSiteCode());
-        vo.setOfficeLocationName(site.getSiteName());
         vo.setCompanyId(idToString(site.getCompanyId()));
         vo.setLocationId(idToString(site.getLocationId()));
         vo.setPurposeCode(site.getPurposeCode());
@@ -448,8 +444,6 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
         vo.setContactEmployeeId(idToString(site.getContactEmployeeId()));
         vo.setContactPhone(site.getContactPhone());
         vo.setDescription(site.getDescription());
-        vo.setSiteType(site.getSiteType());
-        vo.setAddressDetail(site.getAddressDetail());
         vo.setEffectiveDate(formatDate(site.getEffectiveDate()));
         vo.setRemark(site.getRemark());
         vo.setCreatedAt(formatDateTime(site.getCreatedAt()));
@@ -463,7 +457,6 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
         OfficeSiteDetailVO vo = new OfficeSiteDetailVO();
         vo.setId(idToString(site.getId()));
         vo.setOfficeLocationCode(site.getSiteCode());
-        vo.setOfficeLocationName(site.getSiteName());
         vo.setCompanyId(idToString(site.getCompanyId()));
         vo.setLocationId(idToString(site.getLocationId()));
         vo.setPurposeCode(site.getPurposeCode());
@@ -472,8 +465,6 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
         vo.setContactEmployeeId(idToString(site.getContactEmployeeId()));
         vo.setContactPhone(site.getContactPhone());
         vo.setDescription(site.getDescription());
-        vo.setSiteType(site.getSiteType());
-        vo.setAddressDetail(site.getAddressDetail());
         vo.setEffectiveDate(formatDate(site.getEffectiveDate()));
         vo.setRemark(site.getRemark());
         vo.setCreatedAt(formatDateTime(site.getCreatedAt()));
@@ -548,6 +539,9 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
             throw new ServiceException(message == null || message.isEmpty()
                     ? "地点不存在或已停用" : message);
         }
+        if (!SiteV2Constants.DOMAIN_OFFICE.equals(result.getDomainCode())) {
+            throw new ServiceException("办公场所只能关联顶级办公地点领域下的地点");
+        }
     }
 
     private List<OfficeSiteBlockerVO> findBlockers(Long companyId, Long siteId, String actionCode) {
@@ -604,7 +598,6 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
         snapshot.put("companyId", idToString(site.getCompanyId()));
         snapshot.put("locationId", idToString(site.getLocationId()));
         snapshot.put("siteCode", site.getSiteCode());
-        snapshot.put("siteName", site.getSiteName());
         snapshot.put("purposeCode", site.getPurposeCode());
         snapshot.put("status", site.getStatus());
         snapshot.put("versionNo", site.getVersionNo());
