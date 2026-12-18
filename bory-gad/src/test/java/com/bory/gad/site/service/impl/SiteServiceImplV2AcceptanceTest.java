@@ -26,13 +26,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 地点 V2 验收用例（服务层）：固定五领域根、用途必填与领域兼容、子级类型约束、
+ * 地点 V2 验收用例（服务层）：五大领域根与并列顶级节点创建、用途必填与领域兼容、子级类型约束、
  * 编码不复用、跨域移动拒绝、环校验、删除父节点阻断、系统根仅可编辑基础信息。
  */
 class SiteServiceImplV2AcceptanceTest
@@ -104,15 +105,129 @@ class SiteServiceImplV2AcceptanceTest
     }
 
     @Test
-    void loc001RejectsCreatingTopLevelNode()
+    void loc001CreatesTopLevelNodeWithExplicitDomain()
     {
-        SiteFormDTO dto = form(0L, "OFFICE", "OTHER");
-        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
-        assertTrue(ex.getMessage().contains("固定五大领域顶级根"));
+        when(siteMapper.countAnyByCode("A")).thenReturn(0L);
+        when(siteMapper.insert(any(Site.class))).thenAnswer(invocation -> {
+            Site inserted = invocation.getArgument(0);
+            inserted.setId(501L);
+            return 1;
+        });
 
-        dto.setParentId(null);
-        ServiceException nullParent = assertThrows(ServiceException.class, () -> service.insertSite(dto));
-        assertTrue(nullParent.getMessage().contains("固定五大领域顶级根"));
+        SiteFormDTO dto = form(0L, "OFFICE", "BUILDING");
+        dto.setSiteName("华东办公中心");
+        dto.setDomainCode("OFFICE");
+        Long id = service.insertSite(dto);
+
+        assertEquals(501L, id);
+        ArgumentCaptor<Site> captor = ArgumentCaptor.forClass(Site.class);
+        verify(siteMapper).insert(captor.capture());
+        Site inserted = captor.getValue();
+        assertEquals("A", inserted.getSiteCode());
+        assertEquals(0L, inserted.getParentId());
+        assertEquals("/0/501/", inserted.getNodePath());
+        assertEquals(1, inserted.getNodeLevel());
+        assertEquals("OFFICE", inserted.getDomainCode());
+        assertEquals("OFFICE", inserted.getPrimaryUsage());
+        assertEquals("BUILDING", inserted.getLocationType());
+        assertEquals(1, inserted.getIsSelectable());
+        verify(siteMapper).updateById(inserted);
+        verify(siteUsageMapper).insert(any(SiteUsage.class));
+        verify(changeLogMapper).insert(any(SiteChangeLog.class));
+    }
+
+    @Test
+    void topLevelAcceptsNullParentIdAsRoot()
+    {
+        when(siteMapper.insert(any(Site.class))).thenAnswer(invocation -> {
+            Site inserted = invocation.getArgument(0);
+            inserted.setId(502L);
+            return 1;
+        });
+
+        SiteFormDTO dto = form(null, "WAREHOUSE", "WAREHOUSE");
+        dto.setSiteCode("T-WH-TOP");
+        dto.setDomainCode("WAREHOUSE");
+        Long id = service.insertSite(dto);
+
+        assertEquals(502L, id);
+        ArgumentCaptor<Site> captor = ArgumentCaptor.forClass(Site.class);
+        verify(siteMapper).insert(captor.capture());
+        Site inserted = captor.getValue();
+        assertEquals("T-WH-TOP", inserted.getSiteCode());
+        assertEquals(0L, inserted.getParentId());
+        assertEquals("/0/502/", inserted.getNodePath());
+        assertEquals(1, inserted.getNodeLevel());
+        assertEquals("WAREHOUSE", inserted.getDomainCode());
+    }
+
+    @Test
+    void rejectsTopLevelWithoutDomain()
+    {
+        SiteFormDTO dto = form(0L, "OFFICE", "BUILDING");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(ex.getMessage().contains("必须选择所属领域"));
+        verify(siteMapper, never()).insert(any(Site.class));
+    }
+
+    @Test
+    void rejectsTopLevelUsageOutsideDomain()
+    {
+        SiteFormDTO dto = form(0L, "PRODUCTION", "BUILDING");
+        dto.setDomainCode("OFFICE");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(ex.getMessage().contains("领域「办公地点」不允许用途"));
+        verify(siteMapper, never()).insert(any(Site.class));
+    }
+
+    @Test
+    void rejectsTopLevelWithoutPhysicalType()
+    {
+        SiteFormDTO dto = form(0L, "OFFICE", null);
+        dto.setDomainCode("OFFICE");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(ex.getMessage().contains("必须选择物理类型"));
+        verify(siteMapper, never()).insert(any(Site.class));
+    }
+
+    @Test
+    void rejectsTopLevelWithSystemUsage()
+    {
+        SiteFormDTO dto = form(0L, "SYSTEM", "OTHER");
+        dto.setDomainCode("OFFICE");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(ex.getMessage().contains("地点用途不合法"));
+        verify(siteMapper, never()).insert(any(Site.class));
+    }
+
+    @Test
+    void topLevelAutoCodeSkipsOccupiedLetters()
+    {
+        when(siteMapper.countAnyByCode("A")).thenReturn(1L);
+        when(siteMapper.countAnyByCode("B")).thenReturn(0L);
+        when(siteMapper.insert(any(Site.class))).thenAnswer(invocation -> {
+            Site inserted = invocation.getArgument(0);
+            inserted.setId(503L);
+            return 1;
+        });
+
+        SiteFormDTO dto = form(0L, "WAREHOUSE", "WAREHOUSE");
+        dto.setDomainCode("WAREHOUSE");
+        service.insertSite(dto);
+
+        ArgumentCaptor<Site> captor = ArgumentCaptor.forClass(Site.class);
+        verify(siteMapper).insert(captor.capture());
+        assertEquals("B", captor.getValue().getSiteCode());
+    }
+
+    @Test
+    void topLevelAutoCodeExhaustedRequiresManualCode()
+    {
+        when(siteMapper.countAnyByCode(anyString())).thenReturn(1L);
+        SiteFormDTO dto = form(0L, "OFFICE", "BUILDING");
+        dto.setDomainCode("OFFICE");
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.insertSite(dto));
+        assertTrue(ex.getMessage().contains("A-Z 已全部使用"));
         verify(siteMapper, never()).insert(any(Site.class));
     }
 

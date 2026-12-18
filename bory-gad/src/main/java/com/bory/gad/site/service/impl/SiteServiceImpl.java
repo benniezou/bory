@@ -303,28 +303,49 @@ public class SiteServiceImpl implements ISiteService
         validateStatus(status);
         String operator = currentOperator();
 
-        // 地点 V2 固定五个系统顶级领域根，业务上不再允许新增顶级节点
-        if (dto.getParentId() == null || dto.getParentId() <= ROOT_ID)
-        {
-            throw new ServiceException("地点 V2 已固定五大领域顶级根，不允许新增顶级地点，请在具体领域根下新增下级");
-        }
-        Site parent = requireSite(dto.getParentId());
-        if (STATUS_DISABLED.equals(parent.getStatus()))
-        {
-            throw new ServiceException("父级地点已停用，禁止在其下新增子地点");
-        }
-        String domainCode = parent.getDomainCode();
-        validateUsageForDomain(domainCode, dto.getPrimaryUsage());
-
+        boolean topLevel = dto.getParentId() == null || dto.getParentId() <= ROOT_ID;
+        Site parent = null;
+        String domainCode;
+        String parentPath = ROOT_PATH;
+        int parentLevel = 0;
         String locationType = normalizeLocationType(dto.getLocationType());
-        if (locationType != null && !SiteV2Constants.isLocationType(locationType))
+        if (topLevel)
         {
-            throw new ServiceException("地点物理类型不合法：" + dto.getLocationType());
+            domainCode = normalizeDomainCode(dto.getDomainCode());
+            if (domainCode == null)
+            {
+                throw new ServiceException("新增顶级地点必须选择所属领域");
+            }
+            validateUsageForDomain(domainCode, dto.getPrimaryUsage());
+            if (locationType == null)
+            {
+                throw new ServiceException("新增顶级地点必须选择物理类型");
+            }
+            if (!SiteV2Constants.isLocationType(locationType))
+            {
+                throw new ServiceException("地点物理类型不合法：" + dto.getLocationType());
+            }
         }
-        if (!SiteV2Constants.childTypeAllowed(parent.getLocationType(), locationType))
+        else
         {
-            throw new ServiceException("上级物理类型「" + parent.getLocationType() + "」不允许挂接子类型「"
-                    + locationType + "」");
+            parent = requireSite(dto.getParentId());
+            if (STATUS_DISABLED.equals(parent.getStatus()))
+            {
+                throw new ServiceException("父级地点已停用，禁止在其下新增子地点");
+            }
+            domainCode = parent.getDomainCode();
+            validateUsageForDomain(domainCode, dto.getPrimaryUsage());
+            if (locationType != null && !SiteV2Constants.isLocationType(locationType))
+            {
+                throw new ServiceException("地点物理类型不合法：" + dto.getLocationType());
+            }
+            if (!SiteV2Constants.childTypeAllowed(parent.getLocationType(), locationType))
+            {
+                throw new ServiceException("上级物理类型「" + parent.getLocationType() + "」不允许挂接子类型「"
+                        + locationType + "」");
+            }
+            parentPath = parent.getNodePath();
+            parentLevel = parent.getNodeLevel();
         }
         String qrContent = trimToNull(dto.getQrContent());
         if (qrContent != null && qrContent.length() > 32)
@@ -333,7 +354,7 @@ public class SiteServiceImpl implements ISiteService
         }
         validateCoordinates(dto.getLongitude(), dto.getLatitude());
 
-        // 编码留空自动生成（上级编码 + 两位序号）；手工填写优先；编码删除后不再复用（查重含已删除行）
+        // 编码留空自动生成（顶级分配 A-Z 字母，下级为「上级编码 + 两位序号」）；手工填写优先；编码删除后不再复用
         String siteCode = StringUtils.isEmpty(dto.getSiteCode())
                 ? generateSiteCode(parent)
                 : dto.getSiteCode().trim();
@@ -345,9 +366,9 @@ public class SiteServiceImpl implements ISiteService
         Site site = new Site();
         site.setSiteCode(siteCode);
         site.setSiteName(dto.getSiteName().trim());
-        site.setParentId(parent.getId());
-        site.setNodePath(parent.getNodePath());
-        site.setNodeLevel(parent.getNodeLevel() + 1);
+        site.setParentId(topLevel ? ROOT_ID : parent.getId());
+        site.setNodePath(parentPath);
+        site.setNodeLevel(parentLevel + 1);
         site.setSortOrder(dto.getSortOrder() == null ? DEFAULT_SORT_ORDER : dto.getSortOrder());
         site.setPrimaryUsage(dto.getPrimaryUsage());
         site.setDomainCode(domainCode);
@@ -373,7 +394,7 @@ public class SiteServiceImpl implements ISiteService
         }
 
         // 物化路径依赖自增主键，插入拿到 ID 后回填
-        site.setNodePath(parent.getNodePath() + site.getId() + "/");
+        site.setNodePath(parentPath + site.getId() + "/");
         siteMapper.updateById(site);
 
         // 初始化主要用途记录（主用途 primary_guard 固定 1）
@@ -392,15 +413,23 @@ public class SiteServiceImpl implements ISiteService
     }
 
     /**
-     * 自动生成下级地点编码：上级编码 + 两位序号（01 起），序号取同级全部编码
-     * （含逻辑删除行）尾两位的最大值 +1；地点编码删除后不再复用。
+     * 自动生成地点编码：顶级节点分配 A-Z 字母（跳过已占用/已删除编码），
+     * 下级为「上级编码 + 两位序号」；编码删除后不再复用。
      * 同一上级下并发建档时锁父行串行化取号。
      */
     private String generateSiteCode(Site parent)
     {
         if (parent == null)
         {
-            throw new ServiceException("地点 V2 不允许新增顶级地点");
+            for (char letter = 'A'; letter <= 'Z'; letter++)
+            {
+                String candidate = String.valueOf(letter);
+                if (siteMapper.countAnyByCode(candidate) == 0)
+                {
+                    return candidate;
+                }
+            }
+            throw new ServiceException("顶级地点编码 A-Z 已全部使用，请手工指定地点编码");
         }
 
         // 锁父行：同一上级下的并发新增串行取号，避免生成重复序号

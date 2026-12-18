@@ -1,7 +1,6 @@
 package com.bory.gad.site.domain.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -29,9 +28,11 @@ public class SiteFormDTO
     @Size(max = 120, message = "地点名称长度不能超过120个字符")
     private String siteName;
 
-    /** 父节点ID，根节点为 0 */
-    @NotNull(message = "父节点ID不能为空")
+    /** 父节点ID，根节点为 0（新增顶级节点传 0 或留空） */
     private Long parentId;
+
+    /** 所属领域：仅新增顶级节点（parentId=0）时必填；下级节点由上级继承并忽略该字段 */
+    private String domainCode;
 
     /** 同级排序号 */
     private Integer sortOrder = 10;
@@ -107,6 +108,16 @@ public class SiteFormDTO
     public void setParentId(Long parentId)
     {
         this.parentId = parentId;
+    }
+
+    public String getDomainCode()
+    {
+        return domainCode;
+    }
+
+    public void setDomainCode(String domainCode)
+    {
+        this.domainCode = domainCode;
     }
 
     public Integer getSortOrder()
