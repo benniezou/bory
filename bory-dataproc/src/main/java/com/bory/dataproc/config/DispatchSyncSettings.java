@@ -103,6 +103,7 @@ public class DispatchSyncSettings
         }
         catch (Exception e)
         {
+            log.warn("DI 参数整数值解析失败，使用默认值: key={}, default={}", key, def, e);
             return def;
         }
     }
@@ -145,7 +146,7 @@ public class DispatchSyncSettings
         }
         catch (Exception e)
         {
-            log.warn("主数据源不可用，DI 参数取默认值: {}", e.getMessage());
+            log.warn("主数据源不可用，DI 参数取默认值: bean={}", MASTER_DS_BEAN, e);
             return map;
         }
         String sql = "SELECT code, config_value FROM sys_config WHERE code LIKE 'di.%' AND is_deleted = '0'";
@@ -160,7 +161,7 @@ public class DispatchSyncSettings
         }
         catch (Exception e)
         {
-            log.warn("读取 DI 参数失败，使用默认值: {}", e.getMessage());
+            log.warn("读取 DI 参数失败，使用默认值", e);
         }
         return map;
     }

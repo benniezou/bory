@@ -4,6 +4,8 @@ import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.weaver.domain.WeaverBaseEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Date;
 
@@ -17,6 +19,8 @@ import java.util.Date;
  */
 public final class WeaverAuditSupport
 {
+    private static final Logger log = LoggerFactory.getLogger(WeaverAuditSupport.class);
+
     private WeaverAuditSupport() { }
 
     /** 新建：创建列与更新列同时落值 */
@@ -49,6 +53,7 @@ public final class WeaverAuditSupport
         }
         catch (Exception ignore)
         {
+            log.warn("获取当前登录用户ID失败，按无登录态处理", ignore);
             return null;
         }
     }
@@ -62,6 +67,7 @@ public final class WeaverAuditSupport
         }
         catch (Exception ignore)
         {
+            log.warn("获取当前登录用户名失败，按无操作人处理", ignore);
             return null;
         }
     }

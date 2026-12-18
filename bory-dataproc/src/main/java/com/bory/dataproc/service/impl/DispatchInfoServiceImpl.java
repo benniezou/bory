@@ -150,7 +150,15 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
     {
         if (StringUtils.isEmpty(sysFieldMapping.getApplicant()))
         {
-            try { sysFieldMapping.setApplicant(SecurityUtils.getUsername()); } catch (Exception ignore) { /* 非 Web 线程无上下文：申请人允许为空 */ }
+            try
+            {
+                sysFieldMapping.setApplicant(SecurityUtils.getUsername());
+            }
+            catch (Exception ignore)
+            {
+                // 非 Web 线程无上下文：申请人允许为空
+                log.warn("获取当前登录用户名失败，申请人留空", ignore);
+            }
         }
         // 申请单号统一由编码中心发号：前端带上来的号一律不作数，
         // 否则两条路各发各的号，撞了只会报唯一键冲突
@@ -551,7 +559,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.warn("跳过 update_key 校验（目标源不可连通）: {}", e.getMessage());
+            log.warn("跳过 update_key 校验（目标源不可连通）: dispatchId={}, targetTable={}",
+                    mapping.getId(), mapping.getTargetTable(), e);
         }
     }
 
@@ -682,7 +691,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.warn("[字段映射] 反查表 {} 列信息不可用，跳过该项目标: {}", tableToken, e.getMessage());
+            log.warn("[字段映射] 反查表 {} 列信息不可用，跳过该项目标", tableToken, e);
             return null;
         }
         cache.put(ck, cols);
@@ -746,6 +755,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
+            log.warn("[字段映射] 调度 {} 目标表 {} 列信息不可用，跳过未映射列提示",
+                    mapping.getId(), mapping.getTargetTable(), e);
             return out;
         }
         if (targetCols == null) return out;
@@ -769,6 +780,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
+            log.warn("[字段映射] 调度 {} 的字段规则 JSON 解析失败，按无法判定处理: fieldRulesLength={}",
+                    mapping.getId(), mapping.getFieldRules() == null ? 0 : mapping.getFieldRules().length(), e);
             return null;
         }
     }
@@ -857,7 +870,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.warn("[字段映射] 源列信息获取失败，跳过源列比对: {}", e.getMessage());
+            log.warn("[字段映射] 源列信息获取失败，跳过源列比对: dispatchId={}, sourceTable={}",
+                    mapping.getId(), mapping.getSourceTable(), e);
             return null;
         }
     }
@@ -891,6 +905,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
+            log.warn("[字段映射] 调度 {} 的字段规则 JSON 解析失败，跳过目标列形状校验: fieldRulesLength={}",
+                    mapping.getId(), mapping.getFieldRules().length(), e);
             return out;
         }
         Set<String> seen = new HashSet<>();
@@ -945,6 +961,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
+            log.warn("[字段映射] 调度 {} 的字段规则 JSON 解析失败，跳过必填列校验: fieldRulesLength={}",
+                    mapping.getId(), mapping.getFieldRules().length(), e);
             return out;
         }
         Set<String> mapped = new HashSet<>();
@@ -962,7 +980,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         catch (Exception e)
         {
             // 连不上目标库/表元数据取不到：判不了，不拿「判不了」当「有问题」，也不当「没问题」
-            log.warn("[字段映射] 目标表 {} 必填列元数据不可用，跳过该项目标: {}", mapping.getTargetTable(), e.getMessage());
+            log.warn("[字段映射] 调度 {} 目标表 {} 必填列元数据不可用，跳过该项目标",
+                    mapping.getId(), mapping.getTargetTable(), e);
             return out;
         }
         if (required == null || required.isEmpty()) return out;
@@ -1022,6 +1041,8 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
+            log.warn("[字段映射] 字段规则 JSON 解析失败，跳过主键规则推导: fieldRulesLength={}",
+                    fieldRulesJson.length(), e);
             return null;
         }
     }
@@ -1087,7 +1108,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.error("数据调度Quartz任务同步事件发布失败: dispatchId={}, err={}", d.getId(), e.getMessage());
+            log.error("数据调度Quartz任务同步事件发布失败: dispatchId={}", d.getId(), e);
         }
     }
 
@@ -1104,7 +1125,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.error("数据调度Quartz任务删除事件发布失败: dispatchId={}, err={}", dispatchId, e.getMessage());
+            log.error("数据调度Quartz任务删除事件发布失败: dispatchId={}", dispatchId, e);
         }
     }
 
@@ -1156,7 +1177,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
                 catch (Throwable t)
                 {
                     // doExecute 内部已落日志与终态，这里只兜底线程边界，避免异常静默吞掉
-                    log.error("异步同步异常 mappingId={}: {}", id, String.valueOf(t.getMessage()));
+                    log.error("异步同步异常 mappingId={}", id, t);
                 }
             });
         }
@@ -1382,6 +1403,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (NumberFormatException e)
         {
+            log.warn("结果字段整数值解析失败，按 0 处理: rawType={}", value.getClass().getName(), e);
             return 0;
         }
     }
@@ -1466,6 +1488,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Throwable t)
         {
+            log.warn("获取当前登录用户失败，按无登录态处理", t);
             return null;
         }
     }
@@ -1496,6 +1519,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         catch (RuntimeException ignore)
         {
             // 无登录态：走账号反查
+            log.warn("获取当前登录用户ID失败，改按账号反查操作人", ignore);
         }
         String username = StringUtils.isNotEmpty(operator) ? operator : (mapping == null ? null : mapping.getCreateBy());
         if (StringUtils.isEmpty(username) || sysUserService == null)
@@ -1509,7 +1533,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.warn("[DI] 解析操作人失败, username={}: {}", username, e.getMessage());
+            log.warn("[DI] 解析操作人失败, username={}", username, e);
             return null;
         }
     }
@@ -1646,7 +1670,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.warn("运行日志维护失败: {}", e.getMessage());
+            log.warn("运行日志维护失败", e);
         }
     }
 
@@ -1926,7 +1950,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.error("字段映射执行失败: {}", e.getMessage());
+            log.error("字段映射执行失败: mappingId={}", id, e);
             result.setSuccess(false);
             result.setMessage("执行失败: " + e.getMessage());
 
@@ -1968,7 +1992,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             }
             catch (Exception e)
             {
-                log.error("保存执行日志失败: {}", e.getMessage());
+                log.error("保存执行日志失败: mappingId={}, runId={}", id, runId, e);
             }
             progress.setStatus(execLog.getStatus());
             progress.setPhase(execLog.getPhase());
@@ -2019,7 +2043,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.warn("进度回写失败 runId={}: {}", runId, e.getMessage());
+            log.warn("进度回写失败 runId={}", runId, e);
         }
     }
 
@@ -2081,7 +2105,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             catch (Exception ignore)
             {
                 // JSON 解析失败会在后面 executeDataMapping 里报出来，此处不重复
-                log.warn("[字段映射] 试跑校验解析字段规则失败(调度 {}): {}", mapping.getId(), ignore.getMessage());
+                log.warn("[字段映射] 试跑校验解析字段规则失败(调度 {})", mapping.getId(), ignore);
             }
             // 必填列没人映射：试跑不写库，所以不拦流程，但「实跑必整批 1364」要在试跑结果里先摊出来
             try
@@ -2098,7 +2122,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             catch (Exception ignore)
             {
                 // 同上：元数据取不到就不报，判不了不等于有问题
-                log.warn("[字段映射] 试跑校验读取目标表必填列失败(调度 {}): {}", mapping.getId(), ignore.getMessage());
+                log.warn("[字段映射] 试跑校验读取目标表必填列失败(调度 {})", mapping.getId(), ignore);
             }
             // 源字段名写错不会报错、只会静默把目标列写成空值：试跑阶段就当错误摊出来，实跑前能改
             // 同一份源列清单反着再用一次：源端有、目标表也有同名列、映射却没引用 ⇒ 只提示，不判失败
@@ -2116,7 +2140,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             catch (Exception ignore)
             {
                 // 源列信息拿不到(离线/超时)不影响试跑其余校验
-                log.warn("[字段映射] 试跑校验读取源列信息失败(调度 {}): {}", mapping.getId(), ignore.getMessage());
+                log.warn("[字段映射] 试跑校验读取源列信息失败(调度 {})", mapping.getId(), ignore);
             }
             try
             {
@@ -2131,7 +2155,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
             catch (Exception ignore)
             {
                 // 目标表元数据取不到就跳过这条提示
-                log.warn("[字段映射] 试跑校验读取目标表列信息失败(调度 {}): {}", mapping.getId(), ignore.getMessage());
+                log.warn("[字段映射] 试跑校验读取目标表列信息失败(调度 {})", mapping.getId(), ignore);
             }
             // 封顶的全量不登记水位列(见 applySyncStrategy)，所以"跑完而同步位置不动"是设计；
             // 但按第一列截断的前 N 行重跑还是同一批，这一条用户必须知道——只提示，不判失败。
@@ -2180,7 +2204,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.error("字段映射试跑失败: {}", e.getMessage());
+            log.error("字段映射试跑失败: mappingId={}", id, e);
             result.setSuccess(false);
             result.setMessage("试跑失败: " + e.getMessage());
         }
@@ -2233,7 +2257,7 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
         }
         catch (Exception e)
         {
-            log.error("字段映射预览失败: {}", e.getMessage());
+            log.error("字段映射预览失败: mappingId={}", request == null ? null : request.getMappingId(), e);
             result.setSuccess(false);
             result.setMessage("预览失败: " + e.getMessage());
         }
@@ -2686,7 +2710,11 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
                     for (byte b : digest) sb.append(String.format("%02x", b));
                     return sb.toString();
                 }
-                catch (Exception e) { return value; }
+                catch (Exception e)
+                {
+                    log.warn("MD5 计算失败，按原值返回: algorithm=MD5", e);
+                    return value;
+                }
             default:
                 return value;
         }
@@ -2744,7 +2772,10 @@ public class DispatchInfoServiceImpl implements IDispatchInfoService
                         return str.substring(start, Math.min(start + length, str.length()));
                     }
                 }
-                catch (NumberFormatException e) { /* SUBSTR 参数非法：按原值透传 */ }
+                catch (NumberFormatException e)
+                {
+                    log.warn("SUBSTR 参数解析失败，按原值透传: formula={}", formula, e);
+                }
             }
             return value;
         }

@@ -3,6 +3,8 @@ package com.bory.dataproc.support;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.dataproc.service.IDispatchSqlExecutorService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,6 +34,8 @@ import java.util.regex.Pattern;
  */
 public final class TargetLookupResolver
 {
+    private static final Logger log = LoggerFactory.getLogger(TargetLookupResolver.class);
+
     /** 预载行数上限：超过就不缓存(物料主档 13,129 行远在此内)，免得把目标库整表搬进堆内存 */
     public static final int PRELOAD_LIMIT = 200_000;
 
@@ -248,6 +252,8 @@ public final class TargetLookupResolver
         }
         catch (Exception e)
         {
+            log.error("LOOKUP 反查目标库失败: sourceName={}, databaseName={}, table={}",
+                    sourceName, databaseName, spec.table, e);
             lastMissReason = "反查目标库失败: " + e.getMessage();
             return null;
         }
@@ -287,6 +293,8 @@ public final class TargetLookupResolver
         }
         catch (Exception e)
         {
+            log.warn("LOOKUP 预载目标表失败，退化为逐键查询: sourceName={}, databaseName={}, table={}",
+                    sourceName, databaseName, spec.table, e);
             cache = null;
         }
     }

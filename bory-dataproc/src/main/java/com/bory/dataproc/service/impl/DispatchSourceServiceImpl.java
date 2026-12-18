@@ -526,6 +526,7 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         }
         catch (Exception ignore)
         {
+            log.warn("获取当前登录用户失败，按 anonymous 处理", ignore);
             return "anonymous";
         }
     }
@@ -641,7 +642,7 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         }
         catch (Exception e)
         {
-            log.error("测试连接失败: operator={}, target={}, error={}", operator, safeTargetLabel(source, jdbcUrl), e.getMessage());
+            log.error("测试连接失败: operator={}, target={}", operator, safeTargetLabel(source, jdbcUrl), e);
             result.put("success", false);
             result.put("message", "连接失败: " + JdbcErrorMessages.connectionMessage(e));
         }
@@ -663,6 +664,7 @@ public class DispatchSourceServiceImpl implements IDispatchSourceService
         catch (Exception ignore)
         {
             // 摘要生成失败不影响主流程，退化为只记类型
+            log.warn("生成目标摘要失败，退化为数据库类型: dbType={}", source.getDbType(), ignore);
             return "dbType=" + source.getDbType();
         }
     }

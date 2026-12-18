@@ -134,6 +134,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (Exception e)
         {
+            log.warn("主数据源不可用，数据源列表返回空", e);
             return result;
         }
         // 护栏管语句不管范围：可选数据源就是能读到的范围，所以停用的源不再出现在下拉里
@@ -161,7 +162,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (SQLException e)
         {
-            log.warn("查询数据源列表失败: {}", e.getMessage());
+            log.warn("查询数据源列表失败", e);
         }
         return result;
     }
@@ -379,7 +380,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (Exception e)
         {
-            log.warn("[DI] 读取目标表唯一索引失败({}.{}): {}", databaseName, tableName, e.getMessage());
+            log.warn("[DI] 读取目标表唯一索引失败({}.{})", databaseName, tableName, e);
         }
         metaPut(ck, cols);
         return cols;
@@ -426,7 +427,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (SQLException e)
         {
-            log.error("SQL执行失败: {}", e.getMessage());
+            log.error("SQL执行失败: sourceName={}, databaseName={}",
+                    request.getSourceName(), request.getDatabaseName(), e);
             result.setSuccess(false);
             result.setErrorMsg(e.getMessage());
         }
@@ -480,7 +482,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             String msg = e.getMessage();
             if (msg != null && msg.startsWith("连接数据源失败"))
             {
-                log.warn("视图保存预检跳过(数据源暂不可达)[{}]: {}", sourceName, msg);
+                log.warn("视图保存预检跳过(数据源暂不可达)[{}]: {}", sourceName, msg, e);
                 return null;
             }
             throw e;
@@ -1049,7 +1051,11 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (SQLException batchErr)
         {
-            try { dstConn.rollback(); } catch (SQLException ignore) { /* 清理路径：保留原始异常 */ }
+            try { dstConn.rollback(); } catch (SQLException ignore)
+            {
+                // 清理路径：保留原始异常
+                log.warn("[数据映射] 目标库回滚失败，保留原始写入异常: targetTable={}", ctx.table, ignore);
+            }
             log.error("[数据映射] 写入提交失败: targetTable={}, committedBatches={}, committedRows={}",
                     ctx.table, committedBatches, committedRows, batchErr);
             throw new ServiceException("数据映射写入失败(已提交 "
@@ -1069,7 +1075,11 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
     {
         Supplier<Boolean> s = request.getCancelSignal();
         if (s == null) return false;
-        try { return Boolean.TRUE.equals(s.get()); } catch (Exception e) { return false; }
+        try { return Boolean.TRUE.equals(s.get()); } catch (Exception e)
+        {
+            log.warn("[数据映射] 查询取消信号失败，按未取消处理", e);
+            return false;
+        }
     }
 
     private void notifyProgress(DataMappingRequest request, String phase, int rowsRead, int written,
@@ -1083,7 +1093,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (Exception e)
         {
-            log.warn("[DI] 进度回调异常: {}", e.getMessage());
+            log.warn("[DI] 进度回调异常: phase={}, rowsRead={}, written={}", phase, rowsRead, written, e);
         }
     }
 
@@ -1549,6 +1559,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         catch (Exception e)
         {
             // 解析异常退回字典序，宁可多读不可漏读
+            log.warn("[数据映射] 水位比较解析失败，退回字典序: wmType={}", type, e);
         }
         return a.compareTo(b);
     }
@@ -1598,7 +1609,11 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                 BigDecimal step = v.scale() > 0 ? BigDecimal.ONE.movePointLeft(v.scale()) : BigDecimal.ONE;
                 return v.subtract(step).toPlainString();
             }
-            catch (Exception ignore) { return null; }
+            catch (Exception ignore)
+            {
+                log.warn("[数据映射] 水位数值解析失败，无法回退一档: wmType={}", type, ignore);
+                return null;
+            }
         }
         if ("TIME".equals(type))
         {
@@ -1950,7 +1965,8 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             }
             catch (Exception e)
             {
-                log.warn("COUNT查询失败: {}", e.getMessage());
+                log.warn("COUNT查询失败: sourceName={}, databaseName={}",
+                        request.getSourceName(), request.getDatabaseName(), e);
             }
         }
     }
@@ -2153,6 +2169,7 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         catch (RuntimeException e)
         {
+            log.warn("[数据映射] 获取当前登录用户ID失败，按无操作人处理", e);
             return null;
         }
     }
@@ -2448,7 +2465,11 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
         }
         boolean supportsSavepoint;
         try { supportsSavepoint = conn.getMetaData().supportsSavepoints(); }
-        catch (SQLException e) { supportsSavepoint = false; }
+        catch (SQLException e)
+        {
+            log.warn("[数据映射] 读取保存点支持能力失败，按不支持处理: targetTable={}", ctx.table, e);
+            supportsSavepoint = false;
+        }
 
         for (Map.Entry<String, List<Map<String, Object>>> ge : groups.entrySet())
         {
@@ -2500,7 +2521,10 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
                     // 驱动未逐行回报影响行数时不能猜成功：回滚本批并退回逐行写，由 executeUpdate 精确计数
                     log.warn("[数据映射] 批量返回行数与提交行数不一致，退回逐行写入: targetTable={}, expected={}, actual={}",
                             ctx.table, group.size(), rc == null ? "null" : rc.length);
-                    try { conn.rollback(sp); } catch (SQLException ignore) { /* 清理路径：保留原始判定 */ }
+                    try { conn.rollback(sp); } catch (SQLException ignore)
+                    {
+                        log.warn("[数据映射] 回滚保存点失败，保留原始批次判定: targetTable={}", ctx.table, ignore);
+                    }
                 }
                 else
                 {
@@ -2518,12 +2542,18 @@ public class DispatchSqlExecutorService implements IDispatchSqlExecutorService
             catch (SQLException batchErr)
             {
                 // 回滚该批已部分写入的行，避免退化逐行时重复插入
-                try { conn.rollback(sp); } catch (SQLException ignore) { /* 清理路径：保留原始异常 */ }
+                try { conn.rollback(sp); } catch (SQLException ignore)
+                {
+                    log.warn("[数据映射] 回滚保存点失败，保留原始写入异常: targetTable={}", ctx.table, ignore);
+                }
                 addWriteError(errors, ctx.table, "批量提交失败已退化逐行，请检查字段映射或稍后重试", batchErr);
             }
             finally
             {
-                if (batchOk) { try { conn.releaseSavepoint(sp); } catch (SQLException ignore) { /* 保存点释放尽力而为 */ } }
+                if (batchOk) { try { conn.releaseSavepoint(sp); } catch (SQLException ignore)
+                {
+                    log.warn("[数据映射] 释放保存点失败: targetTable={}", ctx.table, ignore);
+                } }
             }
 
             if (!batchOk)

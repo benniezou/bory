@@ -142,7 +142,7 @@ public class DispatchLogServiceImpl implements IDispatchLogService
             catch (Exception ex)
             {
                 // 留痕失败不能盖掉同步结果：批次日志已经落好了，这里降级成一条 warn
-                log.warn("落 dat_run_error 失败(run_log_id={}, row_key={}): {}", runLogId, e.rowKey, ex.getMessage());
+                log.warn("落 dat_run_error 失败(run_log_id={}, row_key={})", runLogId, e.rowKey, ex);
             }
         }
         return n;
