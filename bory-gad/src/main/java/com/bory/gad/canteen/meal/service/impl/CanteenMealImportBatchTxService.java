@@ -1,5 +1,8 @@
 package com.bory.gad.canteen.meal.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
@@ -33,6 +36,8 @@ import java.util.List;
  */
 @Service
 public class CanteenMealImportBatchTxService {
+
+    private static final Logger log = LoggerFactory.getLogger(CanteenMealImportBatchTxService.class);
 
     private static final String BIZ_BATCH = CanteenMealConstants.BIZ_MEAL_IMPORT_BATCH;
 
@@ -204,6 +209,8 @@ public class CanteenMealImportBatchTxService {
                         "标准化快照");
                 meal = CanteenMealSupport.parseImportedMeal(normalized, line.getSourceRecordNo());
             } catch (ServiceException ex) {
+                log.warn("就餐导入明细标准化快照解析失败: batchId={}, lineId={}",
+                        batch.getId(), line.getId(), ex);
                 updateLine(line, lineStatus, CanteenMealConstants.IMPORT_LINE_INVALID, null, null,
                         CanteenMealSupport.truncate(ex.getMessage(),
                                 CanteenMealConstants.ERROR_MESSAGE_MAX_LEN), now);
@@ -227,6 +234,8 @@ public class CanteenMealImportBatchTxService {
                         meal.mealPeriodId, meal.employeeId, meal.departmentId, meal.dinerType,
                         meal.mealAt.toLocalDate(), meal.grossAmount);
             } catch (ServiceException ex) {
+                log.warn("就餐导入明细补助计算失败: batchId={}, lineId={}, canteenId={}",
+                        batch.getId(), line.getId(), batch.getCanteenId(), ex);
                 updateLine(line, lineStatus, CanteenMealConstants.IMPORT_LINE_INVALID, null, null,
                         CanteenMealSupport.truncate(ex.getMessage(),
                                 CanteenMealConstants.ERROR_MESSAGE_MAX_LEN), now);
@@ -268,6 +277,8 @@ public class CanteenMealImportBatchTxService {
             try {
                 recordMapper.insert(record);
             } catch (DuplicateKeyException ex) {
+                log.warn("就餐记录唯一键冲突，转重复校验: batchId={}, lineId={}",
+                        batch.getId(), line.getId(), ex);
                 List<CanteenMealRecord> existing = recordMapper.selectList(
                         Wrappers.<CanteenMealRecord>lambdaQuery()
                                 .eq(CanteenMealRecord::getCompanyId, batch.getCompanyId())

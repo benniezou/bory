@@ -1,5 +1,8 @@
 package com.bory.gad.vendor.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 
@@ -14,6 +17,8 @@ import com.bory.common.utils.SecurityUtils;
  * 所以快照语义是「登录名快照」，不要在前端展示成「姓名」。
  */
 public final class VendorCategoryOperator {
+
+    private static final Logger log = LoggerFactory.getLogger(VendorCategoryOperator.class);
 
     private final Long operatorId;
 
@@ -37,8 +42,10 @@ public final class VendorCategoryOperator {
         String operatorName = null;
         try {
             operatorName = SecurityUtils.getUsername();
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
             // 登录名取不到不算致命：ID 已经是可信来源，姓名留兜底值但要能看出来
+            log.warn("获取当前登录用户名失败，操作人快照使用 user-{} 兜底: operatorId={}",
+                    operatorId, operatorId, ex);
             operatorName = null;
         }
         if (operatorName == null || operatorName.trim().isEmpty()) {

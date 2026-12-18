@@ -1,5 +1,8 @@
 package com.bory.gad.affair.inspection.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -53,6 +56,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class InspectionRecordServiceImpl implements IInspectionRecordService {
+
+    private static final Logger log = LoggerFactory.getLogger(InspectionRecordServiceImpl.class);
 
     private static final String BIZ = InspectionTxService.BIZ_RECORD;
 
@@ -549,8 +554,9 @@ public class InspectionRecordServiceImpl implements IInspectionRecordService {
             String afterJson = objectMapper.writeValueAsString(snapshot(after));
             historyService.record(companyId, AffairHistoryConstants.BUSINESS_INSPECTION, recordId, changeType,
                     beforeJson, afterJson, reason, operator.getOperatorId());
-        } catch (Exception ignored) {
-            // 业务历史为尽力而为，不阻断主流程
+        } catch (Exception ex) {
+            log.warn("巡检记录业务历史记录失败，不阻断主流程: companyId={}, recordId={}, changeType={}",
+                    companyId, recordId, changeType, ex);
         }
     }
 

@@ -1,5 +1,8 @@
 package com.bory.gad.purchase.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -36,6 +39,8 @@ import java.util.Objects;
 /** 采购任务读侧：查询强制带公司范围，动作矩阵由服务端计算（前端不猜状态机）。 */
 @Service
 public class PurchaseTaskQueryServiceImpl implements PurchaseTaskQueryService {
+
+    private static final Logger log = LoggerFactory.getLogger(PurchaseTaskQueryServiceImpl.class);
 
     private final PurchaseTaskMapper taskMapper;
 
@@ -304,6 +309,7 @@ public class PurchaseTaskQueryServiceImpl implements PurchaseTaskQueryService {
         try {
             return objectMapper.readValue(json, new TypeReference<List<String>>() { });
         } catch (tools.jackson.core.JacksonException ex) {
+            log.warn("采购任务附件引用非合法 JSON，返回空列表: jsonLength={}", json.length(), ex);
             return Collections.emptyList();
         }
     }

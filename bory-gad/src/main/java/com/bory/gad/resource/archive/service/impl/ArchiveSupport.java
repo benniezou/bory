@@ -1,5 +1,8 @@
 package com.bory.gad.resource.archive.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.bory.common.exception.ServiceException;
 import com.bory.gad.common.support.ValueFormats;
 import com.bory.gad.resource.archive.constants.ResourceArchiveConstants;
@@ -27,6 +30,8 @@ import java.util.Map;
  * 办公资源档案/批次/转换公共支撑：JSON 校验与序列化、枚举归一、快照装配与指纹编码。
  */
 final class ArchiveSupport {
+
+    private static final Logger log = LoggerFactory.getLogger(ArchiveSupport.class);
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -149,6 +154,7 @@ final class ArchiveSupport {
             }
             return normalized;
         } catch (JacksonException ex) {
+            log.warn("分类允许形态配置非合法 JSON，按无配置处理: jsonLength={}", json.length(), ex);
             return null;
         }
     }

@@ -1,5 +1,8 @@
 package com.bory.gad.asset.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -47,6 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AssetItArchiveServiceImpl implements IAssetItArchiveService
 {
+    private static final Logger log = LoggerFactory.getLogger(AssetItArchiveServiceImpl.class);
     private static final String IT_TYPE_COMPUTER = "COMPUTER";
     private static final String IT_TYPE_SERVER = "SERVER";
     private static final String IT_TYPE_PORTABLE = "PORTABLE";
@@ -163,6 +167,8 @@ public class AssetItArchiveServiceImpl implements IAssetItArchiveService
             {
                 // 并发重复引入降级为跳过（uk_*_asset_active 唯一键）；
                 // MySQL 语句级错误不会污染事务，其余行继续引入
+                log.warn("IT档案归档并发重复引入降级跳过: assetId={}, assetCode={}, itType={}",
+                        assetId, asset.getAssetCode(), itType, e);
                 skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), importedReason(itType)));
             }
         }

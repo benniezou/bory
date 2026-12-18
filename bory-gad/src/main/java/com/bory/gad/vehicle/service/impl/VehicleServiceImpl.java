@@ -1,5 +1,8 @@
 package com.bory.gad.vehicle.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.gad.vehicle.constants.VehicleConstants;
@@ -32,6 +35,8 @@ import java.time.LocalDateTime;
  */
 @Service
 public class VehicleServiceImpl implements IVehicleService {
+
+    private static final Logger log = LoggerFactory.getLogger(VehicleServiceImpl.class);
 
     private final VehicleMapper vehicleMapper;
 
@@ -316,7 +321,8 @@ public class VehicleServiceImpl implements IVehicleService {
     private Long currentUserId() {
         try {
             return SecurityUtils.getUserId();
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("VehicleServiceImpl 获取当前登录用户ID失败，按未登录处理", ex);
             return null;
         }
     }

@@ -1,5 +1,8 @@
 package com.bory.gad.eam.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -49,6 +52,7 @@ import java.util.stream.Collectors;
 @Service
 public class EamEquipmentServiceImpl implements IEamEquipmentService
 {
+    private static final Logger log = LoggerFactory.getLogger(EamEquipmentServiceImpl.class);
     /** 资产报废状态 */
     private static final String STATUS_SCRAPPED = "SCRAPPED";
 
@@ -164,6 +168,8 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
                 // 索引带 company_id，撞它只可能是「同一公司内编号重复」（即取号出了问题），不是跨公司
                 String msg = e.getMessage() == null ? "" : e.getMessage();
                 String reason = msg.contains("uk_equipment_code_active") ? "设备编号在本公司内重复（取号异常，请排查编号规则）" : "已引入设备";
+                log.warn("设备引入唯一键冲突降级跳过: assetId={}, assetCode={}, reason={}",
+                        assetId, asset.getAssetCode(), reason, e);
                 skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), reason));
             }
         }

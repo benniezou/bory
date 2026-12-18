@@ -1,5 +1,8 @@
 package com.bory.gad.expense.allocation.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.bory.common.exception.ServiceException;
 import com.bory.gad.common.support.ValueFormats;
 import com.bory.gad.expense.allocation.constants.ExpenseAllocationConstants;
@@ -17,6 +20,8 @@ import java.util.regex.Pattern;
 
 /** GAD-10 批次8B 费用分摊域公共支撑：金额/比例/币种校验、JSON 校验、日期与原因归一。 */
 final class ExpenseAllocationSupport {
+
+    private static final Logger log = LoggerFactory.getLogger(ExpenseAllocationSupport.class);
 
     static final BigDecimal ZERO = BigDecimal.ZERO;
     static final BigDecimal ONE = BigDecimal.ONE;
@@ -266,6 +271,8 @@ final class ExpenseAllocationSupport {
             return root != null && root.isObject() && root.get("ratios") != null
                     && root.get("ratios").isArray();
         } catch (JacksonException ex) {
+            log.warn("分摊规则配置非合法 JSON，按不支持 ratios 处理: ruleConfigLength={}",
+                    ruleConfig.length(), ex);
             return false;
         }
     }

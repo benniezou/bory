@@ -1,5 +1,8 @@
 package com.bory.gad.site.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -61,6 +64,7 @@ import com.bory.gad.site.service.SiteReferenceGuard;
 @Service
 public class SiteServiceImpl implements ISiteService
 {
+    private static final Logger log = LoggerFactory.getLogger(SiteServiceImpl.class);
     /** 状态：启用 */
     private static final String STATUS_ENABLED = "ENABLED";
 
@@ -694,6 +698,7 @@ public class SiteServiceImpl implements ISiteService
                 }
                 catch (Exception e)
                 {
+                    log.warn("地点导入第 {} 行处理失败: code={}", row.rowNo, row.code, e);
                     failures.add("第" + row.rowNo + "行[" + row.code + "]：" + importErrorMessage(e));
                 }
                 iterator.remove();
@@ -1113,6 +1118,7 @@ public class SiteServiceImpl implements ISiteService
         }
         catch (Exception e)
         {
+            log.warn("地点变更快照序列化失败，回落字符串形式: type={}", value.getClass().getName(), e);
             return String.valueOf(value);
         }
     }
@@ -1125,6 +1131,7 @@ public class SiteServiceImpl implements ISiteService
         }
         catch (Exception e)
         {
+            log.warn("SiteServiceImpl 获取当前登录用户名失败，回落 SYSTEM", e);
             return "SYSTEM";
         }
     }

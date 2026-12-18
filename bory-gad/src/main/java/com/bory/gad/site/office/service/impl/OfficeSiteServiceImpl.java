@@ -1,5 +1,8 @@
 package com.bory.gad.site.office.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -57,6 +60,8 @@ import java.util.Map;
  */
 @Service
 public class OfficeSiteServiceImpl implements IOfficeSiteService {
+
+    private static final Logger log = LoggerFactory.getLogger(OfficeSiteServiceImpl.class);
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
@@ -525,7 +530,9 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
         try {
             LocationValidationResult result = gateway.validateForBusiness(companyId, locationId);
             return result != null && result.isValid() ? result.getLocationName() : null;
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("解析办公场所地点名称失败，地点名称留空: companyId={}, locationId={}",
+                    companyId, locationId, ex);
             return null;
         }
     }
@@ -664,7 +671,8 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
             JsonNode node = objectMapper.readTree(snapshot);
             JsonNode status = node.get("status");
             return status == null || status.isNull() ? null : status.asText();
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("办公场所历史快照状态解析失败，状态留空: snapshotLength={}", snapshot.length(), ex);
             return null;
         }
     }
@@ -740,7 +748,8 @@ public class OfficeSiteServiceImpl implements IOfficeSiteService {
     private Long currentUserId() {
         try {
             return SecurityUtils.getUserId();
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("OfficeSiteServiceImpl 获取当前登录用户ID失败，按未登录处理", ex);
             return null;
         }
     }

@@ -1,5 +1,8 @@
 package com.bory.gad.purchase.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
@@ -48,6 +51,8 @@ import java.util.Set;
  */
 @Service
 public class FinanceSyncServiceImpl implements FinanceSyncService {
+
+    private static final Logger log = LoggerFactory.getLogger(FinanceSyncServiceImpl.class);
 
     private static final String BIZ = LedgerRules.BIZ_FINANCE_SYNC;
 
@@ -414,6 +419,7 @@ public class FinanceSyncServiceImpl implements FinanceSyncService {
             }
             return result;
         } catch (Exception ex) {
+            log.warn("财务同步缺失字段非合法 JSON，按逗号串兜底解析: rawLength={}", raw.length(), ex);
             List<String> result = new ArrayList<>();
             for (String part : raw.split(",")) {
                 if (!part.trim().isEmpty()) {

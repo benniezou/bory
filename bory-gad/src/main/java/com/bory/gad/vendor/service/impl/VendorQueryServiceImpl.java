@@ -1,5 +1,8 @@
 package com.bory.gad.vendor.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
@@ -86,6 +89,8 @@ import java.util.Set;
  */
 @Service
 public class VendorQueryServiceImpl implements IVendorQueryService {
+
+    private static final Logger log = LoggerFactory.getLogger(VendorQueryServiceImpl.class);
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
@@ -357,6 +362,8 @@ public class VendorQueryServiceImpl implements IVendorQueryService {
             blockers = actionCheckService.check(buildContext(entity, action));
         } catch (ServiceException ex) {
             // 检查器缺失或不可用：不能表现为「没有阻止项」，用一条 blocker 说明原因
+            log.warn("服务商动作阻止项检查器不可用，按阻断降级: companyId={}, providerId={}, action={}",
+                    companyId, id, action, ex);
             blockers = new ArrayList<VendorActionBlockerVO>();
             blockers.add(new VendorActionBlockerVO(
                     "CHECKER_UNAVAILABLE", truncate(ex.getMessage()), "GAD", null));
@@ -498,6 +505,8 @@ public class VendorQueryServiceImpl implements IVendorQueryService {
         try {
             snapshot = gateway.getSupplier(entity.getCompanyId(), entity.getSupplierId());
         } catch (RuntimeException ex) {
+            log.warn("供应商最新信息查询失败，降级为建档快照: companyId={}, supplierId={}",
+                    entity.getCompanyId(), entity.getSupplierId(), ex);
             vo.setLatestDataAvailable(false);
             vo.setLatestUnavailableReason(truncate("供应商模块查询失败：" + ex.getMessage()));
             return vo;
@@ -557,6 +566,8 @@ public class VendorQueryServiceImpl implements IVendorQueryService {
             Set<Long> previewable = gateway.getPreviewableFileIds(companyId, fileIds);
             return previewable == null ? Collections.<Long>emptySet() : previewable;
         } catch (RuntimeException ex) {
+            log.warn("附件可预览文件查询失败，预览标记降级为不可预览: companyId={}, fileCount={}",
+                    companyId, fileIds.size(), ex);
             return Collections.emptySet();
         }
     }
@@ -593,6 +604,8 @@ public class VendorQueryServiceImpl implements IVendorQueryService {
                     Map<Long, String> loaded = gateway.getLatestStatuses(companyId, contractIds);
                     latestStatuses = loaded == null ? Collections.<Long, String>emptyMap() : loaded;
                 } catch (RuntimeException ex) {
+                    log.warn("合同最新状态查询失败，降级为快照状态: companyId={}, contractCount={}",
+                            companyId, contractIds.size(), ex);
                     unavailableReason = truncate("合同模块查询失败：" + ex.getMessage());
                 }
             }
@@ -644,6 +657,8 @@ public class VendorQueryServiceImpl implements IVendorQueryService {
                     : blockers.get(0).getMessage() + " 等 " + blockers.size() + " 项阻止原因");
         } catch (ServiceException ex) {
             // 关闭动作在没有检查器时会被 fail-closed 拒绝，这里如实显示原因
+            log.warn("服务商动作检查器校验失败，动作按不可用降级: providerId={}, actionCode={}",
+                    entity.getId(), actionCode, ex);
             vo.setEnabled(false);
             vo.setDisabledReason(truncate(ex.getMessage()));
         }
@@ -683,6 +698,7 @@ public class VendorQueryServiceImpl implements IVendorQueryService {
                 Set<String> granted = gateway.grantedActionPermissions(userId);
                 return granted == null ? Collections.<String>emptySet() : granted;
             } catch (RuntimeException ex) {
+                log.warn("服务商动作权限网关查询失败，权限集合降级为空: userId={}", userId, ex);
                 return Collections.emptySet();
             }
         }
@@ -879,7 +895,8 @@ public class VendorQueryServiceImpl implements IVendorQueryService {
     private Long currentUserId() {
         try {
             return SecurityUtils.getUserId();
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("VendorQueryServiceImpl 获取当前登录用户ID失败，按未登录处理", ex);
             return null;
         }
     }

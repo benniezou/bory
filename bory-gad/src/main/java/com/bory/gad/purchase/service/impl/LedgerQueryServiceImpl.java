@@ -1,5 +1,8 @@
 package com.bory.gad.purchase.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
@@ -46,6 +49,8 @@ import java.util.Set;
  */
 @Service
 public class LedgerQueryServiceImpl implements LedgerQueryService {
+
+    private static final Logger log = LoggerFactory.getLogger(LedgerQueryServiceImpl.class);
 
     private static final int PAGE_MAX_SIZE = 200;
 
@@ -397,6 +402,7 @@ public class LedgerQueryServiceImpl implements LedgerQueryService {
         try {
             return com.bory.common.utils.SecurityUtils.hasPermi(permission);
         } catch (Exception ex) {
+            log.warn("台账权限校验异常，按无权限处理: permission={}", permission, ex);
             return false;
         }
     }

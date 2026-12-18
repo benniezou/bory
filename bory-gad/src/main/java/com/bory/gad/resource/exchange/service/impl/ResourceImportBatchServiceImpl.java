@@ -1,5 +1,8 @@
 package com.bory.gad.resource.exchange.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -52,6 +55,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class ResourceImportBatchServiceImpl implements IResourceImportBatchService {
+
+    private static final Logger log = LoggerFactory.getLogger(ResourceImportBatchServiceImpl.class);
 
     private static final String BIZ = ExchangeConstants.BIZ_IMPORT;
 
@@ -232,6 +237,8 @@ public class ResourceImportBatchServiceImpl implements IResourceImportBatchServi
                 fields = parseFields(data, current);
                 requireActiveCategory(current.getCompanyId(), fields.categoryId);
             } catch (ServiceException ex) {
+                log.warn("资源导入预检明细校验失败: companyId={}, batchId={}, lineId={}",
+                        current.getCompanyId(), batchId, line.getId(), ex);
                 markInvalid(line, ex.getMessage());
                 errorRows++;
                 continue;

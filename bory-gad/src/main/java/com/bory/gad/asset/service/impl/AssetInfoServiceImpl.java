@@ -1,5 +1,8 @@
 package com.bory.gad.asset.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -106,6 +109,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class AssetInfoServiceImpl implements IAssetInfoService
 {
+    private static final Logger log = LoggerFactory.getLogger(AssetInfoServiceImpl.class);
     private static final String CATEGORY_EQUIPMENT = "EQUIPMENT";
     private static final String CATEGORY_COMPUTER = "COMPUTER";
     private static final String CATEGORY_SERVER = "SERVER";
@@ -510,6 +514,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             catch (Exception e)
             {
                 String code = trimToNull(data.getAssetCode());
+                log.warn("资产导入第 {} 行处理失败: assetCode={}", rowNo, code, e);
                 failures.add("第" + rowNo + "行" + (code == null ? "" : "[" + code + "]") + "："
                         + importErrorMessage(e));
             }

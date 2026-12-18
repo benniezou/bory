@@ -1,5 +1,8 @@
 package com.bory.gad.purchase.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -51,6 +54,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class StockCountServiceImpl implements StockCountService {
+
+    private static final Logger log = LoggerFactory.getLogger(StockCountServiceImpl.class);
 
     private static final String BIZ = StockCountTxService.BIZ;
 
@@ -540,6 +545,8 @@ public class StockCountServiceImpl implements StockCountService {
         try {
             return SecurityUtils.hasPermi(SupplyPermissions.COUNT_VIEW_BOOK);
         } catch (Exception ex) {
+            log.warn("库存盘点查看账面权限校验异常，按无权限处理: permission={}",
+                    SupplyPermissions.COUNT_VIEW_BOOK, ex);
             return false;
         }
     }

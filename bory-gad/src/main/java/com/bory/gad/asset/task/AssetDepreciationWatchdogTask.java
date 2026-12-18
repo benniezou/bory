@@ -120,6 +120,8 @@ public class AssetDepreciationWatchdogTask
         }
         catch (NumberFormatException e)
         {
+            log.warn("折旧看门狗超时阈值配置非数字，回落默认值: key={}, defaultValue={}",
+                    STALE_MINUTES_CONFIG_KEY, DEFAULT_STALE_MINUTES, e);
             return DEFAULT_STALE_MINUTES;
         }
     }

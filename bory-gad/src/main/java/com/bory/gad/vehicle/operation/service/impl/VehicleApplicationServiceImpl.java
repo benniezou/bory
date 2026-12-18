@@ -1,5 +1,8 @@
 package com.bory.gad.vehicle.operation.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -45,6 +48,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class VehicleApplicationServiceImpl implements IVehicleApplicationService {
+
+    private static final Logger log = LoggerFactory.getLogger(VehicleApplicationServiceImpl.class);
 
     private static final String BIZ = VehicleApplicationTxService.BIZ;
 
@@ -386,6 +391,8 @@ public class VehicleApplicationServiceImpl implements IVehicleApplicationService
             String json = objectMapper.writeValueAsString(snapshot);
             return json == null || json.trim().isEmpty() ? "{}" : json;
         } catch (Exception ex) {
+            log.warn("用车申请审核快照序列化失败，回落空快照: applicationId={}, applicationNo={}",
+                    application.getId(), application.getApplicationNo(), ex);
             return "{}";
         }
     }

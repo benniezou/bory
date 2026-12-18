@@ -1,5 +1,8 @@
 package com.bory.gad.purchase.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -59,6 +62,8 @@ import java.util.Set;
  */
 @Service
 public class InvoiceServiceImpl implements InvoiceService {
+
+    private static final Logger log = LoggerFactory.getLogger(InvoiceServiceImpl.class);
 
     private static final String BIZ = LedgerRules.BIZ_INVOICE;
 
@@ -699,6 +704,7 @@ public class InvoiceServiceImpl implements InvoiceService {
             return result;
         } catch (Exception ex) {
             // 非 JSON 历史脏数据按逗号串兜底解析，出参不因脏数据整页报错
+            log.warn("发票附件引用非合法 JSON，按逗号串兜底解析: jsonLength={}", json.length(), ex);
             List<String> result = new ArrayList<>();
             for (String part : json.split(",")) {
                 if (!part.trim().isEmpty()) {
@@ -750,6 +756,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         try {
             return com.bory.common.utils.SecurityUtils.hasPermi(permission);
         } catch (Exception ex) {
+            log.warn("发票权限校验异常，按无权限处理: permission={}", permission, ex);
             return false;
         }
     }

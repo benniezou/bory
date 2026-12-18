@@ -1,5 +1,8 @@
 package com.bory.gad.purchase.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
@@ -31,6 +34,8 @@ import java.time.LocalDateTime;
  */
 @Service
 public class StockReversalTxService {
+
+    private static final Logger log = LoggerFactory.getLogger(StockReversalTxService.class);
 
     static final String BIZ = "GAD_STOCK_REVERSAL";
 
@@ -140,8 +145,10 @@ public class StockReversalTxService {
                 fresh.setVersionNo(0L);
                 try {
                     balanceMapper.insert(fresh);
-                } catch (DuplicateKeyException ignore) {
+                } catch (DuplicateKeyException ex) {
                     // 并发下另一事务已建余额行，直接走条件累加
+                    log.warn("库存余额行并发创建冲突，转条件累加: companyId={}, itemId={}, locationId={}, lotNo={}",
+                            companyId, original.getItemId(), original.getLocationId(), lotForSql, ex);
                 }
             }
             int rows = balanceMapper.increaseOnHandAndAvailable(companyId, original.getItemId(),

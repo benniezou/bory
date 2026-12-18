@@ -1,5 +1,8 @@
 package com.bory.gad.affair.seal.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -50,6 +53,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class SealApplicationServiceImpl implements ISealApplicationService {
+
+    private static final Logger log = LoggerFactory.getLogger(SealApplicationServiceImpl.class);
 
     private static final String BIZ_APP = SealApplicationTxService.BIZ_APP;
 
@@ -474,8 +479,9 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
             String afterJson = objectMapper.writeValueAsString(snapshot(after));
             historyService.record(companyId, AffairHistoryConstants.BUSINESS_SEAL, applicationId, changeType,
                     beforeJson, afterJson, reason, operator.getOperatorId());
-        } catch (Exception ignored) {
-            // 业务历史为辅助留痕，失败不阻断主流程
+        } catch (Exception ex) {
+            log.warn("用印申请业务历史记录失败，不阻断主流程: companyId={}, applicationId={}, changeType={}",
+                    companyId, applicationId, changeType, ex);
         }
     }
 

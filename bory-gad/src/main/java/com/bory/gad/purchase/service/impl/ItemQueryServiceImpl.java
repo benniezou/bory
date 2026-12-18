@@ -1,5 +1,8 @@
 package com.bory.gad.purchase.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -32,6 +35,8 @@ import java.util.Set;
 /** 物品档案读侧实现：查询强制带公司范围，动作列表由服务端计算。 */
 @Service
 public class ItemQueryServiceImpl implements ItemQueryService {
+
+    private static final Logger log = LoggerFactory.getLogger(ItemQueryServiceImpl.class);
 
     private static final int OPTION_MAX_LIMIT = 200;
 
@@ -291,6 +296,7 @@ public class ItemQueryServiceImpl implements ItemQueryService {
             try {
                 return SecurityUtils.hasPermi(permission);
             } catch (Exception ex) {
+                log.warn("商品权限校验异常，按无权限处理: permission={}", permission, ex);
                 return false;
             }
         }
@@ -299,6 +305,7 @@ public class ItemQueryServiceImpl implements ItemQueryService {
             try {
                 return SecurityUtils.getUserId();
             } catch (Exception ex) {
+                log.warn("ItemQueryServiceImpl 获取当前登录用户ID失败，按未登录处理", ex);
                 return null;
             }
         }

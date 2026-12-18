@@ -1,5 +1,8 @@
 package com.bory.gad.purchase.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
@@ -59,6 +62,8 @@ import java.util.Set;
  */
 @Service
 public class RequisitionCommandServiceImpl implements RequisitionCommandService {
+
+    private static final Logger log = LoggerFactory.getLogger(RequisitionCommandServiceImpl.class);
 
     private static final String BIZ = RequisitionTxService.BIZ;
 
@@ -1004,7 +1009,8 @@ public class RequisitionCommandServiceImpl implements RequisitionCommandService 
     private static Long currentDeptId() {
         try {
             return SecurityUtils.getDeptId();
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("RequisitionCommandServiceImpl 获取当前部门ID失败，按无部门处理", ex);
             return null;
         }
     }

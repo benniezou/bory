@@ -1,5 +1,8 @@
 package com.bory.gad.vehicle.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.gad.vehicle.constants.VehicleConstants;
 import com.bory.gad.vehicle.domain.Vehicle;
@@ -31,6 +34,8 @@ import java.util.Map;
  */
 @Service
 public class VehicleCategoryServiceImpl implements IVehicleCategoryService {
+
+    private static final Logger log = LoggerFactory.getLogger(VehicleCategoryServiceImpl.class);
 
     private final VehicleCategoryMapper categoryMapper;
 
@@ -261,8 +266,9 @@ public class VehicleCategoryServiceImpl implements IVehicleCategoryService {
     private Long currentUserId() {
         try {
             return SecurityUtils.getUserId();
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
             // 定时任务 / 数据初始化等无登录上下文场景，审计列留空而不是编一个 0
+            log.warn("VehicleCategoryServiceImpl 获取当前登录用户ID失败，按未登录处理", ex);
             return null;
         }
     }

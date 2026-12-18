@@ -1,5 +1,8 @@
 package com.bory.gad.canteen.meal.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -40,6 +43,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class CanteenMealImportBatchServiceImpl implements ICanteenMealImportBatchService {
+
+    private static final Logger log = LoggerFactory.getLogger(CanteenMealImportBatchServiceImpl.class);
 
     private static final String BIZ = CanteenMealConstants.BIZ_MEAL_IMPORT_BATCH;
 
@@ -316,6 +321,8 @@ public class CanteenMealImportBatchServiceImpl implements ICanteenMealImportBatc
             String normalizedJson = CanteenMealSupport.toJson(CanteenMealSupport.importedMealMap(meal));
             return CanteenMealImportBatchTxService.PrecheckOutcome.valid(line.getId(), normalizedJson);
         } catch (ServiceException ex) {
+            log.warn("就餐导入明细预检失败: companyId={}, batchId={}, lineId={}",
+                    companyId, batch.getId(), line.getId(), ex);
             return CanteenMealImportBatchTxService.PrecheckOutcome.invalid(line.getId(),
                     ex.getMessage() == null ? "预检失败" : ex.getMessage());
         }

@@ -1,5 +1,8 @@
 package com.bory.gad.common.support;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 
@@ -12,6 +15,8 @@ import com.bory.common.utils.SecurityUtils;
  * <p>姓名取登录名（{@code SecurityUtils.getUsername()}），语义是「登录名快照」而非「显示名」。
  */
 public final class OperatorContext {
+
+    private static final Logger log = LoggerFactory.getLogger(OperatorContext.class);
 
     private final Long operatorId;
 
@@ -35,7 +40,8 @@ public final class OperatorContext {
         String operatorName = null;
         try {
             operatorName = SecurityUtils.getUsername();
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("获取当前登录用户名失败，使用 user-{} 兜底: operatorId={}", operatorId, operatorId, ex);
             operatorName = null;
         }
         if (operatorName == null || operatorName.trim().isEmpty()) {

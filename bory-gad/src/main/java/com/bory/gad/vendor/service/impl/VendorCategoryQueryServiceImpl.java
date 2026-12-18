@@ -1,5 +1,8 @@
 package com.bory.gad.vendor.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.gad.vendor.constants.VendorCategoryConstants;
@@ -43,6 +46,8 @@ import java.util.Set;
  */
 @Service
 public class VendorCategoryQueryServiceImpl implements IVendorCategoryQueryService {
+
+    private static final Logger log = LoggerFactory.getLogger(VendorCategoryQueryServiceImpl.class);
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
@@ -295,7 +300,8 @@ public class VendorCategoryQueryServiceImpl implements IVendorCategoryQueryServi
     private Long currentUserId() {
         try {
             return SecurityUtils.getUserId();
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.warn("VendorCategoryQueryServiceImpl 获取当前登录用户ID失败，按未登录处理", ex);
             return null;
         }
     }

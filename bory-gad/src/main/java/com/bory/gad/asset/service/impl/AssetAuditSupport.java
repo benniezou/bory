@@ -1,5 +1,8 @@
 package com.bory.gad.asset.service.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.bory.common.core.domain.entity.User;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -18,6 +21,7 @@ import com.bory.common.utils.StringUtils;
  */
 public final class AssetAuditSupport
 {
+    private static final Logger log = LoggerFactory.getLogger(AssetAuditSupport.class);
     /** 无登录态时的操作人（与 BoryMetaObjectHandler.SYSTEM_OPERATOR 保持一致） */
     private static final String SYSTEM_OPERATOR = "system";
 
@@ -34,6 +38,7 @@ public final class AssetAuditSupport
         }
         catch (Exception e)
         {
+            log.warn("AssetAuditSupport.currentOperator 获取当前登录用户名失败，按无登录态处理", e);
             return SYSTEM_OPERATOR;
         }
     }
@@ -47,6 +52,7 @@ public final class AssetAuditSupport
         }
         catch (Exception e)
         {
+            log.warn("AssetAuditSupport.currentUserId 获取当前登录用户ID失败，按无登录态返回 null", e);
             return null;
         }
     }
@@ -65,6 +71,7 @@ public final class AssetAuditSupport
         }
         catch (Exception e)
         {
+            log.warn("AssetAuditSupport.currentOperatorName 获取当前展示操作人失败，回落系统操作人", e);
             return SYSTEM_OPERATOR;
         }
     }
