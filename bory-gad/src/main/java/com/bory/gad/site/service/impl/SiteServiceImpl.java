@@ -447,12 +447,23 @@ public class SiteServiceImpl implements ISiteService
     @Transactional(rollbackFor = Exception.class)
     public void updateSite(Long id, SiteFormDTO dto)
     {
-        validateUsageCode(dto.getPrimaryUsage());
         Site existing = requireSite(id);
-        assertNotSystemRoot(existing, "编辑");
-        validateUsageForDomain(existing.getDomainCode(), dto.getPrimaryUsage());
+        boolean systemRoot = SiteV2Constants.isSystemRoot(existing);
+        if (systemRoot)
+        {
+            validateSystemRootUpdate(existing, dto);
+        }
+        else
+        {
+            validateUsageCode(dto.getPrimaryUsage());
+            validateUsageForDomain(existing.getDomainCode(), dto.getPrimaryUsage());
+        }
         String targetStatus = StringUtils.isEmpty(dto.getStatus()) ? existing.getStatus() : dto.getStatus();
         validateStatus(targetStatus);
+        if (systemRoot && !Objects.equals(targetStatus, existing.getStatus()))
+        {
+            throw new ServiceException("系统顶级领域根不允许启停：" + existing.getSiteCode());
+        }
         if (STATUS_DISABLED.equals(targetStatus) && !STATUS_DISABLED.equals(existing.getStatus()))
         {
             assertNoBusinessReference(id, "停用");
@@ -1292,6 +1303,29 @@ public class SiteServiceImpl implements ISiteService
         if (latitude.compareTo(new BigDecimal("-90")) < 0 || latitude.compareTo(new BigDecimal("90")) > 0)
         {
             throw new ServiceException("纬度必须在 -90 到 90 之间");
+        }
+    }
+
+    /** 系统根仅允许维护基础信息；编码、上级层级、领域、主用途、物理类型、启停、二维码均受保护 */
+    private void validateSystemRootUpdate(Site existing, SiteFormDTO dto)
+    {
+        if (!SiteV2Constants.PRIMARY_USAGE_SYSTEM.equals(dto.getPrimaryUsage()))
+        {
+            throw new ServiceException("系统顶级领域根主要用途固定为 SYSTEM，不允许修改：" + existing.getSiteCode());
+        }
+        String requestedType = normalizeLocationType(dto.getLocationType());
+        if (requestedType != null && !Objects.equals(requestedType, existing.getLocationType()))
+        {
+            throw new ServiceException("系统顶级领域根不允许修改物理类型：" + existing.getSiteCode());
+        }
+        if (dto.getParentId() != null && !Objects.equals(dto.getParentId(), existing.getParentId()))
+        {
+            throw new ServiceException("系统顶级领域根不允许修改上级层级：" + existing.getSiteCode());
+        }
+        if (StringUtils.isNotEmpty(trimToNull(dto.getSiteCode()))
+                && !Objects.equals(dto.getSiteCode().trim(), existing.getSiteCode()))
+        {
+            throw new ServiceException("系统顶级领域根不允许修改地点编码：" + existing.getSiteCode());
         }
     }
 

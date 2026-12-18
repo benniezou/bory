@@ -1,6 +1,7 @@
 package com.bory.gad.site.service.impl;
 
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
 
 import com.bory.common.exception.ServiceException;
 import com.bory.gad.site.domain.Site;
@@ -32,7 +33,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * 地点 V2 验收用例（服务层）：固定五领域根、用途必填与领域兼容、子级类型约束、
- * 编码不复用、跨域移动拒绝、环校验、删除父节点阻断、系统根不可变。
+ * 编码不复用、跨域移动拒绝、环校验、删除父节点阻断、系统根仅可编辑基础信息。
  */
 class SiteServiceImplV2AcceptanceTest
 {
@@ -277,15 +278,97 @@ class SiteServiceImplV2AcceptanceTest
     }
 
     @Test
-    void systemRootIsImmutable()
+    void systemRootAllowsBasicInfoUpdate()
     {
         Site root = site(1L, 0L, "TOP-WAREHOUSE", "WAREHOUSE", "SYSTEM", "OTHER",
                 "ENABLED", "/0/1/", 1, 0);
         when(siteMapper.selectById(1L)).thenReturn(root);
 
-        ServiceException updateEx = assertThrows(ServiceException.class,
-                () -> service.updateSite(1L, form(1L, "WAREHOUSE", "OTHER")));
-        assertTrue(updateEx.getMessage().contains("系统顶级领域根不允许编辑"));
+        SiteFormDTO dto = form(0L, "SYSTEM", "OTHER");
+        dto.setSiteCode("TOP-WAREHOUSE");
+        dto.setSiteName("华东仓库中心");
+        dto.setSortOrder(25);
+        dto.setManagerName("仓库负责人");
+        dto.setAddress("昆山厂区东侧");
+        dto.setRemark("管理员可维护的基础信息");
+        dto.setLongitude(new BigDecimal("120.9800000"));
+        dto.setLatitude(new BigDecimal("31.3800000"));
+
+        service.updateSite(1L, dto);
+
+        assertEquals("TOP-WAREHOUSE", root.getSiteCode());
+        assertEquals("华东仓库中心", root.getSiteName());
+        assertEquals("WAREHOUSE", root.getDomainCode());
+        assertEquals("SYSTEM", root.getPrimaryUsage());
+        assertEquals("OTHER", root.getLocationType());
+        assertEquals("ENABLED", root.getStatus());
+        assertEquals(0L, root.getParentId());
+        assertEquals(25, root.getSortOrder());
+        assertEquals("仓库负责人", root.getManagerName());
+        assertEquals("昆山厂区东侧", root.getAddress());
+        assertEquals("管理员可维护的基础信息", root.getRemark());
+        assertEquals(new BigDecimal("120.9800000"), root.getLongitude());
+        assertEquals(new BigDecimal("31.3800000"), root.getLatitude());
+        verify(siteMapper).updateById(root);
+        verify(changeLogMapper).insert(any(SiteChangeLog.class));
+        verify(siteUsageMapper, never()).insert(any(SiteUsage.class));
+    }
+
+    @Test
+    void systemRootRejectsProtectedFieldChanges()
+    {
+        Site root = site(1L, 0L, "TOP-WAREHOUSE", "WAREHOUSE", "SYSTEM", "OTHER",
+                "ENABLED", "/0/1/", 1, 0);
+        when(siteMapper.selectById(1L)).thenReturn(root);
+
+        SiteFormDTO usageDto = form(0L, "WAREHOUSE", "OTHER");
+        usageDto.setSiteCode("TOP-WAREHOUSE");
+        ServiceException usageEx = assertThrows(ServiceException.class,
+                () -> service.updateSite(1L, usageDto));
+        assertTrue(usageEx.getMessage().contains("主要用途固定为 SYSTEM"));
+
+        SiteFormDTO typeDto = form(0L, "SYSTEM", "BUILDING");
+        typeDto.setSiteCode("TOP-WAREHOUSE");
+        ServiceException typeEx = assertThrows(ServiceException.class,
+                () -> service.updateSite(1L, typeDto));
+        assertTrue(typeEx.getMessage().contains("不允许修改物理类型"));
+
+        SiteFormDTO statusDto = form(0L, "SYSTEM", "OTHER");
+        statusDto.setSiteCode("TOP-WAREHOUSE");
+        statusDto.setStatus("DISABLED");
+        ServiceException statusEx = assertThrows(ServiceException.class,
+                () -> service.updateSite(1L, statusDto));
+        assertTrue(statusEx.getMessage().contains("不允许启停"));
+
+        SiteFormDTO parentDto = form(2L, "SYSTEM", "OTHER");
+        parentDto.setSiteCode("TOP-WAREHOUSE");
+        ServiceException parentEx = assertThrows(ServiceException.class,
+                () -> service.updateSite(1L, parentDto));
+        assertTrue(parentEx.getMessage().contains("不允许修改上级层级"));
+
+        SiteFormDTO codeDto = form(0L, "SYSTEM", "OTHER");
+        codeDto.setSiteCode("TOP-OTHER");
+        ServiceException codeEx = assertThrows(ServiceException.class,
+                () -> service.updateSite(1L, codeDto));
+        assertTrue(codeEx.getMessage().contains("不允许修改地点编码"));
+
+        SiteFormDTO qrDto = form(0L, "SYSTEM", "OTHER");
+        qrDto.setSiteCode("TOP-WAREHOUSE");
+        qrDto.setQrContent("QR-ROOT");
+        ServiceException qrEx = assertThrows(ServiceException.class,
+                () -> service.updateSite(1L, qrDto));
+        assertTrue(qrEx.getMessage().contains("不允许填写二维码内容"));
+
+        verify(siteMapper, never()).updateById(any(Site.class));
+        verify(changeLogMapper, never()).insert(any(SiteChangeLog.class));
+    }
+
+    @Test
+    void systemRootStillBlocksMoveStatusDeleteAndUsage()
+    {
+        Site root = site(1L, 0L, "TOP-WAREHOUSE", "WAREHOUSE", "SYSTEM", "OTHER",
+                "ENABLED", "/0/1/", 1, 0);
+        when(siteMapper.selectById(1L)).thenReturn(root);
 
         SiteMoveDTO move = new SiteMoveDTO();
         move.setSiteId(1L);

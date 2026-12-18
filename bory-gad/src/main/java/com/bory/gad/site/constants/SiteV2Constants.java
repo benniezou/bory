@@ -169,7 +169,7 @@ public final class SiteV2Constants
         return allowed != null && allowed.contains(childType);
     }
 
-    /** 系统顶级领域根：parent_id=0 且 primary_usage=SYSTEM，不可编辑/移动/启停/删除 */
+    /** 系统顶级领域根：parent_id=0 且 primary_usage=SYSTEM，仅可编辑基础信息，不可移动/启停/删除/配置用途 */
     public static boolean isSystemRoot(Site site)
     {
         return site != null && Long.valueOf(0L).equals(site.getParentId())
