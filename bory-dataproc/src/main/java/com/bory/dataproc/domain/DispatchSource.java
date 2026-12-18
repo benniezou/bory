@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.groups.Default;
 
 /**
  * 数据源管理对象 dispatch_source
@@ -24,6 +25,9 @@ import jakarta.validation.constraints.Size;
 public class DispatchSource extends BaseEntity
 {
     private static final long serialVersionUID = 1L;
+
+    /** 连接试算校验组：允许未保存实体编码/名称为空，其余结构约束仍拦截 */
+    public interface TestConnection {}
 
     /** 主键ID */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
@@ -36,36 +40,36 @@ public class DispatchSource extends BaseEntity
     /** 数据源编码 */
     @Excel(name = "数据源编码")
     @NotBlank(message = "数据源编码不能为空")
-    @Size(max = 64, message = "数据源编码不能超过64个字符")
+    @Size(max = 64, message = "数据源编码不能超过64个字符", groups = {Default.class, TestConnection.class})
     private String code;
 
     /** 数据源名称 */
     @Excel(name = "数据源名称")
     @NotBlank(message = "数据源名称不能为空")
-    @Size(max = 100, message = "数据源名称不能超过100个字符")
+    @Size(max = 100, message = "数据源名称不能超过100个字符", groups = {Default.class, TestConnection.class})
     private String name;
 
     /** 数据源分类 */
     @Excel(name = "数据源分类")
-    @Size(max = 32, message = "数据源分类不能超过32个字符")
+    @Size(max = 32, message = "数据源分类不能超过32个字符", groups = {Default.class, TestConnection.class})
     private String sourceCategory;
 
     /** 数据库类型 */
     @Excel(name = "数据库类型")
-    @Size(max = 32, message = "数据库类型不能超过32个字符")
+    @Size(max = 32, message = "数据库类型不能超过32个字符", groups = {Default.class, TestConnection.class})
     private String dbType;
 
     /** 主机地址 */
-    @Size(max = 128, message = "主机地址不能超过128个字符")
+    @Size(max = 128, message = "主机地址不能超过128个字符", groups = {Default.class, TestConnection.class})
     private String host;
 
     /** 端口号 */
-    @Min(value = 1, message = "端口号不能小于1")
-    @Max(value = 65535, message = "端口号不能大于65535")
+    @Min(value = 1, message = "端口号不能小于1", groups = {Default.class, TestConnection.class})
+    @Max(value = 65535, message = "端口号不能大于65535", groups = {Default.class, TestConnection.class})
     private Integer port;
 
     /** 用户名 */
-    @Size(max = 100, message = "用户名不能超过100个字符")
+    @Size(max = 100, message = "用户名不能超过100个字符", groups = {Default.class, TestConnection.class})
     private String userName;
 
     /** 密码(加密存储)：仅可写入，序列化时忽略，界面不回显 */
@@ -73,26 +77,26 @@ public class DispatchSource extends BaseEntity
     private String password;
 
     /** 完整JDBC连接串 */
-    @Size(max = 500, message = "JDBC连接串不能超过500个字符")
+    @Size(max = 500, message = "JDBC连接串不能超过500个字符", groups = {Default.class, TestConnection.class})
     private String jdbcUrl;
 
     /** SQL Server链接服务器名 */
-    @Size(max = 128, message = "链接服务器名不能超过128个字符")
+    @Size(max = 128, message = "链接服务器名不能超过128个字符", groups = {Default.class, TestConnection.class})
     private String dbLinkName;
 
     /** 初始连接数 */
-    @Min(value = 0, message = "初始连接数不能为负数")
-    @Max(value = 1000, message = "初始连接数不能超过1000")
+    @Min(value = 0, message = "初始连接数不能为负数", groups = {Default.class, TestConnection.class})
+    @Max(value = 1000, message = "初始连接数不能超过1000", groups = {Default.class, TestConnection.class})
     private Integer poolInitSize = 1;
 
     /** 最小空闲连接数 */
-    @Min(value = 0, message = "最小空闲连接数不能为负数")
-    @Max(value = 1000, message = "最小空闲连接数不能超过1000")
+    @Min(value = 0, message = "最小空闲连接数不能为负数", groups = {Default.class, TestConnection.class})
+    @Max(value = 1000, message = "最小空闲连接数不能超过1000", groups = {Default.class, TestConnection.class})
     private Integer poolMinSize = 1;
 
     /** 最大连接数 */
-    @Min(value = 1, message = "最大连接数不能小于1")
-    @Max(value = 1000, message = "最大连接数不能超过1000")
+    @Min(value = 1, message = "最大连接数不能小于1", groups = {Default.class, TestConnection.class})
+    @Max(value = 1000, message = "最大连接数不能超过1000", groups = {Default.class, TestConnection.class})
     private Integer poolMaxSize = 10;
 
     /** 连接参数(JSON) */

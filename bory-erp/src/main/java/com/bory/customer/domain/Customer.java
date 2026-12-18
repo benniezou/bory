@@ -13,8 +13,10 @@ import com.bory.common.core.domain.BaseEntity;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.groups.Default;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import tools.jackson.databind.annotation.JsonSerialize;
@@ -37,9 +39,16 @@ public class Customer extends BaseEntity
 {
     private static final long serialVersionUID = 1L;
 
+    /** 部分字段更新/动作端点校验组：不要求 customerName 非空，仅拦截显式非法值 */
+    public interface PartialUpdate {}
+
+    /** 仅状态变更端点要求的必填组 */
+    public interface StatusChange {}
+
     /** 主键ID，雪花算法生成 */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     @JsonSerialize(using = ToStringSerializer.class)
+    @NotNull(message = "客户ID不能为空", groups = PartialUpdate.class)
     private Long id;
 
     /** 客户编码：服务层按编码规则 CUSTOMER 生成，新增时忽略入参，修改时不可变更 */
@@ -48,58 +57,59 @@ public class Customer extends BaseEntity
 
     /** 客户全称 */
     @NotBlank(message = "客户全称不能为空")
-    @Size(max = 128, message = "客户全称长度不能超过128个字符")
+    @Pattern(regexp = "(?s).*\\S.*", message = "客户全称不能为空", groups = PartialUpdate.class)
+    @Size(max = 128, message = "客户全称长度不能超过128个字符", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "客户全称")
     private String customerName;
 
     /** 客户简称 */
-    @Size(max = 64, message = "客户简称长度不能超过64个字符")
+    @Size(max = 64, message = "客户简称长度不能超过64个字符", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "客户简称")
     private String shortName;
 
     /** 客户类型：取字典 erp_customer_type（1终端制造 2渠道代理 3贸易商 4科研院校） */
-    @Size(max = 2, message = "客户类型长度不能超过2个字符")
+    @Size(max = 2, message = "客户类型长度不能超过2个字符", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "客户类型")
     private String customerType;
 
     /** 客户分级：取字典 erp_customer_level（A核心 B重点 C普通 D潜在） */
-    @Size(max = 1, message = "客户分级长度不能超过1个字符")
+    @Size(max = 1, message = "客户分级长度不能超过1个字符", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "客户分级")
     private String customerLevel;
 
     /** 所属行业 */
-    @Size(max = 64, message = "所属行业长度不能超过64个字符")
+    @Size(max = 64, message = "所属行业长度不能超过64个字符", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "所属行业")
     private String industry;
 
     /** 统一社会信用代码 */
-    @Size(max = 64, message = "统一社会信用代码长度不能超过64个字符")
+    @Size(max = 64, message = "统一社会信用代码长度不能超过64个字符", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "统一社会信用代码")
     private String creditCode;
 
     /** 开票抬头 */
-    @Size(max = 160, message = "开票抬头长度不能超过160个字符")
+    @Size(max = 160, message = "开票抬头长度不能超过160个字符", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "开票抬头")
     private String invoiceTitle;
 
     /** 默认税率(%) */
-    @DecimalMin(value = "0", message = "默认税率不能为负数")
-    @DecimalMax(value = "100", message = "默认税率不能超过100")
+    @DecimalMin(value = "0", message = "默认税率不能为负数", groups = {Default.class, PartialUpdate.class})
+    @DecimalMax(value = "100", message = "默认税率不能超过100", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "默认税率(%)")
     private BigDecimal taxRate;
 
     /** 授信额度 */
-    @DecimalMin(value = "0", message = "授信额度不能为负数")
+    @DecimalMin(value = "0", message = "授信额度不能为负数", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "授信额度")
     private BigDecimal creditLimit;
 
     /** 付款条件/账期：取字典 erp_customer_payment_term（COD/NET30/NET60/NET90） */
-    @Size(max = 16, message = "付款条件长度不能超过16个字符")
+    @Size(max = 16, message = "付款条件长度不能超过16个字符", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "付款条件")
     private String paymentTerm;
 
     /** 默认交易币种 */
-    @Size(max = 16, message = "交易币种长度不能超过16个字符")
+    @Size(max = 16, message = "交易币种长度不能超过16个字符", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "交易币种")
     private String currency;
 
@@ -108,7 +118,7 @@ public class Customer extends BaseEntity
     private Long defaultWarehouseSiteId;
 
     /** 客商同体：0否，1是 */
-    @Pattern(regexp = "[01]", message = "客商同体只能是0（否）或1（是）")
+    @Pattern(regexp = "[01]", message = "客商同体只能是0（否）或1（是）", groups = {Default.class, PartialUpdate.class})
     private String isAlsoSupplier;
 
     /** 关联供应商ID（supplier.id，客商同体时填写） */
@@ -120,12 +130,13 @@ public class Customer extends BaseEntity
     private Long ownerUserId;
 
     /** 归属状态：取字典 erp_customer_pool（0公海池 1私海跟进中 2已成交） */
-    @Pattern(regexp = "[012]", message = "归属状态只能是0（公海池）、1（私海跟进中）或2（已成交）")
+    @Pattern(regexp = "[012]", message = "归属状态只能是0（公海池）、1（私海跟进中）或2（已成交）", groups = {Default.class, PartialUpdate.class})
     @Excel(name = "归属状态", readConverterExp = "0=公海池,1=私海跟进中,2=已成交")
     private String poolStatus;
 
     /** 客户状态：0正常，1冻结，2流失 */
-    @Pattern(regexp = "[012]", message = "客户状态只能是0（正常）、1（冻结）或2（流失）")
+    @Pattern(regexp = "[012]", message = "客户状态只能是0（正常）、1（冻结）或2（流失）", groups = {Default.class, PartialUpdate.class})
+    @NotBlank(message = "客户状态不能为空", groups = StatusChange.class)
     @Excel(name = "状态", readConverterExp = "0=正常,1=冻结,2=流失")
     private String status;
 

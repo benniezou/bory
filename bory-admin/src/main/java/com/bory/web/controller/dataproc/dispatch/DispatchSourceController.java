@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import jakarta.validation.Valid;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * 数据源管理 Controller
@@ -62,7 +63,7 @@ public class DispatchSourceController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('dispatch:source:test')")
     @PostMapping("/testConnection")
-    public AjaxResult testConnection(@RequestBody DispatchSource sysSource)
+    public AjaxResult testConnection(@Validated(DispatchSource.TestConnection.class) @RequestBody DispatchSource sysSource)
     {
         return success(sysSourceService.testConnection(sysSource));
     }

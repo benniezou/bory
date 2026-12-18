@@ -22,6 +22,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -161,7 +162,7 @@ public class CustomerController extends BaseController
     @PreAuthorize("@ss.hasPermi('customer:info:edit')")
     @Log(title = "客户信息", businessType = BusinessType.UPDATE)
     @PutMapping
-    public AjaxResult edit(@RequestBody Customer customer)
+    public AjaxResult edit(@Validated(Customer.PartialUpdate.class) @RequestBody Customer customer)
     {
         return toAjax(customerService.updateCustomer(customer));
     }
@@ -172,7 +173,7 @@ public class CustomerController extends BaseController
     @PreAuthorize("@ss.hasPermi('customer:info:edit')")
     @Log(title = "客户信息", businessType = BusinessType.UPDATE)
     @PutMapping("/changeStatus")
-    public AjaxResult changeStatus(@RequestBody Customer customer)
+    public AjaxResult changeStatus(@Validated({Customer.PartialUpdate.class, Customer.StatusChange.class}) @RequestBody Customer customer)
     {
         return toAjax(customerService.changeStatus(customer));
     }
@@ -183,7 +184,7 @@ public class CustomerController extends BaseController
     @PreAuthorize("@ss.hasPermi('customer:info:assign')")
     @Log(title = "客户分配", businessType = BusinessType.UPDATE)
     @PutMapping("/transfer")
-    public AjaxResult transfer(@RequestBody Customer customer)
+    public AjaxResult transfer(@Validated(Customer.PartialUpdate.class) @RequestBody Customer customer)
     {
         return toAjax(customerService.transferOwner(customer));
     }
