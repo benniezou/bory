@@ -1,6 +1,5 @@
 package com.bory.outsource.service.impl;
 
-import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -39,6 +38,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.*;
+import com.bory.common.json.BoryJson;
 
 /**
  * 委外订单服务实现。
@@ -474,7 +474,7 @@ public class OutsourceOrderServiceImpl implements IOutsourceOrderService
         if (!check.isPass())
         {
             throw new ServiceException("OS_ORDER_CLOSE_CHECK_FAILED: 三清未通过，请处理未通过项后重试")
-                    .setDetailMessage(JSON.toJSONString(check));
+                    .setDetailMessage(BoryJson.wire().toJson(check));
         }
         OsOrder update = new OsOrder();
         update.setId(id);

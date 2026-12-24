@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
@@ -16,6 +15,7 @@ import com.bory.system.number.dto.NumberScopeFields;
 import com.bory.system.number.enums.NumberResetType;
 import com.bory.system.number.enums.NumberSequenceScope;
 import com.bory.system.number.mapper.NumberSequenceMapper;
+import com.bory.common.json.BoryJson;
 
 /**
  * 流水号分配器（§6.3 第 5 步 / §6.4 并发控制）
@@ -193,7 +193,7 @@ public class NumberSequenceAllocator
         }
         try
         {
-            NumberScopeFields scopeFields = JSON.parseObject(json, NumberScopeFields.class);
+            NumberScopeFields scopeFields = BoryJson.codec().fromJson(json, NumberScopeFields.class);
             if (scopeFields == null || scopeFields.getFields() == null)
             {
                 return List.of();

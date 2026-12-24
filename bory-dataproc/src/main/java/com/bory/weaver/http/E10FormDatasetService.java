@@ -5,8 +5,8 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
-import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.http.HttpUtils;
@@ -209,23 +209,8 @@ public class E10FormDatasetService
                                    Map<String, String> headers, String apiName)
     {
         host = HostUtil.beforeRequestCheckHeaders(host, headers, "application/json");
-        String resJson = HttpUtils.sendPostJson(host + path, JSONObject.toJSONString(request), headers);
-        if (StringUtils.isBlank(resJson))
-        {
-            throw new ServiceException(apiName + "失败：E10 无响应或返回为空");
-        }
-        try
-        {
-            JSONObject raw = JSONObject.parseObject(resJson);
-            if (raw == null)
-            {
-                throw new ServiceException(apiName + "失败：E10 返回不是合法 JSON 对象");
-            }
-            return new E10FormDataResult(raw);
-        }
-        catch (JSONException e)
-        {
-            throw new ServiceException(apiName + "失败：E10 返回不是合法 JSON");
-        }
+        String resJson = HttpUtils.sendPostJson(host + path, BoryJson.wire().toJson(request), headers);
+        JSONObject raw = E10JsonParser.parseE10Json(resJson, apiName);
+        return new E10FormDataResult(raw);
     }
 }

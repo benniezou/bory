@@ -13,8 +13,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.alibaba.fastjson2.JSON;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryJsonCodec;
 import com.bory.system.number.domain.NumberLog;
 import com.bory.system.number.domain.NumberRule;
 import com.bory.system.number.domain.NumberRuleSegment;
@@ -57,6 +58,10 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
 
     @Autowired
     private NumberLogMapper numberLogMapper;
+
+    /** 容器内由 Spring 替换为托管 codec；默认实例保证直接 new 的单测路径可用（fastjson2迁移 B1） */
+    @Autowired
+    private BoryJsonCodec jsonCodec = BoryJson.codec();
 
     /**
      * {@inheritDoc}
@@ -225,7 +230,7 @@ public class BusinessNumberServiceImpl implements BusinessNumberService
     {
         try
         {
-            return JSON.toJSONString(context);
+            return jsonCodec.toJson(context);
         }
         catch (Exception e)
         {

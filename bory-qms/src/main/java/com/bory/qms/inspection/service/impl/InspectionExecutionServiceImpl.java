@@ -1,5 +1,6 @@
 package com.bory.qms.inspection.service.impl;
 
+import com.bory.common.json.BoryJson;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
@@ -12,7 +13,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -656,7 +656,7 @@ public class InspectionExecutionServiceImpl implements IInspectionExecutionServi
 
     private void enqueueInspectionResult(InspectionTask task, InspectionOrder order)
     {
-        JSONObject payload = new JSONObject();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("orderId", String.valueOf(order.getId()));
         payload.put("inspectionNo", order.getInspectionNo());
         payload.put("taskId", String.valueOf(task.getId()));
@@ -674,6 +674,6 @@ public class InspectionExecutionServiceImpl implements IInspectionExecutionServi
         payload.put("conclusion", order.getConclusion());
         payload.put("confirmedAt", order.getConfirmedAt() == null ? null : String.valueOf(order.getConfirmedAt().getTime()));
         outboxService.enqueue("QMS:INSPECTION_RESULT:" + order.getId(), QualityStatus.EventType.INSPECTION_RESULT,
-                "INSPECTION_ORDER", order.getId(), payload.toJSONString());
+                "INSPECTION_ORDER", order.getId(), BoryJson.wire().toJson(payload));
     }
 }

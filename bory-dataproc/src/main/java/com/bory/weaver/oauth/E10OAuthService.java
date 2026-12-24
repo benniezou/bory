@@ -11,8 +11,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import com.alibaba.fastjson2.JSONException;
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryJsonException;
+import tools.jackson.databind.JsonNode;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
@@ -142,7 +143,7 @@ public class E10OAuthService
         }
         catch (ServiceException e)
         {
-            log.warn("E10 授权回调无法匹配认证应用: path={}, reason={}", requestPath, e.getMessage());
+            log.warn("E10 授权回调无法匹配认证应用: path={}, reason={}", requestPath, e.getMessage(), e);
             return CallbackOutcome.failure(e.getMessage());
         }
         try
@@ -151,7 +152,7 @@ public class E10OAuthService
         }
         catch (ServiceException e)
         {
-            log.warn("E10 授权码写入缓存失败: appId={}, reason={}", app.getId(), e.getMessage());
+            log.warn("E10 授权码写入缓存失败: appId={}, reason={}", app.getId(), e.getMessage(), e);
             return CallbackOutcome.failure("授权码写入失败，请稍后重新发起授权");
         }
         log.info("E10 授权回调写入成功: appId={}, corpId={}", app.getId(), app.getCorpId());
@@ -205,7 +206,7 @@ public class E10OAuthService
         return path != null && path.equals(normalizePath(requestPath));
     }
 
-    /** 读取并校验应用 auth_config 中的 redirect_uri，缺失或格式非法返回 null */
+    /** 读取应用 auth_config 中的 redirect_uri；缺失返回 null，非法 JSON 抛出带 cause 的 ServiceException */
     private static String readRedirectUri(AuthInfo app)
     {
         String authConfig = app.getAuthConfig();
@@ -215,14 +216,15 @@ public class E10OAuthService
         }
         try
         {
-            JSONObject config = JSONObject.parseObject(authConfig);
-            String redirectUri = config == null ? null : config.getString(REDIRECT_URI_KEY);
+            JsonNode config = BoryJson.codec().readTree(authConfig);
+            String redirectUri = config == null ? null : config.path(REDIRECT_URI_KEY).asString(null);
             return StringUtils.isBlank(redirectUri) ? null : redirectUri.trim();
         }
-        catch (JSONException e)
+        catch (BoryJsonException e)
         {
-            log.warn("应用[{}]的 auth_config 不是合法 JSON，无法读取 redirect_uri", app.getId());
-            return null;
+            log.warn("应用[{}]的 auth_config 不是合法 JSON，无法读取 redirect_uri", app.getId(), e);
+            throw new ServiceException("应用[" + app.getAppName()
+                    + "]的 auth_config 不是合法 JSON，无法读取 redirect_uri", e);
         }
     }
 
@@ -241,7 +243,8 @@ public class E10OAuthService
         }
         catch (URISyntaxException e)
         {
-            throw new ServiceException("发起 E10 授权失败：应用[" + app.getAppName() + "]的 redirect_uri 不是合法 URL");
+            throw new ServiceException("发起 E10 授权失败：应用[" + app.getAppName()
+                    + "]的 redirect_uri 不是合法 URL", e);
         }
     }
 
@@ -262,6 +265,7 @@ public class E10OAuthService
         }
         catch (URISyntaxException e)
         {
+            log.warn("解析 E10 redirect_uri 失败：{}", e.getMessage(), e);
             return null;
         }
     }
@@ -288,6 +292,7 @@ public class E10OAuthService
         }
         catch (NumberFormatException e)
         {
+            log.warn("解析待授权应用ID失败：{}", raw, e);
             return null;
         }
     }

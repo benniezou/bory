@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.net.URISyntaxException;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.bory.common.json.BoryJsonException;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.exception.ServiceException;
 import com.bory.dataproc.domain.AuthCorp;
@@ -91,6 +93,53 @@ class E10OAuthServiceTest
         when(authInfoMapper.selectById(7L)).thenReturn(routed);
         assertThrows(ServiceException.class, () -> service.createAuthorizeUrl(7L));
         verify(redisCache, never()).setCacheObject(anyString(), any(), anyInt(), any(TimeUnit.class));
+    }
+
+    @Test
+    @DisplayName("发起授权：auth_config 非法 JSON 与缺 redirect_uri 可区分，并保留 BoryJsonException cause")
+    void createAuthorizeUrlRejectsMalformedAuthConfigWithCause()
+    {
+        AuthInfo broken = app(7L, REDIRECT_URI);
+        broken.setAuthConfig("{bad");
+        when(authInfoMapper.selectById(7L)).thenReturn(broken);
+        when(authCorpMapper.selectById(5L)).thenReturn(corp());
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.createAuthorizeUrl(7L));
+
+        assertTrue(ex.getMessage().contains("不是合法 JSON"));
+        assertTrue(ex.getMessage().contains("redirect_uri"));
+        assertTrue(ex.getCause() instanceof BoryJsonException);
+        verify(redisCache, never()).setCacheObject(anyString(), any(), anyInt(), any(TimeUnit.class));
+    }
+
+    @Test
+    @DisplayName("发起授权：redirect_uri 语法非法时抛出带 URISyntaxException cause 的异常")
+    void createAuthorizeUrlRejectsMalformedRedirectUriWithSyntaxCause()
+    {
+        when(authInfoMapper.selectById(7L)).thenReturn(app(7L, "http://bad host/callback"));
+        when(authCorpMapper.selectById(5L)).thenReturn(corp());
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.createAuthorizeUrl(7L));
+
+        assertTrue(ex.getMessage().contains("不是合法 URL"));
+        assertTrue(ex.getCause() instanceof URISyntaxException);
+        verify(redisCache, never()).setCacheObject(anyString(), any(), anyInt(), any(TimeUnit.class));
+    }
+
+    @Test
+    @DisplayName("回调：待授权应用 auth_config 非法 JSON 时返回可区分失败文案")
+    void callbackReportsMalformedAuthConfigAsReadableFailure()
+    {
+        AuthInfo broken = app(7L, REDIRECT_URI);
+        broken.setAuthConfig("{bad");
+        when(redisCache.getAndDeleteCacheObject(E10OAuthService.PENDING_APP_KEY)).thenReturn("7");
+        when(authInfoMapper.selectById(7L)).thenReturn(broken);
+
+        E10OAuthService.CallbackOutcome outcome = service.handleCallback("ST-57-abc", null, CALLBACK_PATH);
+
+        assertFalse(outcome.success());
+        assertTrue(outcome.message().contains("不是合法 JSON"));
+        verifyNoInteractions(authDataService);
     }
 
     @Test

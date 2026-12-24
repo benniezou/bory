@@ -3,8 +3,8 @@ package com.bory.weaver.http;
 
 
 import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.http.HttpUtils;
@@ -47,19 +47,8 @@ public class DeptService {
     public JSONObject syncDepartment(DeptSyncRequest request, String host, Map<String, String> headers) {
         validateSyncDepartment(request);
         host = HostUtil.beforeRequestCheckHeaders(host, headers, "application/json");
-        String resJson = HttpUtils.sendPostJson(host + SYNC_DEPARTMENT_PATH, JSONObject.toJSONString(request), headers);
-        if (StringUtils.isBlank(resJson)) {
-            throw new ServiceException("同步部门失败：E10 无响应或返回为空");
-        }
-        try {
-            JSONObject result = JSONObject.parseObject(resJson);
-            if (result == null) {
-                throw new ServiceException("同步部门失败：E10 返回不是合法 JSON 对象");
-            }
-            return result;
-        } catch (JSONException e) {
-            throw new ServiceException("同步部门失败：E10 返回不是合法 JSON");
-        }
+        String resJson = HttpUtils.sendPostJson(host + SYNC_DEPARTMENT_PATH, BoryJson.wire().toJson(request), headers);
+        return E10JsonParser.parseE10Json(resJson, "同步部门");
     }
 
     /** 同步部门必填项校验（对齐官方文档必选列） */
@@ -95,7 +84,7 @@ public class DeptService {
         paramMap.put("status", deptListParam.getStatus());
         paramMap.put("isDelete", deptListParam.getIsDelete());
         String resJson = HttpUtils.sendGet(host + "/department/v2/list", HttpUtils.buildUrlParams(paramMap), headers);
-        return JSONObject.parseObject(resJson, DeptList.class);
+        return E10JsonParser.parseE10Json(resJson, "查询部门列表").toJavaObject(DeptList.class);
     }
 
     public NormalRes<DeptCreate> createDeptV2(DeptParamVo createDeptParam, String host, Map<String, String> headers) {
@@ -122,7 +111,7 @@ public class DeptService {
         paramMap.put("code", createDeptParam.getCode());
         paramMap.put("depid", createDeptParam.getDeptId());
         String resJson = HttpUtils.sendPost(host + "/department/v2/update", HttpUtils.buildUrlParams(paramMap), headers);
-        return JSONObject.parseObject(resJson, MessageResult.class);
+        return E10JsonParser.parseE10Json(resJson, "修改部门").toJavaObject(MessageResult.class);
     }
 
     public MessageResult delDeptV2(String accessToken, Long deptId, String host, Map<String, String> headers) {
@@ -131,7 +120,7 @@ public class DeptService {
         paramMap.put("access_token", accessToken);
         paramMap.put("depid", deptId);
         String resJson = HttpUtils.sendPost(host + "/department/v2/update", HttpUtils.buildUrlParams(paramMap), headers);
-        return JSONObject.parseObject(resJson, MessageResult.class);
+        return E10JsonParser.parseE10Json(resJson, "删除部门").toJavaObject(MessageResult.class);
     }
 
     public DeptVo getDeptV2(String accessToken, Long deptId, String host, Map<String, String> headers) {
@@ -140,7 +129,7 @@ public class DeptService {
         paramMap.put("access_token", accessToken);
         paramMap.put("depid", deptId);
         String resJson = HttpUtils.sendPost(host + "/department/v2/get", HttpUtils.buildUrlParams(paramMap), headers);
-        return JSONObject.parseObject(resJson, DeptVo.class);
+        return E10JsonParser.parseE10Json(resJson, "查询部门详情").toJavaObject(DeptVo.class);
     }
 
     public DeptList findUpdateDepartmentV2(String accessToken, String beginDate, String endDate, String host, Map<String, String> headers) {
@@ -150,7 +139,7 @@ public class DeptService {
         paramMap.put("beginDate", beginDate);
         paramMap.put("endDate", endDate);
         String resJson = HttpUtils.sendPost(host + "/department/v2/findUpdateDepartment", HttpUtils.buildUrlParams(paramMap), headers);
-        return JSONObject.parseObject(resJson, DeptList.class);
+        return E10JsonParser.parseE10Json(resJson, "查询更新部门").toJavaObject(DeptList.class);
     }
 
     public NormalRes<List<DeptDisable>> disableDepartmentV2(String accessToken, List<Long> ids, String host, Map<String, String> headers) {
@@ -165,7 +154,7 @@ public class DeptService {
             });
         }
         body.put("datas", bodyArr);
-        String resJson = HttpUtils.sendPostJson(host + "/api/hrm/restful/disableDepartment?access_token=" + accessToken, body.toJSONString(), headers);
+        String resJson = HttpUtils.sendPostJson(host + "/api/hrm/restful/disableDepartment?access_token=" + accessToken, BoryJson.wire().toJson(body), headers);
         return this.transferListResult(resJson);
     }
 
@@ -181,13 +170,20 @@ public class DeptService {
             });
         }
         body.put("datas", bodyArr);
-        String resJson = HttpUtils.sendPostJson(host + "/api/hrm/restful/enableDepartment?access_token=" + accessToken, body.toJSONString(), headers);
+        String resJson = HttpUtils.sendPostJson(host + "/api/hrm/restful/enableDepartment?access_token=" + accessToken, BoryJson.wire().toJson(body), headers);
         return this.transferListResult(resJson);
     }
 
     public NormalRes<DeptCreate> transferResult(String resJson) {
-        JSONObject jsonObject = JSONObject.parseObject((String)resJson);
-        DeptCreate data = (DeptCreate)jsonObject.getObject("data", DeptCreate.class);
+        JSONObject jsonObject = E10JsonParser.parseE10Json(resJson, "创建部门");
+        Object rawData = jsonObject.get("data");
+        if (rawData == null) {
+            throw new ServiceException("创建部门调用失败：缺少 data 字段");
+        }
+        if (!(rawData instanceof JSONObject)) {
+            throw new ServiceException("创建部门调用失败：data 不是对象");
+        }
+        DeptCreate data = ((JSONObject) rawData).toJavaObject(DeptCreate.class);
         NormalResult message = (NormalResult)jsonObject.getObject("message", NormalResult.class);
         NormalRes<DeptCreate> normalRes = new NormalRes<DeptCreate>();
         normalRes.setData(data);
@@ -196,8 +192,15 @@ public class DeptService {
     }
 
     public NormalRes<List<DeptDisable>> transferListResult(String resJson) {
-        JSONObject jsonObject = JSONObject.parseObject((String)resJson);
-        List data = jsonObject.getJSONArray("data").toJavaList(DeptDisable.class);
+        JSONObject jsonObject = E10JsonParser.parseE10Json(resJson, "启停部门");
+        Object rawData = jsonObject.get("data");
+        if (rawData == null) {
+            throw new ServiceException("启停部门调用失败：缺少 data 字段");
+        }
+        if (!(rawData instanceof JSONArray)) {
+            throw new ServiceException("启停部门调用失败：data 不是数组");
+        }
+        List<DeptDisable> data = ((JSONArray) rawData).toJavaList(DeptDisable.class);
         NormalResult message = (NormalResult)jsonObject.getObject("message", NormalResult.class);
         NormalRes<List<DeptDisable>> normalRes = new NormalRes<List<DeptDisable>>();
         normalRes.setData(data);

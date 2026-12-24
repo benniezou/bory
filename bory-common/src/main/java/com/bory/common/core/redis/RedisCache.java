@@ -3,7 +3,8 @@ package com.bory.common.core.redis;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,22 +13,25 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.BoundSetOperations;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.HashOperations;
+import org.springframework.data.redis.core.ListOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ScanOptions;
+import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Component;
+import com.bory.common.json.BoryJson;
+import com.bory.common.exception.ServiceException;
 
 /**
  * spring redis 工具类
  *
  * @author bory
  **/
-@SuppressWarnings(value = { "unchecked", "rawtypes" })
 @Component
 public class RedisCache
 {
     @Autowired
-    public RedisTemplate redisTemplate;
+    public RedisTemplate<String, Object> redisTemplate;
 
     /**
      * 缓存基本的对象，Integer、String、实体类等
@@ -106,10 +110,11 @@ public class RedisCache
      * @param key 缓存键值
      * @return 缓存键值对应的数据
      */
+    @SuppressWarnings("unchecked")
     public <T> T getCacheObject(final String key)
     {
-        ValueOperations<String, T> operation = redisTemplate.opsForValue();
-        return operation.get(key);
+        ValueOperations<String, Object> operation = redisTemplate.opsForValue();
+        return (T) operation.get(key);
     }
 
     /**
@@ -122,8 +127,8 @@ public class RedisCache
     @SuppressWarnings("unchecked")
     public <T> T getAndDeleteCacheObject(final String key)
     {
-        ValueOperations<String, T> operation = redisTemplate.opsForValue();
-        return operation.getAndDelete(key);
+        ValueOperations<String, Object> operation = redisTemplate.opsForValue();
+        return (T) operation.getAndDelete(key);
     }
 
     /**
@@ -142,7 +147,7 @@ public class RedisCache
      * @param collection 多个对象
      * @return
      */
-    public boolean deleteObject(final Collection collection)
+    public boolean deleteObject(final Collection<String> collection)
     {
         return redisTemplate.delete(collection) > 0;
     }
@@ -156,7 +161,7 @@ public class RedisCache
      */
     public <T> long setCacheList(final String key, final List<T> dataList)
     {
-        Long count = redisTemplate.opsForList().rightPushAll(key, dataList);
+        Long count = redisTemplate.opsForList().rightPushAll(key, new ArrayList<Object>(dataList));
         return count == null ? 0 : count;
     }
 
@@ -164,11 +169,13 @@ public class RedisCache
      * 获得缓存的list对象
      *
      * @param key 缓存的键值
+     * @param type 元素类型
      * @return 缓存键值对应的数据
      */
-    public <T> List<T> getCacheList(final String key)
+    public <T> List<T> getCacheList(final String key, final Class<T> type)
     {
-        return redisTemplate.opsForList().range(key, 0, -1);
+        ListOperations<String, Object> operations = redisTemplate.opsForList();
+        return convertList(operations.range(key, 0, -1), type, key);
     }
 
     /**
@@ -178,13 +185,12 @@ public class RedisCache
      * @param dataSet 缓存的数据
      * @return 缓存数据的对象
      */
-    public <T> BoundSetOperations<String, T> setCacheSet(final String key, final Set<T> dataSet)
+    public BoundSetOperations<String, Object> setCacheSet(final String key, final Set<?> dataSet)
     {
-        BoundSetOperations<String, T> setOperation = redisTemplate.boundSetOps(key);
-        Iterator<T> it = dataSet.iterator();
-        while (it.hasNext())
+        BoundSetOperations<String, Object> setOperation = redisTemplate.boundSetOps(key);
+        for (Object item : dataSet)
         {
-            setOperation.add(it.next());
+            setOperation.add(item);
         }
         return setOperation;
     }
@@ -193,11 +199,23 @@ public class RedisCache
      * 获得缓存的set
      *
      * @param key
+     * @param type 元素类型
      * @return
      */
-    public <T> Set<T> getCacheSet(final String key)
+    public <T> Set<T> getCacheSet(final String key, final Class<T> type)
     {
-        return redisTemplate.opsForSet().members(key);
+        SetOperations<String, Object> operations = redisTemplate.opsForSet();
+        Set<Object> members = operations.members(key);
+        if (members == null)
+        {
+            return null;
+        }
+        Set<T> result = new LinkedHashSet<>(members.size());
+        for (Object item : members)
+        {
+            result.add(convertValue(item, type, key));
+        }
+        return result;
     }
 
     /**
@@ -209,7 +227,8 @@ public class RedisCache
     public <T> void setCacheMap(final String key, final Map<String, T> dataMap)
     {
         if (dataMap != null) {
-            redisTemplate.opsForHash().putAll(key, dataMap);
+            HashOperations<String, String, Object> opsForHash = redisTemplate.opsForHash();
+            opsForHash.putAll(key, dataMap);
         }
     }
 
@@ -217,11 +236,23 @@ public class RedisCache
      * 获得缓存的Map
      *
      * @param key
+     * @param type 值类型
      * @return
      */
-    public <T> Map<String, T> getCacheMap(final String key)
+    public <T> Map<String, T> getCacheMap(final String key, final Class<T> type)
     {
-        return redisTemplate.opsForHash().entries(key);
+        HashOperations<String, String, Object> opsForHash = redisTemplate.opsForHash();
+        Map<String, Object> entries = opsForHash.entries(key);
+        if (entries == null)
+        {
+            return null;
+        }
+        Map<String, T> result = new LinkedHashMap<>(entries.size());
+        for (Map.Entry<String, Object> entry : entries.entrySet())
+        {
+            result.put(entry.getKey(), convertValue(entry.getValue(), type, key + "[" + entry.getKey() + "]"));
+        }
+        return result;
     }
 
     /**
@@ -233,7 +264,8 @@ public class RedisCache
      */
     public <T> void setCacheMapValue(final String key, final String hKey, final T value)
     {
-        redisTemplate.opsForHash().put(key, hKey, value);
+        HashOperations<String, String, Object> opsForHash = redisTemplate.opsForHash();
+        opsForHash.put(key, hKey, value);
     }
 
     /**
@@ -241,12 +273,13 @@ public class RedisCache
      *
      * @param key Redis键
      * @param hKey Hash键
+     * @param type 值类型
      * @return Hash中的对象
      */
-    public <T> T getCacheMapValue(final String key, final String hKey)
+    public <T> T getCacheMapValue(final String key, final String hKey, final Class<T> type)
     {
-        HashOperations<String, String, T> opsForHash = redisTemplate.opsForHash();
-        return opsForHash.get(key, hKey);
+        HashOperations<String, String, Object> opsForHash = redisTemplate.opsForHash();
+        return convertValue(opsForHash.get(key, hKey), type, key + "[" + hKey + "]");
     }
 
     /**
@@ -254,11 +287,13 @@ public class RedisCache
      *
      * @param key Redis键
      * @param hKeys Hash键集合
+     * @param type 值类型
      * @return Hash对象集合
      */
-    public <T> List<T> getMultiCacheMapValue(final String key, final Collection<Object> hKeys)
+    public <T> List<T> getMultiCacheMapValue(final String key, final Collection<String> hKeys, final Class<T> type)
     {
-        return redisTemplate.opsForHash().multiGet(key, hKeys);
+        HashOperations<String, String, Object> opsForHash = redisTemplate.opsForHash();
+        return convertList(opsForHash.multiGet(key, hKeys), type, key);
     }
 
     /**
@@ -270,18 +305,8 @@ public class RedisCache
      */
     public boolean deleteCacheMapValue(final String key, final String hKey)
     {
-        return redisTemplate.opsForHash().delete(key, hKey) > 0;
-    }
-
-    /**
-     * 获得缓存的基本对象列表
-     *
-     * @param pattern 字符串前缀
-     * @return 对象列表
-     */
-    public Collection<String> keys(final String pattern)
-    {
-        return redisTemplate.keys(pattern);
+        HashOperations<String, String, Object> opsForHash = redisTemplate.opsForHash();
+        return opsForHash.delete(key, hKey) > 0;
     }
 
     /**
@@ -302,5 +327,45 @@ public class RedisCache
             }
         }
         return matched;
+    }
+
+    private static <T> List<T> convertList(final List<Object> raw, final Class<T> type, final String key)
+    {
+        if (raw == null)
+        {
+            return null;
+        }
+        List<T> result = new ArrayList<>(raw.size());
+        for (Object item : raw)
+        {
+            result.add(convertValue(item, type, key));
+        }
+        return result;
+    }
+
+    private static <T> T convertValue(final Object value, final Class<T> type, final String key)
+    {
+        if (value == null || type.isInstance(value))
+        {
+            return type.cast(value);
+        }
+        // B5：Map 谓词同时覆盖现网缓存对象与 Jackson Map（B3 双读切换后），不再依赖具体类型
+        if (value instanceof Map && !CharSequence.class.isAssignableFrom(type)
+                && !Collection.class.isAssignableFrom(type) && !Map.class.isAssignableFrom(type))
+        {
+            try
+            {
+                T converted = BoryJson.codec().convert(value, type);
+                if (converted != null)
+                {
+                    return converted;
+                }
+            }
+            catch (RuntimeException e)
+            {
+                throw new ServiceException("缓存值类型转换失败：key=" + key + "，期望类型=" + type.getName() + "，原因=" + e.getMessage());
+            }
+        }
+        throw new ServiceException("缓存值类型不匹配：key=" + key + "，期望类型=" + type.getName() + "，实际类型=" + value.getClass().getName());
     }
 }

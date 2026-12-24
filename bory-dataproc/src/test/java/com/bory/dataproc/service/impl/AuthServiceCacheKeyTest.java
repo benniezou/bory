@@ -24,6 +24,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.bory.common.json.BoryJsonException;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.security.CredentialCipher;
@@ -144,6 +145,23 @@ class AuthServiceCacheKeyTest
         ServiceException ex = assertThrows(ServiceException.class, () -> service.getAccessToken(appInfo()));
         assertTrue(ex.getMessage().contains("授权码"));
         verifyNoInteractions(authService, credentialCipher);
+    }
+
+    @Test
+    @DisplayName("auth_config 非法 JSON 时报读取 redirect_uri 失败并保留 BoryJsonException cause")
+    void getAccessTokenRejectsMalformedAuthConfigWithCause()
+    {
+        AuthInfo app = appInfo();
+        app.setAuthConfig("{bad");
+        when(apiCorpMapper.selectById(5L)).thenReturn(corp());
+        when(redisCache.getCacheObject(CORP_CODE_KEY)).thenReturn("ST-CODE-1");
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.getAccessToken(app));
+
+        assertTrue(ex.getMessage().contains("不是合法 JSON"));
+        assertTrue(ex.getMessage().contains("redirect_uri"));
+        assertTrue(ex.getCause() instanceof BoryJsonException);
+        verifyNoInteractions(credentialCipher, authService);
     }
 
     @Test

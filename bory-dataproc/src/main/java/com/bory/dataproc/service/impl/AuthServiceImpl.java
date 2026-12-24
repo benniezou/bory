@@ -1,7 +1,8 @@
 package com.bory.dataproc.service.impl;
 
-import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryJsonException;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
@@ -19,6 +20,7 @@ import com.bory.weaver.http.EsbTableService;
 import com.bory.weaver.pojo.auth.params.AccessTokenParam;
 import com.bory.weaver.pojo.auth.res.AccessToken;
 import org.slf4j.Logger;
+import tools.jackson.databind.JsonNode;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -170,14 +172,14 @@ public class AuthServiceImpl implements IAuthService {
             throw new ServiceException("应用[" + apps.getAppName() + "]未配置 E10 回调地址，请在 auth_config 中补充 redirect_uri");
         }
         try {
-            JSONObject config = JSONObject.parseObject(authConfig);
-            String redirectUri = config == null ? null : config.getString(REDIRECT_URI_KEY);
+            JsonNode config = BoryJson.codec().readTree(authConfig);
+            String redirectUri = config == null ? null : config.path(REDIRECT_URI_KEY).asString(null);
             if (StringUtils.isBlank(redirectUri)) {
                 throw new ServiceException("应用[" + apps.getAppName() + "]的 auth_config 缺少 redirect_uri");
             }
             return StringUtils.trim(redirectUri);
-        } catch (JSONException e) {
-            throw new ServiceException("应用[" + apps.getAppName() + "]的 auth_config 不是合法 JSON，无法读取 redirect_uri");
+        } catch (BoryJsonException e) {
+            throw new ServiceException("应用[" + apps.getAppName() + "]的 auth_config 不是合法 JSON，无法读取 redirect_uri", e);
         }
     }
 
@@ -212,11 +214,11 @@ public class AuthServiceImpl implements IAuthService {
     /** 读取 auth_config 中可选的 expected_profile_id，未配置返回 null */
     private String resolveExpectedProfileId(AuthInfo apps) {
         try {
-            JSONObject config = JSONObject.parseObject(apps.getAuthConfig());
-            String id = config == null ? null : config.getString(EXPECTED_PROFILE_ID_KEY);
+            JsonNode config = BoryJson.codec().readTree(apps.getAuthConfig());
+            String id = config == null ? null : config.path(EXPECTED_PROFILE_ID_KEY).asString(null);
             return StringUtils.isBlank(id) ? null : id.trim();
-        } catch (JSONException e) {
-            throw new ServiceException("应用[" + apps.getAppName() + "]的 auth_config 不是合法 JSON，无法读取 expected_profile_id");
+        } catch (BoryJsonException e) {
+            throw new ServiceException("应用[" + apps.getAppName() + "]的 auth_config 不是合法 JSON，无法读取 expected_profile_id", e);
         }
     }
 }

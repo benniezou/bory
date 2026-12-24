@@ -16,14 +16,13 @@ import org.springframework.core.NamedThreadLocal;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.multipart.MultipartFile;
-import com.alibaba.fastjson2.JSON;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.core.text.Convert;
 import com.bory.common.enums.BusinessStatus;
 import com.bory.common.enums.HttpMethod;
-import com.bory.common.filter.PropertyPreExcludeFilter;
+import com.bory.common.json.BoryJsonMasker;
 import com.bory.common.utils.ExceptionUtil;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.ServletUtils;
@@ -187,7 +186,7 @@ public class LogAspect
         if (log.isSaveResponseData() && StringUtils.isNotNull(jsonResult))
         {
             operLog.setJsonResult(StringUtils.substring(
-                    JSON.toJSONString(jsonResult, excludePropertyPreFilter(log.excludeParamNames())), 0, RESULT_MAX_LENGTH));
+                    toJsonMasked(jsonResult, log.excludeParamNames()), 0, RESULT_MAX_LENGTH));
         }
     }
 
@@ -208,7 +207,7 @@ public class LogAspect
         }
         else
         {
-            operLog.setOperParam(StringUtils.substring(JSON.toJSONString(paramsMap, excludePropertyPreFilter(excludeParamNames)), 0, PARAM_MAX_LENGTH));
+            operLog.setOperParam(StringUtils.substring(toJsonMasked(paramsMap, excludeParamNames), 0, PARAM_MAX_LENGTH));
         }
     }
 
@@ -226,7 +225,7 @@ public class LogAspect
                 {
                     try
                     {
-                        String jsonObj = JSON.toJSONString(o, excludePropertyPreFilter(excludeParamNames));
+                        String jsonObj = toJsonMasked(o, excludeParamNames);
                         params.append(jsonObj).append(" ");
                         if (params.length() >= PARAM_MAX_LENGTH)
                         {
@@ -244,11 +243,12 @@ public class LogAspect
     }
 
     /**
-     * 忽略敏感属性
+     * 序列化并剔除敏感属性：全局 {@link #EXCLUDE_PROPERTIES} 加接口级声明。
+     * 树形递归剔除同时覆盖 bean 属性与嵌套 Map 键（fastjson2迁移 B2 换用 Jackson 侧等价物）。
      */
-    public PropertyPreExcludeFilter excludePropertyPreFilter(String[] excludeParamNames)
+    public String toJsonMasked(Object target, String[] excludeParamNames)
     {
-        return new PropertyPreExcludeFilter().addExcludes(ArrayUtils.addAll(EXCLUDE_PROPERTIES, excludeParamNames));
+        return BoryJsonMasker.toJsonMasked(target, ArrayUtils.addAll(EXCLUDE_PROPERTIES, excludeParamNames));
     }
 
     /**

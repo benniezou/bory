@@ -5,16 +5,17 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import com.alibaba.fastjson2.JSON;
 import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.enums.BusinessStatus;
 import com.bory.common.enums.BusinessType;
 import com.bory.common.enums.OperatorType;
+import com.bory.common.json.BoryJsonMasker;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.ServletUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.ip.IpUtils;
+import com.bory.framework.aspectj.LogAspect;
 import com.bory.framework.manager.AsyncManager;
 import com.bory.framework.manager.factory.AsyncFactory;
 import com.bory.system.domain.OperLog;
@@ -69,7 +70,10 @@ public class SensitiveDataAudit
             operLog.setBusinessType(BusinessType.OTHER.ordinal());
             operLog.setOperatorType(OperatorType.MANAGE.ordinal());
             operLog.setTitle(title);
-            operLog.setOperParam(StringUtils.substring(JSON.toJSONString(params), 0, PARAM_MAX_LENGTH));
+            // 与 LogAspect 同一张全局排除清单（fastjson2迁移 B2）：审计参数虽约定「禁止携带明文值」，
+            // 仍按敏感命名兜底剔除，防止调用方误传明文字段
+            operLog.setOperParam(StringUtils.substring(
+                    BoryJsonMasker.toJsonMasked(params, LogAspect.EXCLUDE_PROPERTIES), 0, PARAM_MAX_LENGTH));
             operLog.setCostTime(0L);
             AsyncManager.me().execute(AsyncFactory.recordOper(operLog));
         }

@@ -2,13 +2,12 @@ package com.bory.qms.inspection.service;
 
 import java.math.BigDecimal;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONException;
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryJsonException;
 import com.bory.qms.constant.QualityStatus;
 import com.bory.qms.inspection.domain.InspectionTaskItem;
 import com.bory.qms.inspection.domain.dto.ResultEntry;
+import tools.jackson.databind.JsonNode;
 
 /**
  * 单项自动判定（纯逻辑，无 Spring 依赖，单测覆盖）
@@ -79,12 +78,12 @@ public final class JudgementCalculator
      */
     public static String judgeOption(String optionValuesJson, String option)
     {
-        JSONArray options;
+        JsonNode options;
         try
         {
-            options = JSON.parseArray(optionValuesJson);
+            options = BoryJson.wire().readTree(optionValuesJson);
         }
-        catch (JSONException e)
+        catch (BoryJsonException e)
         {
             throw new IllegalArgumentException("选项配置不是合法 JSON", e);
         }
@@ -92,29 +91,33 @@ public final class JudgementCalculator
         {
             throw new IllegalArgumentException("缺少选项配置");
         }
+        if (!options.isArray())
+        {
+            throw new IllegalArgumentException("选项配置不是合法 JSON");
+        }
         for (int i = 0; i < options.size(); i++)
         {
-            Object raw = options.get(i);
-            if (raw == null)
+            JsonNode obj = options.get(i);
+            if (obj == null || obj.isNull())
             {
                 continue;
             }
-            if (!(raw instanceof JSONObject obj))
+            if (!obj.isObject())
             {
                 throw new IllegalArgumentException("选项配置第 " + (i + 1) + " 项不是对象");
             }
-            if (option.equals(obj.getString("value")))
+            if (option.equals(obj.path("value").asString(null)))
             {
-                Object pass = obj.get("pass");
-                if (pass == null)
+                JsonNode pass = obj.path("pass");
+                if (pass.isMissingNode() || pass.isNull())
                 {
                     throw new IllegalArgumentException("选项缺少合格标识：" + option);
                 }
-                if (!(pass instanceof Boolean passFlag))
+                if (!pass.isBoolean())
                 {
                     throw new IllegalArgumentException("选项配置第 " + (i + 1) + " 项的合格标识不是布尔值：" + option);
                 }
-                return passFlag ? QualityStatus.Judgement.PASS : QualityStatus.Judgement.FAIL;
+                return pass.booleanValue() ? QualityStatus.Judgement.PASS : QualityStatus.Judgement.FAIL;
             }
         }
         throw new IllegalArgumentException("录入的选项不在允许清单内：" + option);

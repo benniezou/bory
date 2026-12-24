@@ -3,13 +3,15 @@ package com.bory.framework.interceptor;
 import java.lang.reflect.Method;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
-import com.alibaba.fastjson2.JSON;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.constant.HttpStatus;
 import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryJsonCodec;
 import com.bory.common.utils.RepeatSubmitUtils;
 import com.bory.common.utils.ServletUtils;
 
@@ -32,6 +34,10 @@ public abstract class RepeatSubmitInterceptor implements HandlerInterceptor
     /** 未加注解、仅由请求头触发时使用的默认提示 */
     public static final String DEFAULT_MESSAGE = "不允许重复提交，请稍候再试";
 
+    /** 容器内由 Spring 替换为托管 codec；默认实例保证直接 new 的单测路径可用（fastjson2迁移 B1） */
+    @Autowired
+    protected BoryJsonCodec jsonCodec = BoryJson.codec();
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception
     {
@@ -50,7 +56,7 @@ public abstract class RepeatSubmitInterceptor implements HandlerInterceptor
                     // 前端 errorCode 未映射 429，会落到 res.data.msg 弹出后端文案。
                     String message = annotation == null ? DEFAULT_MESSAGE : annotation.message();
                     AjaxResult ajaxResult = AjaxResult.error(HttpStatus.TOO_MANY_REQUESTS, message);
-                    ServletUtils.renderString(response, JSON.toJSONString(ajaxResult));
+                    ServletUtils.renderString(response, jsonCodec.toJson(ajaxResult));
                     return false;
                 }
             }

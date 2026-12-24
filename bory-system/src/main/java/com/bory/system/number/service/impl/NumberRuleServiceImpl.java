@@ -15,8 +15,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.TypeReference;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -45,6 +43,8 @@ import com.bory.system.number.mapper.NumberRuleMapper;
 import com.bory.system.number.mapper.NumberRuleSegmentMapper;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.number.service.INumberRuleService;
+import com.bory.common.json.BoryJson;
+import tools.jackson.core.type.TypeReference;
 
 /**
  * 统一业务编码规则 维护服务实现
@@ -597,7 +597,7 @@ public class NumberRuleServiceImpl implements INumberRuleService
         Map<String, Object> mapping;
         try
         {
-            mapping = JSON.parseObject(json, new TypeReference<Map<String, Object>>() {});
+            mapping = BoryJson.wire().fromJson(json, new TypeReference<Map<String, Object>>() {});
         }
         catch (Exception e)
         {
@@ -751,7 +751,9 @@ public class NumberRuleServiceImpl implements INumberRuleService
     }
 
     /**
-     * 条件规范化：操作符 + 排序后的 field|operator|value，用于判断两套条件是否等价
+     * 条件规范化：操作符 + 排序后的 field|operator|value，用于判断两套条件是否等价。
+     * value 段走 {@link NumberConditionEvaluator#canonicalValue(Object)}，与运行时匹配同源（N-218）；
+     * field 段保持原文，因为上下文是按字段名精确取值的。
      */
     private String normalizeCondition(String conditionConfig)
     {
@@ -770,7 +772,7 @@ public class NumberRuleServiceImpl implements INumberRuleService
         {
             parts.add(StringUtils.trimToEmpty(condition.getField()) + "|"
                     + StringUtils.trimToEmpty(condition.getOperator()).toUpperCase() + "|"
-                    + (condition.getValue() == null ? "" : String.valueOf(condition.getValue())));
+                    + NumberConditionEvaluator.canonicalValue(condition.getValue()));
         }
         parts.sort(Comparator.naturalOrder());
         return operator + "#" + String.join("&", parts);
@@ -784,7 +786,7 @@ public class NumberRuleServiceImpl implements INumberRuleService
         }
         try
         {
-            return JSON.parseObject(json, NumberConditionConfig.class);
+            return BoryJson.codec().fromJson(json, NumberConditionConfig.class);
         }
         catch (Exception e)
         {
@@ -800,7 +802,7 @@ public class NumberRuleServiceImpl implements INumberRuleService
         }
         try
         {
-            NumberScopeFields scopeFields = JSON.parseObject(json, NumberScopeFields.class);
+            NumberScopeFields scopeFields = BoryJson.codec().fromJson(json, NumberScopeFields.class);
             if (scopeFields == null || scopeFields.getFields() == null)
             {
                 return List.of();

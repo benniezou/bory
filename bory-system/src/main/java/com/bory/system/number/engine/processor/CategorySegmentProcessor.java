@@ -2,12 +2,13 @@ package com.bory.system.number.engine.processor;
 
 import java.util.Map;
 import org.springframework.stereotype.Component;
-import com.alibaba.fastjson2.JSON;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.system.number.domain.NumberRuleSegment;
 import com.bory.system.number.engine.NumberRenderContext;
 import com.bory.system.number.enums.NumberSegmentType;
+import com.bory.common.json.BoryJson;
+import tools.jackson.core.type.TypeReference;
 
 /**
  * 分类代码片段：默认取 context.categoryCode（可用 source_field 覆盖），
@@ -51,7 +52,7 @@ public class CategorySegmentProcessor extends AbstractFieldSegmentProcessor
         Map<String, Object> mapping;
         try
         {
-            mapping = JSON.parseObject(mappingJson, new com.alibaba.fastjson2.TypeReference<Map<String, Object>>() {});
+            mapping = BoryJson.wire().fromJson(mappingJson, new TypeReference<Map<String, Object>>() {});
         }
         catch (Exception e)
         {

@@ -1,5 +1,7 @@
 package com.bory.qms.noncon.service.impl;
 
+import java.util.LinkedHashMap;
+import com.bory.common.json.BoryJson;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
@@ -11,7 +13,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -529,7 +530,7 @@ public class NonconformanceServiceImpl implements INonconformanceService
         ncrMapper.updateById(ncr);
         statusLogService.log(QualityStatus.BusinessType.NCR, id, from, ncr.getNcrStatus(), "不合格单关闭", userId);
 
-        JSONObject payload = new JSONObject();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("ncrId", String.valueOf(ncr.getId()));
         payload.put("ncrNo", ncr.getNcrNo());
         payload.put("sourceType", ncr.getSourceType());
@@ -540,7 +541,7 @@ public class NonconformanceServiceImpl implements INonconformanceService
         payload.put("defectQty", ncr.getDefectQty() == null ? null : ncr.getDefectQty().toPlainString());
         payload.put("closedAt", String.valueOf(ncr.getClosedAt().getTime()));
         outboxService.enqueue("QMS:NCR_CLOSED:" + ncr.getId(), QualityStatus.EventType.NCR_CLOSED,
-                "NONCONFORMANCE", ncr.getId(), payload.toJSONString());
+                "NONCONFORMANCE", ncr.getId(), BoryJson.wire().toJson(payload));
     }
 
     @Override

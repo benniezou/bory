@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.List;
 
 import com.alibaba.fastjson2.annotation.JSONField;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * E10 同步部门请求体（POST /papi/openapi/api/hrm/restful/syncDepartment，application/json）。
@@ -17,6 +18,7 @@ public class DeptSyncRequest implements Serializable
 
     /** 调用接口凭证 */
     @JSONField(name = "access_token")
+    @JsonProperty("access_token")
     private String accessToken;
 
     /** 部门对象数组 */

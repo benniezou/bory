@@ -1,5 +1,7 @@
 package com.bory.qms.inspection.service.impl;
 
+import java.util.LinkedHashMap;
+import com.bory.common.json.BoryJson;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Date;
@@ -11,7 +13,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -316,21 +317,21 @@ public class InspectionTaskServiceImpl implements IInspectionTaskService
             item.setSampleQty(sampleQty);
             item.setAcceptQty(0);
             item.setRejectQty(1);
-            JSONObject snapshot = new JSONObject();
+            Map<String, Object> snapshot = new LinkedHashMap<>();
             snapshot.put("default", true);
             snapshot.put("mode", QualityStatus.SamplingMode.FULL);
             snapshot.put("lotQty", lotQty.toPlainString());
             snapshot.put("sampleQty", sampleQty);
             snapshot.put("acceptQty", 0);
             snapshot.put("rejectQty", 1);
-            item.setSamplingSnapshotJson(snapshot.toJSONString());
+            item.setSamplingSnapshotJson(BoryJson.wire().toJson(snapshot));
         }
         taskItemMapper.insert(item);
     }
 
     private String buildSnapshot(SamplingPlan plan, SamplingRule rule, int sampleQty, BigDecimal lotQty)
     {
-        JSONObject snapshot = new JSONObject();
+        Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("samplingPlanId", String.valueOf(plan.getId()));
         snapshot.put("samplingCode", plan.getSamplingCode());
         snapshot.put("versionNo", plan.getVersionNo());
@@ -347,6 +348,6 @@ public class InspectionTaskServiceImpl implements IInspectionTaskService
         snapshot.put("aqlLevel", rule.getAqlLevel());
         snapshot.put("lotQty", lotQty.toPlainString());
         snapshot.put("sampleQty", sampleQty);
-        return snapshot.toJSONString();
+        return BoryJson.wire().toJson(snapshot);
     }
 }

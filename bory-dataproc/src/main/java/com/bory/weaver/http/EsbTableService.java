@@ -10,10 +10,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.bory.common.exception.ServiceException;
-import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.http.HttpUtils;
 
 /**
@@ -31,19 +30,8 @@ public class EsbTableService {
     private static final Set<String> SUCCESS_CODES = Set.of("0", "200", "SUCCESS", "success");
 
     public List<?> getEsbTable(String url, HashMap<String, Object> paramMap, Map<String, String> headers) {
-        String resJson = HttpUtils.sendPostJson(url, JSONObject.toJSONString(paramMap), headers);
-        if (StringUtils.isBlank(resJson)) {
-            throw new ServiceException("E10 数据接口无响应或返回为空，请检查接口地址与网络");
-        }
-        JSONObject body;
-        try {
-            body = JSONObject.parseObject(resJson);
-        } catch (JSONException e) {
-            throw new ServiceException("E10 数据接口返回不是合法 JSON，请检查接口地址配置");
-        }
-        if (body == null) {
-            throw new ServiceException("E10 数据接口返回不是合法 JSON 对象");
-        }
+        String resJson = HttpUtils.sendPostJson(url, BoryJson.wire().toJson(paramMap), headers);
+        JSONObject body = E10JsonParser.parseE10Json(resJson, "E10 数据接口");
         String code = body.getString("code");
         Integer status = body.getInteger("status");
         boolean error = (code != null && !SUCCESS_CODES.contains(code))

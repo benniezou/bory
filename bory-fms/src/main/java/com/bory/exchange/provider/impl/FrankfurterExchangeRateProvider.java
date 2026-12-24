@@ -16,8 +16,6 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
 import com.bory.common.utils.StringUtils;
 import com.bory.exchange.config.ExchangeRateProperties;
 import com.bory.exchange.domain.MdExchangeRateProvider;
@@ -28,6 +26,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import com.bory.common.json.BoryJson;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Frankfurter 公开汇率数据源适配器（欧洲央行 ECB 数据，无需密钥）。
@@ -102,11 +102,11 @@ public class FrankfurterExchangeRateProvider implements ExchangeRateProvider
         {
             try
             {
-                JSONObject requestConfig = JSON.parseObject(config.getRequestConfig());
-                fromParam = requestConfig.getString("fromParam") == null
-                        ? fromParam : requestConfig.getString("fromParam");
-                toParam = requestConfig.getString("toParam") == null
-                        ? toParam : requestConfig.getString("toParam");
+                JsonNode requestConfig = BoryJson.wire().readTree(config.getRequestConfig());
+                fromParam = requestConfig == null || requestConfig.path("fromParam").asString(null) == null
+                        ? fromParam : requestConfig.path("fromParam").asString(null);
+                toParam = requestConfig == null || requestConfig.path("toParam").asString(null) == null
+                        ? toParam : requestConfig.path("toParam").asString(null);
             }
             catch (Exception e)
             {
@@ -177,21 +177,23 @@ public class FrankfurterExchangeRateProvider implements ExchangeRateProvider
         String ratesField = "rates";
         try
         {
-            JSONObject json = JSON.parseObject(body);
-            if (json == null)
+            JsonNode json = BoryJson.wire().readTree(body);
+            if (json == null || !json.isObject())
             {
                 throw new ExchangeRateProviderException("汇率接口返回空响应");
             }
-            JSONObject ratesJson = json.getJSONObject(ratesField);
-            if (ratesJson == null || ratesJson.isEmpty())
+            JsonNode ratesJson = json.path(ratesField);
+            if (!ratesJson.isObject() || ratesJson.isEmpty())
             {
                 throw new ExchangeRateProviderException("汇率接口响应缺少 rates 字段");
             }
 
             Map<String, BigDecimal> rates = new LinkedHashMap<>();
-            for (String code : ratesJson.keySet())
+            for (String code : ratesJson.propertyNames())
             {
-                BigDecimal value = ratesJson.getBigDecimal(code);
+                JsonNode v = ratesJson.path(code);
+                // B5 实测对齐：fastjson2 getBigDecimal 对数字直取、对文本试解析（非法值同旧由外层报解析失败）
+                BigDecimal value = v.isNumber() ? v.decimalValue() : new BigDecimal(v.asString(null));
                 if (value != null)
                 {
                     rates.put(code.trim().toUpperCase(), value);
@@ -200,9 +202,9 @@ public class FrankfurterExchangeRateProvider implements ExchangeRateProvider
 
             ExchangeRateApiResult result = new ExchangeRateApiResult();
             result.setProviderCode(PROVIDER_CODE);
-            result.setBaseCurrency(json.getString(baseField) == null
-                    ? apiBase : json.getString(baseField).trim().toUpperCase());
-            String date = json.getString(dateField);
+            result.setBaseCurrency(json.path(baseField).asString(null) == null
+                    ? apiBase : json.path(baseField).asString(null).trim().toUpperCase());
+            String date = json.path(dateField).asString(null);
             result.setEffectiveDate(StringUtils.isEmpty(date) ? LocalDate.now() : LocalDate.parse(date));
             result.setRates(rates);
             return result;

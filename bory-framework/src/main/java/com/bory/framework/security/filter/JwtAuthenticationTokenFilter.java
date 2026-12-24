@@ -12,10 +12,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import com.alibaba.fastjson2.JSON;
 import com.bory.common.constant.HttpStatus;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.domain.model.LoginUser;
+import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryJsonCodec;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.ServletUtils;
 import com.bory.common.utils.StringUtils;
@@ -36,6 +37,10 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter
     @Autowired
     private TokenService tokenService;
 
+    /** 容器内由 Spring 替换为托管 codec；默认实例保证直接 new 的单测路径可用（fastjson2迁移 B1） */
+    @Autowired
+    private BoryJsonCodec jsonCodec = BoryJson.codec();
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException
@@ -46,7 +51,7 @@ public class JwtAuthenticationTokenFilter extends OncePerRequestFilter
             tokenService.verifyToken(loginUser);
             if (isPasswordChangeRequired(loginUser) && !isAllowedBeforePasswordChange(request))
             {
-                ServletUtils.renderString(response, JSON.toJSONString(
+                ServletUtils.renderString(response, jsonCodec.toJson(
                         AjaxResult.error(HttpStatus.FORBIDDEN, "首次登录须修改初始密码后方可继续操作")));
                 return;
             }

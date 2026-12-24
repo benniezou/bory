@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 
-import com.alibaba.fastjson2.JSON;
 import com.bory.common.annotation.Log;
 import com.bory.customer.domain.CustomerBank;
 import com.bory.framework.aspectj.LogAspect;
@@ -19,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * N-32：银行账户写接口的操作日志请求体不得含 bankAccountNo 明文。
- * 判据复用生产路径本身（@Log.excludeParamNames + LogAspect.excludePropertyPreFilter + fastjson2），不另造序列化器。
+ * 判据复用生产路径本身（@Log.excludeParamNames + LogAspect.toJsonMasked，fastjson2迁移 B2 后为 Jackson 侧），不另造序列化器。
  */
 class BankAccountNoLogMaskTest
 {
@@ -104,9 +103,8 @@ class BankAccountNoLogMaskTest
         payload.accountName = "昆山高晟";
         payload.idNoEncrypted = PLAIN_ID_NO;
 
-        String leaked = JSON.toJSONString(payload, new LogAspect().excludePropertyPreFilter(new String[0]));
-        String masked = JSON.toJSONString(payload,
-                new LogAspect().excludePropertyPreFilter(new String[] { "idNoEncrypted" }));
+        String leaked = new LogAspect().toJsonMasked(payload, new String[0]);
+        String masked = new LogAspect().toJsonMasked(payload, new String[] { "idNoEncrypted" });
 
         assertTrue(leaked.contains(PLAIN_ID_NO), "探针失效：未排除时序列化结果已不含明文，断言域为空");
         assertFalse(masked.contains(PLAIN_ID_NO), "探针失效：excludeParamNames 未生效，断言无法反映缺陷");
@@ -121,7 +119,7 @@ class BankAccountNoLogMaskTest
         payload.accountName = "昆山高晟";
         payload.bankAccountNo = PLAIN_ACCOUNT_NO;
 
-        String operParam = JSON.toJSONString(payload, new LogAspect().excludePropertyPreFilter(new String[0]));
+        String operParam = new LogAspect().toJsonMasked(payload, new String[0]);
 
         assertFalse(operParam.contains(PLAIN_ACCOUNT_NO),
                 "全局排除清单不含 bankAccountNo，未声明 excludeParamNames 的端点会写明文进 oper_param: " + operParam);
@@ -157,8 +155,7 @@ class BankAccountNoLogMaskTest
     private static void assertHides(Class<?> controller, String method, Class<?>[] paramTypes, Object requestBody)
     {
         Log log = logAnnotation(controller, method, paramTypes);
-        String operParam = JSON.toJSONString(requestBody,
-                new LogAspect().excludePropertyPreFilter(log.excludeParamNames()));
+        String operParam = new LogAspect().toJsonMasked(requestBody, log.excludeParamNames());
 
         assertFalse(operParam.contains(PLAIN_ACCOUNT_NO),
                 controller.getSimpleName() + "." + method + " 会把明文银行账号写入 sys_oper_log.oper_param: " + operParam);

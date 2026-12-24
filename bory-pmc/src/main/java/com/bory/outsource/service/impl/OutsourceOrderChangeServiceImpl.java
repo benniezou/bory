@@ -1,6 +1,5 @@
 package com.bory.outsource.service.impl;
 
-import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -21,6 +20,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.*;
+import com.bory.common.json.BoryJson;
+import tools.jackson.core.type.TypeReference;
 
 /**
  * 委外订单变更服务实现。
@@ -105,8 +106,8 @@ public class OutsourceOrderChangeServiceImpl implements IOutsourceOrderChangeSer
         change.setOrderId(order.getId());
         change.setChangeType(dto.getChangeType());
         change.setChangeReason(dto.getChangeReason());
-        change.setBeforeSnapshot(JSON.toJSONString(before));
-        change.setAfterSnapshot(JSON.toJSONString(dto.getLines()));
+        change.setBeforeSnapshot(BoryJson.wire().toJson(before));
+        change.setAfterSnapshot(BoryJson.wire().toJson(dto.getLines()));
         change.setAuditStatus(STATUS_DRAFT);
         change.setCreateBy(operator);
         change.setUpdateBy(operator);
@@ -275,7 +276,7 @@ public class OutsourceOrderChangeServiceImpl implements IOutsourceOrderChangeSer
         {
             return new ArrayList<>();
         }
-        List<OsChangeLineDTO> lines = JSON.parseArray(afterSnapshot, OsChangeLineDTO.class);
+        List<OsChangeLineDTO> lines = BoryJson.wire().fromJson(afterSnapshot, new TypeReference<List<OsChangeLineDTO>>() {});
         return lines == null ? new ArrayList<>() : lines;
     }
 

@@ -1,6 +1,6 @@
 package com.bory.weaver.http;
 
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.bory.common.utils.http.HttpUtils;
 import com.bory.weaver.pojo.eb.params.datasetv2.E10FormDatasetRequest;
 import com.bory.weaver.pojo.eb.params.form.EbFormVo;
@@ -75,8 +75,8 @@ public class EbFormService {
         paramMap.put("userid", ebFormVo.getUserid());
         paramMap.put("objId", ebFormVo.getObjId());
         paramMap.put("isReturnDetail", ebFormVo.getIsReturnDetail());
-        String resJson = HttpUtils.sendPostJson(host + "/api/ebuilder/form/dataset/v1/getFields", JSONObject.toJSONString(paramMap), headers);
-        return JSONObject.parseObject(resJson, EbFormFieldResultVo.class);
+        String resJson = HttpUtils.sendPostJson(host + "/api/ebuilder/form/dataset/v1/getFields", BoryJson.wire().toJson(paramMap), headers);
+        return E10JsonParser.parseE10Json(resJson, "获取表单字段信息").toJavaObject(EbFormFieldResultVo.class);
     }
 
     /** P1 数据权限校验（v1，官方未提供 V2 替代文档，待文档）；语义非取数据详情。 */
@@ -87,7 +87,7 @@ public class EbFormService {
         paramMap.put("userid", ebFormVo.getUserid());
         paramMap.put("objId", ebFormVo.getObjId());
         paramMap.put("dataId", ebFormVo.getDataId());
-        String resJson = HttpUtils.sendPostJson(host + "/api/ebuilder/form/dataset/v1/getDetail", JSONObject.toJSONString(paramMap), headers);
-        return JSONObject.parseObject(resJson, EbFormAuthDetailResultVo.class);
+        String resJson = HttpUtils.sendPostJson(host + "/api/ebuilder/form/dataset/v1/getDetail", BoryJson.wire().toJson(paramMap), headers);
+        return E10JsonParser.parseE10Json(resJson, "数据权限校验").toJavaObject(EbFormAuthDetailResultVo.class);
     }
 }

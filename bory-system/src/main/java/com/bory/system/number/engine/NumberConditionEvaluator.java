@@ -3,12 +3,13 @@ package com.bory.system.number.engine;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
-import com.alibaba.fastjson2.JSON;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.system.number.dto.NumberCondition;
 import com.bory.system.number.dto.NumberConditionConfig;
+import com.bory.common.json.BoryJson;
 
 /**
  * 规则条件评估器
@@ -36,6 +37,34 @@ public class NumberConditionEvaluator
     private static final String C_IS_NULL = "IS_NULL";
 
     private static final String C_NOT_NULL = "NOT_NULL";
+
+    /** 无歧义的数字写法：不接受前导零编号（007）与科学计数，这两类按原文比 */
+    private static final Pattern PLAIN_NUMBER = Pattern.compile("^[+-]?(?:0|[1-9]\\d*)(?:\\.\\d+)?$");
+
+    /**
+     * 条件值的规范文本（N-218）：发布期判「两套条件是否等价」与运行时判「上下文是否命中」
+     * 必须同源，否则 1000 与 1000.00 会在发布期判不重叠、在运行时命中同一批单据。
+     * <p>
+     * 数字与无歧义的数字写法按数值归一（去尾零、展开科学计数）；带前导零的编号（"007"）与
+     * 其它文本按 trim + 大写比，与 {@code valuesEqual} 的文本分支同口径。
+     */
+    public static String canonicalValue(Object value)
+    {
+        if (value == null)
+        {
+            return StringUtils.EMPTY;
+        }
+        if (value instanceof Number number)
+        {
+            return new BigDecimal(number.toString()).stripTrailingZeros().toPlainString();
+        }
+        String text = String.valueOf(value).trim();
+        if (PLAIN_NUMBER.matcher(text).matches())
+        {
+            return new BigDecimal(text).stripTrailingZeros().toPlainString();
+        }
+        return StringUtils.upperCase(text);
+    }
 
     /**
      * 判断上下文是否满足规则条件
@@ -103,7 +132,7 @@ public class NumberConditionEvaluator
         }
         try
         {
-            return JSON.parseObject(json, NumberConditionConfig.class);
+            return BoryJson.codec().fromJson(json, NumberConditionConfig.class);
         }
         catch (Exception e)
         {

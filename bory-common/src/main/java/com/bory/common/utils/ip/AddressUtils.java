@@ -2,12 +2,12 @@ package com.bory.common.utils.ip;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
 import com.bory.common.config.BoryConfig;
 import com.bory.common.constant.Constants;
+import com.bory.common.json.BoryJson;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.http.HttpUtils;
+import tools.jackson.databind.JsonNode;
 
 /**
  * 获取地址类
@@ -41,9 +41,14 @@ public class AddressUtils
                     log.error("获取地理位置异常 {}", ip);
                     return UNKNOWN;
                 }
-                JSONObject obj = JSON.parseObject(rspStr);
-                String region = obj.getString("pro");
-                String city = obj.getString("city");
+                JsonNode obj = BoryJson.wire().readTree(rspStr);
+                // B5：非对象响应（含 "null" 字面量）与旧实现 parseObject 失败同样落 UNKNOWN
+                if (obj == null || !obj.isObject())
+                {
+                    return UNKNOWN;
+                }
+                String region = obj.path("pro").asString(null);
+                String city = obj.path("city").asString(null);
                 return String.format("%s %s", region, city);
             }
             catch (Exception e)

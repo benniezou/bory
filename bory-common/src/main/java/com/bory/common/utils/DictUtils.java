@@ -5,14 +5,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import com.alibaba.fastjson2.JSONArray;
 import com.bory.common.constant.CacheConstants;
 import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.core.service.DictDataReadThrough;
+import com.bory.common.json.BoryJson;
 import com.bory.common.utils.spring.SpringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.type.TypeReference;
 
 /**
  * 字典工具类
@@ -91,10 +92,12 @@ public class DictUtils
      */
     public static List<DictData> getDictCache(String key)
     {
-        JSONArray arrayCache = SpringUtils.getBean(RedisCache.class).getCacheObject(getCacheKey(key));
-        if (StringUtils.isNotNull(arrayCache))
+        // B5：双读切换后缓存值可能是 typed 元素或 Map 元素的任意 List 形状，统一走 codec.convert；
+        // 非 List 形状按未命中处理（旧实现是直接强转缓存数组类型抛 CCE）
+        Object arrayCache = SpringUtils.getBean(RedisCache.class).getCacheObject(getCacheKey(key));
+        if (arrayCache instanceof List<?> raw)
         {
-            return arrayCache.toList(DictData.class);
+            return BoryJson.codec().convert(raw, new TypeReference<List<DictData>>() {});
         }
         return null;
     }
@@ -311,9 +314,9 @@ public class DictUtils
     public static void clearDictCache()
     {
         RedisCache redisCache = SpringUtils.getBean(RedisCache.class);
-        Collection<String> keys = redisCache.keys(CacheConstants.SYS_DICT_KEY + "*");
+        Collection<String> keys = redisCache.scanKeys(CacheConstants.SYS_DICT_KEY + "*");
         redisCache.deleteObject(keys);
-        Collection<String> nilKeys = redisCache.keys(CacheConstants.SYS_DICT_NIL_KEY + "*");
+        Collection<String> nilKeys = redisCache.scanKeys(CacheConstants.SYS_DICT_NIL_KEY + "*");
         redisCache.deleteObject(nilKeys);
     }
 

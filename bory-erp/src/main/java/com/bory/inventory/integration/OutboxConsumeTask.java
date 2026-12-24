@@ -5,7 +5,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
+import tools.jackson.databind.JsonNode;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
@@ -170,22 +171,22 @@ public class OutboxConsumeTask
      */
     private void syncInspectionResult(OutboxEvent event)
     {
-        JSONObject payload = parsePayload(event, "检验结果事件");
-        String inspectionType = payload.getString("inspectionType");
+        JsonNode payload = parsePayload(event, "检验结果事件");
+        String inspectionType = payloadText(payload, "inspectionType");
         if (!INSPECTION_TYPE_IQC.equals(inspectionType))
         {
             throw new ServiceException("检验类型[" + text(inspectionType)
                     + "]暂不支持自动库存联动（仅消费 IQC），请人工处理");
         }
-        String overallResult = payload.getString("overallResult");
-        Long inspId = longValue(payload.getString("orderId"));
+        String overallResult = payloadText(payload, "overallResult");
+        Long inspId = longValue(payloadText(payload, "orderId"));
         if (inspId == null)
         {
             inspId = event.getAggregateId();
         }
-        String inspNo = payload.getString("inspectionNo");
-        Long materialId = longValue(payload.getString("materialId"));
-        String batchNo = payload.getString("batchNo");
+        String inspNo = payloadText(payload, "inspectionNo");
+        Long materialId = longValue(payloadText(payload, "materialId"));
+        String batchNo = payloadText(payload, "batchNo");
         if (inspId == null || !StringUtils.hasText(inspNo))
         {
             throw new ServiceException("检验结果事件缺少检验单标识");
@@ -202,12 +203,12 @@ public class OutboxConsumeTask
         String toStatus;
         if (RESULT_PASS.equals(overallResult))
         {
-            qty = payloadQty(payload.getString("passQty"), "合格数量");
+            qty = payloadQty(payloadText(payload, "passQty"), "合格数量");
             toStatus = STATUS_AVAILABLE;
         }
         else if (RESULT_FAIL.equals(overallResult))
         {
-            qty = payloadQty(payload.getString("failQty"), "不合格数量");
+            qty = payloadQty(payloadText(payload, "failQty"), "不合格数量");
             toStatus = STATUS_REJECTED;
         }
         else if (RESULT_CONCESSION.equals(overallResult))
@@ -254,16 +255,16 @@ public class OutboxConsumeTask
      */
     private void syncNcrClosed(OutboxEvent event)
     {
-        JSONObject payload = parsePayload(event, "NCR 关闭事件");
-        Long ncrId = longValue(payload.getString("ncrId"));
+        JsonNode payload = parsePayload(event, "NCR 关闭事件");
+        Long ncrId = longValue(payloadText(payload, "ncrId"));
         if (ncrId == null)
         {
             ncrId = event.getAggregateId();
         }
-        String ncrNo = payload.getString("ncrNo");
-        Long materialId = longValue(payload.getString("materialId"));
-        String batchNo = payload.getString("batchNo");
-        BigDecimal defectQty = payloadQty(payload.getString("defectQty"), "不合格数量");
+        String ncrNo = payloadText(payload, "ncrNo");
+        Long materialId = longValue(payloadText(payload, "materialId"));
+        String batchNo = payloadText(payload, "batchNo");
+        BigDecimal defectQty = payloadQty(payloadText(payload, "defectQty"), "不合格数量");
         if (ncrId == null || !StringUtils.hasText(ncrNo))
         {
             throw new ServiceException("NCR 关闭事件缺少不合格单标识");
@@ -377,12 +378,12 @@ public class OutboxConsumeTask
         postingService.postQcStatusTransition(command);
     }
 
-    private JSONObject parsePayload(OutboxEvent event, String label)
+    private JsonNode parsePayload(OutboxEvent event, String label)
     {
-        JSONObject payload;
+        JsonNode payload;
         try
         {
-            payload = JSONObject.parseObject(event.getPayloadJson());
+            payload = BoryJson.wire().readTree(event.getPayloadJson());
         }
         catch (RuntimeException e)
         {
@@ -393,6 +394,12 @@ public class OutboxConsumeTask
             throw new ServiceException(label + "内容为空");
         }
         return payload;
+    }
+
+    // B5：JsonNode 取文本，语义对齐原 getString（缺键/null 返 null，数字转文本）
+    private static String payloadText(JsonNode payload, String field)
+    {
+        return payload == null ? null : payload.path(field).asString(null);
     }
 
     /** payload 数量字段：缺失按 0，非法数字直接抛错（防吞事件、防猜数量） */
@@ -414,18 +421,18 @@ public class OutboxConsumeTask
 
     private void syncHoldOrRelease(OutboxEvent event)
     {
-        JSONObject payload = JSONObject.parseObject(event.getPayloadJson());
+        JsonNode payload = BoryJson.wire().readTree(event.getPayloadJson());
         if (payload == null)
         {
             throw new ServiceException("质量冻结事件内容为空");
         }
-        Long holdId = longValue(payload.getString("holdId"));
-        String holdNo = payload.getString("holdNo");
-        Long materialId = longValue(payload.getString("materialId"));
-        String batchNo = payload.getString("batchNo");
-        Long warehouseId = longValue(payload.getString("warehouseId"));
-        Long locationId = longValue(payload.getString("locationId"));
-        BigDecimal qty = decimalValue(payload.getString("qty"));
+        Long holdId = longValue(payloadText(payload, "holdId"));
+        String holdNo = payloadText(payload, "holdNo");
+        Long materialId = longValue(payloadText(payload, "materialId"));
+        String batchNo = payloadText(payload, "batchNo");
+        Long warehouseId = longValue(payloadText(payload, "warehouseId"));
+        Long locationId = longValue(payloadText(payload, "locationId"));
+        BigDecimal qty = decimalValue(payloadText(payload, "qty"));
         if (holdId == null || !StringUtils.hasText(holdNo))
         {
             throw new ServiceException("质量冻结事件缺少冻结单标识");
@@ -562,8 +569,8 @@ public class OutboxConsumeTask
     {
         try
         {
-            JSONObject appliedPayload = JSONObject.parseObject(applied.getPayloadJson());
-            return appliedPayload == null ? BigDecimal.ZERO : decimalValue(appliedPayload.getString("qty"));
+            JsonNode appliedPayload = BoryJson.wire().readTree(applied.getPayloadJson());
+            return appliedPayload == null ? BigDecimal.ZERO : decimalValue(payloadText(appliedPayload, "qty"));
         }
         catch (RuntimeException e)
         {

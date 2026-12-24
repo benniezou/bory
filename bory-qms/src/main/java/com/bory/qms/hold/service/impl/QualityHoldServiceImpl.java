@@ -1,5 +1,7 @@
 package com.bory.qms.hold.service.impl;
 
+import java.util.LinkedHashMap;
+import com.bory.common.json.BoryJson;
 import java.math.BigDecimal;
 import java.util.Date;
 import java.util.HashMap;
@@ -10,8 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
@@ -96,6 +98,20 @@ public class QualityHoldServiceImpl implements IQualityHoldService
     public QualityHold get(Long id)
     {
         QualityHold hold = id == null ? null : holdMapper.selectById(id);
+        if (hold == null)
+        {
+            throw new ServiceException("质量冻结记录不存在：" + id);
+        }
+        return hold;
+    }
+
+    /**
+     * 写路径专用的锁定读：表无 version 列、全仓未注册乐观锁拦截器，「累计释放不得超过冻结数量」
+     * 这类跨行校验只有建立在锁内重读上才成立（N-216）。
+     */
+    private QualityHold getForUpdate(Long id)
+    {
+        QualityHold hold = id == null ? null : holdMapper.selectByIdForUpdate(id);
         if (hold == null)
         {
             throw new ServiceException("质量冻结记录不存在：" + id);
@@ -235,7 +251,7 @@ public class QualityHoldServiceImpl implements IQualityHoldService
         {
             throw new ServiceException("冻结记录ID必填");
         }
-        QualityHold hold = get(dto.getHoldId());
+        QualityHold hold = getForUpdate(dto.getHoldId());
         if (!QualityStatus.HoldStatus.HELD.equals(hold.getHoldStatus())
                 && !QualityStatus.HoldStatus.PARTIAL_RELEASE.equals(hold.getHoldStatus()))
         {
@@ -265,7 +281,18 @@ public class QualityHoldServiceImpl implements IQualityHoldService
         hold.setLastReleaseBy(userId);
         hold.setLastReleaseAt(now);
         hold.setUpdatedAt(now);
-        holdMapper.updateById(hold);
+        if (holdMapper.update(null, new LambdaUpdateWrapper<QualityHold>()
+                .eq(QualityHold::getId, hold.getId())
+                .eq(QualityHold::getHoldStatus, from)
+                .eq(QualityHold::getReleasedQty, released)
+                .set(QualityHold::getReleasedQty, afterReleased)
+                .set(QualityHold::getHoldStatus, hold.getHoldStatus())
+                .set(QualityHold::getLastReleaseBy, userId)
+                .set(QualityHold::getLastReleaseAt, now)
+                .set(QualityHold::getUpdatedAt, now)) != 1)
+        {
+            throw new ServiceException("冻结记录已被他人变更，请刷新后重试：" + hold.getHoldNo());
+        }
 
         Long eventId = insertEvent(hold, QualityStatus.HoldEventType.RELEASE, dto.getReleaseQty(), beforeRemain,
                 afterRemain, dto.getReason(), userId, userId, now);
@@ -278,7 +305,7 @@ public class QualityHoldServiceImpl implements IQualityHoldService
     @Transactional(rollbackFor = Exception.class)
     public void cancel(Long holdId, String reason, Long userId)
     {
-        QualityHold hold = get(holdId);
+        QualityHold hold = getForUpdate(holdId);
         if (!QualityStatus.HoldStatus.HELD.equals(hold.getHoldStatus())
                 && !QualityStatus.HoldStatus.PARTIAL_RELEASE.equals(hold.getHoldStatus()))
         {
@@ -296,7 +323,17 @@ public class QualityHoldServiceImpl implements IQualityHoldService
         hold.setLastReleaseBy(userId);
         hold.setLastReleaseAt(now);
         hold.setUpdatedAt(now);
-        holdMapper.updateById(hold);
+        if (holdMapper.update(null, new LambdaUpdateWrapper<QualityHold>()
+                .eq(QualityHold::getId, hold.getId())
+                .eq(QualityHold::getHoldStatus, from)
+                .eq(QualityHold::getReleasedQty, released)
+                .set(QualityHold::getHoldStatus, QualityStatus.HoldStatus.CANCELLED)
+                .set(QualityHold::getLastReleaseBy, userId)
+                .set(QualityHold::getLastReleaseAt, now)
+                .set(QualityHold::getUpdatedAt, now)) != 1)
+        {
+            throw new ServiceException("冻结记录已被他人变更，请刷新后重试：" + hold.getHoldNo());
+        }
 
         Long eventId = insertEvent(hold, QualityStatus.HoldEventType.CANCEL, remain, remain, BigDecimal.ZERO,
                 reason, userId, userId, now);
@@ -328,7 +365,7 @@ public class QualityHoldServiceImpl implements IQualityHoldService
 
     private void enqueueHoldEvent(QualityHold hold, Long eventId, String eventType, BigDecimal qty, String reason)
     {
-        JSONObject payload = new JSONObject();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("schemaVersion", 1);
         payload.put("holdId", String.valueOf(hold.getId()));
         payload.put("holdNo", hold.getHoldNo());
@@ -344,6 +381,6 @@ public class QualityHoldServiceImpl implements IQualityHoldService
         payload.put("holdStatus", hold.getHoldStatus());
         payload.put("reason", reason);
         outboxService.enqueue("QMS:HOLD_EVENT:" + eventId,
-                eventType, "QUALITY_HOLD", hold.getId(), payload.toJSONString());
+                eventType, "QUALITY_HOLD", hold.getId(), BoryJson.wire().toJson(payload));
     }
 }

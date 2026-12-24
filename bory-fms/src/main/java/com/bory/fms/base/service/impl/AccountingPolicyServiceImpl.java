@@ -1,7 +1,6 @@
 package com.bory.fms.base.service.impl;
 
 import java.util.List;
-import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -14,6 +13,7 @@ import com.bory.fms.base.service.IAccountingPolicyService;
 import com.bory.fms.support.AuditSupport;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.bory.common.json.BoryJson;
 
 @Service
 public class AccountingPolicyServiceImpl implements IAccountingPolicyService
@@ -104,7 +104,7 @@ public class AccountingPolicyServiceImpl implements IAccountingPolicyService
         }
         try
         {
-            JSON.parse(policy.getPolicyValue());
+            BoryJson.codec().readTree(policy.getPolicyValue());
         }
         catch (Exception e)
         {

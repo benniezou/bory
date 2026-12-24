@@ -10,6 +10,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import com.alibaba.fastjson2.annotation.JSONField;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.bory.common.core.domain.entity.User;
 
 /**
@@ -125,6 +126,7 @@ public class LoginUser implements UserDetails, CredentialsContainer
     }
 
     @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public String getPassword()
     {
@@ -150,6 +152,7 @@ public class LoginUser implements UserDetails, CredentialsContainer
      * 账户是否未过期,过期无法验证
      */
     @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public boolean isAccountNonExpired()
     {
@@ -162,6 +165,7 @@ public class LoginUser implements UserDetails, CredentialsContainer
      * @return
      */
     @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public boolean isAccountNonLocked()
     {
@@ -174,6 +178,7 @@ public class LoginUser implements UserDetails, CredentialsContainer
      * @return
      */
     @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public boolean isCredentialsNonExpired()
     {
@@ -186,6 +191,7 @@ public class LoginUser implements UserDetails, CredentialsContainer
      * @return
      */
     @JSONField(serialize = false)
+    @JsonIgnore
     @Override
     public boolean isEnabled()
     {
@@ -274,6 +280,7 @@ public class LoginUser implements UserDetails, CredentialsContainer
 
     @Override
     @JSONField(serialize = false)
+    @JsonIgnore
     public Collection<? extends GrantedAuthority> getAuthorities()
     {
         if (permissions == null || permissions.isEmpty())

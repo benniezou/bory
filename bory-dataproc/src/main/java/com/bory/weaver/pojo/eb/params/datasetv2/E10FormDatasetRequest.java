@@ -3,6 +3,7 @@ package com.bory.weaver.pojo.eb.params.datasetv2;
 import java.io.Serializable;
 
 import com.alibaba.fastjson2.annotation.JSONField;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * E10 ebuilder 数据集 v2 统一请求体（E1 getAllDataCount / E2 saveFormData /
@@ -19,6 +20,7 @@ public class E10FormDatasetRequest implements Serializable
 
     /** 调用接口凭证（OpenAPI 凭证，非统一认证中心 TGT） */
     @JSONField(name = "access_token")
+    @JsonProperty("access_token")
     private String accessToken;
 
     /** 操作人 id（E1 标 Long，E2/E3/E4 标 String；按 String 保持超长 ID 精度） */
