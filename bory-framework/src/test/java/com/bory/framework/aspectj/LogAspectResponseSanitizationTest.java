@@ -63,7 +63,7 @@ class LogAspectResponseSanitizationTest
         for (String field : GLOBAL_SENSITIVE)
         {
             assertFalse(jsonResult.contains(value(field)),
-                    "响应侧未走 excludePropertyPreFilter，" + field + " 明文直接写进 json_result: " + jsonResult);
+                    "响应侧未走 toJsonMasked 排除，" + field + " 明文直接写进 json_result: " + jsonResult);
         }
     }
 

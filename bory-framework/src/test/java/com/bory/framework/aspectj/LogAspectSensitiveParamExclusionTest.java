@@ -3,7 +3,6 @@ package com.bory.framework.aspectj;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.alibaba.fastjson2.JSON;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -11,7 +10,7 @@ import org.junit.jupiter.api.Test;
 /**
  * K-04 第①层：操作日志请求体的全局敏感字段排除清单。
  *
- * 判据走生产路径本身（{@link LogAspect#excludePropertyPreFilter} + fastjson2），传空注解排除即等价于
+ * 判据走生产路径本身（{@link LogAspect#toJsonMasked}，fastjson2迁移 B2 后为 Jackson 侧），传空注解排除即等价于
  * 一个未声明 excludeParamNames 的 @Log 端点，因此本用例覆盖"新增接口漏写声明"的场景。
  */
 class LogAspectSensitiveParamExclusionTest
@@ -77,7 +76,7 @@ class LogAspectSensitiveParamExclusionTest
             payload.set(field, sentinel(field));
         }
 
-        return JSON.toJSONString(payload, new LogAspect().excludePropertyPreFilter(new String[0]));
+        return new LogAspect().toJsonMasked(payload, new String[0]);
     }
 
     private static String sentinel(String field)
