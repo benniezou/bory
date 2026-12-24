@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.receivable.mapper.CrmReceivablePlanAdjustmentMapper">
+
+    <!-- 调整单无 dept_id 列，由所属合同（crm_contract）投影 dept_id 供数据范围 SQL 使用 -->
+    <select id="selectAdjustmentPage" resultType="com.bory.crm.receivable.domain.CrmReceivablePlanAdjustment">
+        SELECT a.*
+        FROM (
+            SELECT adj.*, ct.dept_id AS dept_id
+            FROM crm_receivable_plan_adjustment adj
+            LEFT JOIN crm_contract ct ON ct.id = adj.contract_id AND ct.company_id = adj.company_id
+                AND ct.del_flag = '0'
+        ) a
+        WHERE a.company_id = #{companyId}
+          AND a.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                a.adjustment_no LIKE CONCAT('%', #{q.keyword}, '%')
+                OR a.adjust_reason LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.adjustmentNo != null and q.adjustmentNo != ''">
+            AND a.adjustment_no LIKE CONCAT('%', #{q.adjustmentNo}, '%')
+        </if>
+        <if test="q.receivablePlanId != null">
+            AND a.receivable_plan_id = #{q.receivablePlanId}
+        </if>
+        <if test="q.contractId != null">
+            AND a.contract_id = #{q.contractId}
+        </if>
+        <if test="q.adjustStatus != null and q.adjustStatus != ''">
+            AND a.adjust_status = #{q.adjustStatus}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY a.create_time DESC, a.id DESC
+    </select>
+
+    <select id="selectForUpdate" resultType="com.bory.crm.receivable.domain.CrmReceivablePlanAdjustment">
+        SELECT *
+        FROM crm_receivable_plan_adjustment
+        WHERE id = #{id}
+          AND company_id = #{companyId}
+          AND del_flag = '0'
+        FOR UPDATE
+    </select>
+</mapper>

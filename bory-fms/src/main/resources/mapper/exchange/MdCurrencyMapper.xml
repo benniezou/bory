@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.exchange.mapper.MdCurrencyMapper">
+
+    <!-- 启用币种，按 sort_order 升序（下拉与同步候选集） -->
+    <select id="selectEnabledList" resultType="MdCurrency">
+        SELECT id, currency_code, currency_name, currency_name_cn, numeric_code,
+               minor_unit, currency_symbol, is_base_currency, status, sort_order,
+               remark, create_by, create_time, update_by, update_time
+        FROM md_currency
+        WHERE status = 1
+        ORDER BY sort_order ASC, currency_code ASC
+    </select>
+
+    <!-- 按 ISO 编码查询（含停用，用于校验） -->
+    <select id="selectByCode" resultType="MdCurrency">
+        SELECT id, currency_code, currency_name, currency_name_cn, numeric_code,
+               minor_unit, currency_symbol, is_base_currency, status, sort_order,
+               remark, create_by, create_time, update_by, update_time
+        FROM md_currency
+        WHERE currency_code = #{currencyCode}
+        LIMIT 1
+    </select>
+
+</mapper>

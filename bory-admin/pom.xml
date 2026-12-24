@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>bory</artifactId>
+        <groupId>com.bory</groupId>
+        <version>1.0.1</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    <packaging>jar</packaging>
+    <artifactId>bory-admin</artifactId>
+
+    <description>
+        web服务入口
+    </description>
+
+    <properties>
+        <!-- T0 隔离用例（tag=t0）默认不进 mvn clean verify，详见 bory-surefire 段注释 -->
+        <bory.test.excludedGroups>t0</bory.test.excludedGroups>
+    </properties>
+
+    <dependencies>
+
+        <!-- spring-boot-devtools -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <optional>true</optional> <!-- 表示依赖不会传递 -->
+        </dependency>
+
+        <!-- spring-doc -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+
+         <!-- Mysql驱动包 -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+        </dependency>
+
+        <!-- MSSQL 驱动包（版本由 spring-boot-dependencies 管理） -->
+        <dependency>
+            <groupId>com.microsoft.sqlserver</groupId>
+            <artifactId>mssql-jdbc</artifactId>
+        </dependency>
+
+        <!-- Oracle 驱动包（JDK 11+ 使用 ojdbc11，版本由 spring-boot-dependencies 管理） -->
+        <dependency>
+            <groupId>com.oracle.database.jdbc</groupId>
+            <artifactId>ojdbc11</artifactId>
+        </dependency>
+
+        <!-- 核心模块-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-framework</artifactId>
+        </dependency>
+
+        <!-- 定时任务-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-quartz</artifactId>
+        </dependency>
+
+        <!-- 数据处理模块-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-dataproc</artifactId>
+        </dependency>
+
+        <!-- 客户模块已并入 bory-erp -->
+
+        <!-- 资产管理模块（台账/区域/变更/折旧/报废）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-gad</artifactId>
+        </dependency>
+
+        <!-- 业务模块（客户/销售/采购/库存）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-erp</artifactId>
+        </dependency>
+
+        <!-- 供应链管理模块 SCM（供应商主档/联系人/银行账户）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-scm</artifactId>
+        </dependency>
+
+
+        <!-- 质量管理模块（QMS V1.0：检验方案/任务/执行/NCR/冻结/CAPA/追溯）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-qms</artifactId>
+        </dependency>
+
+        <!-- 生产模块（工单下达锁料/MRP 运算/工序报工/完工入库）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-mes</artifactId>
+        </dependency>
+
+        <!-- 人事管理模块 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-hrm</artifactId>
+        </dependency>
+
+        <!-- 项目管理模块（档案/任务/预算/成本/研发交付/严格结项/文件中心）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-plm</artifactId>
+        </dependency>
+
+        <!-- 生产计划管理中心 PMC（需求池/MPS/排程/齐套/监控/变更，MRP 结果只读复用）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-pmc</artifactId>
+        </dependency>
+
+        <!-- 财务模块（基础档案/总账）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-fms</artifactId>
+        </dependency>
+
+        <!-- 打印中心模块（模板/打印任务/打印机）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-print</artifactId>
+        </dependency>
+
+        <!-- 客户关系管理模块 CRM（客户/跟进/报价/合同/应收/发票/客户服务/经营分析）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-crm</artifactId>
+        </dependency>
+
+        <!-- 统一文件管理模块（ADM-01：文件存储/绑定/审计/下载预览）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-dms</artifactId>
+        </dependency>
+
+        <!-- 测试依赖（统一业务编码引擎集成测试等使用；不参与打包）-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- 架构守护测试（A-01，纯 JUnit 用法）-->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <addResources>true</addResources>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- JUnit 5 需要 surefire 3.x；父 pom 未固定版本，这里显式声明 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+                <configuration>
+                    <!-- 按 tag 在「发现阶段」排除 T0 隔离用例：@SpringBootTest + PER_CLASS 下，
+                         类上的 @EnabledIfSystemProperty 来不及阻止测试实例化，
+                         SpringExtension.postProcessTestInstance 仍会加载上下文并连库
+                         （2026-12-14 21:51 mvn clean verify 现场：T0 四类 4 个 Error）。
+                         t0-integration.sh 用 -Dbory.test.excludedGroups= 放行并配 -Dbory.t0=true 执行。 -->
+                    <excludedGroups>${bory.test.excludedGroups}</excludedGroups>
+                </configuration>
+            </plugin>
+            <plugin>   
+                <groupId>org.apache.maven.plugins</groupId>   
+                <artifactId>maven-war-plugin</artifactId>   
+                <version>3.5.1</version>   
+                <configuration>
+                    <failOnMissingWebXml>false</failOnMissingWebXml>
+                    <warName>${project.artifactId}</warName>
+                </configuration>   
+           </plugin>   
+        </plugins>
+        <finalName>${project.artifactId}</finalName>
+    </build>
+
+</project>

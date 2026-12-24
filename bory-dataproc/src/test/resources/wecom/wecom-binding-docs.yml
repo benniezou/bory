@@ -1,0 +1,30 @@
+# 企业微信配置绑定证明用（与 outbound/bory-outbound-docs.yml 同口径）
+#
+# 键集合与 WecomProperties / WecomCallbackProperties 的字段一一对应，双向孤儿键由
+# WecomPropertiesBindingTest 判红。取值刻意全部偏离 Java 字段默认值，防止「绑定其实
+# 没生效、读到 getter 默认值」蒙混过关。这份样例只做绑定证明，不是部署建议。
+bory:
+  wecom:
+    enabled: true
+    # 环回地址仅供本地 Mock 与绑定证明；生产必须为 https://qyapi.weixin.qq.com
+    base-url: http://127.0.0.1:18080
+    corp-id: wwTESTCORP0000001
+    agent-id: 1000002
+    credential-key: WECOM_CORP_SECRET_TEST
+    tenant-id: T_WECOM_TEST
+    refresh-margin-seconds: 240
+    timeout: 8s
+    alert-user-id: zhangsan|lisi
+    callback:
+      enabled: true
+      path: /wecom/callback-test
+      token-credential-key: WECOM_CALLBACK_TOKEN_TEST
+      encoding-aes-key-credential-key: WECOM_CALLBACK_AES_KEY_TEST
+      receive-id: wx5823bf96d3bd56c7
+      default-reply: ""
+      timestamp-tolerance-seconds: 240
+      replay-window-seconds: 3600
+      max-replay-entries: 5000
+      max-body-bytes: 32768
+      ip-allowlist:
+        - 10.20.0.0/16

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.quote.mapper.CrmQuoteVersionMapper">
+
+    <select id="selectForUpdate" resultType="com.bory.crm.quote.domain.CrmQuoteVersion">
+        SELECT *
+        FROM crm_quote_version
+        WHERE id = #{id}
+          AND company_id = #{companyId}
+          AND del_flag = '0'
+        FOR UPDATE
+    </select>
+
+    <select id="selectByQuoteAndNo" resultType="com.bory.crm.quote.domain.CrmQuoteVersion">
+        SELECT *
+        FROM crm_quote_version
+        WHERE quote_id = #{quoteId}
+          AND version_no = #{versionNo}
+          AND company_id = #{companyId}
+          AND del_flag = '0'
+        LIMIT 1
+    </select>
+
+    <select id="countConfirmed" resultType="int">
+        SELECT COUNT(1)
+        FROM crm_quote_version
+        WHERE quote_id = #{quoteId}
+          AND company_id = #{companyId}
+          AND del_flag = '0'
+          AND version_status = 'CONFIRMED'
+        <if test="excludeVersionId != null">
+          AND id &lt;&gt; #{excludeVersionId}
+        </if>
+    </select>
+
+</mapper>

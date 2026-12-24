@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.quote.mapper.CrmQuoteItemMapper">
+
+    <delete id="deleteByVersionId">
+        DELETE FROM crm_quote_item
+        WHERE quote_version_id = #{versionId}
+          AND company_id = #{companyId}
+    </delete>
+
+</mapper>

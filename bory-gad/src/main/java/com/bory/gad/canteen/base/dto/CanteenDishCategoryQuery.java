@@ -1,0 +1,27 @@
+package com.bory.gad.canteen.base.dto;
+
+/** 菜品分类分页查询条件。 */
+public class CanteenDishCategoryQuery {
+
+
+    private Long parentId;
+
+    private String status;
+
+    private String keyword;
+
+    private long pageNum = 1L;
+
+    private long pageSize = 10L;
+
+    public Long getParentId() { return parentId; }
+    public void setParentId(Long parentId) { this.parentId = parentId; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public String getKeyword() { return keyword; }
+    public void setKeyword(String keyword) { this.keyword = keyword; }
+    public long getPageNum() { return pageNum; }
+    public void setPageNum(long pageNum) { this.pageNum = pageNum; }
+    public long getPageSize() { return pageSize; }
+    public void setPageSize(long pageSize) { this.pageSize = pageSize; }
+}

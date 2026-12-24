@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.service.mapper.CrmServiceTicketMapper">
+
+    <select id="selectTicketPage" resultType="com.bory.crm.service.domain.CrmServiceTicket">
+        SELECT t.*
+        FROM crm_service_ticket t
+        WHERE t.company_id = #{companyId}
+          AND t.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                t.ticket_no LIKE CONCAT('%', #{q.keyword}, '%')
+                OR t.ticket_title LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.ticketNo != null and q.ticketNo != ''">
+            AND t.ticket_no LIKE CONCAT('%', #{q.ticketNo}, '%')
+        </if>
+        <if test="q.ticketTitle != null and q.ticketTitle != ''">
+            AND t.ticket_title LIKE CONCAT('%', #{q.ticketTitle}, '%')
+        </if>
+        <if test="q.customerId != null">
+            AND t.customer_id = #{q.customerId}
+        </if>
+        <if test="q.contactId != null">
+            AND t.contact_id = #{q.contactId}
+        </if>
+        <if test="q.ticketType != null and q.ticketType != ''">
+            AND t.ticket_type = #{q.ticketType}
+        </if>
+        <if test="q.problemCategory != null and q.problemCategory != ''">
+            AND t.problem_category = #{q.problemCategory}
+        </if>
+        <if test="q.ticketStatus != null and q.ticketStatus != ''">
+            AND t.ticket_status = #{q.ticketStatus}
+        </if>
+        <if test="q.problemPriority != null and q.problemPriority != ''">
+            AND t.problem_priority = #{q.problemPriority}
+        </if>
+        <if test="q.responsibleEmployeeId != null">
+            AND t.responsible_employee_id = #{q.responsibleEmployeeId}
+        </if>
+        <if test="q.deptId != null">
+            AND t.dept_id = #{q.deptId}
+        </if>
+        <if test="q.overdue != null and q.overdue == 1">
+            AND t.ticket_status NOT IN ('CLOSED', 'CANCELLED')
+            AND t.expected_finish_at IS NOT NULL
+            AND t.expected_finish_at &lt; NOW(3)
+        </if>
+        <if test="q.receivedFrom != null">
+            AND t.received_at &gt;= #{q.receivedFrom}
+        </if>
+        <if test="q.receivedTo != null">
+            AND t.received_at &lt;= #{q.receivedTo}
+        </if>
+        <if test="q.customerFeedbackFrom != null">
+            AND t.customer_feedback_at &gt;= #{q.customerFeedbackFrom}
+        </if>
+        <if test="q.customerFeedbackTo != null">
+            AND t.customer_feedback_at &lt;= #{q.customerFeedbackTo}
+        </if>
+        <if test="q.expectedFinishFrom != null">
+            AND t.expected_finish_at &gt;= #{q.expectedFinishFrom}
+        </if>
+        <if test="q.expectedFinishTo != null">
+            AND t.expected_finish_at &lt;= #{q.expectedFinishTo}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY t.create_time DESC, t.id DESC
+    </select>
+
+    <select id="selectForUpdate" resultType="com.bory.crm.service.domain.CrmServiceTicket">
+        SELECT t.*
+        FROM crm_service_ticket t
+        WHERE t.id = #{id}
+          AND t.company_id = #{companyId}
+          AND t.del_flag = '0'
+        FOR UPDATE
+    </select>
+</mapper>

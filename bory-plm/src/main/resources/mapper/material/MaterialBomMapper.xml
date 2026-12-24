@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.material.mapper.MaterialBomMapper">
+
+    <!-- 对成品物料加行级排他锁（发布切换默认版本前调用），物料不存在返回 null -->
+    <select id="lockParentMaterialForUpdate" resultType="long">
+        SELECT id FROM material WHERE id = #{materialId} FOR UPDATE
+    </select>
+
+    <!-- 取号守卫（Q062 / BORY-12-0135）：当前前缀（如 B）下存量最大流水。
+         BOM 单号为前缀 + 纯数字流水、无 '-' 分隔，只统计流水段全数字的存量号；
+         逻辑删除行不排除（删号不释放唯一键），口径同 Q048 -->
+    <select id="selectMaxBomSerial" resultType="java.lang.Long">
+        select max(cast(substring(bom_no, char_length(#{prefix}) + 1) as unsigned))
+        from material_bom
+        where bom_no regexp concat('^', #{prefix}, '[0-9]+$')
+    </select>
+
+</mapper>

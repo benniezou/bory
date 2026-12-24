@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.followup.mapper.CrmCustomerActivityMapper">
+
+    <select id="selectActivityPage" resultType="com.bory.crm.followup.domain.CrmCustomerActivity">
+        SELECT a.*
+        FROM crm_customer_activity a
+        WHERE a.company_id = #{companyId}
+          AND a.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                a.activity_no LIKE CONCAT('%', #{q.keyword}, '%')
+                OR a.subject LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.activityNo != null and q.activityNo != ''">
+            AND a.activity_no LIKE CONCAT('%', #{q.activityNo}, '%')
+        </if>
+        <if test="q.subject != null and q.subject != ''">
+            AND a.subject LIKE CONCAT('%', #{q.subject}, '%')
+        </if>
+        <if test="q.customerId != null">
+            AND a.customer_id = #{q.customerId}
+        </if>
+        <if test="q.followupPlanId != null">
+            AND a.followup_plan_id = #{q.followupPlanId}
+        </if>
+        <if test="q.contactId != null">
+            AND EXISTS (
+                SELECT 1 FROM crm_customer_activity_contact ac
+                WHERE ac.activity_id = a.id
+                  AND ac.contact_id = #{q.contactId}
+                  AND ac.del_flag = '0'
+            )
+        </if>
+        <if test="q.ownerEmployeeId != null">
+            AND a.owner_employee_id = #{q.ownerEmployeeId}
+        </if>
+        <if test="q.activityType != null and q.activityType != ''">
+            AND a.activity_type = #{q.activityType}
+        </if>
+        <if test="q.activityDirection != null and q.activityDirection != ''">
+            AND a.activity_direction = #{q.activityDirection}
+        </if>
+        <if test="q.activityStatus != null and q.activityStatus != ''">
+            AND a.activity_status = #{q.activityStatus}
+        </if>
+        <if test="q.activityStartFrom != null">
+            AND a.activity_start_at &gt;= #{q.activityStartFrom}
+        </if>
+        <if test="q.activityStartTo != null">
+            AND a.activity_start_at &lt;= #{q.activityStartTo}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY a.activity_start_at DESC, a.id DESC
+    </select>
+</mapper>

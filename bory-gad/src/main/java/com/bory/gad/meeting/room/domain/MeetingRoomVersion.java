@@ -1,0 +1,67 @@
+package com.bory.gad.meeting.room.domain;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+
+import java.io.Serial;
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
+/**
+ * GAD 会议室档案版本历史（gad_meeting_room_version）。
+ */
+@TableName("gad_meeting_room_version")
+public class MeetingRoomVersion implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    private Long id;
+
+
+    @TableField("room_id")
+    private Long roomId;
+
+    @TableField("version_no")
+    private Integer versionNo;
+
+    @TableField("before_snapshot")
+    private String beforeSnapshot;
+
+    @TableField("after_snapshot")
+    private String afterSnapshot;
+
+    @TableField("change_reason")
+    private String changeReason;
+
+    @TableField("operator_id")
+    private Long operatorId;
+
+    @TableField("operated_at")
+    private LocalDateTime operatedAt;
+
+    @TableField("created_at")
+    private LocalDateTime createdAt;
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    public Long getRoomId() { return roomId; }
+    public void setRoomId(Long roomId) { this.roomId = roomId; }
+    public Integer getVersionNo() { return versionNo; }
+    public void setVersionNo(Integer versionNo) { this.versionNo = versionNo; }
+    public String getBeforeSnapshot() { return beforeSnapshot; }
+    public void setBeforeSnapshot(String beforeSnapshot) { this.beforeSnapshot = beforeSnapshot; }
+    public String getAfterSnapshot() { return afterSnapshot; }
+    public void setAfterSnapshot(String afterSnapshot) { this.afterSnapshot = afterSnapshot; }
+    public String getChangeReason() { return changeReason; }
+    public void setChangeReason(String changeReason) { this.changeReason = changeReason; }
+    public Long getOperatorId() { return operatorId; }
+    public void setOperatorId(Long operatorId) { this.operatorId = operatorId; }
+    public LocalDateTime getOperatedAt() { return operatedAt; }
+    public void setOperatedAt(LocalDateTime operatedAt) { this.operatedAt = operatedAt; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+}

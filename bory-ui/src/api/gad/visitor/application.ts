@@ -1,0 +1,157 @@
+import request from '@/utils/request'
+
+import { normalizePage, unwrapResponse } from '@/utils/gad/common/response'
+import type {
+  Id,
+  VisitorApplicationConfirmParams,
+  VisitorApplicationQueryParams,
+  VisitorApplicationUpdatePayload,
+  VisitorApplicationUpsertPayload,
+  VisitorApplicationVO
+} from '@/types/gad/visitor/application'
+import type { VisitorAppointmentPage } from '@/types/gad/visitor/appointment'
+
+/**
+ * GAD-05.3 来访申请 API（后端 `VisitorApplicationController`，基路径 `/gad/visitor/application`）。
+ *
+ * 契约要点：
+ * - 申请与预约共用来访单表，创建 body 可带 sourceType（APPLICATION / WALK_IN，缺省 APPLICATION）；
+ * - 提交 / 取消 / 确认的 version（及 reason / decision / comment）均为 query 参数；
+ * - 确认非 APPROVED 时 comment 必填（前端校验 + 服务端强校验）；
+ * - 写接口带 Idempotency-Key 请求头，每次动作生成新键。
+ */
+
+const BASE_URL = '/gad/visitor/application'
+
+function idPath(id: Id): string {
+  return encodeURIComponent(id)
+}
+
+
+function newIdempotencyKey(): string {
+  const subtle = (globalThis as { crypto?: Crypto }).crypto
+  if (subtle && typeof subtle.randomUUID === 'function') {
+    return subtle.randomUUID()
+  }
+  return `gad-vap-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
+}
+
+function idempotentHeaders(): Record<string, string> {
+  return { 'Idempotency-Key': newIdempotencyKey() }
+}
+
+/** 后端创建端点返回 Long，统一转 string 避免 JS 精度与类型口径不一致 */
+function toId(value: Id | number | null | undefined): Id {
+  return value === null || value === undefined ? '' : String(value)
+}
+
+// ---------------------------------------------------------------- 查询
+
+export async function listVisitorApplications(
+  query: VisitorApplicationQueryParams
+): Promise<VisitorAppointmentPage> {
+  const response = await request({
+    url: `${BASE_URL}/list`,
+    method: 'get',
+    params: {
+      ...query,
+      sourceType: query.sourceType || undefined
+    }
+  })
+  return normalizePage<VisitorApplicationVO>(unwrapResponse<unknown>(response))
+}
+
+export async function getVisitorApplication(id: Id): Promise<VisitorApplicationVO> {
+  const response = await request({
+    url: `${BASE_URL}/${idPath(id)}`,
+    method: 'get',
+    params: {  }
+  })
+  return unwrapResponse<VisitorApplicationVO>(response)
+}
+
+// ---------------------------------------------------------------- 写入
+
+export async function createVisitorApplication(
+  data: VisitorApplicationUpsertPayload
+): Promise<Id> {
+  const response = await request({
+    url: BASE_URL,
+    method: 'post',
+    data: { ...data},
+    headers: idempotentHeaders()
+  })
+  return toId(unwrapResponse<Id | number>(response))
+}
+
+export async function updateVisitorApplication(
+  id: Id,
+  data: VisitorApplicationUpdatePayload
+): Promise<void> {
+  await request({
+    url: `${BASE_URL}/${idPath(id)}`,
+    method: 'put',
+    data: { ...data},
+    headers: idempotentHeaders()
+  })
+}
+
+/** 变更：body 带完整 payload + version，成功后服务端将单据退回待审核 */
+export async function changeVisitorApplication(
+  id: Id,
+  data: VisitorApplicationUpdatePayload
+): Promise<void> {
+  await request({
+    url: `${BASE_URL}/${idPath(id)}/change`,
+    method: 'post',
+    data: { ...data},
+    headers: idempotentHeaders()
+  })
+}
+
+export async function submitVisitorApplication(
+  id: Id,
+  params: { version: number }
+): Promise<void> {
+  await request({
+    url: `${BASE_URL}/${idPath(id)}/submit`,
+    method: 'post',
+    params: {
+      version: params.version
+    },
+    headers: idempotentHeaders()
+  })
+}
+
+export async function cancelVisitorApplication(
+  id: Id,
+  params: { version: number; reason: string }
+): Promise<void> {
+  await request({
+    url: `${BASE_URL}/${idPath(id)}/cancel`,
+    method: 'post',
+    params: {
+      version: params.version,
+      reason: params.reason
+    },
+    headers: idempotentHeaders()
+  })
+}
+
+export async function confirmVisitorApplication(
+  id: Id,
+  params: VisitorApplicationConfirmParams
+): Promise<void> {
+  await request({
+    url: `${BASE_URL}/${idPath(id)}/confirm`,
+    method: 'post',
+    params: {
+      version: params.version,
+      decision: params.decision,
+      ...(params.comment !== undefined && params.comment !== ''
+        ? { comment: params.comment }
+        : {})
+    },
+    headers: idempotentHeaders()
+  })
+}

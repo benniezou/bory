@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.mes.production.mapper.WorkCenterMapper">
+
+    <!-- 当前编码前缀下已使用的最大流水（含历史逻辑删除行：逻辑删除不释放唯一键），
+         取号前抬升序列下界（Q089，口径同 production_order.selectMaxMoSerial） -->
+    <select id="selectMaxWcSerial" resultType="java.lang.Long">
+        select max(cast(substring_index(wc_code, '-', -1) as unsigned))
+        from work_center
+        where left(wc_code, char_length(#{prefix})) = #{prefix}
+    </select>
+
+    <!-- 车间下启用状态的工作中心（PMC 产能读取，未维护日历日的兜底标准产能来源） -->
+    <select id="selectEnabledBySiteIds" resultType="WorkCenter">
+        select id, wc_code, wc_name, workshop_site_id, production_line, shift_name,
+               std_daily_capacity, capacity_uom, owner_name, status
+        from work_center
+        where del_flag = '0'
+          and status = 'ENABLED'
+          and workshop_site_id in
+        <foreach collection="siteIds" item="siteId" open="(" separator="," close=")">#{siteId}</foreach>
+    </select>
+
+    <!-- 被有效报工单引用的工作中心ID（删除守卫） -->
+    <select id="selectReferencedWcIds" resultType="java.lang.Long">
+        select distinct r.work_center_id
+        from production_work_report r
+        where r.del_flag = '0'
+          and r.work_center_id in
+        <foreach collection="wcIds" item="wcId" open="(" separator="," close=")">#{wcId}</foreach>
+    </select>
+
+</mapper>

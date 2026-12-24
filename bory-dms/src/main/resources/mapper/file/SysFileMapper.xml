@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.dms.mapper.SysFileMapper">
+
+    <select id="selectAdminPage" resultType="com.bory.dms.domain.vo.FileAdminVO">
+        SELECT
+            f.id AS fileId,
+            f.original_name,
+            f.file_ext,
+            f.content_type,
+            b.file_size AS fileSize,
+            f.file_category,
+            f.file_status,
+            f.upload_user_id,
+            f.upload_time,
+            f.temp_expire_time,
+            f.directory_id AS directoryId,
+            d.directory_name AS directoryName,
+            b.storage_type,
+            b.blob_status,
+            (SELECT COUNT(*) FROM sys_file_relation r
+              WHERE r.file_id = f.id AND r.company_id = f.company_id AND r.relation_status = 'ACTIVE') AS referenceCount
+        FROM sys_file f
+        INNER JOIN sys_file_blob b ON b.id = f.blob_id AND b.company_id = f.company_id
+        LEFT JOIN sys_file_directory d ON d.id = f.directory_id AND d.company_id = f.company_id
+        WHERE f.company_id = #{companyId}
+        <if test="query != null">
+            <if test="query.directoryId != null and query.directoryId != ''">
+                <choose>
+                    <when test="query.includeSubdirectories != null and query.includeSubdirectories">
+                        AND f.directory_id IN (
+                            SELECT sd.id FROM sys_file_directory sd
+                            WHERE sd.company_id = #{companyId}
+                              AND sd.del_flag = '0'
+                              AND (sd.id = #{query.directoryId}
+                                   OR FIND_IN_SET(#{query.directoryId}, sd.ancestors) &gt; 0)
+                        )
+                    </when>
+                    <otherwise>
+                        AND f.directory_id = #{query.directoryId}
+                    </otherwise>
+                </choose>
+            </if>
+            <if test="query.originalName != null and query.originalName != ''">
+                AND f.original_name LIKE CONCAT('%', #{query.originalName}, '%')
+            </if>
+            <if test="query.fileCategory != null and query.fileCategory != ''">
+                AND f.file_category = #{query.fileCategory}
+            </if>
+            <if test="query.fileStatus != null and query.fileStatus != ''">
+                AND f.file_status = #{query.fileStatus}
+            </if>
+            <if test="query.uploadUserId != null and query.uploadUserId != ''">
+                AND f.upload_user_id = #{query.uploadUserId}
+            </if>
+            <if test="query.beginTime != null and query.beginTime != ''">
+                AND f.upload_time &gt;= #{query.beginTime}
+            </if>
+            <if test="query.endTime != null and query.endTime != ''">
+                AND f.upload_time &lt;= #{query.endTime}
+            </if>
+            <if test="query.businessType != null and query.businessType != ''">
+                AND EXISTS (SELECT 1 FROM sys_file_relation br
+                    WHERE br.file_id = f.id AND br.company_id = f.company_id
+                      AND br.relation_status = 'ACTIVE' AND br.business_type = #{query.businessType})
+            </if>
+            <if test="query.scope != null and query.scope == 'ABNORMAL'">
+                AND (f.file_status IN ('QUARANTINED', 'DELETING')
+                     OR b.blob_status IN ('QUARANTINED', 'DELETING'))
+            </if>
+            <if test="query.scope != null and query.scope == 'ORPHAN'">
+                AND f.file_status = 'ACTIVE'
+                AND NOT EXISTS (SELECT 1 FROM sys_file_relation orr
+                    WHERE orr.file_id = f.id AND orr.company_id = f.company_id AND orr.relation_status = 'ACTIVE')
+                AND NOT EXISTS (SELECT 1 FROM sys_file_version fv
+                    WHERE fv.file_id = f.id AND fv.company_id = f.company_id)
+            </if>
+            <if test="query.scope != null and query.scope == 'TEMPORARY'">
+                AND f.file_status = 'TEMPORARY'
+            </if>
+            <if test="query.scope != null and query.scope == 'QUARANTINED'">
+                AND (f.file_status = 'QUARANTINED' OR b.blob_status = 'QUARANTINED')
+            </if>
+            <if test="query.scope != null and query.scope == 'DELETING'">
+                AND (f.file_status = 'DELETING' OR b.blob_status = 'DELETING')
+            </if>
+        </if>
+        ORDER BY f.create_time DESC, f.id DESC
+    </select>
+
+    <select id="selectStats" resultType="com.bory.dms.domain.vo.FileAdminStatsVO">
+        SELECT
+            COUNT(*) AS totalFiles,
+            COALESCE(SUM(CASE WHEN f.file_status = 'ACTIVE' THEN 1 ELSE 0 END), 0) AS activeFiles,
+            COALESCE(SUM(CASE WHEN f.file_status = 'TEMPORARY' THEN 1 ELSE 0 END), 0) AS temporaryFiles,
+            COALESCE(SUM(CASE WHEN f.file_status = 'QUARANTINED' THEN 1 ELSE 0 END), 0) AS quarantinedFiles,
+            COALESCE(SUM(CASE WHEN f.file_status = 'DELETING' THEN 1 ELSE 0 END), 0) AS deletingFiles,
+            COALESCE(SUM(CASE WHEN f.file_status = 'DELETED' THEN 1 ELSE 0 END), 0) AS deletedFiles,
+            COALESCE(SUM(CASE WHEN f.file_status = 'ACTIVE' AND f.create_time &lt;= #{orphanCutoff}
+                AND NOT EXISTS (SELECT 1 FROM sys_file_relation r
+                    WHERE r.file_id = f.id AND r.company_id = f.company_id AND r.relation_status = 'ACTIVE')
+                AND NOT EXISTS (SELECT 1 FROM sys_file_version fv
+                    WHERE fv.file_id = f.id AND fv.company_id = f.company_id)
+                THEN 1 ELSE 0 END), 0) AS orphanFiles,
+            (SELECT COUNT(*) FROM sys_file_blob b
+                WHERE b.company_id = #{companyId} AND b.blob_status &lt;&gt; 'DELETED') AS totalBlobs,
+            (SELECT COALESCE(SUM(b.file_size), 0) FROM sys_file_blob b
+                WHERE b.company_id = #{companyId} AND b.blob_status = 'ACTIVE') AS totalStorageBytes
+        FROM sys_file f
+        WHERE f.company_id = #{companyId}
+    </select>
+
+</mapper>

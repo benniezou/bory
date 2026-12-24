@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.customer.mapper.CrmCustomerMapper">
+
+    <select id="selectCustomerPage" resultType="com.bory.crm.customer.domain.CrmCustomer">
+        SELECT c.*
+        FROM crm_customer c
+        WHERE c.company_id = #{companyId}
+          AND c.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                c.customer_name LIKE CONCAT('%', #{q.keyword}, '%')
+                OR c.customer_code LIKE CONCAT('%', #{q.keyword}, '%')
+                OR c.customer_short_name LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.customerName != null and q.customerName != ''">
+            AND c.customer_name LIKE CONCAT('%', #{q.customerName}, '%')
+        </if>
+        <if test="q.customerCode != null and q.customerCode != ''">
+            AND c.customer_code LIKE CONCAT('%', #{q.customerCode}, '%')
+        </if>
+        <if test="q.customerType != null and q.customerType != ''">
+            AND c.customer_type = #{q.customerType}
+        </if>
+        <if test="q.customerSource != null and q.customerSource != ''">
+            AND c.customer_source = #{q.customerSource}
+        </if>
+        <if test="q.customerCategory != null and q.customerCategory != ''">
+            AND c.customer_category = #{q.customerCategory}
+        </if>
+        <if test="q.customerLevel != null and q.customerLevel != ''">
+            AND c.customer_level = #{q.customerLevel}
+        </if>
+        <if test="q.customerStatus != null and q.customerStatus != ''">
+            AND c.customer_status = #{q.customerStatus}
+        </if>
+        <if test="q.ownerEmployeeId != null">
+            AND c.owner_employee_id = #{q.ownerEmployeeId}
+        </if>
+        <if test="q.isKeyCustomer != null">
+            AND c.is_key_customer = #{q.isKeyCustomer}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY c.create_time DESC, c.id DESC
+    </select>
+
+    <select id="selectCustomerOptions" resultType="com.bory.crm.customer.vo.CrmCustomerOptionVO">
+        SELECT c.id,
+               c.customer_code AS customerCode,
+               c.customer_name AS customerName,
+               c.customer_short_name AS shortName,
+               c.customer_type AS customerType,
+               c.customer_level AS customerLevel,
+               c.industry_code AS industry,
+               c.taxpayer_no AS creditCode,
+               c.invoice_title AS invoiceTitle,
+               ROUND(c.default_tax_rate * 100, 2) AS taxRate,
+               c.credit_limit AS creditLimit,
+               c.payment_term_code AS paymentTerm,
+               COALESCE(NULLIF(c.credit_currency_code, ''), c.currency_code, 'CNY') AS currency,
+               c.default_warehouse_site_id AS defaultWarehouseSiteId,
+               CASE WHEN c.is_also_supplier = 1 THEN '1' ELSE '0' END AS isAlsoSupplier,
+               c.linked_supplier_id AS linkedSupplierId,
+               CASE WHEN c.customer_status = 'ACTIVE' THEN '0' ELSE '1' END AS status,
+               c.customer_status AS customerStatus
+        FROM crm_customer c
+        WHERE c.company_id = #{companyId}
+          AND c.del_flag = '0'
+          AND c.customer_status = 'ACTIVE'
+        <if test="q != null and q.keyword != null and q.keyword != ''">
+            AND (
+                c.customer_name LIKE CONCAT('%', #{q.keyword}, '%')
+                OR c.customer_code LIKE CONCAT('%', #{q.keyword}, '%')
+                OR c.customer_short_name LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q != null and q.params != null and q.params.dataScope != null">
+            ${q.params.dataScope}
+        </if>
+        ORDER BY c.customer_name ASC, c.id ASC
+        LIMIT 200
+    </select>
+</mapper>

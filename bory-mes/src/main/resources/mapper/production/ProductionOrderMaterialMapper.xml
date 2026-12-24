@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.mes.production.mapper.ProductionOrderMaterialMapper">
+
+    <!-- 物理删除某工单的全部用料行：仅用于草稿工单编辑重建（uk_mom_line 唯一键约束） -->
+    <delete id="deleteByMoIdPhysical">
+        delete from production_order_material where mo_id = #{moId}
+    </delete>
+
+    <!-- 未结案工单的物料毛需求 / 毛需求明细 / 工单数等 MRP 聚合查询已随 MRP 迁至 bory-pmc（com.bory.pmc.mrp.mapper.MrpSourceMapper） -->
+
+</mapper>

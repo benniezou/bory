@@ -1,0 +1,45 @@
+# ============================================================
+# 本机开发环境配置
+# 激活方式：--spring.profiles.active=dev（或 SPRING_PROFILES_ACTIVE=dev）
+# dev 会通过 application.yml 的 spring.profiles.group.dev 自动叠加 druid
+# （数据源定义只在 druid 档）；本文件只承载开发便利项，不放行任何生产场景。
+# 注意：开启 Druid 监控台时 DRUID_PASSWORD 必须非空（DruidConfig 启动守卫）。
+# ============================================================
+
+bory:
+  security:
+    # 开发档允许匿名访问 Swagger 与 Druid 控制台（生产档关闭，见 application-prod.yml）
+    public-docs-enabled: true
+
+logging:
+  level:
+    # 开发档打印 SQL / 业务调试日志（N-167 裁定：业务 DEBUG + 框架 INFO，
+    # 框架级别由本档放开，test/prod 沿用 application.yml 的 warn）
+    com.bory: debug
+    org.springframework: info
+
+spring:
+  devtools:
+    restart:
+      # 本机热部署
+      enabled: true
+  datasource:
+    druid:
+      webStatFilter:
+        enabled: true
+      statViewServlet:
+        # 开发档开放 Druid 监控页（登录口令由 DRUID_PASSWORD 注入）
+        enabled: true
+        # allow 留空 = 放行任意来源；开发机也限定在本机，跨机器调试用 DRUID_STAT_ALLOW 覆盖
+        allow: ${DRUID_STAT_ALLOW:127.0.0.1}
+      filter:
+        stat:
+          # 开发档慢 SQL 阈值保持 1s
+          log-slow-sql: true
+          slow-sql-millis: 1000
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

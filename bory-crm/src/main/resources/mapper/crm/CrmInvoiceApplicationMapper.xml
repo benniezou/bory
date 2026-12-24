@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.invoice.mapper.CrmInvoiceApplicationMapper">
+
+    <!-- 申请主表无 dept_id/owner_employee_id，派生表别名 a 暴露合同/客户归属供 ${q.params.dataScope} 过滤 -->
+    <select id="selectApplicationPage" resultType="com.bory.crm.invoice.domain.CrmInvoiceApplication">
+        SELECT a.*
+        FROM (
+            SELECT ia.*,
+                   COALESCE(ct.dept_id, cu.dept_id) AS dept_id,
+                   COALESCE(ct.owner_employee_id, cu.owner_employee_id) AS owner_employee_id
+            FROM crm_invoice_application ia
+            LEFT JOIN crm_customer cu
+                   ON cu.id = ia.customer_id
+                  AND cu.company_id = ia.company_id
+                  AND cu.del_flag = '0'
+            LEFT JOIN crm_contract ct
+                   ON ct.id = ia.contract_id
+                  AND ct.company_id = ia.company_id
+                  AND ct.del_flag = '0'
+        ) a
+        WHERE a.company_id = #{companyId}
+          AND a.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                a.application_no LIKE CONCAT('%', #{q.keyword}, '%')
+                OR a.customer_name_snapshot LIKE CONCAT('%', #{q.keyword}, '%')
+                OR a.taxpayer_no_snapshot LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.applicationNo != null and q.applicationNo != ''">
+            AND a.application_no LIKE CONCAT('%', #{q.applicationNo}, '%')
+        </if>
+        <if test="q.customerId != null">
+            AND a.customer_id = #{q.customerId}
+        </if>
+        <if test="q.contractId != null">
+            AND a.contract_id = #{q.contractId}
+        </if>
+        <if test="q.applicationType != null and q.applicationType != ''">
+            AND a.application_type = #{q.applicationType}
+        </if>
+        <if test="q.invoiceType != null and q.invoiceType != ''">
+            AND a.invoice_type = #{q.invoiceType}
+        </if>
+        <if test="q.invoiceTitleType != null and q.invoiceTitleType != ''">
+            AND a.invoice_title_type = #{q.invoiceTitleType}
+        </if>
+        <if test="q.applicationStatus != null and q.applicationStatus != ''">
+            AND a.application_status = #{q.applicationStatus}
+        </if>
+        <if test="q.currencyCode != null and q.currencyCode != ''">
+            AND a.currency_code = #{q.currencyCode}
+        </if>
+        <if test="q.ownerEmployeeId != null">
+            AND a.owner_employee_id = #{q.ownerEmployeeId}
+        </if>
+        <if test="q.submittedFrom != null">
+            AND a.submitted_at &gt;= #{q.submittedFrom}
+        </if>
+        <if test="q.submittedTo != null">
+            AND a.submitted_at &lt;= #{q.submittedTo}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY a.create_time DESC, a.id DESC
+    </select>
+
+    <select id="selectForUpdate" resultType="com.bory.crm.invoice.domain.CrmInvoiceApplication">
+        SELECT a.*
+        FROM crm_invoice_application a
+        WHERE a.id = #{id}
+          AND a.company_id = #{companyId}
+          AND a.del_flag = '0'
+        FOR UPDATE
+    </select>
+
+    <select id="selectAccessScope" resultType="com.bory.crm.invoice.support.CrmInvoiceAccessScope">
+        SELECT COALESCE(ct.dept_id, cu.dept_id) AS dept_id,
+               COALESCE(ct.owner_employee_id, cu.owner_employee_id) AS owner_employee_id
+        FROM crm_invoice_application a
+        LEFT JOIN crm_customer cu
+               ON cu.id = a.customer_id
+              AND cu.company_id = a.company_id
+              AND cu.del_flag = '0'
+        LEFT JOIN crm_contract ct
+               ON ct.id = a.contract_id
+              AND ct.company_id = a.company_id
+              AND ct.del_flag = '0'
+        WHERE a.id = #{id}
+          AND a.company_id = #{companyId}
+          AND a.del_flag = '0'
+    </select>
+
+    <select id="selectCustomerRef" resultType="com.bory.crm.invoice.support.CrmInvoiceCustomerRef">
+        SELECT c.id,
+               c.company_id,
+               c.customer_name,
+               c.taxpayer_no,
+               c.dept_id,
+               c.owner_employee_id
+        FROM crm_customer c
+        WHERE c.id = #{customerId}
+          AND c.company_id = #{companyId}
+          AND c.del_flag = '0'
+    </select>
+
+    <select id="selectContractRef" resultType="com.bory.crm.invoice.support.CrmInvoiceContractRef">
+        SELECT ct.id,
+               ct.company_id,
+               ct.customer_id,
+               ct.dept_id,
+               ct.owner_employee_id
+        FROM crm_contract ct
+        WHERE ct.id = #{contractId}
+          AND ct.company_id = #{companyId}
+          AND ct.del_flag = '0'
+    </select>
+</mapper>

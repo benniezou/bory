@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>bory</artifactId>
+        <groupId>com.bory</groupId>
+        <version>1.0.1</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>bory-dataproc</artifactId>
+
+    <description>
+          </description>
+
+    <!-- 单测栈锁定口径与 bory-fms/bory-common 一致：离线仓库缺 JUnit 6 配套 launcher，
+         统一用 JUnit 5.12.2 / Platform 1.12.2 / Mockito 5.23.0 -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-api</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-engine</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-params</artifactId>
+                <version>5.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-commons</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-engine</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-launcher</artifactId>
+                <version>1.12.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mockito</groupId>
+                <artifactId>mockito-core</artifactId>
+                <version>5.23.0</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mockito</groupId>
+                <artifactId>mockito-junit-jupiter</artifactId>
+                <version>5.23.0</version>
+            </dependency>
+            <dependency>
+                <groupId>net.bytebuddy</groupId>
+                <artifactId>byte-buddy</artifactId>
+                <version>1.17.8</version>
+            </dependency>
+            <dependency>
+                <groupId>net.bytebuddy</groupId>
+                <artifactId>byte-buddy-agent</artifactId>
+                <version>1.17.8</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-system</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- 外呼网关闭环测试：H2(MySQL 兼容模式) 跑真实 DDL + 真实 Mapper，
+             spring-boot-test 提供 ApplicationContextRunner 证明 bory.outbound.* 绑定生效（P-07）。
+             两者仅 test 作用域，不进产物。版本显式声明的原因与上面 JUnit/Mockito 锁版一致：
+             spring-boot 4.1.4 BOM 管理的是 h2 2.4.240 / 本仓离线仓库只有 2.2.224 与 4.1.4，
+             离线构建下不写版本会直接解析失败。 -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>2.2.224</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-test</artifactId>
+            <version>${spring-boot.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- P-01：外呼传输层换 Apache HttpClient5。JDK HttpClient 没有 per-request 解析钩子，
+             「校验解析结果」与「建连解析」之间就是 DNS 重绑定窗口；HC5 允许把已校验的 InetAddress
+             直接写进 HttpHost，建连阶段不再查 DNS。版本由根 pom 导入的 spring-boot-dependencies 管理。 -->
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- A-01：数据同步模块不得（含传递）依赖业务模块 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>ban-business-dependencies</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <searchTransitive>true</searchTransitive>
+                                    <excludes>
+                                        <exclude>com.bory:bory-admin</exclude>
+                                        <exclude>com.bory:bory-crm</exclude>
+                                        <exclude>com.bory:bory-scm</exclude>
+                                        <exclude>com.bory:bory-erp</exclude>
+                                        <exclude>com.bory:bory-mes</exclude>
+                                        <exclude>com.bory:bory-pmc</exclude>
+                                        <exclude>com.bory:bory-qms</exclude>
+                                        <exclude>com.bory:bory-plm</exclude>
+                                        <exclude>com.bory:bory-gad</exclude>
+                                        <exclude>com.bory:bory-hrm</exclude>
+                                        <exclude>com.bory:bory-fms</exclude>
+                                        <exclude>com.bory:bory-dms</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

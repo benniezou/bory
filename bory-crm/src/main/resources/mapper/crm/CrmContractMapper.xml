@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.contract.mapper.CrmContractMapper">
+
+    <select id="selectContractPage" resultType="com.bory.crm.contract.domain.CrmContract">
+        SELECT c.*
+        FROM crm_contract c
+        WHERE c.company_id = #{companyId}
+          AND c.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                c.contract_no LIKE CONCAT('%', #{q.keyword}, '%')
+                OR c.contract_name LIKE CONCAT('%', #{q.keyword}, '%')
+                OR c.customer_name_snapshot LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.contractNo != null and q.contractNo != ''">
+            AND c.contract_no LIKE CONCAT('%', #{q.contractNo}, '%')
+        </if>
+        <if test="q.contractName != null and q.contractName != ''">
+            AND c.contract_name LIKE CONCAT('%', #{q.contractName}, '%')
+        </if>
+        <if test="q.contractType != null and q.contractType != ''">
+            AND c.contract_type = #{q.contractType}
+        </if>
+        <if test="q.contractStatus != null and q.contractStatus != ''">
+            AND c.contract_status = #{q.contractStatus}
+        </if>
+        <if test="q.customerId != null">
+            AND c.customer_id = #{q.customerId}
+        </if>
+        <if test="q.contactId != null">
+            AND c.contact_id = #{q.contactId}
+        </if>
+        <if test="q.ownerEmployeeId != null">
+            AND c.owner_employee_id = #{q.ownerEmployeeId}
+        </if>
+        <if test="q.deptId != null">
+            AND c.dept_id = #{q.deptId}
+        </if>
+        <if test="q.sourceQuoteId != null">
+            AND c.source_quote_id = #{q.sourceQuoteId}
+        </if>
+        <if test="q.sourceQuoteVersionId != null">
+            AND c.source_quote_version_id = #{q.sourceQuoteVersionId}
+        </if>
+        <if test="q.currencyCode != null and q.currencyCode != ''">
+            AND c.currency_code = #{q.currencyCode}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY c.create_time DESC, c.id DESC
+    </select>
+
+    <select id="selectForUpdate" resultType="com.bory.crm.contract.domain.CrmContract">
+        SELECT *
+        FROM crm_contract
+        WHERE id = #{id}
+          AND company_id = #{companyId}
+          AND del_flag = '0'
+        FOR UPDATE
+    </select>
+
+    <select id="countUsableFile" resultType="int">
+        SELECT COUNT(1)
+        FROM sys_file
+        WHERE id = #{fileId}
+          AND company_id = #{companyId}
+          AND file_status &lt;&gt; 'DELETED'
+    </select>
+
+    <select id="selectLineOptions" resultType="com.bory.crm.contract.vo.CrmContractLineOptionVO">
+        SELECT i.id,
+               c.id AS contractId,
+               c.contract_no AS systemCode,
+               COALESCE(NULLIF(c.external_contract_no, ''), c.contract_no) AS contractNo,
+               i.line_no AS lineNo,
+               i.product_id AS materialId,
+               i.product_code AS materialCode,
+               i.product_name AS materialName,
+               i.specification AS specModel,
+               i.unit_code AS baseUom,
+               i.quantity AS contractQty,
+               i.unit_price AS contractPrice,
+               CASE WHEN c.tax_included = 1 THEN '1' ELSE '0' END AS isTaxIncluded,
+               CASE WHEN i.import_forbidden = 1 THEN '1' ELSE '0' END AS importForbidden,
+               ROUND(i.tax_rate * 100, 6) AS taxRate,
+               c.expiry_date AS validTo
+        FROM crm_contract c
+        JOIN crm_contract_item i
+          ON i.contract_id = c.id
+         AND i.company_id = c.company_id
+         AND i.del_flag = '0'
+        WHERE c.company_id = #{companyId}
+          AND c.del_flag = '0'
+          AND c.contract_status = 'ACTIVE'
+          AND CURDATE() BETWEEN c.effective_date AND c.expiry_date
+          AND c.customer_id = #{q.customerId}
+          AND i.product_id IS NOT NULL
+        <if test="materialId != null">
+            AND i.product_id = #{materialId}
+        </if>
+        <if test="q != null and q.params != null and q.params.dataScope != null">
+            ${q.params.dataScope}
+        </if>
+        ORDER BY c.expiry_date ASC, i.line_no ASC, i.id ASC
+    </select>
+
+    <select id="sumOrderedQty" resultType="java.math.BigDecimal">
+        SELECT IFNULL(SUM(l.order_qty), 0)
+        FROM sales_order_line l
+        JOIN sales_order o
+          ON o.id = l.order_id
+         AND o.del_flag = '0'
+         AND o.order_status &lt;&gt; 'CANCELLED'
+        WHERE l.contract_line_id = #{contractLineId}
+          AND l.del_flag = '0'
+    </select>
+</mapper>

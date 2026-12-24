@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.receivable.mapper.CrmReceivableSyncMapper">
+
+    <!-- ERP 应收同步快照只读查询：无 dept_id 列，由客户（crm_customer）投影 dept_id 供数据范围 SQL 使用 -->
+    <select id="selectSyncPage" resultType="com.bory.crm.receivable.domain.CrmReceivableSync">
+        SELECT s.*
+        FROM (
+            SELECT rs.*, cu.dept_id AS dept_id
+            FROM crm_receivable_sync rs
+            LEFT JOIN crm_customer cu ON cu.id = rs.customer_id AND cu.company_id = rs.company_id
+                AND cu.del_flag = '0'
+        ) s
+        WHERE s.company_id = #{companyId}
+          AND s.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                s.erp_document_code LIKE CONCAT('%', #{q.keyword}, '%')
+                OR s.erp_document_id LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.customerId != null">
+            AND s.customer_id = #{q.customerId}
+        </if>
+        <if test="q.contractId != null">
+            AND s.contract_id = #{q.contractId}
+        </if>
+        <if test="q.syncStatus != null and q.syncStatus != ''">
+            AND s.sync_status = #{q.syncStatus}
+        </if>
+        <if test="q.erpStatus != null and q.erpStatus != ''">
+            AND s.erp_status = #{q.erpStatus}
+        </if>
+        <if test="q.dueDateFrom != null">
+            AND s.due_date &gt;= #{q.dueDateFrom}
+        </if>
+        <if test="q.dueDateTo != null">
+            AND s.due_date &lt;= #{q.dueDateTo}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY s.due_date ASC, s.id DESC
+    </select>
+</mapper>

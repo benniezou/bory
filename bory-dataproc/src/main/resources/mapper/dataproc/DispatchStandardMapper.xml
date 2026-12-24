@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.dataproc.mapper.DispatchStandardMapper">
+
+    <resultMap type="DispatchStandard" id="DispatchStandardResult">
+        <id     property="id"           column="id"            />
+        <result property="name"         column="name"          />
+        <result property="sourceId"     column="source_id"     />
+        <result property="sourceType"   column="source_type"   />
+        <result property="dbSchema"     column="db_schema"     />
+        <result property="status"       column="status"        />
+        <result property="sortOrder"    column="sort_order"    />
+        <result property="isDeleted"    column="is_deleted"    />
+        <result property="createBy"     column="create_by"     />
+        <result property="gmtCreate"    column="create_time"    />
+        <result property="updateBy"     column="update_by"     />
+        <result property="gmtModified"  column="update_time"  />
+        <result property="remark"       column="remark"        />
+        <!-- 关联字段：dispatch_source 侧规范化后是 code/name，出参键名保持 sourceCode/sourceName 不变 -->
+        <result property="sourceName" column="source_name" />
+        <result property="sourceCode" column="source_code" />
+    </resultMap>
+
+    <select id="selectDispatchStandardJoinList" parameterType="DispatchStandard" resultMap="DispatchStandardResult">
+        SELECT p.id, p.name, p.source_id, p.source_type, p.db_schema,
+               p.status, p.sort_order, p.is_deleted,
+               p.create_by, p.create_time, p.update_by, p.update_time, p.remark,
+               s.name AS source_name, s.code AS source_code
+        FROM dispatch_data_standard p
+        LEFT JOIN dispatch_source s ON s.id = p.source_id AND s.is_deleted = '0'
+        WHERE p.is_deleted = '0'
+        <if test="name != null and name != ''">
+            AND p.name LIKE CONCAT('%', #{name}, '%')
+        </if>
+        <if test="sourceId != null">
+            AND p.source_id = #{sourceId}
+        </if>
+        <if test="sourceType != null and sourceType != ''">
+            AND p.source_type = #{sourceType}
+        </if>
+        <if test="status != null and status != ''">
+            AND p.status = #{status}
+        </if>
+        ORDER BY p.sort_order, p.id
+    </select>
+
+</mapper>

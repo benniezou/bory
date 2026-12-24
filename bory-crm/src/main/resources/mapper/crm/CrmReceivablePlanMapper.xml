@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.receivable.mapper.CrmReceivablePlanMapper">
+
+    <!-- 应收计划无 dept_id 列，由所属合同（crm_contract）投影 dept_id 供数据范围 SQL 使用 -->
+    <select id="selectPlanPage" resultType="com.bory.crm.receivable.domain.CrmReceivablePlan">
+        SELECT p.*
+        FROM (
+            SELECT rp.*, ct.dept_id AS dept_id
+            FROM crm_receivable_plan rp
+            LEFT JOIN crm_contract ct ON ct.id = rp.contract_id AND ct.company_id = rp.company_id
+                AND ct.del_flag = '0'
+        ) p
+        WHERE p.company_id = #{companyId}
+          AND p.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                p.plan_no LIKE CONCAT('%', #{q.keyword}, '%')
+                OR p.installment_name LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.planNo != null and q.planNo != ''">
+            AND p.plan_no LIKE CONCAT('%', #{q.planNo}, '%')
+        </if>
+        <if test="q.customerId != null">
+            AND p.customer_id = #{q.customerId}
+        </if>
+        <if test="q.contractId != null">
+            AND p.contract_id = #{q.contractId}
+        </if>
+        <if test="q.planStatus != null and q.planStatus != ''">
+            AND p.plan_status = #{q.planStatus}
+        </if>
+        <if test="q.erpSynced != null and q.erpSynced == 1">
+            AND (
+                (p.erp_receivable_id IS NOT NULL AND p.erp_receivable_id != '')
+                OR (p.erp_receivable_code IS NOT NULL AND p.erp_receivable_code != '')
+            )
+        </if>
+        <if test="q.erpSynced != null and q.erpSynced == 0">
+            AND (p.erp_receivable_id IS NULL OR p.erp_receivable_id = '')
+            AND (p.erp_receivable_code IS NULL OR p.erp_receivable_code = '')
+        </if>
+        <if test="q.planDateFrom != null">
+            AND p.plan_date &gt;= #{q.planDateFrom}
+        </if>
+        <if test="q.planDateTo != null">
+            AND p.plan_date &lt;= #{q.planDateTo}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY p.plan_date ASC, p.id DESC
+    </select>
+
+    <select id="selectOverduePage" resultType="com.bory.crm.receivable.domain.CrmReceivablePlan">
+        SELECT p.*
+        FROM (
+            SELECT rp.*, ct.dept_id AS dept_id
+            FROM crm_receivable_plan rp
+            LEFT JOIN crm_contract ct ON ct.id = rp.contract_id AND ct.company_id = rp.company_id
+                AND ct.del_flag = '0'
+        ) p
+        WHERE p.company_id = #{companyId}
+          AND p.del_flag = '0'
+          AND p.plan_status NOT IN ('COMPLETED', 'CANCELLED')
+          AND p.plan_date &lt; #{today}
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                p.plan_no LIKE CONCAT('%', #{q.keyword}, '%')
+                OR p.installment_name LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.planNo != null and q.planNo != ''">
+            AND p.plan_no LIKE CONCAT('%', #{q.planNo}, '%')
+        </if>
+        <if test="q.customerId != null">
+            AND p.customer_id = #{q.customerId}
+        </if>
+        <if test="q.contractId != null">
+            AND p.contract_id = #{q.contractId}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY p.plan_date ASC, p.id ASC
+    </select>
+
+    <select id="selectForUpdate" resultType="com.bory.crm.receivable.domain.CrmReceivablePlan">
+        SELECT *
+        FROM crm_receivable_plan
+        WHERE id = #{id}
+          AND company_id = #{companyId}
+          AND del_flag = '0'
+        FOR UPDATE
+    </select>
+
+    <!-- 与唯一键 uk_crm_receivable_plan_installment(contract_id, installment_no) 口径一致，不过滤 del_flag -->
+    <select id="countByContractInstallment" resultType="int">
+        SELECT COUNT(1)
+        FROM crm_receivable_plan
+        WHERE contract_id = #{contractId}
+          AND installment_no = #{installmentNo}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <select id="selectContract" resultType="com.bory.crm.receivable.vo.CrmReceivableContractRefVO">
+        SELECT id, company_id, contract_no, contract_name, customer_id, dept_id, owner_employee_id,
+               currency_code, contract_status, current_amount
+        FROM crm_contract
+        WHERE id = #{id}
+          AND company_id = #{companyId}
+          AND del_flag = '0'
+    </select>
+
+    <select id="selectContractsByIds" resultType="com.bory.crm.receivable.vo.CrmReceivableContractRefVO">
+        SELECT id, company_id, contract_no, contract_name, customer_id, dept_id, owner_employee_id,
+               currency_code, contract_status, current_amount
+        FROM crm_contract
+        WHERE company_id = #{companyId}
+          AND del_flag = '0'
+          AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+</mapper>

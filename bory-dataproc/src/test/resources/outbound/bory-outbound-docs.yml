@@ -1,0 +1,77 @@
+# 外呼网关配置样例（P-07 绑定证明用）
+#
+# 这里的键名就是运维要写进 application-{env}.yml 的唯一口径：键集合与
+# OutboundProperties 的字段一一对应，双向孤儿键由 OutboundPropertiesBindingTest 判红。
+# 取值刻意全部偏离 Java 字段默认值，防止「绑定其实没生效，读到了 getter 默认值」蒙混过关。
+bory:
+  outbound:
+    enabled: false
+    http:
+      connect-timeout: 7s
+      read-ceiling: 25s
+      max-response-bytes: 3MB
+      max-request-body-bytes: 256KB
+      allowed-schemes:
+        - https
+      allowed-ports:
+        - 443
+        - 8443
+      max-url-length: 1024
+      block-userinfo: false
+      deny-cidrs:
+        - 100.64.0.0/10
+        - 198.18.0.0/15
+    retry:
+      batch-size: 17
+      max-attempts: 8
+      lease-seconds: 611
+      base-delay: 1500ms
+      multiplier: 2.5
+      max-delay: 90s
+      jitter-ratio: 0.45
+      retry-after-ceiling: 4m
+      poll-interval: 3s
+      lease-sweep-interval: 45s
+    bulkhead:
+      global-permits: 137
+      per-host-permits: 9
+      host-cache-max-size: 77
+      host-cache-expire: 6m
+    quota:
+      concurrency-per-tenant: 3
+      pending-per-tenant: 41
+      idempotency-window: 12h
+    policy:
+      # 默认值是 true，样例置 false 才能证明这条键真的绑上了（而不是读到 getter 默认）
+      dynamic-enabled: false
+      refresh-interval: 45s
+      tenant-allowlist:
+        T_PARTNER_A:
+          - api.partner-a.example.com
+        T_PARTNER_B:
+          - "*.partner-b.example.com"
+      allowed-methods:
+        - GET
+        - POST
+      trusted-internal-origins:
+        - https://intranet.example.com
+      trusted-internal-cidrs:
+        - 10.20.0.0/16
+    retention:
+      retain-days: 7
+      batch-size: 500
+      max-batches: 5
+      archive-enabled: false
+      batch-sleep-millis: 25
+    alert:
+      window: 3m
+      max-per-minute: 6
+      in-flight-cap: 2
+    # 对外机器接入层：键集合与 OutboundProperties.Openapi 一一对应，取值均刻意偏离默认值
+    openapi:
+      enabled: true
+      rate-per-minute: 85
+      clients:
+        T_PARTNER_A:
+          - "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      client-seed: "T_PARTNER_B=abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"

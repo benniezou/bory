@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.sales.crm.mapper.SalesCrmMapper">
+
+    <select id="selectCustomerById" resultType="com.bory.sales.crm.dto.SalesCrmCustomer">
+        SELECT c.id,
+               c.customer_code AS customerCode,
+               c.customer_name AS customerName,
+               CASE WHEN c.customer_status = 'ACTIVE' THEN '0' ELSE '1' END AS status,
+               COALESCE(NULLIF(c.credit_currency_code, ''), c.currency_code, 'CNY') AS currency,
+               ROUND(c.default_tax_rate * 100, 2) AS taxRate,
+               c.payment_term_code AS paymentTerm,
+               c.credit_limit AS creditLimit,
+               c.default_warehouse_site_id AS defaultWarehouseSiteId
+        FROM crm_customer c
+        WHERE c.id = #{id}
+          AND c.company_id = #{companyId}
+          AND c.del_flag = '0'
+        LIMIT 1
+    </select>
+
+    <select id="selectCustomerByCode" resultType="com.bory.sales.crm.dto.SalesCrmCustomer">
+        SELECT c.id,
+               c.customer_code AS customerCode,
+               c.customer_name AS customerName,
+               CASE WHEN c.customer_status = 'ACTIVE' THEN '0' ELSE '1' END AS status,
+               COALESCE(NULLIF(c.credit_currency_code, ''), c.currency_code, 'CNY') AS currency,
+               ROUND(c.default_tax_rate * 100, 2) AS taxRate,
+               c.payment_term_code AS paymentTerm,
+               c.credit_limit AS creditLimit,
+               c.default_warehouse_site_id AS defaultWarehouseSiteId
+        FROM crm_customer c
+        WHERE c.customer_code = #{customerCode}
+          AND c.company_id = #{companyId}
+          AND c.del_flag = '0'
+        LIMIT 1
+    </select>
+
+    <select id="selectDefaultShippingAddress" resultType="com.bory.sales.crm.dto.SalesCrmAddress">
+        SELECT a.id,
+               a.contact_name AS receiverName,
+               a.contact_phone AS receiverMobile,
+               a.province,
+               a.city,
+               a.district,
+               a.address_line AS detailAddress
+        FROM crm_customer_address a
+        WHERE a.customer_id = #{customerId}
+          AND a.company_id = #{companyId}
+          AND a.del_flag = '0'
+          AND a.address_type = 'SHIPPING'
+          AND a.is_default = 1
+          AND a.address_status = 'ACTIVE'
+        ORDER BY a.id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPrimaryContact" resultType="com.bory.sales.crm.dto.SalesCrmContact">
+        SELECT ct.id,
+               ct.contact_name AS contactName,
+               COALESCE(NULLIF(ct.mobile, ''), ct.telephone) AS mobile
+        FROM crm_customer_contact ct
+        WHERE ct.customer_id = #{customerId}
+          AND ct.company_id = #{companyId}
+          AND ct.del_flag = '0'
+          AND ct.is_primary = 1
+          AND ct.contact_status = 'ACTIVE'
+        ORDER BY ct.id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectActiveLineOptions" resultType="com.bory.customer.contract.domain.vo.ContractLineOption">
+        SELECT i.id,
+               c.id AS contractId,
+               c.contract_no AS systemCode,
+               COALESCE(NULLIF(c.external_contract_no, ''), c.contract_no) AS contractNo,
+               i.line_no AS lineNo,
+               i.product_id AS materialId,
+               i.product_code AS materialCode,
+               i.product_name AS materialName,
+               i.specification AS specModel,
+               i.unit_code AS baseUom,
+               i.quantity AS contractQty,
+               i.unit_price AS contractPrice,
+               CASE WHEN c.tax_included = 1 THEN '1' ELSE '0' END AS isTaxIncluded,
+               CASE WHEN i.import_forbidden = 1 THEN '1' ELSE '0' END AS importForbidden,
+               ROUND(i.tax_rate * 100, 6) AS taxRate,
+               c.expiry_date AS validTo
+        FROM crm_contract c
+        JOIN crm_contract_item i
+          ON i.contract_id = c.id
+         AND i.company_id = c.company_id
+         AND i.del_flag = '0'
+        WHERE c.company_id = #{companyId}
+          AND c.del_flag = '0'
+          AND c.contract_status = 'ACTIVE'
+          AND CURDATE() BETWEEN c.effective_date AND c.expiry_date
+          AND c.customer_id = #{customerId}
+          AND i.product_id IS NOT NULL
+        <if test="materialId != null">
+            AND i.product_id = #{materialId}
+        </if>
+        ORDER BY c.expiry_date ASC, i.line_no ASC, i.id ASC
+    </select>
+
+    <select id="sumOrderedQtyReadOnly" resultType="java.math.BigDecimal">
+        SELECT IFNULL(SUM(l.order_qty), 0)
+        FROM sales_order_line l
+        JOIN sales_order o
+          ON o.id = l.order_id
+         AND o.del_flag = '0'
+         AND o.order_status &lt;&gt; 'CANCELLED'
+        WHERE l.contract_line_id = #{contractLineId}
+          AND l.del_flag = '0'
+    </select>
+
+    <select id="sumOrderedQtyForUpdate" resultType="java.math.BigDecimal">
+        <![CDATA[
+        select ifnull(sum(l.order_qty), 0) from sales_order_line l join sales_order o on o.id = l.order_id and o.del_flag = '0' and o.order_status <> 'CANCELLED' where l.contract_line_id = #{contractLineId} and l.del_flag = '0' for update
+        ]]>
+    </select>
+
+    <select id="selectContractLineForUpdate" resultType="com.bory.sales.crm.dto.SalesCrmContractLine">
+        SELECT i.id,
+               i.contract_id AS contractId,
+               i.line_no AS lineNo,
+               i.product_id AS materialId,
+               i.product_code AS materialCode,
+               i.quantity AS contractQty,
+               i.unit_price AS contractPrice,
+               i.tax_rate AS taxRate
+        FROM crm_contract_item i
+        WHERE i.id = #{lineId}
+          AND i.company_id = #{companyId}
+          AND i.del_flag = '0'
+        FOR UPDATE
+    </select>
+
+    <select id="selectContractById" resultType="com.bory.sales.crm.dto.SalesCrmContract">
+        SELECT c.id,
+               c.contract_no AS systemCode,
+               c.customer_id AS customerId,
+               c.contract_status AS contractStatus,
+               c.tax_included AS taxIncluded,
+               c.effective_date AS effectiveDate,
+               c.expiry_date AS expiryDate
+        FROM crm_contract c
+        WHERE c.id = #{id}
+          AND c.company_id = #{companyId}
+          AND c.del_flag = '0'
+        LIMIT 1
+    </select>
+</mapper>

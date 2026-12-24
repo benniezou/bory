@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.receivable.mapper.CrmPaymentRecordMapper">
+
+    <!-- 付款申报无 dept_id 列，由所属合同（crm_contract）投影 dept_id 供数据范围 SQL 使用 -->
+    <select id="selectPaymentPage" resultType="com.bory.crm.receivable.domain.CrmPaymentRecord">
+        SELECT pay.*
+        FROM (
+            SELECT p.*, ct.dept_id AS dept_id
+            FROM crm_payment_record p
+            LEFT JOIN crm_contract ct ON ct.id = p.contract_id AND ct.company_id = p.company_id
+                AND ct.del_flag = '0'
+        ) pay
+        WHERE pay.company_id = #{companyId}
+          AND pay.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                pay.payment_no LIKE CONCAT('%', #{q.keyword}, '%')
+                OR pay.payer_name LIKE CONCAT('%', #{q.keyword}, '%')
+                OR pay.payment_reference LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.paymentNo != null and q.paymentNo != ''">
+            AND pay.payment_no LIKE CONCAT('%', #{q.paymentNo}, '%')
+        </if>
+        <if test="q.customerId != null">
+            AND pay.customer_id = #{q.customerId}
+        </if>
+        <if test="q.contractId != null">
+            AND pay.contract_id = #{q.contractId}
+        </if>
+        <if test="q.receivablePlanId != null">
+            AND pay.receivable_plan_id = #{q.receivablePlanId}
+        </if>
+        <if test="q.paymentStatus != null and q.paymentStatus != ''">
+            AND pay.payment_status = #{q.paymentStatus}
+        </if>
+        <if test="q.paymentMethod != null and q.paymentMethod != ''">
+            AND pay.payment_method = #{q.paymentMethod}
+        </if>
+        <if test="q.paymentDateFrom != null">
+            AND pay.payment_date &gt;= #{q.paymentDateFrom}
+        </if>
+        <if test="q.paymentDateTo != null">
+            AND pay.payment_date &lt;= #{q.paymentDateTo}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY pay.payment_date DESC, pay.id DESC
+    </select>
+</mapper>

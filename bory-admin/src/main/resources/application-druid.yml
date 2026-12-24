@@ -1,0 +1,67 @@
+# 数据源配置（仅连接定义与连接池参数）
+# 监控页 / Web统计默认关闭，由各环境档显式声明（dev 开、prod 关），不依赖 profile 加载顺序。
+spring:
+    datasource:
+        type: com.alibaba.druid.pool.DruidDataSource
+        driverClassName: com.mysql.cj.jdbc.Driver
+        druid:
+            # 连接信息全部由环境变量提供（本机取自项目根 .env，生产由部署侧注入）：
+            # DB_PASSWORD 与 DB_USERNAME 不设默认值，缺失即启动失败（fail-fast），
+            # 避免仓库内出现可直接连库的口令/账号；默认 URL 指向本地开发库 bory_dev，
+            # 不得默认指向生产库 aerps。变量清单见 .env.example。
+            # 主库数据源
+            master:
+                url: "${DB_URL:jdbc:mysql://localhost:3306/bory_dev?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true}"
+                username: ${DB_USERNAME}
+                password: ${DB_PASSWORD}
+            # 从库数据源（scheme 注释）：sharding.enabled=true 时作为第二分片库 ds1，url/账号/口令按本段配置；
+            # enabled 只控制读写分离的 slaveDataSource bean，不影响分片；enabled=true 时启动期会显式初始化
+            # 并执行 SELECT 1 校验，配置或连接错误将拒绝启动（DB_SLAVE_USERNAME/PASSWORD 默认空，启用前必须显式提供）
+            slave:
+                # 从数据源开关/默认关闭
+                enabled: false
+                url: "${DB_SLAVE_URL:jdbc:mysql://localhost:3307/bory_dev?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true}"
+                username: ${DB_SLAVE_USERNAME:}
+                password: ${DB_SLAVE_PASSWORD:}
+            # 初始连接数
+            initialSize: 5
+            # 最小连接池数量
+            minIdle: 10
+            # 最大连接池数量
+            maxActive: 20
+            # 配置获取连接等待超时的时间
+            maxWait: 60000
+            # 配置连接超时时间
+            connectTimeout: 30000
+            # 配置网络超时时间
+            socketTimeout: 60000
+            # 泄漏回收（Q314）：借出超过 removeAbandonedTimeout 秒的连接强制回收并打印借出堆栈。
+            # 权衡：超过 300s 的长事务/批处理连接也会被回收，事务随后会以
+            # "connection has been abandoned" 失败——这是有意取舍（宁可失败挂死占池）；
+            # 现网确证存在 >300s 的合法长任务时再按压测结果上调该值。
+            removeAbandoned: true
+            removeAbandonedTimeout: 300
+            logAbandoned: true
+            # 保活（Q314）：空闲连接按 keepAliveBetweenTimeMillis 周期性探活，防 DB 侧 idle 断连。
+            # 探活由 shrink（DestroyTask，每 timeBetweenEvictionRunsMillis 触发一轮）执行，
+            # 生效窗口为 [keepAliveBetweenTimeMillis, minEvictableIdleTimeMillis)，与 testWhileIdle 无关。
+            # Druid 1.2.28 在 DruidDataSource#init 强校验 keepAliveBetweenTimeMillis 必须
+            # **严格大于** timeBetweenEvictionRunsMillis（相等即抛 SQLException，master 数据源
+            # 建不出来会让整个 Spring 上下文启动失败）。故取 120000 = 两个驱逐轮一次保活，
+            # 仍小于 minEvictableIdleTimeMillis 300000，不会把待保活连接提前推进淘汰分支。
+            keepAlive: true
+            keepAliveBetweenTimeMillis: 120000
+            # 物理连接最大使用次数（Q314）：超过即淘汰重建，防连接参数/状态随复用漂移。
+            # 10000 为经验默认值，按压测后续调。
+            phyMaxUseCount: 10000
+            # 配置间隔多久才进行一次检测，检测需要关闭的空闲连接，单位是毫秒
+            timeBetweenEvictionRunsMillis: 60000
+            # 配置一个连接在池中最小生存的时间，单位是毫秒
+            minEvictableIdleTimeMillis: 300000
+            # 配置一个连接在池中最大生存的时间，单位是毫秒
+            maxEvictableIdleTimeMillis: 900000
+            # 配置检测连接是否有效
+            validationQuery: SELECT 1 FROM DUAL
+            testWhileIdle: true
+            testOnBorrow: false
+            testOnReturn: false

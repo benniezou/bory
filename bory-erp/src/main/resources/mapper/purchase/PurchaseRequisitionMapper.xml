@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.purchase.mapper.PurchaseRequisitionMapper">
+    <!-- 加行锁读取申请头：状态迁移/转单回写前先锁，
+         并发审批/删除/转单在同一申请上串行，避免 check-then-act 覆盖与双重转单 -->
+    <select id="selectByIdForUpdate" resultType="PurchaseRequisition">
+        select * from purchase_requisition where id = #{id} and del_flag = '0' for update
+    </select>
+</mapper>

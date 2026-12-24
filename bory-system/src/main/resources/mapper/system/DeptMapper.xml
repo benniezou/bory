@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.system.mapper.DeptMapper">
+
+	<!--
+	  P3 兼容读层：数据源切换为 hr_org + hr_org_closure，对外继续暴露 sys_dept 字段与状态值域
+	  （status ACTIVE->'0' / INACTIVE->'1'，parent_id NULL->0，ancestors 由闭包实时生成）。
+	  leader/phone/email 按 D5 不再进入组织模型，兼容读取为 NULL。
+	  写语句已移除：写路径统一走 IOrgWriteGateway -> HRM IOrganizationService。
+	-->
+	<resultMap type="Dept" id="DeptResult">
+		<id     property="deptId"     column="dept_id"     />
+		<result property="parentId"   column="parent_id"   />
+		<result property="ancestors"  column="ancestors"   />
+		<result property="deptName"   column="dept_name"   />
+		<result property="deptCode"   column="dept_code"   />
+		<result property="orderNum"   column="order_num"   />
+		<result property="leader"     column="leader"      />
+		<result property="phone"      column="phone"       />
+		<result property="email"      column="email"       />
+		<result property="status"     column="status"      />
+		<result property="delFlag"    column="del_flag"    />
+		<result property="parentName" column="parent_name" />
+		<result property="createBy"   column="create_by"   />
+		<result property="gmtCreate" column="create_time" />
+		<result property="updateBy"   column="update_by"   />
+		<result property="gmtModified" column="update_time" />
+	</resultMap>
+
+	<sql id="deptCompatInner">
+		select o.id as dept_id,
+		       coalesce(o.parent_id, 0) as parent_id,
+		       coalesce((
+		           select group_concat(c.ancestor_id order by c.depth desc separator ',')
+		           from hr_org_closure c
+		           where c.company_id = o.company_id
+		             and c.descendant_id = o.id
+		             and c.depth &gt; 0
+		       ), '0') as ancestors,
+		       o.org_name as dept_name,
+		       o.org_code as dept_code,
+		       o.sort_order as order_num,
+		       cast(null as char) as leader,
+		       cast(null as char) as phone,
+		       cast(null as char) as email,
+		       case when o.status = 'ACTIVE' then '0' else '1' end as status,
+		       o.del_flag,
+		       cast(o.create_by as char) as create_by,
+		       o.create_time,
+		       cast(o.update_by as char) as update_by,
+		       o.update_time,
+		       o.remark,
+		       o.company_id
+		from hr_org o
+		where o.del_flag = '0'
+	</sql>
+
+	<sql id="selectDeptVo">
+        select d.dept_id, d.parent_id, d.ancestors, d.dept_name, d.dept_code, d.order_num, d.leader, d.phone, d.email, d.status, d.del_flag, d.create_by, d.create_time, d.update_by, d.update_time, d.remark
+        from (<include refid="deptCompatInner"/>) d
+    </sql>
+
+	<select id="selectDeptList" parameterType="Dept" resultMap="DeptResult">
+        <include refid="selectDeptVo"/>
+        where d.company_id = #{params.companyId}
+		<if test="deptId != null and deptId != 0">
+			AND d.dept_id = #{deptId}
+		</if>
+        <if test="parentId != null and parentId != 0">
+			AND d.parent_id = #{parentId}
+		</if>
+		<if test="deptName != null and deptName != ''">
+			AND d.dept_name like concat('%', #{deptName}, '%')
+		</if>
+		<if test="deptCode != null and deptCode != ''">
+			AND d.dept_code like concat('%', #{deptCode}, '%')
+		</if>
+		<if test="status != null and status != ''">
+			AND d.status = #{status}
+		</if>
+		<!-- 数据范围过滤 -->
+		${params.dataScope}
+		order by d.parent_id, d.order_num
+    </select>
+	<!-- 分页查询：SQL 与 selectDeptList 一致，唯一区别是入参被打包成 ParamMap，
+	     所以条件里的每个引用都要挂在 dept 名下（#{dept.属性} 与 test 里的 dept.params 前缀）。
+	     数据范围过滤片段一条都不能丢，位置与 selectDeptList 相同（丢了就是越权读取）。
+	     闸门 R27 按接口 @Param 名单核对这条语句里的根名。 -->
+    <select id="selectDeptPage" resultMap="DeptResult">
+        <include refid="selectDeptVo"/>
+        where d.company_id = #{dept.params.companyId}
+		<if test="dept.deptId != null and dept.deptId != 0">
+			AND d.dept_id = #{dept.deptId}
+		</if>
+        <if test="dept.parentId != null and dept.parentId != 0">
+			AND d.parent_id = #{dept.parentId}
+		</if>
+		<if test="dept.deptName != null and dept.deptName != ''">
+			AND d.dept_name like concat('%', #{dept.deptName}, '%')
+		</if>
+		<if test="dept.deptCode != null and dept.deptCode != ''">
+			AND d.dept_code like concat('%', #{dept.deptCode}, '%')
+		</if>
+		<if test="dept.status != null and dept.status != ''">
+			AND d.status = #{dept.status}
+		</if>
+		<!-- 数据范围过滤 -->
+		${dept.params.dataScope}
+		order by d.parent_id, d.order_num
+    </select>
+
+    <select id="selectDeptListByRoleId" resultType="Long">
+		select d.dept_id
+		from (<include refid="deptCompatInner"/>) d
+            left join sys_role_dept rd on d.dept_id = rd.dept_id
+        where d.company_id = #{companyId}
+            and rd.role_id = #{roleId}
+            <if test="deptCheckStrictly">
+              and d.dept_id not in (
+                  select p.parent_id
+                  from (<include refid="deptCompatInner"/>) p
+                  inner join sys_role_dept rd2 on p.dept_id = rd2.dept_id and rd2.role_id = #{roleId}
+                  where p.company_id = #{companyId}
+                    and p.parent_id is not null
+                    and p.parent_id &lt;&gt; 0
+              )
+            </if>
+		order by d.parent_id, d.order_num
+	</select>
+
+    <select id="selectDeptById" resultMap="DeptResult">
+		select d.dept_id, d.parent_id, d.ancestors, d.dept_name, d.dept_code, d.order_num, d.leader, d.phone, d.email, d.status, d.del_flag,
+			(select p.dept_name from (<include refid="deptCompatInner"/>) p
+			  where p.dept_id = d.parent_id and p.company_id = d.company_id) parent_name
+		from (<include refid="deptCompatInner"/>) d
+		where d.dept_id = #{deptId} and d.company_id = #{companyId}
+	</select>
+
+    <select id="checkDeptExistUser" resultType="int">
+		select count(1) from sys_user where dept_id = #{deptId} and del_flag = '0'
+	</select>
+
+	<select id="hasChildByDeptId" resultType="int">
+		select count(1) from hr_org
+		where company_id = #{companyId} and del_flag = '0' and parent_id = #{deptId} limit 1
+	</select>
+
+	<select id="selectNormalChildrenDeptById" resultType="int">
+		select count(*)
+		from hr_org_closure c
+		inner join hr_org o on o.id = c.descendant_id and o.company_id = c.company_id
+		where c.company_id = #{companyId}
+		  and c.ancestor_id = #{deptId}
+		  and c.depth &gt; 0
+		  and o.del_flag = '0'
+		  and o.status = 'ACTIVE'
+	</select>
+
+	<select id="checkDeptNameUnique" resultMap="DeptResult">
+	    <include refid="selectDeptVo"/>
+		where d.company_id = #{companyId}
+		  and d.dept_name = #{deptName}
+		  and d.parent_id = coalesce(#{parentId}, 0)
+		limit 1
+	</select>
+
+	<select id="checkDeptCodeUnique" resultMap="DeptResult">
+	    <include refid="selectDeptVo"/>
+		where d.company_id = #{companyId} and d.dept_code = #{deptCode}
+		limit 1
+	</select>
+
+</mapper>

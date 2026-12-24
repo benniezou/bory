@@ -1,0 +1,1104 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.analysis.mapper.CrmAnalysisMapper">
+
+    <!-- 客户锚点过滤：要求 SQL 中存在 crm_customer 别名 c，数据范围由 CrmDataScopeSupport 以别名 c 生成 -->
+    <sql id="customerBaseFilter">
+        <if test="q.customerId != null">
+            AND c.id = #{q.customerId}
+        </if>
+        <if test="q.ownerEmployeeId != null">
+            AND c.owner_employee_id = #{q.ownerEmployeeId}
+        </if>
+        <if test="q.deptId != null">
+            AND c.dept_id = #{q.deptId}
+        </if>
+        ${q.params.dataScope}
+    </sql>
+
+    <!-- 合同锚点过滤：要求 SQL 中存在 crm_contract 别名 ct，数据范围以别名 ct 生成 -->
+    <sql id="contractBaseFilter">
+        <if test="q.customerId != null">
+            AND ct.customer_id = #{q.customerId}
+        </if>
+        <if test="q.ownerEmployeeId != null">
+            AND ct.owner_employee_id = #{q.ownerEmployeeId}
+        </if>
+        <if test="q.deptId != null">
+            AND ct.dept_id = #{q.deptId}
+        </if>
+        ${q.params.dataScope}
+    </sql>
+
+    <!-- 服务工单过滤：要求 SQL 中存在 crm_service_ticket 别名 st，数据范围以别名 st 生成 -->
+    <sql id="serviceTicketFilter">
+        <if test="q.beginDate != null">
+            AND st.received_at &gt;= #{q.beginDate}
+        </if>
+        <if test="q.endDate != null">
+            AND st.received_at &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+        </if>
+        <if test="q.customerId != null">
+            AND st.customer_id = #{q.customerId}
+        </if>
+        <if test="q.ownerEmployeeId != null">
+            AND st.responsible_employee_id = #{q.ownerEmployeeId}
+        </if>
+        <if test="q.deptId != null">
+            AND st.dept_id = #{q.deptId}
+        </if>
+        <if test="q.ticketStatus != null and q.ticketStatus != ''">
+            AND st.ticket_status = #{q.ticketStatus}
+        </if>
+        <if test="q.ticketType != null and q.ticketType != ''">
+            AND st.ticket_type = #{q.ticketType}
+        </if>
+        <if test="q.problemCategory != null and q.problemCategory != ''">
+            AND st.problem_category = #{q.problemCategory}
+        </if>
+        ${q.params.dataScope}
+    </sql>
+
+    <!-- ==================== 1) 经营驾驶舱概览 ==================== -->
+    <select id="selectOverview" resultType="com.bory.crm.analysis.vo.CrmAnalysisOverviewVO">
+        SELECT
+            (SELECT COUNT(1)
+               FROM crm_customer c
+              WHERE c.company_id = #{companyId}
+                AND c.del_flag = '0'
+                <include refid="customerBaseFilter"/>
+            ) AS totalCustomerCount,
+            (SELECT COUNT(1)
+               FROM crm_customer c
+              WHERE c.company_id = #{companyId}
+                AND c.del_flag = '0'
+                AND c.customer_status = 'ACTIVE'
+                <include refid="customerBaseFilter"/>
+            ) AS activeCustomerCount,
+            (SELECT COUNT(1)
+               FROM crm_customer c
+              WHERE c.company_id = #{companyId}
+                AND c.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND c.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND c.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS newCustomerCount,
+            (SELECT COUNT(1)
+               FROM crm_followup_plan p
+              INNER JOIN crm_customer c ON c.id = p.customer_id AND c.company_id = p.company_id AND c.del_flag = '0'
+              WHERE p.company_id = #{companyId}
+                AND p.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND p.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND p.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS followupPlanCount,
+            (SELECT COUNT(1)
+               FROM crm_followup_plan p
+              INNER JOIN crm_customer c ON c.id = p.customer_id AND c.company_id = p.company_id AND c.del_flag = '0'
+              WHERE p.company_id = #{companyId}
+                AND p.del_flag = '0'
+                AND p.plan_status IN ('PENDING', 'IN_PROGRESS')
+                <if test="q.beginDate != null">
+                    AND p.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND p.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS pendingFollowupPlanCount,
+            (SELECT COUNT(1)
+               FROM crm_customer_activity a
+              INNER JOIN crm_customer c ON c.id = a.customer_id AND c.company_id = a.company_id AND c.del_flag = '0'
+              WHERE a.company_id = #{companyId}
+                AND a.del_flag = '0'
+                AND a.activity_status = 'NORMAL'
+                <if test="q.beginDate != null">
+                    AND a.activity_start_at &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND a.activity_start_at &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS activityCount,
+            (SELECT COUNT(DISTINCT q.id)
+               FROM crm_quote q
+              INNER JOIN crm_customer c ON c.id = q.customer_id AND c.company_id = q.company_id AND c.del_flag = '0'
+              WHERE q.company_id = #{companyId}
+                AND q.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND q.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND q.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS quoteCount,
+            (SELECT COUNT(DISTINCT q.id)
+               FROM crm_quote q
+              INNER JOIN crm_customer c ON c.id = q.customer_id AND c.company_id = q.company_id AND c.del_flag = '0'
+              INNER JOIN crm_quote_version v ON v.quote_id = q.id AND v.company_id = q.company_id
+                    AND v.version_no = q.current_version_no AND v.del_flag = '0'
+              WHERE q.company_id = #{companyId}
+                AND q.del_flag = '0'
+                AND v.version_status = 'CONFIRMED'
+                <if test="q.beginDate != null">
+                    AND q.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND q.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS confirmedQuoteCount,
+            (SELECT COALESCE(SUM(v.total_amount), 0)
+               FROM crm_quote q
+              INNER JOIN crm_customer c ON c.id = q.customer_id AND c.company_id = q.company_id AND c.del_flag = '0'
+              INNER JOIN crm_quote_version v ON v.quote_id = q.id AND v.company_id = q.company_id
+                    AND v.version_no = q.current_version_no AND v.del_flag = '0'
+              WHERE q.company_id = #{companyId}
+                AND q.del_flag = '0'
+                AND v.version_status = 'CONFIRMED'
+                <if test="q.beginDate != null">
+                    AND q.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND q.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS confirmedQuoteAmount,
+            (SELECT COUNT(1)
+               FROM crm_contract ct
+              INNER JOIN crm_customer c ON c.id = ct.customer_id AND c.company_id = ct.company_id AND c.del_flag = '0'
+              WHERE ct.company_id = #{companyId}
+                AND ct.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND ct.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND ct.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS contractCount,
+            (SELECT COUNT(1)
+               FROM crm_contract ct
+              INNER JOIN crm_customer c ON c.id = ct.customer_id AND c.company_id = ct.company_id AND c.del_flag = '0'
+              WHERE ct.company_id = #{companyId}
+                AND ct.del_flag = '0'
+                AND ct.contract_status = 'ACTIVE'
+                <if test="q.beginDate != null">
+                    AND ct.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND ct.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS activeContractCount,
+            (SELECT COALESCE(SUM(ct.current_amount), 0)
+               FROM crm_contract ct
+              INNER JOIN crm_customer c ON c.id = ct.customer_id AND c.company_id = ct.company_id AND c.del_flag = '0'
+              WHERE ct.company_id = #{companyId}
+                AND ct.del_flag = '0'
+                AND ct.contract_status = 'ACTIVE'
+                <if test="q.beginDate != null">
+                    AND ct.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND ct.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS activeContractAmount,
+            (SELECT COALESCE(SUM(CASE WHEN rp.plan_status != 'CANCELLED' THEN rp.plan_amount ELSE 0 END), 0)
+               FROM crm_receivable_plan rp
+              INNER JOIN crm_customer c ON c.id = rp.customer_id AND c.company_id = rp.company_id AND c.del_flag = '0'
+              WHERE rp.company_id = #{companyId}
+                AND rp.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND rp.plan_date &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND rp.plan_date &lt;= #{q.endDate}
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS receivablePlanAmount,
+            (SELECT COALESCE(SUM(CASE WHEN rp.plan_status = 'ACTIVE' AND rp.plan_date &lt; #{today} THEN rp.plan_amount ELSE 0 END), 0)
+               FROM crm_receivable_plan rp
+              INNER JOIN crm_customer c ON c.id = rp.customer_id AND c.company_id = rp.company_id AND c.del_flag = '0'
+              WHERE rp.company_id = #{companyId}
+                AND rp.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND rp.plan_date &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND rp.plan_date &lt;= #{q.endDate}
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS overdueReceivableAmount,
+            (SELECT COALESCE(SUM(CASE WHEN pr.payment_status IN ('SUBMITTED', 'CONFIRMED') THEN pr.payment_amount ELSE 0 END), 0)
+               FROM crm_payment_record pr
+              INNER JOIN crm_customer c ON c.id = pr.customer_id AND c.company_id = pr.company_id AND c.del_flag = '0'
+              WHERE pr.company_id = #{companyId}
+                AND pr.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND pr.payment_date &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND pr.payment_date &lt;= #{q.endDate}
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS declaredPaymentAmount,
+            (SELECT COALESCE(SUM(CASE WHEN pr.payment_status = 'CONFIRMED' THEN pr.payment_amount ELSE 0 END), 0)
+               FROM crm_payment_record pr
+              INNER JOIN crm_customer c ON c.id = pr.customer_id AND c.company_id = pr.company_id AND c.del_flag = '0'
+              WHERE pr.company_id = #{companyId}
+                AND pr.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND pr.payment_date &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND pr.payment_date &lt;= #{q.endDate}
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS receivedAmount,
+            (SELECT COUNT(1)
+               FROM crm_invoice_application ia
+              INNER JOIN crm_customer c ON c.id = ia.customer_id AND c.company_id = ia.company_id AND c.del_flag = '0'
+              WHERE ia.company_id = #{companyId}
+                AND ia.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND ia.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND ia.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS invoiceApplicationCount,
+            (SELECT COALESCE(SUM(CASE WHEN ia.application_status != 'CANCELLED' THEN ia.total_amount ELSE 0 END), 0)
+               FROM crm_invoice_application ia
+              INNER JOIN crm_customer c ON c.id = ia.customer_id AND c.company_id = ia.company_id AND c.del_flag = '0'
+              WHERE ia.company_id = #{companyId}
+                AND ia.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND ia.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND ia.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS invoiceApplicationAmount,
+            (SELECT COALESCE(SUM(s.total_amount), 0)
+               FROM crm_invoice_sync s
+              INNER JOIN crm_customer c ON c.id = s.customer_id AND c.company_id = s.company_id AND c.del_flag = '0'
+              WHERE s.company_id = #{companyId}
+                AND s.del_flag = '0'
+                AND s.invoice_status = 'ISSUED'
+                AND s.invoice_direction = 'NORMAL'
+                <if test="q.beginDate != null">
+                    AND s.invoice_date &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND s.invoice_date &lt;= #{q.endDate}
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS erpInvoiceAmount,
+            (SELECT COUNT(1)
+               FROM crm_service_ticket st
+              INNER JOIN crm_customer c ON c.id = st.customer_id AND c.company_id = st.company_id AND c.del_flag = '0'
+              WHERE st.company_id = #{companyId}
+                AND st.del_flag = '0'
+                <if test="q.beginDate != null">
+                    AND st.received_at &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND st.received_at &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS serviceTicketCount,
+            (SELECT COUNT(1)
+               FROM crm_service_ticket st
+              INNER JOIN crm_customer c ON c.id = st.customer_id AND c.company_id = st.company_id AND c.del_flag = '0'
+              WHERE st.company_id = #{companyId}
+                AND st.del_flag = '0'
+                AND st.ticket_status NOT IN ('CLOSED', 'CANCELLED')
+                <if test="q.beginDate != null">
+                    AND st.received_at &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND st.received_at &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS openServiceTicketCount
+    </select>
+
+    <!-- ==================== 2) 客户分析 ==================== -->
+    <select id="selectCustomerPage" resultType="com.bory.crm.analysis.vo.CrmAnalysisCustomerVO">
+        SELECT c.id AS customerId,
+               c.customer_code AS customerCode,
+               c.customer_name AS customerName,
+               c.customer_type AS customerType,
+               c.customer_category AS customerCategory,
+               c.customer_level AS customerLevel,
+               c.customer_status AS customerStatus,
+               c.is_key_customer AS isKeyCustomer,
+               c.owner_employee_id AS ownerEmployeeId,
+               c.dept_id AS deptId,
+               c.create_time AS createTime,
+               (SELECT COUNT(1)
+                  FROM crm_followup_plan p
+                 WHERE p.company_id = c.company_id
+                   AND p.del_flag = '0'
+                   AND p.customer_id = c.id
+                   <if test="q.beginDate != null">
+                       AND p.create_time &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND p.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                   </if>
+               ) AS followupPlanCount,
+               (SELECT COUNT(1)
+                  FROM crm_customer_activity a
+                 WHERE a.company_id = c.company_id
+                   AND a.del_flag = '0'
+                   AND a.activity_status = 'NORMAL'
+                   AND a.customer_id = c.id
+                   <if test="q.beginDate != null">
+                       AND a.activity_start_at &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND a.activity_start_at &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                   </if>
+               ) AS activityCount,
+               (SELECT COUNT(DISTINCT q.id)
+                  FROM crm_quote q
+                 WHERE q.company_id = c.company_id
+                   AND q.del_flag = '0'
+                   AND q.customer_id = c.id
+                   <if test="q.beginDate != null">
+                       AND q.create_time &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND q.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                   </if>
+               ) AS quoteCount,
+               (SELECT COALESCE(SUM(v.total_amount), 0)
+                  FROM crm_quote q
+                 INNER JOIN crm_quote_version v ON v.quote_id = q.id AND v.company_id = q.company_id
+                       AND v.version_no = q.current_version_no AND v.del_flag = '0'
+                 WHERE q.company_id = c.company_id
+                   AND q.del_flag = '0'
+                   AND q.customer_id = c.id
+                   AND v.version_status = 'CONFIRMED'
+                   <if test="q.beginDate != null">
+                       AND q.create_time &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND q.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                   </if>
+               ) AS confirmedQuoteAmount,
+               (SELECT COUNT(1)
+                  FROM crm_contract ct
+                 WHERE ct.company_id = c.company_id
+                   AND ct.del_flag = '0'
+                   AND ct.customer_id = c.id
+                   <if test="q.beginDate != null">
+                       AND ct.create_time &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND ct.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                   </if>
+               ) AS contractCount,
+               (SELECT COALESCE(SUM(ct.current_amount), 0)
+                  FROM crm_contract ct
+                 WHERE ct.company_id = c.company_id
+                   AND ct.del_flag = '0'
+                   AND ct.customer_id = c.id
+                   AND ct.contract_status = 'ACTIVE'
+                   <if test="q.beginDate != null">
+                       AND ct.create_time &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND ct.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                   </if>
+               ) AS activeContractAmount,
+               (SELECT COALESCE(SUM(CASE WHEN rp.plan_status != 'CANCELLED' THEN rp.plan_amount ELSE 0 END), 0)
+                  FROM crm_receivable_plan rp
+                 WHERE rp.company_id = c.company_id
+                   AND rp.del_flag = '0'
+                   AND rp.customer_id = c.id
+                   <if test="q.beginDate != null">
+                       AND rp.plan_date &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND rp.plan_date &lt;= #{q.endDate}
+                   </if>
+               ) AS receivablePlanAmount,
+               (SELECT COALESCE(SUM(CASE WHEN rp.plan_status = 'ACTIVE' AND rp.plan_date &lt; #{today} THEN rp.plan_amount ELSE 0 END), 0)
+                  FROM crm_receivable_plan rp
+                 WHERE rp.company_id = c.company_id
+                   AND rp.del_flag = '0'
+                   AND rp.customer_id = c.id
+                   <if test="q.beginDate != null">
+                       AND rp.plan_date &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND rp.plan_date &lt;= #{q.endDate}
+                   </if>
+               ) AS overdueReceivableAmount,
+               (SELECT COALESCE(SUM(CASE WHEN pr.payment_status IN ('SUBMITTED', 'CONFIRMED') THEN pr.payment_amount ELSE 0 END), 0)
+                  FROM crm_payment_record pr
+                 WHERE pr.company_id = c.company_id
+                   AND pr.del_flag = '0'
+                   AND pr.customer_id = c.id
+                   <if test="q.beginDate != null">
+                       AND pr.payment_date &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND pr.payment_date &lt;= #{q.endDate}
+                   </if>
+               ) AS declaredPaymentAmount,
+               (SELECT COALESCE(SUM(CASE WHEN pr.payment_status = 'CONFIRMED' THEN pr.payment_amount ELSE 0 END), 0)
+                  FROM crm_payment_record pr
+                 WHERE pr.company_id = c.company_id
+                   AND pr.del_flag = '0'
+                   AND pr.customer_id = c.id
+                   <if test="q.beginDate != null">
+                       AND pr.payment_date &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND pr.payment_date &lt;= #{q.endDate}
+                   </if>
+               ) AS receivedAmount,
+               (SELECT COUNT(1)
+                  FROM crm_invoice_application ia
+                 WHERE ia.company_id = c.company_id
+                   AND ia.del_flag = '0'
+                   AND ia.customer_id = c.id
+                   <if test="q.beginDate != null">
+                       AND ia.create_time &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND ia.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                   </if>
+               ) AS invoiceApplicationCount,
+               (SELECT COALESCE(SUM(s.total_amount), 0)
+                  FROM crm_invoice_sync s
+                 WHERE s.company_id = c.company_id
+                   AND s.del_flag = '0'
+                   AND s.customer_id = c.id
+                   AND s.invoice_status = 'ISSUED'
+                   AND s.invoice_direction = 'NORMAL'
+                   <if test="q.beginDate != null">
+                       AND s.invoice_date &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND s.invoice_date &lt;= #{q.endDate}
+                   </if>
+               ) AS invoiceAmount,
+               (SELECT COUNT(1)
+                  FROM crm_service_ticket st
+                 WHERE st.company_id = c.company_id
+                   AND st.del_flag = '0'
+                   AND st.customer_id = c.id
+                   <if test="q.beginDate != null">
+                       AND st.received_at &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND st.received_at &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                   </if>
+               ) AS serviceTicketCount,
+               (SELECT COUNT(1)
+                  FROM crm_service_ticket st
+                 WHERE st.company_id = c.company_id
+                   AND st.del_flag = '0'
+                   AND st.customer_id = c.id
+                   AND st.ticket_status NOT IN ('CLOSED', 'CANCELLED')
+                   <if test="q.beginDate != null">
+                       AND st.received_at &gt;= #{q.beginDate}
+                   </if>
+                   <if test="q.endDate != null">
+                       AND st.received_at &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                   </if>
+               ) AS openServiceTicketCount
+          FROM crm_customer c
+         WHERE c.company_id = #{companyId}
+           AND c.del_flag = '0'
+           <if test="q.customerStatus != null and q.customerStatus != ''">
+               AND c.customer_status = #{q.customerStatus}
+           </if>
+           <if test="q.beginDate != null">
+               AND c.create_time &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND c.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+           </if>
+           <include refid="customerBaseFilter"/>
+         ORDER BY c.create_time DESC, c.id DESC
+    </select>
+
+    <!-- ==================== 3) 销售分析：报价确认 / 合同金额分组 ==================== -->
+    <select id="selectQuoteSalesGroup" resultType="com.bory.crm.analysis.vo.CrmAnalysisSalesGroupVO">
+        SELECT
+            <choose>
+                <when test="groupBy == 'OWNER'">
+                    CAST(q.owner_employee_id AS CHAR) AS groupKey,
+                    CAST(q.owner_employee_id AS CHAR) AS groupName,
+                </when>
+                <when test="groupBy == 'CUSTOMER'">
+                    CAST(q.customer_id AS CHAR) AS groupKey,
+                    COALESCE(MAX(c.customer_name), CAST(MAX(q.customer_id) AS CHAR)) AS groupName,
+                </when>
+                <otherwise>
+                    DATE_FORMAT(q.create_time, '%Y-%m') AS groupKey,
+                    DATE_FORMAT(q.create_time, '%Y-%m') AS groupName,
+                </otherwise>
+            </choose>
+            COUNT(DISTINCT q.id) AS quoteCount,
+            COUNT(DISTINCT CASE WHEN v.version_status = 'CONFIRMED' THEN q.id END) AS confirmedQuoteCount,
+            COALESCE(SUM(CASE WHEN v.version_status = 'CONFIRMED' THEN v.total_amount ELSE 0 END), 0) AS confirmedQuoteAmount
+          FROM crm_quote q
+          LEFT JOIN crm_customer c ON c.id = q.customer_id AND c.company_id = q.company_id AND c.del_flag = '0'
+          LEFT JOIN crm_quote_version v ON v.quote_id = q.id AND v.company_id = q.company_id
+                AND v.version_no = q.current_version_no AND v.del_flag = '0'
+         WHERE q.company_id = #{companyId}
+           AND q.del_flag = '0'
+           <if test="q.beginDate != null">
+               AND q.create_time &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND q.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+           </if>
+           <if test="q.customerId != null">
+               AND q.customer_id = #{q.customerId}
+           </if>
+           <if test="q.ownerEmployeeId != null">
+               AND q.owner_employee_id = #{q.ownerEmployeeId}
+           </if>
+           <if test="q.deptId != null">
+               AND q.dept_id = #{q.deptId}
+           </if>
+           ${q.params.dataScope}
+         GROUP BY
+            <choose>
+                <when test="groupBy == 'OWNER'">
+                    CAST(q.owner_employee_id AS CHAR)
+                </when>
+                <when test="groupBy == 'CUSTOMER'">
+                    CAST(q.customer_id AS CHAR)
+                </when>
+                <otherwise>
+                    DATE_FORMAT(q.create_time, '%Y-%m')
+                </otherwise>
+            </choose>
+         ORDER BY groupKey ASC
+    </select>
+
+    <select id="selectContractSalesGroup" resultType="com.bory.crm.analysis.vo.CrmAnalysisSalesGroupVO">
+        SELECT
+            <choose>
+                <when test="groupBy == 'OWNER'">
+                    CAST(ct.owner_employee_id AS CHAR) AS groupKey,
+                    CAST(ct.owner_employee_id AS CHAR) AS groupName,
+                </when>
+                <when test="groupBy == 'CUSTOMER'">
+                    CAST(ct.customer_id AS CHAR) AS groupKey,
+                    COALESCE(MAX(c.customer_name), MAX(ct.customer_name_snapshot), CAST(MAX(ct.customer_id) AS CHAR)) AS groupName,
+                </when>
+                <otherwise>
+                    DATE_FORMAT(ct.create_time, '%Y-%m') AS groupKey,
+                    DATE_FORMAT(ct.create_time, '%Y-%m') AS groupName,
+                </otherwise>
+            </choose>
+            COUNT(DISTINCT ct.id) AS contractCount,
+            COALESCE(SUM(CASE WHEN ct.contract_status = 'ACTIVE' THEN ct.current_amount ELSE 0 END), 0) AS contractAmount
+          FROM crm_contract ct
+          LEFT JOIN crm_customer c ON c.id = ct.customer_id AND c.company_id = ct.company_id AND c.del_flag = '0'
+         WHERE ct.company_id = #{companyId}
+           AND ct.del_flag = '0'
+           <if test="q.beginDate != null">
+               AND ct.create_time &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND ct.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+           </if>
+           <if test="q.customerId != null">
+               AND ct.customer_id = #{q.customerId}
+           </if>
+           <if test="q.ownerEmployeeId != null">
+               AND ct.owner_employee_id = #{q.ownerEmployeeId}
+           </if>
+           <if test="q.deptId != null">
+               AND ct.dept_id = #{q.deptId}
+           </if>
+           ${q.params.dataScope}
+         GROUP BY
+            <choose>
+                <when test="groupBy == 'OWNER'">
+                    CAST(ct.owner_employee_id AS CHAR)
+                </when>
+                <when test="groupBy == 'CUSTOMER'">
+                    CAST(ct.customer_id AS CHAR)
+                </when>
+                <otherwise>
+                    DATE_FORMAT(ct.create_time, '%Y-%m')
+                </otherwise>
+            </choose>
+         ORDER BY groupKey ASC
+    </select>
+
+    <!-- ==================== 4) 合同分析 ==================== -->
+    <select id="selectContractSummary" resultType="com.bory.crm.analysis.vo.CrmAnalysisContractVO">
+        SELECT COUNT(1) AS contractCount,
+               COALESCE(SUM(ct.current_amount), 0) AS totalAmount,
+               COALESCE(SUM(CASE WHEN ct.contract_status = 'ACTIVE' THEN ct.current_amount ELSE 0 END), 0) AS activeContractAmount
+          FROM crm_contract ct
+         WHERE ct.company_id = #{companyId}
+           AND ct.del_flag = '0'
+           <if test="q.contractStatus != null and q.contractStatus != ''">
+               AND ct.contract_status = #{q.contractStatus}
+           </if>
+           <if test="q.beginDate != null">
+               AND ct.create_time &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND ct.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+           </if>
+           <include refid="contractBaseFilter"/>
+    </select>
+
+    <select id="countContractChanges" resultType="long">
+        SELECT COUNT(1)
+          FROM crm_contract_change cc
+         INNER JOIN crm_contract ct ON ct.id = cc.contract_id AND ct.company_id = cc.company_id AND ct.del_flag = '0'
+         WHERE cc.company_id = #{companyId}
+           AND cc.del_flag = '0'
+           AND cc.change_status IN ('APPROVED', 'APPLIED')
+           <if test="q.contractStatus != null and q.contractStatus != ''">
+               AND ct.contract_status = #{q.contractStatus}
+           </if>
+           <if test="q.beginDate != null">
+               AND ct.create_time &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND ct.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+           </if>
+           <include refid="contractBaseFilter"/>
+    </select>
+
+    <select id="selectContractStatusDistribution" resultType="com.bory.crm.analysis.vo.CrmAnalysisDistributionVO">
+        SELECT ct.contract_status AS code,
+               COUNT(1) AS `count`,
+               COALESCE(SUM(ct.current_amount), 0) AS amount
+          FROM crm_contract ct
+         WHERE ct.company_id = #{companyId}
+           AND ct.del_flag = '0'
+           <if test="q.contractStatus != null and q.contractStatus != ''">
+               AND ct.contract_status = #{q.contractStatus}
+           </if>
+           <if test="q.beginDate != null">
+               AND ct.create_time &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND ct.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+           </if>
+           <include refid="contractBaseFilter"/>
+         GROUP BY ct.contract_status
+         ORDER BY COUNT(1) DESC, ct.contract_status ASC
+    </select>
+
+    <select id="selectContractCustomerRanking" resultType="com.bory.crm.analysis.vo.CrmAnalysisCustomerRankVO">
+        SELECT ct.customer_id AS customerId,
+               COALESCE(MAX(c.customer_name), MAX(ct.customer_name_snapshot)) AS customerName,
+               COUNT(1) AS contractCount,
+               COALESCE(SUM(ct.current_amount), 0) AS totalAmount,
+               COALESCE(SUM(CASE WHEN ct.contract_status = 'ACTIVE' THEN ct.current_amount ELSE 0 END), 0) AS activeAmount
+          FROM crm_contract ct
+          LEFT JOIN crm_customer c ON c.id = ct.customer_id AND c.company_id = ct.company_id AND c.del_flag = '0'
+         WHERE ct.company_id = #{companyId}
+           AND ct.del_flag = '0'
+           <if test="q.contractStatus != null and q.contractStatus != ''">
+               AND ct.contract_status = #{q.contractStatus}
+           </if>
+           <if test="q.beginDate != null">
+               AND ct.create_time &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND ct.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+           </if>
+           <include refid="contractBaseFilter"/>
+         GROUP BY ct.customer_id
+         ORDER BY totalAmount DESC, ct.customer_id ASC
+         LIMIT 20
+    </select>
+
+    <!-- ==================== 5) 应收分析 ==================== -->
+    <select id="selectReceivablePlanByCustomer" resultType="com.bory.crm.analysis.vo.CrmAnalysisReceivableRowVO">
+        SELECT c.id AS customerId,
+               c.customer_name AS customerName,
+               COALESCE(SUM(CASE WHEN rp.plan_status != 'CANCELLED' THEN rp.plan_amount ELSE 0 END), 0) AS planAmount,
+               COALESCE(SUM(CASE WHEN rp.plan_status = 'ACTIVE' AND rp.plan_date &lt; #{today} THEN rp.plan_amount ELSE 0 END), 0) AS overdueAmount
+          FROM crm_receivable_plan rp
+         INNER JOIN crm_customer c ON c.id = rp.customer_id AND c.company_id = rp.company_id AND c.del_flag = '0'
+         WHERE rp.company_id = #{companyId}
+           AND rp.del_flag = '0'
+           <if test="q.beginDate != null">
+               AND rp.plan_date &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND rp.plan_date &lt;= #{q.endDate}
+           </if>
+           <if test="q.contractId != null">
+               AND rp.contract_id = #{q.contractId}
+           </if>
+           <if test="q.planStatus != null and q.planStatus != ''">
+               AND rp.plan_status = #{q.planStatus}
+           </if>
+           <include refid="customerBaseFilter"/>
+         GROUP BY c.id, c.customer_name
+         ORDER BY planAmount DESC, c.id ASC
+    </select>
+
+    <select id="selectPaymentByCustomer" resultType="com.bory.crm.analysis.vo.CrmAnalysisReceivableRowVO">
+        SELECT c.id AS customerId,
+               c.customer_name AS customerName,
+               COALESCE(SUM(CASE WHEN pr.payment_status IN ('SUBMITTED', 'CONFIRMED') THEN pr.payment_amount ELSE 0 END), 0) AS declaredPaymentAmount,
+               COALESCE(SUM(CASE WHEN pr.payment_status = 'CONFIRMED' THEN pr.payment_amount ELSE 0 END), 0) AS confirmedPaymentAmount
+          FROM crm_payment_record pr
+         INNER JOIN crm_customer c ON c.id = pr.customer_id AND c.company_id = pr.company_id AND c.del_flag = '0'
+         WHERE pr.company_id = #{companyId}
+           AND pr.del_flag = '0'
+           <if test="q.beginDate != null">
+               AND pr.payment_date &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND pr.payment_date &lt;= #{q.endDate}
+           </if>
+           <if test="q.contractId != null">
+               AND pr.contract_id = #{q.contractId}
+           </if>
+           <if test="q.paymentStatus != null and q.paymentStatus != ''">
+               AND pr.payment_status = #{q.paymentStatus}
+           </if>
+           <include refid="customerBaseFilter"/>
+         GROUP BY c.id, c.customer_name
+         ORDER BY declaredPaymentAmount DESC, c.id ASC
+    </select>
+
+    <select id="selectReceivablePlanByMonth" resultType="com.bory.crm.analysis.vo.CrmAnalysisReceivableRowVO">
+        SELECT DATE_FORMAT(rp.plan_date, '%Y-%m') AS `month`,
+               COALESCE(SUM(CASE WHEN rp.plan_status != 'CANCELLED' THEN rp.plan_amount ELSE 0 END), 0) AS planAmount,
+               COALESCE(SUM(CASE WHEN rp.plan_status = 'ACTIVE' AND rp.plan_date &lt; #{today} THEN rp.plan_amount ELSE 0 END), 0) AS overdueAmount
+          FROM crm_receivable_plan rp
+         INNER JOIN crm_customer c ON c.id = rp.customer_id AND c.company_id = rp.company_id AND c.del_flag = '0'
+         WHERE rp.company_id = #{companyId}
+           AND rp.del_flag = '0'
+           <if test="q.beginDate != null">
+               AND rp.plan_date &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND rp.plan_date &lt;= #{q.endDate}
+           </if>
+           <if test="q.contractId != null">
+               AND rp.contract_id = #{q.contractId}
+           </if>
+           <if test="q.planStatus != null and q.planStatus != ''">
+               AND rp.plan_status = #{q.planStatus}
+           </if>
+           <include refid="customerBaseFilter"/>
+         GROUP BY DATE_FORMAT(rp.plan_date, '%Y-%m')
+         ORDER BY `month` ASC
+    </select>
+
+    <select id="selectPaymentByMonth" resultType="com.bory.crm.analysis.vo.CrmAnalysisReceivableRowVO">
+        SELECT DATE_FORMAT(pr.payment_date, '%Y-%m') AS `month`,
+               COALESCE(SUM(CASE WHEN pr.payment_status IN ('SUBMITTED', 'CONFIRMED') THEN pr.payment_amount ELSE 0 END), 0) AS declaredPaymentAmount,
+               COALESCE(SUM(CASE WHEN pr.payment_status = 'CONFIRMED' THEN pr.payment_amount ELSE 0 END), 0) AS confirmedPaymentAmount
+          FROM crm_payment_record pr
+         INNER JOIN crm_customer c ON c.id = pr.customer_id AND c.company_id = pr.company_id AND c.del_flag = '0'
+         WHERE pr.company_id = #{companyId}
+           AND pr.del_flag = '0'
+           <if test="q.beginDate != null">
+               AND pr.payment_date &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND pr.payment_date &lt;= #{q.endDate}
+           </if>
+           <if test="q.contractId != null">
+               AND pr.contract_id = #{q.contractId}
+           </if>
+           <if test="q.paymentStatus != null and q.paymentStatus != ''">
+               AND pr.payment_status = #{q.paymentStatus}
+           </if>
+           <include refid="customerBaseFilter"/>
+         GROUP BY DATE_FORMAT(pr.payment_date, '%Y-%m')
+         ORDER BY `month` ASC
+    </select>
+
+    <!-- ==================== 6) 发票分析 ==================== -->
+    <select id="selectInvoiceSummary" resultType="com.bory.crm.analysis.vo.CrmAnalysisInvoiceVO">
+        SELECT
+            (SELECT COUNT(1)
+               FROM crm_invoice_application ia
+              INNER JOIN crm_customer c ON c.id = ia.customer_id AND c.company_id = ia.company_id AND c.del_flag = '0'
+              WHERE ia.company_id = #{companyId}
+                AND ia.del_flag = '0'
+                <if test="q.applicationStatus != null and q.applicationStatus != ''">
+                    AND ia.application_status = #{q.applicationStatus}
+                </if>
+                <if test="q.beginDate != null">
+                    AND ia.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND ia.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS applicationCount,
+            (SELECT COALESCE(SUM(CASE WHEN ia.application_status != 'CANCELLED' THEN ia.total_amount ELSE 0 END), 0)
+               FROM crm_invoice_application ia
+              INNER JOIN crm_customer c ON c.id = ia.customer_id AND c.company_id = ia.company_id AND c.del_flag = '0'
+              WHERE ia.company_id = #{companyId}
+                AND ia.del_flag = '0'
+                <if test="q.applicationStatus != null and q.applicationStatus != ''">
+                    AND ia.application_status = #{q.applicationStatus}
+                </if>
+                <if test="q.beginDate != null">
+                    AND ia.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND ia.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS applicationAmount,
+            (SELECT COUNT(1)
+               FROM crm_invoice_application ia
+              INNER JOIN crm_customer c ON c.id = ia.customer_id AND c.company_id = ia.company_id AND c.del_flag = '0'
+              WHERE ia.company_id = #{companyId}
+                AND ia.del_flag = '0'
+                AND ia.application_status = 'APPROVED'
+                <if test="q.applicationStatus != null and q.applicationStatus != ''">
+                    AND ia.application_status = #{q.applicationStatus}
+                </if>
+                <if test="q.beginDate != null">
+                    AND ia.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND ia.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS approvedCount,
+            (SELECT COALESCE(SUM(ia.total_amount), 0)
+               FROM crm_invoice_application ia
+              INNER JOIN crm_customer c ON c.id = ia.customer_id AND c.company_id = ia.company_id AND c.del_flag = '0'
+              WHERE ia.company_id = #{companyId}
+                AND ia.del_flag = '0'
+                AND ia.application_status = 'APPROVED'
+                <if test="q.applicationStatus != null and q.applicationStatus != ''">
+                    AND ia.application_status = #{q.applicationStatus}
+                </if>
+                <if test="q.beginDate != null">
+                    AND ia.create_time &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND ia.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS approvedAmount,
+            (SELECT COUNT(1)
+               FROM crm_invoice_sync s
+              INNER JOIN crm_customer c ON c.id = s.customer_id AND c.company_id = s.company_id AND c.del_flag = '0'
+              WHERE s.company_id = #{companyId}
+                AND s.del_flag = '0'
+                AND s.invoice_status = 'ISSUED'
+                AND s.invoice_direction = 'NORMAL'
+                <if test="q.applicationStatus != null and q.applicationStatus != ''">
+                    AND s.application_id IN (
+                        SELECT ia.id
+                          FROM crm_invoice_application ia
+                         WHERE ia.company_id = #{companyId}
+                           AND ia.del_flag = '0'
+                           AND ia.application_status = #{q.applicationStatus}
+                    )
+                </if>
+                <if test="q.beginDate != null">
+                    AND s.invoice_date &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND s.invoice_date &lt;= #{q.endDate}
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS erpInvoiceCount,
+            (SELECT COALESCE(SUM(s.total_amount), 0)
+               FROM crm_invoice_sync s
+              INNER JOIN crm_customer c ON c.id = s.customer_id AND c.company_id = s.company_id AND c.del_flag = '0'
+              WHERE s.company_id = #{companyId}
+                AND s.del_flag = '0'
+                AND s.invoice_status = 'ISSUED'
+                AND s.invoice_direction = 'NORMAL'
+                <if test="q.applicationStatus != null and q.applicationStatus != ''">
+                    AND s.application_id IN (
+                        SELECT ia.id
+                          FROM crm_invoice_application ia
+                         WHERE ia.company_id = #{companyId}
+                           AND ia.del_flag = '0'
+                           AND ia.application_status = #{q.applicationStatus}
+                    )
+                </if>
+                <if test="q.beginDate != null">
+                    AND s.invoice_date &gt;= #{q.beginDate}
+                </if>
+                <if test="q.endDate != null">
+                    AND s.invoice_date &lt;= #{q.endDate}
+                </if>
+                <include refid="customerBaseFilter"/>
+            ) AS erpInvoiceAmount
+    </select>
+
+    <select id="selectInvoiceStatusDistribution" resultType="com.bory.crm.analysis.vo.CrmAnalysisDistributionVO">
+        SELECT ia.application_status AS code,
+               COUNT(1) AS `count`,
+               COALESCE(SUM(ia.total_amount), 0) AS amount
+          FROM crm_invoice_application ia
+         INNER JOIN crm_customer c ON c.id = ia.customer_id AND c.company_id = ia.company_id AND c.del_flag = '0'
+         WHERE ia.company_id = #{companyId}
+           AND ia.del_flag = '0'
+           <if test="q.applicationStatus != null and q.applicationStatus != ''">
+               AND ia.application_status = #{q.applicationStatus}
+           </if>
+           <if test="q.beginDate != null">
+               AND ia.create_time &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND ia.create_time &lt; DATE_ADD(#{q.endDate}, INTERVAL 1 DAY)
+           </if>
+           <include refid="customerBaseFilter"/>
+         GROUP BY ia.application_status
+         ORDER BY COUNT(1) DESC, ia.application_status ASC
+    </select>
+
+    <select id="selectInvoiceErpStatusDistribution" resultType="com.bory.crm.analysis.vo.CrmAnalysisDistributionVO">
+        SELECT s.invoice_status AS code,
+               COUNT(1) AS `count`,
+               COALESCE(SUM(s.total_amount), 0) AS amount
+          FROM crm_invoice_sync s
+         INNER JOIN crm_customer c ON c.id = s.customer_id AND c.company_id = s.company_id AND c.del_flag = '0'
+         WHERE s.company_id = #{companyId}
+           AND s.del_flag = '0'
+           <if test="q.applicationStatus != null and q.applicationStatus != ''">
+               AND s.application_id IN (
+                   SELECT ia.id
+                     FROM crm_invoice_application ia
+                    WHERE ia.company_id = #{companyId}
+                      AND ia.del_flag = '0'
+                      AND ia.application_status = #{q.applicationStatus}
+               )
+           </if>
+           <if test="q.beginDate != null">
+               AND s.invoice_date &gt;= #{q.beginDate}
+           </if>
+           <if test="q.endDate != null">
+               AND s.invoice_date &lt;= #{q.endDate}
+           </if>
+           <include refid="customerBaseFilter"/>
+         GROUP BY s.invoice_status
+         ORDER BY COUNT(1) DESC, s.invoice_status ASC
+    </select>
+
+    <!-- ==================== 7) 服务分析 ==================== -->
+    <select id="selectServiceSummary" resultType="com.bory.crm.analysis.vo.CrmAnalysisServiceVO">
+        SELECT
+            (SELECT COUNT(1)
+               FROM crm_service_ticket st
+              WHERE st.company_id = #{companyId}
+                AND st.del_flag = '0'
+                <include refid="serviceTicketFilter"/>
+            ) AS ticketCount,
+            (SELECT COUNT(1)
+               FROM crm_service_ticket st
+              WHERE st.company_id = #{companyId}
+                AND st.del_flag = '0'
+                AND st.ticket_status NOT IN ('CLOSED', 'CANCELLED')
+                <include refid="serviceTicketFilter"/>
+            ) AS openTicketCount,
+            (SELECT COUNT(1)
+               FROM crm_service_ticket st
+              WHERE st.company_id = #{companyId}
+                AND st.del_flag = '0'
+                AND st.ticket_status = 'CLOSED'
+                <include refid="serviceTicketFilter"/>
+            ) AS closedCount,
+            (SELECT COUNT(1)
+               FROM crm_service_ticket st
+              WHERE st.company_id = #{companyId}
+                AND st.del_flag = '0'
+                AND st.is_quality_issue = 1
+                <include refid="serviceTicketFilter"/>
+            ) AS qualityIssueCount,
+            (SELECT COUNT(1)
+               FROM crm_service_feedback f
+              INNER JOIN crm_service_ticket st ON st.id = f.ticket_id AND st.company_id = f.company_id AND st.del_flag = '0'
+              WHERE f.company_id = #{companyId}
+                AND f.del_flag = '0'
+                <include refid="serviceTicketFilter"/>
+            ) AS feedbackCount,
+            (SELECT COALESCE(ROUND(AVG(f.satisfaction_score), 2), 0)
+               FROM crm_service_feedback f
+              INNER JOIN crm_service_ticket st ON st.id = f.ticket_id AND st.company_id = f.company_id AND st.del_flag = '0'
+              WHERE f.company_id = #{companyId}
+                AND f.del_flag = '0'
+                AND f.satisfaction_score IS NOT NULL
+                <include refid="serviceTicketFilter"/>
+            ) AS avgSatisfactionScore
+    </select>
+
+    <select id="selectServiceStatusDistribution" resultType="com.bory.crm.analysis.vo.CrmAnalysisDistributionVO">
+        SELECT st.ticket_status AS code,
+               COUNT(1) AS `count`
+          FROM crm_service_ticket st
+         WHERE st.company_id = #{companyId}
+           AND st.del_flag = '0'
+           <include refid="serviceTicketFilter"/>
+         GROUP BY st.ticket_status
+         ORDER BY COUNT(1) DESC, st.ticket_status ASC
+    </select>
+
+    <select id="selectServiceTypeDistribution" resultType="com.bory.crm.analysis.vo.CrmAnalysisDistributionVO">
+        SELECT st.ticket_type AS code,
+               COUNT(1) AS `count`
+          FROM crm_service_ticket st
+         WHERE st.company_id = #{companyId}
+           AND st.del_flag = '0'
+           <include refid="serviceTicketFilter"/>
+         GROUP BY st.ticket_type
+         ORDER BY COUNT(1) DESC, st.ticket_type ASC
+    </select>
+
+    <select id="selectServiceCategoryDistribution" resultType="com.bory.crm.analysis.vo.CrmAnalysisDistributionVO">
+        SELECT COALESCE(st.problem_category, 'UNKNOWN') AS code,
+               COUNT(1) AS `count`
+          FROM crm_service_ticket st
+         WHERE st.company_id = #{companyId}
+           AND st.del_flag = '0'
+           <include refid="serviceTicketFilter"/>
+         GROUP BY COALESCE(st.problem_category, 'UNKNOWN')
+         ORDER BY COUNT(1) DESC, COALESCE(st.problem_category, 'UNKNOWN') ASC
+    </select>
+
+    <select id="selectServiceSatisfactionDistribution" resultType="com.bory.crm.analysis.vo.CrmAnalysisDistributionVO">
+        SELECT COALESCE(f.satisfaction_level, 'UNKNOWN') AS code,
+               COUNT(1) AS `count`
+          FROM crm_service_feedback f
+         INNER JOIN crm_service_ticket st ON st.id = f.ticket_id AND st.company_id = f.company_id AND st.del_flag = '0'
+         WHERE f.company_id = #{companyId}
+           AND f.del_flag = '0'
+           <include refid="serviceTicketFilter"/>
+         GROUP BY COALESCE(f.satisfaction_level, 'UNKNOWN')
+         ORDER BY COUNT(1) DESC, COALESCE(f.satisfaction_level, 'UNKNOWN') ASC
+    </select>
+</mapper>

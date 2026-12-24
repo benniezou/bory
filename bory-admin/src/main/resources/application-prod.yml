@@ -1,0 +1,74 @@
+# ============================================================
+# 生产环境配置
+# 激活方式：--spring.profiles.active=prod
+# prod 会通过 application.yml 的 spring.profiles.group.prod 自动叠加 druid
+# （数据源定义只在 druid 档）；各 profile 文档覆盖基础档，关键安全开关在此显式声明，
+# 并由 ProductionConfigGuard 在启动期校验，避免依赖 profile 加载顺序。
+#
+# 约定：
+#   1) 本文件不出现任何口令/密钥明文；未给默认值的变量缺失即启动失败（fail-fast）。
+#   2) 变量清单见项目根 .env.example。
+# ============================================================
+
+server:
+  port: ${SERVER_PORT:8080}
+
+bory:
+  # 上传文件根目录（Linux 部署惯例，按实际挂载点覆盖）
+  profile: ${BORY_PROFILE:/home/bory/uploadPath}
+  # 生产按登录 IP 反查归属地（开发档关闭）
+  addressEnabled: ${BORY_ADDRESS_ENABLED:true}
+  # START-04-05：生产禁止接口文档/Druid 控制台匿名放行
+  security:
+    public-docs-enabled: false
+  supplier:
+    # 无默认值：缺失即启动失败。该密钥与历史密文绑定，不可随意更换
+    bank-account-key: ${BORY_SUPPLIER_BANK_KEY}
+  dataproc:
+    # 无默认值：缺失即启动失败。外部集成凭据密文（ENC: 前缀）与历史密文同钥绑定（Q032/BORY-12-0074）
+    credential-key: ${BORY_DATAPROC_CREDENTIAL_KEY}
+
+spring:
+  # BORY-12-0071：生产 Redis 口令必填。无默认值占位符——REDIS_PASSWORD 未注入即占位符
+  # 解析失败、启动报错；注入空串由 framework 的 RedisPasswordGuard 拦截。
+  # 本机开发不受影响（application.yml 保留 ${REDIS_PASSWORD:} 空默认）。
+  data:
+    redis:
+      password: ${REDIS_PASSWORD}
+  # 生产禁用 devtools 热部署（依赖本身已在 bory-admin/pom.xml 标 optional，不会传递）
+  devtools:
+    restart:
+      enabled: false
+  datasource:
+    druid:
+      # Druid 监控页含 SQL / 连接 / Session 信息，生产一律不暴露
+      # （DruidConfig 的去广告 filter 也以该开关为条件，一并失效）
+      statViewServlet:
+        enabled: false
+      webStatFilter:
+        enabled: false
+      filter:
+        stat:
+          # 保留慢 SQL 记录，阈值放宽到 2s，避免生产日志被拖慢查询刷满
+          log-slow-sql: ${DRUID_SLOW_SQL_LOG:true}
+          slow-sql-millis: ${DRUID_SLOW_SQL_MILLIS:2000}
+
+logging:
+  level:
+    # 基础档为 info；生产档保留环境变量覆盖入口，必须收敛到 info 及以上
+    com.bory: ${BORY_LOG_LEVEL:info}
+
+# 生产关闭接口文档对外暴露（group-configs 覆盖面问题见体检报告 DEF-010）
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:false}
+
+# XSS 过滤生产保持开启；urlPatterns 已随 BORY-12-0069 扩为 /*（覆盖业务模块写接口），
+# 本文件不覆写该键，生产继承 application.yml 的 /* 全集；excludes/richText 双层白名单同基线
+xss:
+  enabled: true
+
+# token.secret 与数据库口令已在 application.yml / application-druid.yml 中
+# 写作无默认值的占位符，生产必须由部署侧注入，此处不再重复声明。

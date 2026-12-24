@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.purchase.mapper.PurchaseReconcileMapper">
+
+    <!-- BORY-12-0081 收货链路对账（只读）。口径对齐 phase10 审计脚本
+         10.7_01_po_receipt_chain.sql / 10.7_11_refine.sql：
+         收货侧仅计 del_flag='0' 的收货单；订单行累计与收货明细经
+         ri.po_item_id 关联。全量聚合加 MAX_EXECUTION_TIME 防拖库。 -->
+
+    <select id="selectReceiptChainTotals" resultType="java.util.Map">
+        SELECT /*+ MAX_EXECUTION_TIME(60000) */
+               (SELECT COALESCE(SUM(p.received_qty), 0) FROM purchase_order_item p) AS sumPoReceived,
+               (SELECT COALESCE(SUM(ri.arrival_qty), 0)
+                  FROM purchase_receipt_item ri
+                  JOIN purchase_receipt r ON r.id = ri.receipt_id AND r.del_flag = '0') AS sumArrival,
+               (SELECT COALESCE(SUM(ri.qualified_qty), 0)
+                  FROM purchase_receipt_item ri
+                  JOIN purchase_receipt r ON r.id = ri.receipt_id AND r.del_flag = '0') AS sumQualified,
+               (SELECT COUNT(*)
+                  FROM purchase_receipt_item ri
+                  JOIN purchase_receipt r ON r.id = ri.receipt_id AND r.del_flag = '0'
+                 WHERE ri.po_item_id IS NULL
+                    OR NOT EXISTS (SELECT 1 FROM purchase_order_item p WHERE p.id = ri.po_item_id)) AS unlinkedCount,
+               (SELECT COALESCE(SUM(ri.arrival_qty), 0)
+                  FROM purchase_receipt_item ri
+                  JOIN purchase_receipt r ON r.id = ri.receipt_id AND r.del_flag = '0'
+                 WHERE ri.po_item_id IS NULL
+                    OR NOT EXISTS (SELECT 1 FROM purchase_order_item p WHERE p.id = ri.po_item_id)) AS unlinkedArrival,
+               (SELECT COALESCE(SUM(ri.qualified_qty), 0)
+                  FROM purchase_receipt_item ri
+                  JOIN purchase_receipt r ON r.id = ri.receipt_id AND r.del_flag = '0'
+                 WHERE ri.po_item_id IS NULL
+                    OR NOT EXISTS (SELECT 1 FROM purchase_order_item p WHERE p.id = ri.po_item_id)) AS unlinkedQualified
+    </select>
+
+    <!-- 按批次分桶：create_by='CNERP' 为迁移批（LEGACY），其余为应用批（APP）。
+         差异判定同时给到货口径与合格口径两套计数，供服务层拆分成因。 -->
+    <select id="selectCohortBuckets" resultType="java.util.Map">
+        SELECT /*+ MAX_EXECUTION_TIME(60000) */
+               CASE WHEN x.create_by = 'CNERP' THEN 'LEGACY' ELSE 'APP' END AS cohort,
+               COUNT(*) AS totalLines,
+               SUM(CASE WHEN ABS(x.received_qty - x.arrival_sum) &gt; #{tolerance} THEN 1 ELSE 0 END) AS arrivalMismatchLines,
+               SUM(CASE WHEN ABS(x.received_qty - x.qualified_sum) &gt; #{tolerance} THEN 1 ELSE 0 END) AS qualifiedMismatchLines,
+               SUM(CASE WHEN x.arrival_sum - x.received_qty &gt; #{tolerance} THEN 1 ELSE 0 END) AS overLines,
+               SUM(CASE WHEN x.received_qty - x.arrival_sum &gt; #{tolerance} THEN 1 ELSE 0 END) AS underLines,
+               SUM(x.received_qty) AS sumReceived,
+               SUM(x.arrival_sum) AS sumArrival,
+               SUM(x.qualified_sum) AS sumQualified,
+               SUM(x.arrival_sum - x.received_qty) AS gapArrival,
+               SUM(x.qualified_sum - x.received_qty) AS gapQualified,
+               SUM(x.orphan_arrival) AS orphanArrival,
+               SUM(x.cross_arrival) AS crossArrival
+        FROM (
+            SELECT p.id, p.create_by,
+                   COALESCE(p.received_qty, 0) AS received_qty,
+                   COALESCE(SUM(CASE WHEN r.id IS NOT NULL THEN ri.arrival_qty END), 0) AS arrival_sum,
+                   COALESCE(SUM(CASE WHEN r.id IS NOT NULL THEN ri.qualified_qty END), 0) AS qualified_sum,
+                   COALESCE(SUM(CASE WHEN r.id IS NOT NULL AND r.po_id IS NULL THEN ri.arrival_qty END), 0) AS orphan_arrival,
+                   COALESCE(SUM(CASE WHEN r.id IS NOT NULL AND r.po_id IS NOT NULL AND r.po_id &lt;&gt; p.po_id THEN ri.arrival_qty END), 0) AS cross_arrival
+            FROM purchase_order_item p
+            LEFT JOIN purchase_receipt_item ri ON ri.po_item_id = p.id
+            LEFT JOIN purchase_receipt r ON r.id = ri.receipt_id AND r.del_flag = '0'
+            GROUP BY p.id, p.create_by, p.received_qty, p.po_id
+        ) x
+        GROUP BY CASE WHEN x.create_by = 'CNERP' THEN 'LEGACY' ELSE 'APP' END
+    </select>
+
+    <select id="selectMismatchSample" resultType="java.util.Map">
+        SELECT /*+ MAX_EXECUTION_TIME(60000) */
+               p.id AS poItemId, p.po_id AS poId, p.line_no AS lineNo,
+               p.material_code AS materialCode, p.create_by AS createBy,
+               CASE WHEN p.create_by = 'CNERP' THEN 'LEGACY' ELSE 'APP' END AS cohort,
+               COALESCE(p.received_qty, 0) AS receivedQty,
+               COALESCE(SUM(CASE WHEN r.id IS NOT NULL THEN ri.arrival_qty END), 0) AS arrivalSum,
+               COALESCE(SUM(CASE WHEN r.id IS NOT NULL THEN ri.qualified_qty END), 0) AS qualifiedSum,
+               COALESCE(SUM(CASE WHEN r.id IS NOT NULL AND r.po_id IS NULL THEN ri.arrival_qty END), 0) AS orphanArrivalSum,
+               COALESCE(SUM(CASE WHEN r.id IS NOT NULL AND r.po_id IS NOT NULL AND r.po_id &lt;&gt; p.po_id THEN ri.arrival_qty END), 0) AS crossArrivalSum,
+               COUNT(ri.id) AS receiptItemCount
+        FROM purchase_order_item p
+        LEFT JOIN purchase_receipt_item ri ON ri.po_item_id = p.id
+        LEFT JOIN purchase_receipt r ON r.id = ri.receipt_id AND r.del_flag = '0'
+        GROUP BY p.id, p.po_id, p.line_no, p.material_code, p.create_by, p.received_qty
+        HAVING ABS(COALESCE(p.received_qty, 0) - COALESCE(SUM(CASE WHEN r.id IS NOT NULL THEN ri.arrival_qty END), 0)) &gt; #{tolerance}
+            OR ABS(COALESCE(p.received_qty, 0) - COALESCE(SUM(CASE WHEN r.id IS NOT NULL THEN ri.qualified_qty END), 0)) &gt; #{tolerance}
+        ORDER BY ABS(COALESCE(SUM(CASE WHEN r.id IS NOT NULL THEN ri.arrival_qty END), 0) - COALESCE(p.received_qty, 0)) DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectUnlinkedReceiptItems" resultType="java.util.Map">
+        SELECT /*+ MAX_EXECUTION_TIME(60000) */
+               ri.id AS receiptItemId, ri.receipt_id AS receiptId, r.receipt_no AS receiptNo,
+               r.po_id AS poId, ri.line_no AS lineNo, ri.material_code AS materialCode,
+               ri.arrival_qty AS arrivalQty, ri.qualified_qty AS qualifiedQty,
+               ri.create_by AS createBy,
+               CASE WHEN ri.po_item_id IS NULL THEN 'NULL_LINK' ELSE 'DANGLING_LINK' END AS linkState
+        FROM purchase_receipt_item ri
+        JOIN purchase_receipt r ON r.id = ri.receipt_id AND r.del_flag = '0'
+        LEFT JOIN purchase_order_item p ON p.id = ri.po_item_id
+        WHERE ri.po_item_id IS NULL OR p.id IS NULL
+        ORDER BY ri.arrival_qty DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

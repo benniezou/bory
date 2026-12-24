@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.followup.mapper.CrmFollowupPlanMapper">
+
+    <select id="selectPlanPage" resultType="com.bory.crm.followup.domain.CrmFollowupPlan">
+        SELECT p.*
+        FROM crm_followup_plan p
+        WHERE p.company_id = #{companyId}
+          AND p.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                p.plan_no LIKE CONCAT('%', #{q.keyword}, '%')
+                OR p.plan_title LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.planNo != null and q.planNo != ''">
+            AND p.plan_no LIKE CONCAT('%', #{q.planNo}, '%')
+        </if>
+        <if test="q.planTitle != null and q.planTitle != ''">
+            AND p.plan_title LIKE CONCAT('%', #{q.planTitle}, '%')
+        </if>
+        <if test="q.customerId != null">
+            AND p.customer_id = #{q.customerId}
+        </if>
+        <if test="q.contactId != null">
+            AND p.contact_id = #{q.contactId}
+        </if>
+        <if test="q.ownerEmployeeId != null">
+            AND p.owner_employee_id = #{q.ownerEmployeeId}
+        </if>
+        <if test="q.planType != null and q.planType != ''">
+            AND p.plan_type = #{q.planType}
+        </if>
+        <if test="q.priority != null and q.priority != ''">
+            AND p.priority = #{q.priority}
+        </if>
+        <if test="q.planStatus != null and q.planStatus != ''">
+            AND p.plan_status = #{q.planStatus}
+        </if>
+        <if test="q.sourceActivityId != null">
+            AND p.source_activity_id = #{q.sourceActivityId}
+        </if>
+        <if test="q.overdue != null and q.overdue == 1">
+            AND p.plan_status IN ('PENDING', 'IN_PROGRESS')
+            AND COALESCE(p.planned_end_at, p.planned_start_at) &lt; NOW(3)
+        </if>
+        <if test="q.plannedStartFrom != null">
+            AND p.planned_start_at &gt;= #{q.plannedStartFrom}
+        </if>
+        <if test="q.plannedStartTo != null">
+            AND p.planned_start_at &lt;= #{q.plannedStartTo}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY p.planned_start_at DESC, p.id DESC
+    </select>
+</mapper>

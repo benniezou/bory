@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    N-167（2026-12-24 拍板）：日志按 springProfile 分档，取代原 logback.xml 的单一档位配置。
+
+    为什么改名而不是并存：AbstractLoggingSystem.initializeWithConventions（spring-boot 4.1.4:62-78）
+    在找到标准配置 logback.xml 且未指定 logging.file 时，认定应用自行完成初始化，
+    只调 reinitialize() 而不再读 logback-spring.xml。两份并存 = 分档从未生效，故本文件必须独占标准入口。
+
+    分档口径：
+      dev（本地）    控制台实时输出 + 文件落盘，历史 7 天、不压缩（历史可直接 tail），总量 2GB
+      !dev（test/prod/仅 druid）  root 不挂同步控制台（避免容器 stdout 无限膨胀），
+                     三档文件全部经 AsyncAppender 落盘，历史 30 天、.gz 压缩、总量 10GB，
+                     单文件 100MB；ERROR 单独 sys-error.log 供运维告警脚本读取
+
+    写入约束：
+      1) <springProfile> 只能位于 <configuration> 顶层，嵌在 appender/logger/root 内不被支持
+         （SpringProfileIfNestedWithinSecondPhaseElementSanityChecker）。
+      2) 档位恰为 dev 与 !dev：互斥且并集覆盖所有 profile，未列出的 profile 不至于一个 appender 都不挂。
+      3) AsyncAppender 默认丢弃 caller data，而共享 pattern 输出 [%method,%line]，
+         因此显式 includeCallerData=true；discardingThreshold=0 保证队列压力下不静默丢 INFO。
+      4) 日志级别不在此处声明：com.bory 与 org.springframework 的分档级别由
+         application.yml / application-dev.yml / application-prod.yml 的 logging.level 单点维护，
+         Boot 在容器初始化后套用，两处各写一份必然漂移。
+      5) 档位容量参数用 scope="context"：logback 1.5 的 <property> 默认只活在文档作用域，
+         落到 context 后运维与用例都能读到实际生效值。
+-->
+<configuration>
+    <!-- 日志存放路径：默认落在工作目录的 logs 下；容器/服务器部署用环境变量 LOG_PATH 注入绝对路径 -->
+    <property name="log.path" value="${LOG_PATH:-logs}" />
+    <!-- 日志输出格式：%X{traceId} 承载链路号，[%method,%line] 定位调用点 -->
+    <property name="log.pattern" value="%d{HH:mm:ss.SSS} [%thread] [%X{traceId}] %-5level %logger{20} - [%method,%line] - %msg%n" />
+
+    <!-- ============ 档位容量参数（滚动策略在此分档，appender 定义只写一份） ============ -->
+    <springProfile name="dev">
+        <property scope="context" name="max.history" value="7" />
+        <property scope="context" name="total.size.cap" value="2GB" />
+        <property scope="context" name="archive.suffix" value=".log" />
+    </springProfile>
+    <springProfile name="!dev">
+        <property scope="context" name="max.history" value="30" />
+        <property scope="context" name="total.size.cap" value="10GB" />
+        <property scope="context" name="archive.suffix" value=".log.gz" />
+    </springProfile>
+
+    <!-- 系统 INFO 日志：只收 INFO 本级，DEBUG 不入库、ERROR 归错误档 -->
+    <appender name="file_info" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${log.path}/sys-info.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- %d 按天切分，%i 按大小切分；后缀 .gz 时归档自动压缩 -->
+            <fileNamePattern>${log.path}/sys-info.%d{yyyy-MM-dd}.%i${archive.suffix}</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>${max.history}</maxHistory>
+            <totalSizeCap>${total.size.cap}</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${log.pattern}</pattern>
+        </encoder>
+        <filter class="ch.qos.logback.classic.filter.LevelFilter">
+            <level>INFO</level>
+            <onMatch>ACCEPT</onMatch>
+            <onMismatch>DENY</onMismatch>
+        </filter>
+    </appender>
+
+    <!-- 系统 ERROR 日志：独立成档，运维告警脚本只看这一个文件 -->
+    <appender name="file_error" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${log.path}/sys-error.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${log.path}/sys-error.%d{yyyy-MM-dd}.%i${archive.suffix}</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>${max.history}</maxHistory>
+            <totalSizeCap>${total.size.cap}</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${log.pattern}</pattern>
+        </encoder>
+        <filter class="ch.qos.logback.classic.filter.LevelFilter">
+            <level>ERROR</level>
+            <onMatch>ACCEPT</onMatch>
+            <onMismatch>DENY</onMismatch>
+        </filter>
+    </appender>
+
+    <!-- 用户访问日志：登录/登出记录，与系统日志分档 -->
+    <appender name="sys-user" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${log.path}/sys-user.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${log.path}/sys-user.%d{yyyy-MM-dd}.%i${archive.suffix}</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>${max.history}</maxHistory>
+            <totalSizeCap>${total.size.cap}</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${log.pattern}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 异步包装：业务线程只入队，落盘与压缩由 appender 线程承担 -->
+    <appender name="async_info" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <includeCallerData>true</includeCallerData>
+        <appender-ref ref="file_info" />
+    </appender>
+    <appender name="async_error" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <includeCallerData>true</includeCallerData>
+        <appender-ref ref="file_error" />
+    </appender>
+    <appender name="async_user" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1024</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <includeCallerData>true</includeCallerData>
+        <appender-ref ref="sys-user" />
+    </appender>
+
+    <!-- ============ 档位装配：每个 springProfile 块自带 root，未命中块整份跳过 ============ -->
+    <springProfile name="dev">
+        <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>${log.pattern}</pattern>
+            </encoder>
+        </appender>
+
+        <root level="info">
+            <appender-ref ref="console" />
+            <appender-ref ref="file_info" />
+            <appender-ref ref="file_error" />
+        </root>
+
+        <logger name="sys-user" level="info">
+            <appender-ref ref="sys-user" />
+        </logger>
+    </springProfile>
+
+    <springProfile name="!dev">
+        <root level="info">
+            <appender-ref ref="async_info" />
+            <appender-ref ref="async_error" />
+        </root>
+
+        <logger name="sys-user" level="info">
+            <appender-ref ref="async_user" />
+        </logger>
+    </springProfile>
+</configuration>

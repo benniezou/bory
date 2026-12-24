@@ -1,0 +1,291 @@
+package com.bory.hrm.person.service.impl;
+
+import java.time.LocalDate;
+import java.util.Date;
+import java.util.Objects;
+import java.util.Set;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.StringUtils;
+import com.bory.hrm.organization.domain.Org;
+import com.bory.hrm.organization.mapper.OrgMapper;
+import com.bory.hrm.person.domain.EmployeeAssignment;
+import com.bory.hrm.person.domain.Employment;
+import com.bory.hrm.person.dto.PersonDtos.AssignmentSaveDTO;
+import com.bory.hrm.person.dto.PersonDtos.AssignmentUpdateDTO;
+import com.bory.hrm.person.mapper.EmployeeAssignmentMapper;
+import com.bory.hrm.person.mapper.EmploymentMapper;
+import com.bory.hrm.person.service.IAssignmentService;
+import com.bory.hrm.support.CompanyContext;
+
+/**
+ * 组织任职服务实现（spec §4.2，PRIMARY 同期唯一）。
+ * <p>
+ * 唯一性口径：同一员工同期至多一条 ACTIVE PRIMARY。DB 无唯一键可表达，
+ * 由 countPrimaryOverlap（半开区间重叠统计，支持 excludeId 排除自身）在服务层兜底；
+ * selectActivePrimary 仅用于异动执行定位旧主职，不参与直建/更新校验。
+ * create 校验顺序（先全部校验、后写库）：用工关系存在+本公司+ACTIVE+员工匹配 →
+ * 类型白名单 → 日期合法 → PRIMARY 同期重叠 → 组织存在+ACTIVE+本公司 → 落库（默认 ACTIVE）。
+ * update 冻结 employee_id/employment_id/change_id/start_date（稀疏 patch 绝不进 SET），
+ * 只允许改 orgId/positionId/endDate/assignmentStatus；结果态为 ACTIVE PRIMARY 时
+ * （含 CLOSED→ACTIVE 重开）一律以 excludeId=自身 重跑重叠校验；
+ * 以带 id+company_id 条件的更新落库（rows!=1 即拒绝）。
+ * remove 逻辑删除（del_flag=2）并落审计，不物理删除。
+ * 审计口径（Ruling L）：BIGINT 审计列显式落 String.valueOf(operatorId)，operatorId 为空即拒绝。
+ * </p>
+ *
+ * @author bory
+ * @date 2026-12-14
+ */
+@Service
+public class AssignmentServiceImpl implements IAssignmentService
+{
+    /** 任职类型白名单（与 DDL ck_assignment_type 同口径） */
+    private static final Set<String> ASSIGNMENT_TYPES = Set.of("PRIMARY", "PART_TIME", "TEMPORARY");
+
+    /** 任职状态白名单（update 可显式关闭） */
+    private static final Set<String> ASSIGNMENT_STATUSES = Set.of("ACTIVE", "CLOSED");
+
+    private static final String TYPE_PRIMARY = "PRIMARY";
+
+    private static final String STATUS_ACTIVE = "ACTIVE";
+
+    private final EmployeeAssignmentMapper assignmentMapper;
+
+    private final EmploymentMapper employmentMapper;
+
+    private final OrgMapper orgMapper;
+
+    private final CompanyContext companyContext;
+
+    public AssignmentServiceImpl(EmployeeAssignmentMapper assignmentMapper,
+                                 EmploymentMapper employmentMapper,
+                                 OrgMapper orgMapper,
+                                 CompanyContext companyContext)
+    {
+        this.assignmentMapper = assignmentMapper;
+        this.employmentMapper = employmentMapper;
+        this.orgMapper = orgMapper;
+        this.companyContext = companyContext;
+    }
+
+    @Override
+    public Page<EmployeeAssignment> selectPage(Page<EmployeeAssignment> page, EmployeeAssignment query)
+    {
+        Long companyId = companyContext.getCompanyId();
+        EmployeeAssignment q = query == null ? new EmployeeAssignment() : query;
+        LambdaQueryWrapper<EmployeeAssignment> wrapper = Wrappers.<EmployeeAssignment>lambdaQuery()
+                .eq(EmployeeAssignment::getCompanyId, companyId)
+                .eq(q.getEmployeeId() != null, EmployeeAssignment::getEmployeeId, q.getEmployeeId())
+                .eq(q.getOrgId() != null, EmployeeAssignment::getOrgId, q.getOrgId())
+                .eq(StringUtils.hasText(q.getAssignmentType()),
+                        EmployeeAssignment::getAssignmentType, q.getAssignmentType())
+                .eq(StringUtils.hasText(q.getAssignmentStatus()),
+                        EmployeeAssignment::getAssignmentStatus, q.getAssignmentStatus())
+                .orderByDesc(EmployeeAssignment::getStartDate)
+                .orderByDesc(EmployeeAssignment::getId);
+        return assignmentMapper.selectPage(page, wrapper);
+    }
+
+    @Override
+    public EmployeeAssignment getInfo(Long id)
+    {
+        Long companyId = companyContext.getCompanyId();
+        EmployeeAssignment assignment = id == null ? null : assignmentMapper.selectById(id);
+        if (assignment == null
+                || (assignment.getCompanyId() != null && !companyId.equals(assignment.getCompanyId())))
+        {
+            throw new ServiceException("任职记录不存在");
+        }
+        return assignment;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public EmployeeAssignment create(AssignmentSaveDTO dto, Long operatorId)
+    {
+        String operator = requireOperator(operatorId);
+        Long companyId = companyContext.getCompanyId();
+        // 1. 用工关系：存在 + 本公司 + ACTIVE + 员工匹配
+        if (dto.getEmployeeId() == null)
+        {
+            throw new ServiceException("员工ID不能为空");
+        }
+        Employment employment = dto.getEmploymentId() == null
+                ? null : employmentMapper.selectById(dto.getEmploymentId());
+        if (employment == null
+                || (employment.getCompanyId() != null && !companyId.equals(employment.getCompanyId()))
+                || !STATUS_ACTIVE.equals(employment.getEmploymentStatus()))
+        {
+            throw new ServiceException("用工关系不存在或已结束");
+        }
+        if (!Objects.equals(employment.getEmployeeId(), dto.getEmployeeId()))
+        {
+            throw new ServiceException("任职员工与用工关系所属员工不一致");
+        }
+        // 2. 类型白名单（与 DDL ck_assignment_type 同口径）
+        if (!ASSIGNMENT_TYPES.contains(dto.getAssignmentType()))
+        {
+            throw new ServiceException("任职类型非法（仅支持 PRIMARY/PART_TIME/TEMPORARY）");
+        }
+        // 3. 日期合法（end_date 含；DDL ck_assignment_period：end_date >= start_date）
+        LocalDate startDate = dto.getStartDate();
+        if (startDate == null)
+        {
+            throw new ServiceException("开始日期不能为空");
+        }
+        LocalDate endDate = dto.getEndDate();
+        if (endDate != null && endDate.isBefore(startDate))
+        {
+            throw new ServiceException("结束日期不能早于开始日期");
+        }
+        // 4. PRIMARY 同期唯一：countPrimaryOverlap 全量半开区间统计（不漏多条不相交主职），
+        //    直建任职不应存在自身排除，excludeId=null
+        if (TYPE_PRIMARY.equals(dto.getAssignmentType())
+                && assignmentMapper.countPrimaryOverlap(companyId, dto.getEmployeeId(),
+                        startDate, endDate, null) > 0)
+        {
+            throw new ServiceException("该员工同期已存在主要任职");
+        }
+        // 5. 组织：存在 + ACTIVE + 本公司
+        Org org = dto.getOrgId() == null ? null : orgMapper.selectById(dto.getOrgId());
+        if (org == null || !STATUS_ACTIVE.equals(org.getStatus())
+                || (org.getCompanyId() != null && !companyId.equals(org.getCompanyId())))
+        {
+            throw new ServiceException("组织不存在或已停用");
+        }
+        // 6. 落库（默认 ACTIVE，直建任职无 change_id）
+        EmployeeAssignment assignment = new EmployeeAssignment();
+        assignment.setCompanyId(companyId);
+        assignment.setEmployeeId(dto.getEmployeeId());
+        assignment.setEmploymentId(dto.getEmploymentId());
+        assignment.setOrgId(dto.getOrgId());
+        assignment.setPositionId(dto.getPositionId());
+        assignment.setAssignmentType(dto.getAssignmentType());
+        assignment.setStartDate(startDate);
+        assignment.setEndDate(endDate);
+        assignment.setAssignmentStatus(STATUS_ACTIVE);
+        assignment.setChangeId(null);
+        assignment.setCreateBy(operator);
+        assignment.setUpdateBy(operator);
+        assignmentMapper.insert(assignment);
+        return assignment;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public EmployeeAssignment update(AssignmentUpdateDTO dto, Long operatorId)
+    {
+        String operator = requireOperator(operatorId);
+        if (dto.getId() == null)
+        {
+            throw new ServiceException("任职记录ID不能为空");
+        }
+        Long companyId = companyContext.getCompanyId();
+        EmployeeAssignment existing = assignmentMapper.selectById(dto.getId());
+        if (existing == null
+                || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
+        {
+            throw new ServiceException("任职记录不存在");
+        }
+        String status = dto.getAssignmentStatus() == null
+                ? existing.getAssignmentStatus() : dto.getAssignmentStatus();
+        if (!ASSIGNMENT_STATUSES.contains(status))
+        {
+            throw new ServiceException("任职状态非法（仅支持 ACTIVE/CLOSED）");
+        }
+        Long orgId = dto.getOrgId() == null ? existing.getOrgId() : dto.getOrgId();
+        if (!Objects.equals(orgId, existing.getOrgId()))
+        {
+            Org org = orgMapper.selectById(orgId);
+            if (org == null || !STATUS_ACTIVE.equals(org.getStatus())
+                    || (org.getCompanyId() != null && !companyId.equals(org.getCompanyId())))
+            {
+                throw new ServiceException("组织不存在或已停用");
+            }
+        }
+        LocalDate endDate = dto.getEndDate();
+        if (endDate != null && existing.getStartDate() != null && endDate.isBefore(existing.getStartDate()))
+        {
+            throw new ServiceException("结束日期不能早于开始日期");
+        }
+        // 结果态为 ACTIVE PRIMARY：一律以 excludeId=自身 重跑同期重叠校验
+        //（含 CLOSED→ACTIVE 重开与仅改日期两种入口，避免跳过校验产生第二条同期 ACTIVE PRIMARY）
+        if (TYPE_PRIMARY.equals(existing.getAssignmentType()) && STATUS_ACTIVE.equals(status)
+                && assignmentMapper.countPrimaryOverlap(companyId, existing.getEmployeeId(),
+                        existing.getStartDate(), endDate, existing.getId()) > 0)
+        {
+            throw new ServiceException("该员工同期已存在主要任职");
+        }
+        // 稀疏 patch 条件更新：SET 仅 orgId/positionId/endDate/assignmentStatus + updateBy；
+        // employeeId/employmentId/changeId/startDate 冻结列绝不进 SET
+        EmployeeAssignment patch = new EmployeeAssignment();
+        patch.setId(existing.getId());
+        patch.setOrgId(orgId);
+        if (dto.getPositionId() != null)
+        {
+            patch.setPositionId(dto.getPositionId());
+        }
+        patch.setEndDate(endDate);
+        patch.setAssignmentStatus(status);
+        patch.setUpdateBy(operator);
+        patch.setGmtModified(new Date());
+        int rows = assignmentMapper.update(patch, Wrappers.<EmployeeAssignment>lambdaUpdate()
+                .eq(EmployeeAssignment::getId, existing.getId())
+                .eq(EmployeeAssignment::getCompanyId, companyId));
+        if (rows != 1)
+        {
+            throw new ServiceException("任职记录不存在或已变更，请刷新后重试");
+        }
+        // 出参以预检实体装配新值返回，免额外回查
+        existing.setOrgId(orgId);
+        if (dto.getPositionId() != null)
+        {
+            existing.setPositionId(dto.getPositionId());
+        }
+        existing.setEndDate(endDate);
+        existing.setAssignmentStatus(status);
+        existing.setUpdateBy(operator);
+        existing.setGmtModified(patch.getGmtModified());
+        return existing;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void remove(Long id, Long operatorId)
+    {
+        String operator = requireOperator(operatorId);
+        Long companyId = companyContext.getCompanyId();
+        EmployeeAssignment existing = id == null ? null : assignmentMapper.selectById(id);
+        if (existing == null
+                || (existing.getCompanyId() != null && !companyId.equals(existing.getCompanyId())))
+        {
+            throw new ServiceException("任职记录不存在");
+        }
+        // 逻辑删除走实体重载：deleteById(entity) 的 UPDATE 会带上 update_by/update_time
+        EmployeeAssignment del = new EmployeeAssignment();
+        del.setId(existing.getId());
+        del.setUpdateBy(operator);
+        del.setGmtModified(new Date());
+        assignmentMapper.deleteById(del);
+    }
+
+    /**
+     * 操作人必填：operatorId 为空时若放任 BoryMetaObjectHandler 兜底，
+     * 会向 hr_* 的 BIGINT 审计列写账号名（如 'admin'），触发 MySQL 1366。
+     */
+    private static String requireOperator(Long operatorId)
+    {
+        if (operatorId == null)
+        {
+            throw new ServiceException("操作人不能为空");
+        }
+        return String.valueOf(operatorId);
+    }
+}

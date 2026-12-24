@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.dms.mapper.SysFileRelationMapper">
+
+    <sql id="attachmentColumns">
+        r.id AS relationId,
+        r.file_id AS fileId,
+        f.original_name,
+        f.file_category,
+        r.attachment_type,
+        r.attachment_name,
+        r.sort_order,
+        r.is_primary AS isPrimary,
+        f.file_ext,
+        f.content_type,
+        b.file_size AS fileSize,
+        f.file_status
+    </sql>
+
+    <sql id="recordColumns">
+        r.id AS relationId,
+        r.file_id AS fileId,
+        f.original_name,
+        f.file_ext,
+        f.content_type,
+        f.file_category,
+        f.file_status,
+        b.file_size AS fileSize,
+        r.business_type,
+        r.business_id,
+        r.attachment_type,
+        r.attachment_name,
+        r.sort_order,
+        r.is_primary AS isPrimary,
+        r.relation_status,
+        r.create_by,
+        DATE_FORMAT(r.create_time, '%Y-%m-%d %H:%i:%s') AS createTime,
+        r.remove_by,
+        DATE_FORMAT(r.remove_time, '%Y-%m-%d %H:%i:%s') AS removeTime
+    </sql>
+
+    <select id="selectAttachmentRows" resultType="com.bory.dms.domain.vo.FileAttachmentVO">
+        SELECT
+            <include refid="attachmentColumns"/>
+        FROM sys_file_relation r
+        INNER JOIN sys_file f ON f.id = r.file_id AND f.company_id = r.company_id
+        INNER JOIN sys_file_blob b ON b.id = f.blob_id AND b.company_id = f.company_id
+        WHERE r.company_id = #{companyId}
+          AND r.business_type = #{businessType}
+          AND r.business_id = #{businessId}
+          AND r.relation_status = 'ACTIVE'
+          AND f.file_status = 'ACTIVE'
+          AND b.blob_status = 'ACTIVE'
+        <if test="attachmentType != null and attachmentType != ''">
+            AND r.attachment_type = #{attachmentType}
+        </if>
+        ORDER BY r.attachment_type, r.sort_order, r.create_time, r.id
+    </select>
+
+    <select id="selectRecordsByIds" resultType="com.bory.dms.domain.vo.FileRelationRecordVO">
+        SELECT
+            <include refid="recordColumns"/>
+        FROM sys_file_relation r
+        INNER JOIN sys_file f ON f.id = r.file_id AND f.company_id = r.company_id
+        INNER JOIN sys_file_blob b ON b.id = f.blob_id AND b.company_id = f.company_id
+        WHERE r.company_id = #{companyId}
+          AND r.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY r.create_time DESC, r.id DESC
+    </select>
+
+    <select id="selectRecordsByFileId" resultType="com.bory.dms.domain.vo.FileRelationRecordVO">
+        SELECT
+            <include refid="recordColumns"/>
+        FROM sys_file_relation r
+        INNER JOIN sys_file f ON f.id = r.file_id AND f.company_id = r.company_id
+        INNER JOIN sys_file_blob b ON b.id = f.blob_id AND b.company_id = f.company_id
+        WHERE r.company_id = #{companyId}
+          AND r.file_id = #{fileId}
+        ORDER BY r.create_time DESC, r.id DESC
+    </select>
+
+</mapper>

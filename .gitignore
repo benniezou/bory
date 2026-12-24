@@ -1,0 +1,50 @@
+# 本地环境变量（含密钥，禁止提交）
+.env
+.env.bak.*
+
+# Maven 构建产物
+target/
+
+# IDE / 操作系统
+*.iml
+.idea/
+.DS_Store
+
+# 日志
+logs/
+*.log
+
+# 本地临时脚本（启动/调试用，不入库）
+.tmp-*
+
+# 本地工具与工作区临时数据
+.qoder/
+.superpowers/
+
+# 数据库/数据备份（禁止入库）
+backups/
+
+# 内部审计资料（含安全审计内容，不入公开仓库；如需归档请移入私有仓库）
+审计档案/
+项目深度分析报告.md
+
+# 部署与运维资料（含审计内容与 DDL 原文，禁止入库）
+deploy/
+
+# 文档/运维/迁移资料（仅本地保留，不入库，不上传 GitHub）
+docs/
+runbooks/
+scripts/
+/wiki/
+*.pptx
+
+# 数据库文档（DDL/迁移脚本等，仅本地保留，不上传 GitHub）
+# 只忽略仓库根的 sql 目录；写成 `sql/` 会连带吞掉任意层级的同名目录，
+# 实测把 bory-common/src/main/java/com/bory/common/utils/sql/SqlUtil.java 挡在库外，
+# 而 HEAD 里的 BaseController.java:24 正 import 它 → 干净检出编译不过。
+# 注意：A-18 守卫测试会逐字断言本地 sql/ 下的脚本，洁净检出（无 sql/）时这批守卫用例
+# 只会报「未找到 sql/…」，属预期——数据库文档只保留在本地/线上运维侧。
+/sql/
+
+# macOS 同步副本（带 " N" 后缀的重复文件，不入库）
+* 2.*

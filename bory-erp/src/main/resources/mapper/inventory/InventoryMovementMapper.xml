@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.inventory.mapper.InventoryMovementMapper">
+
+    <select id="selectOpeningByMaterial" resultType="java.util.Map">
+        SELECT t.material_id AS materialId,
+               t.material_code AS materialCode,
+               COALESCE(m.material_name, '') AS materialName,
+               COALESCE(SUM(CASE WHEN t.direction = 'IN'
+                                 THEN t.change_qty ELSE -t.change_qty END), 0) AS openingQty,
+               COALESCE(SUM(CASE WHEN t.direction = 'IN'
+                                 THEN t.change_amount ELSE -t.change_amount END), 0) AS openingAmount
+        FROM inv_transaction t
+        LEFT JOIN material m ON m.id = t.material_id
+        WHERE t.tx_time &lt; #{beginTime}
+        <if test="warehouseSiteId != null">
+            AND t.warehouse_site_id = #{warehouseSiteId}
+        </if>
+        <if test="materialCode != null and materialCode != ''">
+            AND t.material_code LIKE CONCAT('%', #{materialCode}, '%')
+        </if>
+        GROUP BY t.material_id, t.material_code, m.material_name
+        ORDER BY t.material_code
+    </select>
+
+    <select id="selectPeriodMovement" resultType="java.util.Map">
+        SELECT t.material_id AS materialId,
+               t.material_code AS materialCode,
+               COALESCE(m.material_name, '') AS materialName,
+               COALESCE(SUM(CASE WHEN t.direction = 'IN' THEN t.change_qty ELSE 0 END), 0) AS inQty,
+               COALESCE(SUM(CASE WHEN t.direction = 'IN' THEN t.change_amount ELSE 0 END), 0) AS inAmount,
+               COALESCE(SUM(CASE WHEN t.direction = 'OUT' THEN t.change_qty ELSE 0 END), 0) AS outQty,
+               COALESCE(SUM(CASE WHEN t.direction = 'OUT' THEN t.change_amount ELSE 0 END), 0) AS outAmount
+        FROM inv_transaction t
+        LEFT JOIN material m ON m.id = t.material_id
+        WHERE t.tx_time &gt;= #{beginTime}
+          AND t.tx_time &lt; #{endTime}
+          AND t.doc_type != 'QC_INSP_LOT'
+        <if test="warehouseSiteId != null">
+            AND t.warehouse_site_id = #{warehouseSiteId}
+        </if>
+        <if test="materialCode != null and materialCode != ''">
+            AND t.material_code LIKE CONCAT('%', #{materialCode}, '%')
+        </if>
+        GROUP BY t.material_id, t.material_code, m.material_name
+        ORDER BY t.material_code
+    </select>
+</mapper>

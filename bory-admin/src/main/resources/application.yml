@@ -1,0 +1,420 @@
+# 项目相关配置
+bory:
+  # 名称
+  name: Bory
+  # 版本
+  version: 1.0.1
+  # 版权年份
+  copyrightYear: 2026
+  # 文件路径：基础档不写个人路径，默认落在当前用户目录；本机/部署用 BORY_PROFILE 覆盖
+  # （application-prod.yml 与 deploy compose 已分别给出部署默认值）
+  profile: ${BORY_PROFILE:${user.home}/bory-upload}
+  # 获取ip地址开关
+  addressEnabled: false
+  # 接口文档（Swagger）与 Druid 监控台匿名入口统一开关（START-04-05）：
+  # 基础档与生产档关闭，仅 application-dev.yml 显式开启
+  security:
+    public-docs-enabled: ${BORY_SECURITY_PUBLIC_DOCS_ENABLED:false}
+  # 验证码类型 math 数字计算 char 字符验证
+  captchaType: math
+  # 统一文件管理（ADM-01）：物理对象按 SHA-256 去重落盘，数据库仅存相对存储 Key
+  file:
+    enabled: ${BORY_FILE_ENABLED:true}
+    # 当前租户公司 ID（统一文件表按 company_id 隔离）
+    company-id: ${BORY_FILE_COMPANY_ID:1}
+    storage:
+      # LOCAL / MINIO / OSS（当前仅对接 LOCAL）
+      type: ${BORY_FILE_STORAGE_TYPE:LOCAL}
+      local:
+        root-path: ${BORY_FILE_ROOT:${user.home}/bory-files}
+    upload:
+      # 单文件上限 100MB
+      max-file-size: 104857600
+      # 单次请求上限 500MB（批量上传/分片复用）
+      max-request-size: 524288000
+      max-files-per-request: 20
+    lifecycle:
+      temporary-expire-hours: 24
+      orphan-retention-days: 30
+      audit-retention-days: 365
+      temp-cleanup-limit: 500
+    security:
+      sha256-enabled: true
+      virus-scan-enabled: true
+      reject-executable: true
+    preview:
+      enabled: true
+      office-convert-enabled: true
+      # 独立 Office 转换服务地址；为空时 Office 文档仅允许下载
+      office-convert-service-url: ${BORY_FILE_OFFICE_CONVERT_URL:}
+      cache-expire-hours: 24
+    chunk:
+      enabled: true
+      chunk-size: 10485760
+      max-chunks: 1000
+      session-expire-hours: 24
+    jobs:
+      temp-cleanup-cron: ${BORY_FILE_TEMP_CLEANUP_CRON:0 0 * * * ?}
+      orphan-cleanup-cron: ${BORY_FILE_ORPHAN_CLEANUP_CRON:0 30 2 * * ?}
+      storage-reconcile-cron: ${BORY_FILE_STORAGE_RECONCILE_CRON:0 0 3 * * ?}
+      preview-cleanup-cron: ${BORY_FILE_PREVIEW_CLEANUP_CRON:0 30 3 * * ?}
+  # 供应商模块配置
+  supplier:
+    # 银行账号加密密钥（AES-256-GCM，Base64 编码的 32 字节）；
+    # 已从仓库外置为环境变量（本项目历史密文由此密钥加密，换密钥会导致历史密文无法解密）。
+    # 本机写在项目根 .env，生产由部署侧注入；变量清单见 .env.example。
+    bank-account-key: ${BORY_SUPPLIER_BANK_KEY}
+  # 数据处理（外部集成）配置
+  dataproc:
+    # 外部集成凭据加密密钥（AES-256-GCM，Base64 编码的 32 字节），
+    # 覆盖 dispatch_source.password / auth_info.app_secret / weaver_api_token.refresh_token。
+    # 留空不阻断启动，真正加密时才报错；换密钥会导致历史密文无法解密，不可随意更换
+    credential-key: ${BORY_DATAPROC_CREDENTIAL_KEY:}
+    # 数据源 JDBC 安全护栏（Q114/BORY-12-0329）。危险参数黑名单（autoDeserialize/
+    # allowLoadLocalInfile/queryInterceptors/socketFactory 等）在代码内无条件拒绝，不在此配置。
+    jdbc:
+      # 允许的 JDBC 协议（本仓已带驱动）；登记的外部 jdbcUrl 协议须在此清单内且与 dbType 一致
+      allowed-schemes: mysql,sqlserver,oracle,postgresql,dm
+      # 主机精确放行清单（逗号分隔）。allowed-hosts 与 allowed-cidrs 全为空 = 保守默认：
+      # 仅放行环回与内网网段(site-local)，公网与 169.254 元数据段一律拒绝；
+      # 任一非空即切换为"默认拒绝+显式放行"，公网/名单外主机必须登记，否则测试连接与同步建连会被拒
+      allowed-hosts: ${BORY_DATAPROC_JDBC_ALLOWED_HOSTS:}
+      allowed-cidrs: ${BORY_DATAPROC_JDBC_ALLOWED_CIDRS:}
+      # testConnection 每用户每分钟限流次数
+      test-rate-per-minute: ${BORY_DATAPROC_JDBC_TEST_RATE:10}
+  # 泛微 E10 统一认证中心 OAuth2.0 授权回调（bory.e10.oauth.*）
+  # 回调入口匿名可达，但只写入一次性授权码，且需通过待授权槽位/回调路径匹配校验；换取令牌仍依赖服务端 client_secret
+  e10:
+    oauth:
+      enabled: ${BORY_E10_OAUTH_ENABLED:true}
+      # 匿名回调路径，必须与 E10 认证应用登记的业务系统 URL 路径一致（auth_info.auth_config.redirect_uri）
+      callback-path: ${BORY_E10_OAUTH_CALLBACK_PATH:/e10/oauth/callback}
+      # 发起授权入口（需登录态 + auth:info:list 权限），返回 E10 authorize 跳转地址
+      authorize-url-path: ${BORY_E10_OAUTH_AUTHORIZE_URL_PATH:/e10/oauth/authorize-url}
+      # 待授权槽位有效期（秒）
+      pending-ttl-seconds: ${BORY_E10_OAUTH_PENDING_TTL:600}
+  # MRP 灰度开关
+  mrp:
+    # false=只读观察（查询/批次/对比/溯源开放，计划运算与建议写操作关闭）
+    # true=开放计划运算、建议忽略、下推工单、转采购申请
+    write-enabled: false
+    # 分位开关（M-01）：只在需要单独放开一类写操作时登记，未登记的键继承上面的总开关。
+    # 下推工单与转采购申请是跨模块建单，回退要作废 MES 工单/采购申请，故与"重算即可清理"的
+    # 计划运算不在同一位上。
+    # write:
+    #   plan-run-enabled: true
+    #   suggestion-ignore-enabled: true
+    #   work-order-push-enabled: true
+    #   requisition-convert-enabled: true
+  # 打印中心（PDF 渲染 + 本地打印代理）
+  print:
+    # PDF 归档根目录：按 yyyyMMdd/<任务号>.pdf 存放
+    storage-path: ${BORY_PRINT_STORAGE_PATH:${user.home}/bory-print/archive}
+    # 中文字体（classpath: 前缀或绝对路径），渲染前注册为 openhtmltopdf 字体
+    font-path: ${BORY_PRINT_FONT_PATH:classpath:print/NotoSansSC-Regular.ttf}
+    font-family: ${BORY_PRINT_FONT_FAMILY:Noto Sans SC}
+    # 公司 LOGO（PNG/JPEG，可选）；为空时模板 LOGO 占位不输出图像
+    logo-path: ${BORY_PRINT_LOGO_PATH:}
+    # 本地打印代理通道显式开关（BORY-12-0325）：默认 false 整条 /print/agent/** 关闭；
+    # 打开前置条件是已在「打印代理」注册一机一令（令牌存 print_agent 表摘要，不落配置文件）
+    agent-enabled: ${BORY_PRINT_AGENT_ENABLED:false}
+    # SENT 悬挂回收（BORY-12-0327）：代理认领后超时未回报退回待打印，达上限置失败；
+    # 扫描周期走 bory.print.reclaim-cron（默认每 5 分钟），多实例由上方 scheduler.enabled 收敛
+    sent-timeout-minutes: ${BORY_PRINT_SENT_TIMEOUT_MINUTES:10}
+    claim-max-retry: ${BORY_PRINT_CLAIM_MAX_RETRY:3}
+  # 定时任务调度节点开关：多实例部署时仅一个节点置 true，其余节点置 false（调度器待机、不加载任务）
+  scheduler:
+    enabled: ${BORY_SCHEDULER_ENABLED:true}
+  # 连接池指标摘要日志（BORY-12-0369 ② / Q314）：各节点只汇总本 JVM 的 Druid 池，不受 bory.scheduler.enabled 约束；
+  # 只读指标出口见 GET /monitor/pool/metrics（权限点复用 monitor:server:list）
+  monitor:
+    pool-summary:
+      # 是否周期输出摘要日志（false 仅关闭日志，不影响只读端点）
+      enabled: ${BORY_POOL_SUMMARY_ENABLED:true}
+      # 输出间隔与首次延迟（毫秒）
+      interval-ms: ${BORY_POOL_SUMMARY_INTERVAL_MS:60000}
+      initial-delay-ms: ${BORY_POOL_SUMMARY_INITIAL_DELAY_MS:30000}
+      # 使用率达到该百分比（或出现等待线程）时摘要由 INFO 升级为 WARN
+      warn-usage-percent: ${BORY_POOL_SUMMARY_WARN_PERCENT:80}
+  # 跨域允许来源（BORY-12-0068）：逗号分隔，[*] 表示任意端口；默认仅放行本机回环。
+  # 开发经 vite 代理访问时浏览器 Origin 是前端地址（localhost:80），需在此放行；
+  # 生产同源经 nginx 代理不触发 CORS，其他跨域部署按实际来源显式追加（env: BORY_CORS_ALLOWED_ORIGIN_PATTERNS）。
+  cors:
+    allowed-origin-patterns: "${BORY_CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:[*],http://127.0.0.1:[*]}"
+  # HttpUtils 出站 HTTP 策略（BORY-12-0330）
+  http:
+    insecure-tls:
+      # TLS 严格校验宽松开关：默认 false（JVM 默认信任库 + 主机名校验，仅 TLS1.2/1.3 语义）。
+      # 致远等自签证书集成应优先把证书导入信任库（javax.net.ssl.trustStore）；
+      # 确需放行才显式置 true，开启后 HttpUtils 每次宽松请求落 WARN 审计日志（env: BORY_HTTP_INSECURE_TLS）
+      enabled: ${BORY_HTTP_INSECURE_TLS:false}
+  # 动态外呼网关（bory-dataproc.outbound）。键集合与 OutboundProperties 严格一一对应，
+  # 全量键与含义见 bory-dataproc/src/test/resources/outbound/bory-outbound-docs.yml
+  # （双向孤儿键由 OutboundPropertiesBindingTest 判红）。这里只落两类需要显式表态的段：
+  # policy 决定「能不能往外发」，openapi 决定「外部系统能不能进来投递」；
+  # http/retry/bulkhead/quota/retention/alert 不写即走代码默认值，需要调时再按样例补键。
+  outbound:
+    # 网关总开关。真正的闸门是下面的租户白名单（fail-closed：没登记的租户一律拒），
+    # 这一位置 false 只是整体停用（排障/演练时用），不是「关掉白名单」。
+    enabled: ${BORY_OUTBOUND_ENABLED:true}
+    policy:
+      # 动态层优先：先读 api_outbound_allowlist（+ 共享缓存），该租户一条都没登记才回退 tenant-allowlist
+      dynamic-enabled: ${BORY_OUTBOUND_DYNAMIC_ENABLED:true}
+      # 各节点读到库内变更的最迟时延（管理端点写完会主动清共享缓存，这里兜漏清与多节点）
+      refresh-interval: ${BORY_OUTBOUND_REFRESH_INTERVAL:30s}
+      # 允许的外呼方法：单独判定，避免 GET 之外的写操作被顺手放开
+      allowed-methods: GET,POST,PUT,PATCH,DELETE
+      # YAML 兜底白名单（租户 -> host 模式，精确名或 *.example.com 只匹配子域）。
+      # 常态在「外呼白名单」页面落库，改这里等于发版；两边都空的租户判定为 TENANT_NOT_CONFIGURED 直接拒。
+      tenant-allowlist: {}
+      # 受信任内网 origin（泛微 OA 这类固定目标），必须带 scheme；空表示没有内网直连目标
+      trusted-internal-origins: ${BORY_OUTBOUND_TRUSTED_ORIGINS:}
+      # 上面这些 origin 允许解析到的网段，不在段内一律拒绝（防 DNS 重绑定）
+      trusted-internal-cidrs: ${BORY_OUTBOUND_TRUSTED_CIDRS:}
+    openapi:
+      # 对外机器接入层 /api/v1/outbound/**：只认 X-Api-Key + X-Tenant-Id，与后台 RBAC 登录态两套独立鉴权。
+      # 默认 false —— 没登记 key 就打开等于留一条谁都能用的出网通道
+      enabled: ${BORY_OUTBOUND_OPENAPI_ENABLED:false}
+      # 单租户每分钟请求上限（本 JVM 窗口，多节点各算各的；租户待执行配额仍由 quota 收敛）
+      rate-per-minute: ${BORY_OUTBOUND_OPENAPI_RATE:120}
+      # 租户 -> X-Api-Key 的 SHA-256 摘要（hex，轮换期可并存多条）。明文只在对端与部署侧，
+      # 仓库与本文件只出现摘要：与 dispatch_source.password 同一口径，密钥来源是部署决策
+      clients: {}
+      # env 友好的单行种子：tenant=sha256hex,tenant2=sha256hex，与 clients 合并
+      client-seed: ${BORY_OUTBOUND_OPENAPI_CLIENT_SEED:}
+
+# 汇率模块配置（ERP 汇率管理 V1.0：数据源自动同步 + 人民币换算中台）
+exchange-rate:
+  # 同步使用的数据源，对应 md_exchange_rate_provider.provider_code
+  provider-code: FRANKFURTER
+  # 系统本位币
+  base-currency: CNY
+  # 同步写入的汇率类型
+  rate-type: DAILY
+  # 定时同步开关与 cron（业务时区 Asia/Shanghai，默认每天 09:00）
+  scheduler-enabled: true
+  sync-cron: "0 0 9 * * ?"
+  # 外部汇率接口超时（秒）
+  connect-timeout-seconds: 5
+  read-timeout-seconds: 15
+  # true=业务日期无当日汇率时回退到此前最近有效日
+  fallback-to-previous-date: true
+
+# 通用 Web 服务配置（各环境共用的端口/线程等基线）
+server:
+  # 服务器的HTTP端口，默认为8080
+  port: 8080
+  servlet:
+    # 应用的访问路径
+    context-path: /
+  tomcat:
+    # tomcat的URI编码
+    uri-encoding: UTF-8
+    # 连接数满后的排队数，默认为100
+    accept-count: 1000
+    threads:
+      # tomcat最大线程数，默认为200
+      max: 800
+      # Tomcat启动初始化的线程数，默认值10
+      min-spare: 100
+
+# 日志配置（基础档默认 info；开发档在 application-dev.yml 覆盖为 debug）
+logging:
+  level:
+    com.bory: ${BORY_LOG_LEVEL:info}
+    org.springframework: warn
+
+# 用户配置
+user:
+  password:
+    # 密码最大错误次数
+    maxRetryCount: 5
+    # 密码锁定时间（默认10分钟）
+    lockTime: 10
+
+# Spring配置
+spring:
+  # 口令与密钥统一从环境文件读取（properties 格式，已被 .gitignore 排除）：
+  # 项目根启动时命中 ./.env，IDE 以 bory-admin 为工作目录启动时命中 ../.env；
+  # optional: 保证文件缺失不报错，但 ${VAR} 无默认值的项会因解析失败而启动失败（fail-fast）。
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+  # 资源信息
+  messages:
+    # 国际化资源文件路径
+    basename: i18n/messages
+  # Quartz 调度模式（START-02-02）：任务源为 sys_job，节点启动时由 ScheduleJobServiceImpl 重建到内存 JobStore；
+  # 单调度节点约束（多实例仅一个 BORY_SCHEDULER_ENABLED=true）由 Redis 心跳守卫与任务级互斥兜底；
+  # 非调度节点调度器不自启，同时全部业务 @Scheduled 任务检查 bory.scheduler.enabled 后直接跳过。
+  quartz:
+    job-store-type: memory
+    auto-startup: ${BORY_SCHEDULER_ENABLED:true}
+  # Druid 监控页/Web统计默认关闭（START-04-01）：仅 application-dev.yml 开启，
+  # application-prod.yml 显式关闭；多 profile 激活时后者覆盖前者，关键开关各档都显式声明
+  datasource:
+    druid:
+      webStatFilter:
+        enabled: false
+      statViewServlet:
+        # 生产与基础档关闭；开发档在 application-dev.yml 覆盖为 true
+        enabled: false
+        # 设置白名单，不填则允许所有访问
+        allow:
+        url-pattern: /druid/*
+        # 控制台管理用户名和密码（仅开发档启用监控台时必填）
+        login-username: ${DRUID_USERNAME:admin}
+        login-password: ${DRUID_PASSWORD:}
+      filter:
+        stat:
+          enabled: true
+          # 慢SQL记录（生产覆盖为 2s）
+          log-slow-sql: true
+          slow-sql-millis: 1000
+          merge-sql: true
+        wall:
+          config:
+            multi-statement-allow: true
+  profiles:
+    # 默认仅加载数据源档（基础档为中性安全基线）；本机开发用 SPRING_PROFILES_ACTIVE=dev
+    # 或 --spring.profiles.active=dev（会自动叠加 druid）；生产用 --spring.profiles.active=prod
+    # （同样自动叠加 druid，并由 ProductionConfigGuard 校验开发便利开关必须关闭）
+    active: druid
+    group:
+      dev: druid
+      prod: druid
+  # 虚拟线程（JDK 25）：过账链路（发料/收货/模具登记）是多次 DB 往返 + 库存服务调用的 I/O 型事务。
+  # 开启后 Tomcat 改为每请求一条虚拟线程，server.tomcat.threads.* 不再生效；
+  # 真正的并发上限仍是 Druid maxActive=20，故撑不住时先加连接数再谈线程数。
+  # 回滚开关：环境变量 BORY_VIRTUAL_THREADS=false（无需改代码）
+  threads:
+    virtual:
+      enabled: ${BORY_VIRTUAL_THREADS:true}
+  # 文件上传
+  servlet:
+    multipart:
+      # 单个文件大小：图纸类（STEP/装配体/压缩包）常超 10MB，与 MaterialDrawingStorage 的 100MB 上限对齐
+      max-file-size: 100MB
+      # 设置总上传的文件大小（统一文件模块批量上传与 500MB 请求上限对齐）
+      max-request-size: 500MB
+  jackson:
+    time-zone: GMT+8
+    date-format: yyyy-MM-dd HH:mm:ss
+  # 服务模块
+  devtools:
+    restart:
+      # 热部署默认关闭；仅 application-dev.yml 开启
+      enabled: false
+  data:
+    # redis 配置
+    redis:
+      # 地址
+      host: ${REDIS_HOST:localhost}
+      # 端口，默认为6379
+      port: ${REDIS_PORT:6379}
+      # 数据库索引
+      database: 0
+      # 密码（本机为空；生产由部署侧注入）
+      password: ${REDIS_PASSWORD:}
+      # 连接超时时间
+      timeout: 10s
+      lettuce:
+        pool:
+          # 连接池中的最小空闲连接
+          min-idle: 0
+          # 连接池中的最大空闲连接
+          max-idle: 8
+          # 连接池的最大数据库连接数
+          max-active: 8
+          # 连接池最大阻塞等待时间（Q314：改为有界 2000ms，避免池满时调用线程无界挂起；
+          # 超时抛异常快速失败，配合上方 timeout: 10s 的建连超时）
+          max-wait: 2000ms
+
+# token配置
+token:
+  # 令牌自定义标识
+  header: Authorization
+  # 令牌密钥（无默认值：缺失则启动失败；TokenService 启动校验强度：
+  # 长度 >=32 且非纯数字/低熵重复/连续序列/常见弱值，BORY-12-0073。
+  # 生成：openssl rand -base64 48；更换后已签发 token 全部失效，需运维窗口执行）
+  secret: ${TOKEN_SECRET}
+  # 令牌有效期（默认30分钟）
+  expireTime: 30
+
+# MyBatis-Plus 配置：本项 ORM 的唯一配置源（文档 §3.1「单一 SqlSessionFactory」）
+# 改造前这里是三处来源叠加：mybatis: 段 + configLocation 指向 mybatis/mybatis-config.xml
+# + MyBatisConfig.java 手工 new SqlSessionFactory，谁生效取决于 bean 注册顺序。
+# 只保留 configuration: 一处，理由是 MybatisPlusAutoConfiguration.applyConfiguration 的判据是
+# 「configuration 段非空 或 config-location 非空」就 new MybatisConfiguration()，
+# 两段同时配时 config-location 里那份会被静默覆盖，不报错。
+mybatis-plus:
+  # 支持 com.bory.**.domain 通配（MybatisPlusProperties.scanClasses 走 ClassPathScanningCandidateComponentProvider），
+  # 原 MyBatisConfig 手工扫包因此不再需要
+  type-aliases-package: com.bory.**.domain
+  mapper-locations: classpath*:mapper/**/*Mapper.xml
+  global-config:
+    banner: false
+    db-config:
+      # 必须显式写 auto：GlobalConfig.DbConfig 的字段初值是 IdType.ASSIGN_ID（源码 110 行），
+      # 不写就是给 sys_user/sys_dept 这类 auto_increment 主键发雪花 id，
+      # 与 XML 里的 useGeneratedKeys 叠加会把自增位写坏（文档 §4.4：旧表主键不动）。
+      # 雪花 id 只在新增的业务编码规则表上按实体逐个声明 IdType.ASSIGN_ID。
+      id-type: auto
+      # 同理 logic-delete-value 的字段初值是 "1"，而本库 del_flag 的删除态是 '2'，
+      # 不写这两行等于逻辑删除条件永远匹配不到（删除影响 0 行，接口还返回成功）。
+      logic-delete-value: "2"
+      logic-not-delete-value: "0"
+      # 不设全局 logic-delete-field：逻辑删除按实体逐个 @TableLogic 启用（文档 §7.4），
+      # sys_oper_log / sys_logininfor / 关联表没有 del_flag 列，全局字段名会让它们也拼上过滤条件。
+  configuration:
+    # 沿用改造前 mybatis-config.xml 的四项，行为不变
+    cache-enabled: true
+    use-generated-keys: true
+    default-executor-type: simple
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+    # 显式开启驼峰映射：MyBatis-Plus 的 MybatisConfiguration 默认即为 true，
+    # 写死是为了不依赖默认值（此处旧注释误写成「默认 false」）。
+    # 现有 Mapper XML 全走显式 resultMap/列清单，不受影响；但 Mapper 中 SELECT * 返回实体
+    # （MP 单表查询、资产加锁读等）靠它把 asset_code 落到 assetCode。
+    map-underscore-to-camel-case: true
+
+
+# Springdoc配置（基础档与生产档关闭；仅 application-dev.yml 开启）
+springdoc:
+  api-docs:
+    enabled: false
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: false
+    path: /swagger-ui.html
+    tags-sorter: alpha
+  group-configs:
+    - group: 'default'
+      display-name: '全部接口'
+      paths-to-match:
+        - '/**'
+      packages-to-scan:
+        - com.bory.web.controller
+
+# 防盗链配置
+referer:
+  # 防盗链开关
+  enabled: false
+  # 允许的域名列表
+  allowed-domains: localhost,127.0.0.1
+
+# 防止XSS攻击
+xss:
+  # 过滤开关
+  enabled: true
+  # 排除链接（多个用逗号分隔）：登录注册凭证、文件上传（multipart）、SQL 调试等
+  # 功能端点，避免清洗破坏合法请求体（GET/DELETE 本身不参与过滤）
+  # /api/v1/outbound/** 是外呼网关透传体：body 原样发给对端，清洗会静默改掉对方要收到的内容
+  # （富文本通知里的 <b> 被剥掉后，对端拿到的就是一份被改过的报文），且该层自带地址与头校验
+  excludes: /login,/register,/common/upload,/common/uploads,/dispatch/sqldev/**,/api/v1/outbound/**
+  # 富文本端点（多个用逗号分隔）：按 HTML 白名单清洗（保留排版标签、剔除脚本与危险属性），
+  # 而不是全量去标签，公告与打印模板内容仍可正常渲染
+  richText: /system/notice,/print/template
+  # 匹配链接：覆盖全量 API（含业务模块写接口），收敛存储型 XSS 面
+  urlPatterns: /*

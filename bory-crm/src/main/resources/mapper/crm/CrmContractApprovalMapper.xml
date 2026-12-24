@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.contract.mapper.CrmContractApprovalMapper">
+
+    <select id="selectByContractId" resultType="com.bory.crm.contract.domain.CrmContractApproval">
+        SELECT *
+        FROM crm_contract_approval
+        WHERE contract_id = #{contractId}
+          AND company_id = #{companyId}
+          AND del_flag = '0'
+        ORDER BY approval_at ASC, id ASC
+    </select>
+
+    <select id="selectMaxRound" resultType="int">
+        SELECT COALESCE(MAX(approval_round), 0)
+        FROM crm_contract_approval
+        WHERE contract_id = #{contractId}
+          AND company_id = #{companyId}
+          AND del_flag = '0'
+        <choose>
+            <when test="changeId != null">
+                AND change_id = #{changeId}
+            </when>
+            <otherwise>
+                AND change_id IS NULL
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectLatestContractApproval" resultType="com.bory.crm.contract.domain.CrmContractApproval">
+        SELECT *
+        FROM crm_contract_approval
+        WHERE contract_id = #{contractId}
+          AND company_id = #{companyId}
+          AND change_id IS NULL
+          AND del_flag = '0'
+        ORDER BY approval_round DESC, approval_at DESC, id DESC
+        LIMIT 1
+    </select>
+</mapper>

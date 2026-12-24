@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.mes.production.mapper.OperationResourceMapper">
+
+    <!-- 工艺工序存在性守卫：mes_routing_operation 无实体，只做计数不映射对象 -->
+    <select id="countRoutingOperation" resultType="java.lang.Long">
+        select count(*)
+        from mes_routing_operation
+        where id = #{routingOperationId}
+    </select>
+
+    <!-- 按工序批量取资源要求（只回必要列，编码/名称快照随行返回） -->
+    <select id="selectByRoutingOperationIds" resultType="OperationResource">
+        select id, routing_operation_id, resource_type, resource_id, resource_code,
+               resource_name, required_flag, quantity, remark
+        from mes_operation_resource
+        where routing_operation_id in
+        <foreach collection="routingOperationIds" item="routingOperationId" open="(" separator="," close=")">#{routingOperationId}</foreach>
+        order by routing_operation_id, resource_type, id
+    </select>
+
+</mapper>

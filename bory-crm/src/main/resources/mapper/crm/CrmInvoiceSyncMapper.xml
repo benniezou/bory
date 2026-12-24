@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.crm.invoice.mapper.CrmInvoiceSyncMapper">
+
+    <!-- 同步表只读分页；派生表别名 s 暴露合同/客户归属供数据范围过滤，公司上下文隔离 -->
+    <select id="selectSyncPage" resultType="com.bory.crm.invoice.domain.CrmInvoiceSync">
+        SELECT s.*
+        FROM (
+            SELECT isy.*,
+                   COALESCE(ct.dept_id, cu.dept_id) AS dept_id,
+                   COALESCE(ct.owner_employee_id, cu.owner_employee_id) AS owner_employee_id
+            FROM crm_invoice_sync isy
+            LEFT JOIN crm_customer cu
+                   ON cu.id = isy.customer_id
+                  AND cu.company_id = isy.company_id
+                  AND cu.del_flag = '0'
+            LEFT JOIN crm_contract ct
+                   ON ct.id = isy.contract_id
+                  AND ct.company_id = isy.company_id
+                  AND ct.del_flag = '0'
+        ) s
+        WHERE s.company_id = #{companyId}
+          AND s.del_flag = '0'
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (
+                s.erp_document_code LIKE CONCAT('%', #{q.keyword}, '%')
+                OR s.erp_document_id LIKE CONCAT('%', #{q.keyword}, '%')
+                OR s.invoice_number LIKE CONCAT('%', #{q.keyword}, '%')
+                OR s.invoice_code LIKE CONCAT('%', #{q.keyword}, '%')
+                OR s.customer_name_snapshot LIKE CONCAT('%', #{q.keyword}, '%')
+            )
+        </if>
+        <if test="q.applicationId != null">
+            AND s.application_id = #{q.applicationId}
+        </if>
+        <if test="q.contractId != null">
+            AND s.contract_id = #{q.contractId}
+        </if>
+        <if test="q.customerId != null">
+            AND s.customer_id = #{q.customerId}
+        </if>
+        <if test="q.invoiceNumber != null and q.invoiceNumber != ''">
+            AND s.invoice_number LIKE CONCAT('%', #{q.invoiceNumber}, '%')
+        </if>
+        <if test="q.invoiceCode != null and q.invoiceCode != ''">
+            AND s.invoice_code LIKE CONCAT('%', #{q.invoiceCode}, '%')
+        </if>
+        <if test="q.invoiceType != null and q.invoiceType != ''">
+            AND s.invoice_type = #{q.invoiceType}
+        </if>
+        <if test="q.invoiceDirection != null and q.invoiceDirection != ''">
+            AND s.invoice_direction = #{q.invoiceDirection}
+        </if>
+        <if test="q.invoiceStatus != null and q.invoiceStatus != ''">
+            AND s.invoice_status = #{q.invoiceStatus}
+        </if>
+        <if test="q.syncStatus != null and q.syncStatus != ''">
+            AND s.sync_status = #{q.syncStatus}
+        </if>
+        <if test="q.sourceSystem != null and q.sourceSystem != ''">
+            AND s.source_system = #{q.sourceSystem}
+        </if>
+        <if test="q.erpDocumentId != null and q.erpDocumentId != ''">
+            AND s.erp_document_id LIKE CONCAT('%', #{q.erpDocumentId}, '%')
+        </if>
+        <if test="q.erpDocumentCode != null and q.erpDocumentCode != ''">
+            AND s.erp_document_code LIKE CONCAT('%', #{q.erpDocumentCode}, '%')
+        </if>
+        <if test="q.originalErpInvoiceId != null and q.originalErpInvoiceId != ''">
+            AND s.original_erp_invoice_id = #{q.originalErpInvoiceId}
+        </if>
+        <if test="q.redErpInvoiceId != null and q.redErpInvoiceId != ''">
+            AND s.red_erp_invoice_id = #{q.redErpInvoiceId}
+        </if>
+        <if test="q.ownerEmployeeId != null">
+            AND s.owner_employee_id = #{q.ownerEmployeeId}
+        </if>
+        <if test="q.invoiceDateFrom != null">
+            AND s.invoice_date &gt;= #{q.invoiceDateFrom}
+        </if>
+        <if test="q.invoiceDateTo != null">
+            AND s.invoice_date &lt;= #{q.invoiceDateTo}
+        </if>
+        ${q.params.dataScope}
+        ORDER BY s.invoice_date DESC, s.id DESC
+    </select>
+</mapper>

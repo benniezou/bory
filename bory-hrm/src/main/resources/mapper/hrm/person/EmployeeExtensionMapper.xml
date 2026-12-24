@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.hrm.person.mapper.EmployeeExtensionMapper">
+
+    <resultMap id="EmployeeExtensionMap" type="com.bory.hrm.person.domain.EmployeeExtension">
+        <id property="id" column="id"/>
+        <result property="employeeId" column="employee_id"/>
+        <result property="idType" column="id_type"/>
+        <result property="idNoEncrypted" column="id_no_encrypted"/>
+        <result property="idNoHmac" column="id_no_hmac"/>
+        <result property="idExpireDate" column="id_expire_date"/>
+        <result property="nationality" column="nationality"/>
+        <result property="maritalStatus" column="marital_status"/>
+        <result property="lunarBirthDate" column="lunar_birth_date"/>
+        <result property="ethnicity" column="ethnicity"/>
+        <result property="politicalStatus" column="political_status"/>
+        <result property="nativePlace" column="native_place"/>
+        <result property="householdType" column="household_type"/>
+        <result property="householdAddress" column="household_address"/>
+        <result property="postalCode" column="postal_code"/>
+        <result property="residencePostalCode" column="residence_postal_code"/>
+        <result property="address" column="address"/>
+        <result property="officePhone" column="office_phone"/>
+        <result property="homePhone" column="home_phone"/>
+        <result property="enterDate" column="enter_date"/>
+        <result property="residenceExpireDate" column="residence_expire_date"/>
+        <result property="healthStatus" column="health_status"/>
+        <result property="diseaseHistory" column="disease_history"/>
+        <result property="personalityTraits" column="personality_traits"/>
+        <result property="characterTest" column="character_test"/>
+        <result property="interest" column="interest"/>
+        <result property="hobbies" column="hobbies"/>
+        <result property="educationLevel" column="education_level"/>
+        <result property="graduateSchool" column="graduate_school"/>
+        <result property="major" column="major"/>
+        <result property="emergencyContact" column="emergency_contact"/>
+        <result property="emergencyPhone" column="emergency_phone"/>
+        <result property="bankAccountEncrypted" column="bank_account_encrypted"/>
+        <result property="bankName" column="bank_name"/>
+        <result property="remark" column="remark"/>
+        <result property="createBy" column="create_by"/>
+        <result property="gmtCreate" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="gmtModified" column="update_time"/>
+        <result property="delFlag" column="del_flag"/>
+    </resultMap>
+
+    <sql id="ExtensionColumns">
+        id, employee_id, id_type, id_no_encrypted, id_no_hmac, id_expire_date, nationality,
+        marital_status, lunar_birth_date, ethnicity, political_status, native_place,
+        household_type, household_address, postal_code, residence_postal_code, address,
+        office_phone, home_phone, enter_date, residence_expire_date, health_status, disease_history,
+        personality_traits, character_test, interest, hobbies, education_level, graduate_school,
+        major, emergency_contact, emergency_phone, bank_account_encrypted, bank_name, remark,
+        create_by, create_time, update_by, update_time, del_flag
+    </sql>
+
+    <select id="selectByEmployeeId" resultMap="EmployeeExtensionMap">
+        SELECT <include refid="ExtensionColumns"/>
+        FROM hr_employee_extension
+        WHERE employee_id = #{employeeId}
+          AND del_flag = '0'
+    </select>
+
+    <insert id="insertExtension" parameterType="com.bory.hrm.person.domain.EmployeeExtension">
+        INSERT INTO hr_employee_extension (
+            id, employee_id, id_type, id_no_encrypted, id_no_hmac, id_expire_date, nationality,
+            marital_status, lunar_birth_date, ethnicity, political_status, native_place,
+            household_type, household_address, postal_code, residence_postal_code, address,
+            office_phone, home_phone, enter_date, residence_expire_date, health_status, disease_history,
+            personality_traits, character_test, interest, hobbies, education_level, graduate_school,
+            major, emergency_contact, emergency_phone, bank_account_encrypted, bank_name, remark,
+            create_by, create_time, update_by, update_time, del_flag
+        ) VALUES (
+            #{id}, #{employeeId}, #{idType,jdbcType=VARCHAR}, #{idNoEncrypted,jdbcType=VARCHAR},
+            #{idNoHmac,jdbcType=CHAR}, #{idExpireDate,jdbcType=DATE}, #{nationality,jdbcType=VARCHAR},
+            #{maritalStatus,jdbcType=VARCHAR}, #{lunarBirthDate,jdbcType=DATE}, #{ethnicity,jdbcType=VARCHAR},
+            #{politicalStatus,jdbcType=VARCHAR}, #{nativePlace,jdbcType=VARCHAR},
+            #{householdType,jdbcType=VARCHAR}, #{householdAddress,jdbcType=VARCHAR},
+            #{postalCode,jdbcType=VARCHAR}, #{residencePostalCode,jdbcType=VARCHAR}, #{address,jdbcType=VARCHAR},
+            #{officePhone,jdbcType=VARCHAR}, #{homePhone,jdbcType=VARCHAR}, #{enterDate,jdbcType=DATE},
+            #{residenceExpireDate,jdbcType=DATE}, #{healthStatus,jdbcType=VARCHAR},
+            #{diseaseHistory,jdbcType=LONGVARCHAR}, #{personalityTraits,jdbcType=LONGVARCHAR},
+            #{characterTest,jdbcType=VARCHAR}, #{interest,jdbcType=LONGVARCHAR}, #{hobbies,jdbcType=LONGVARCHAR},
+            #{educationLevel,jdbcType=VARCHAR}, #{graduateSchool,jdbcType=VARCHAR}, #{major,jdbcType=VARCHAR},
+            #{emergencyContact,jdbcType=VARCHAR}, #{emergencyPhone,jdbcType=VARCHAR},
+            #{bankAccountEncrypted,jdbcType=VARCHAR}, #{bankName,jdbcType=VARCHAR}, #{remark,jdbcType=VARCHAR},
+            #{createBy,jdbcType=VARCHAR}, #{gmtCreate,jdbcType=TIMESTAMP},
+            #{updateBy,jdbcType=VARCHAR}, #{gmtModified,jdbcType=TIMESTAMP}, #{delFlag,jdbcType=CHAR}
+        )
+    </insert>
+
+    <update id="updateExtension" parameterType="com.bory.hrm.person.domain.EmployeeExtension">
+        UPDATE hr_employee_extension
+        SET id_type = #{idType,jdbcType=VARCHAR},
+            id_no_encrypted = #{idNoEncrypted,jdbcType=VARCHAR},
+            id_no_hmac = #{idNoHmac,jdbcType=CHAR},
+            id_expire_date = #{idExpireDate,jdbcType=DATE},
+            nationality = #{nationality,jdbcType=VARCHAR},
+            marital_status = #{maritalStatus,jdbcType=VARCHAR},
+            lunar_birth_date = #{lunarBirthDate,jdbcType=DATE},
+            ethnicity = #{ethnicity,jdbcType=VARCHAR},
+            political_status = #{politicalStatus,jdbcType=VARCHAR},
+            native_place = #{nativePlace,jdbcType=VARCHAR},
+            household_type = #{householdType,jdbcType=VARCHAR},
+            household_address = #{householdAddress,jdbcType=VARCHAR},
+            postal_code = #{postalCode,jdbcType=VARCHAR},
+            residence_postal_code = #{residencePostalCode,jdbcType=VARCHAR},
+            address = #{address,jdbcType=VARCHAR},
+            office_phone = #{officePhone,jdbcType=VARCHAR},
+            home_phone = #{homePhone,jdbcType=VARCHAR},
+            enter_date = #{enterDate,jdbcType=DATE},
+            residence_expire_date = #{residenceExpireDate,jdbcType=DATE},
+            health_status = #{healthStatus,jdbcType=VARCHAR},
+            disease_history = #{diseaseHistory,jdbcType=LONGVARCHAR},
+            personality_traits = #{personalityTraits,jdbcType=LONGVARCHAR},
+            character_test = #{characterTest,jdbcType=VARCHAR},
+            interest = #{interest,jdbcType=LONGVARCHAR},
+            hobbies = #{hobbies,jdbcType=LONGVARCHAR},
+            education_level = #{educationLevel,jdbcType=VARCHAR},
+            graduate_school = #{graduateSchool,jdbcType=VARCHAR},
+            major = #{major,jdbcType=VARCHAR},
+            emergency_contact = #{emergencyContact,jdbcType=VARCHAR},
+            emergency_phone = #{emergencyPhone,jdbcType=VARCHAR},
+            bank_account_encrypted = #{bankAccountEncrypted,jdbcType=VARCHAR},
+            bank_name = #{bankName,jdbcType=VARCHAR},
+            remark = #{remark,jdbcType=VARCHAR},
+            update_by = #{updateBy,jdbcType=VARCHAR},
+            update_time = #{gmtModified,jdbcType=TIMESTAMP}
+        WHERE id = #{id}
+          AND del_flag = '0'
+    </update>
+
+    <update id="logicalDeleteByEmployeeId">
+        UPDATE hr_employee_extension
+        SET del_flag = '2',
+            update_by = #{updateBy,jdbcType=VARCHAR},
+            update_time = #{updateTime,jdbcType=TIMESTAMP}
+        WHERE employee_id = #{employeeId}
+          AND del_flag = '0'
+    </update>
+
+</mapper>

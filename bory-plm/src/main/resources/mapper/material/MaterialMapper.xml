@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.material.mapper.MaterialMapper">
+
+    <!-- 取号守卫（Q062 / BORY-12-0135）：当前前缀（如 MAT-202612-）下存量最大流水。
+         存量物料可能来自迁移/导入且编码格式五花八门，前缀过滤后取末段数值；
+         逻辑删除行不排除（删号不释放唯一键），口径同 Q048 selectMaxMoSerial -->
+    <select id="selectMaxMaterialSerial" resultType="java.lang.Long">
+        select max(cast(substring_index(material_code, '-', -1) as unsigned))
+        from material
+        where left(material_code, char_length(#{prefix})) = #{prefix}
+    </select>
+
+    <!--
+      重复物料检测报告（Q053 / BORY-12-0126）：按 名称+规格+基本单位 聚合有效物料，
+      仅出组内条数 >1 的重复组。治理全量清单可直接执行同款 SQL（去掉分页）：
+      SELECT material_name, IFNULL(spec_model,'') spec, base_unit_id, COUNT(*) c
+        FROM material WHERE del_flag='0'
+        GROUP BY material_name, IFNULL(spec_model,''), base_unit_id
+        HAVING COUNT(*) > 1 ORDER BY c DESC, material_name;
+    -->
+    <select id="selectDuplicateGroupPage" resultType="com.bory.material.domain.vo.MaterialDuplicateGroupVO">
+        SELECT material_name          AS materialName,
+               IFNULL(spec_model, '') AS specModel,
+               base_unit_id           AS baseUnitId,
+               COUNT(*)               AS duplicateCount
+          FROM material
+         WHERE del_flag = '0'
+        <if test="keyword != null and keyword != ''">
+           AND material_name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+         GROUP BY material_name, IFNULL(spec_model, ''), base_unit_id
+        HAVING COUNT(*) &gt; 1
+         ORDER BY COUNT(*) DESC, material_name
+    </select>
+
+    <select id="selectDuplicateMembers" resultType="com.bory.material.domain.Material">
+        SELECT id, material_code, material_name, spec_model, category_id, material_type,
+               base_unit_id, is_batch, is_serial, status, create_by, gmt_create, remark
+          FROM material
+         WHERE del_flag = '0'
+           AND material_name IN
+        <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
+         ORDER BY material_name, spec_model, base_unit_id, material_code
+    </select>
+
+</mapper>

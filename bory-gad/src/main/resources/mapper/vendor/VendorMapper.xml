@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  GAD 行政服务商主档 Mapper（GAD-BE-04.4.8.3）
+
+  与规格稿的三处差异（照抄会直接抛 SQL 异常）：
+    1) 列名：deleted_flag → del_flag（CHAR(1) '0'/'2'），version → version_no；
+    2) UPDATE 语句里原本用 <include> 引用带 `sp.` 前缀的条件片段，但 UPDATE 没有别名，
+       带前缀的列引用会报 Unknown column。本文件统一不给表起别名，
+       条件片段也不带前缀，三条语句共用同一份片段；
+    3) 不需要 VendorPageRow：直接映射到实体，ID 在 Service 里转 String。
+       多一个 Long 型 ID 的响应对象，就等于多一个「顺手返回给前端」的机会。
+
+  加载前提：mybatis-plus.mapper-locations 必须包含
+  classpath*:mapper/gad/**/*.xml。仓库当前没有 src/main/resources，
+  这条配置无法在本机核对，属于待验证项。
+-->
+<mapper namespace="com.bory.gad.vendor.mapper.VendorMapper">
+
+    <select id="selectPageAccessible"
+            resultType="com.bory.gad.vendor.domain.Vendor">
+        SELECT id, provider_no, supplier_id, supplier_code_snapshot, supplier_name_snapshot, supplier_tax_no_snapshot, supplier_contact_id, supplier_contact_name_snapshot, supplier_contact_mobile_snapshot, provider_name, category_id, category_code_snapshot, category_name_snapshot, service_phone, contact_email, service_scope_description, description, status, status_reason, status_changed_at, version_no, created_by, created_at, updated_by, updated_at, del_flag
+        FROM gad_service_provider
+        WHERE del_flag = '0'
+
+        <if test="query != null and query.providerNo != null and query.providerNo != ''">
+            AND provider_no LIKE CONCAT('%', #{query.providerNo}, '%')
+        </if>
+        <if test="query != null and query.providerName != null and query.providerName != ''">
+            AND provider_name LIKE CONCAT('%', #{query.providerName}, '%')
+        </if>
+        <if test="query != null and query.supplierId != null">
+            AND supplier_id = #{query.supplierId}
+        </if>
+        <if test="query != null and query.categoryId != null">
+            AND category_id = #{query.categoryId}
+        </if>
+        <if test="query != null and query.status != null and query.status != ''">
+            AND status = #{query.status}
+        </if>
+
+        ORDER BY updated_at DESC, id DESC
+    </select>
+
+    <select id="selectAccessibleById"
+            resultType="com.bory.gad.vendor.domain.Vendor">
+        SELECT id, provider_no, supplier_id, supplier_code_snapshot, supplier_name_snapshot, supplier_tax_no_snapshot, supplier_contact_id, supplier_contact_name_snapshot, supplier_contact_mobile_snapshot, provider_name, category_id, category_code_snapshot, category_name_snapshot, service_phone, contact_email, service_scope_description, description, status, status_reason, status_changed_at, version_no, created_by, created_at, updated_by, updated_at, del_flag
+        FROM gad_service_provider
+        WHERE id = #{id}
+          AND del_flag = '0'
+        LIMIT 1
+    </select>
+
+    <!--
+      只更新可编辑字段。身份字段（supplier_id / provider_no / 供应商快照）、
+      状态（status）、删除标记一律不在这里改 —— 它们分别由建档、供应商快照、状态动作控制。
+    -->
+    <update id="updateBaseInfoWithVersion">
+        UPDATE gad_service_provider
+        SET provider_name              = #{entity.providerName},
+            category_id                = #{entity.categoryId},
+            category_code_snapshot     = #{entity.categoryCodeSnapshot},
+            category_name_snapshot     = #{entity.categoryNameSnapshot},
+            supplier_contact_id            = #{entity.supplierContactId},
+            supplier_contact_name_snapshot = #{entity.supplierContactNameSnapshot},
+            supplier_contact_mobile_snapshot = #{entity.supplierContactMobileSnapshot},
+            service_phone              = #{entity.servicePhone},
+            contact_email              = #{entity.contactEmail},
+            service_scope_description  = #{entity.serviceScopeDescription},
+            description                = #{entity.description},
+            version_no                 = version_no + 1,
+            updated_by                 = #{entity.updatedBy},
+            updated_at                 = CURRENT_TIMESTAMP(3)
+        WHERE id = #{entity.id}
+          AND version_no = #{expectedVersion}
+          AND del_flag = '0'
+        <if test="expectedStatus != null and expectedStatus != ''">
+            AND status = #{expectedStatus}
+        </if>
+        <if test="expectedStatus == null or expectedStatus == ''">
+            AND status IN ('DRAFT', 'ACTIVE', 'SUSPENDED')
+        </if>
+    </update>
+
+    <!--
+      状态变更：状态、版本、旧状态、删除标记四个条件同时成立才更新。
+      0 行 = 记录不存在 / 已删除 / 无权 / 版本冲突 / 状态已变，五者不可区分，
+      调用方统一按冲突提示用户刷新，不做猜测。
+    -->
+    <update id="updateStatusWithVersion">
+        UPDATE gad_service_provider
+        SET status            = #{targetStatus},
+            status_reason     = #{statusReason},
+            status_changed_at = #{updatedAt},
+            version_no        = version_no + 1,
+            updated_by        = #{operatorId},
+            updated_at        = #{updatedAt}
+        WHERE id = #{providerId}
+          AND version_no = #{expectedVersion}
+          AND status = #{expectedStatus}
+          AND del_flag = '0'
+    </update>
+    <!--
+      批量按 ID 读取（GAD-BE-04.4.8.11.2）。
+
+      存在理由：BaseMapper 的 selectBatchIds / selectList 不带任何数据权限条件，
+      谁调用谁就在读别家公司的档案。这里给出一个「范围也进 SQL」的替代入口，
+      并要求 Java 层先拒绝空集合 —— MySQL 的 IN () 是语法错误，不是空结果。
+
+      本方法当前没有调用方（批量导出/批量打印还没做），属于为下一批预留的安全入口：
+      宁可现在多一个带范围的方法，也不要等接线时顺手用了 selectBatchIds。
+    -->
+    <select id="selectByIdsAccessible"
+            resultType="com.bory.gad.vendor.domain.Vendor">
+        SELECT id, provider_no, supplier_id, supplier_code_snapshot, supplier_name_snapshot, supplier_tax_no_snapshot, supplier_contact_id, supplier_contact_name_snapshot, supplier_contact_mobile_snapshot, provider_name, category_id, category_code_snapshot, category_name_snapshot, service_phone, contact_email, service_scope_description, description, status, status_reason, status_changed_at, version_no, created_by, created_at, updated_by, updated_at, del_flag
+        FROM gad_service_provider
+        WHERE del_flag = '0'
+          AND id IN
+        <foreach collection="ids" item="itemId" open="(" separator="," close=")">
+            #{itemId}
+        </foreach>
+    </select>
+
+</mapper>

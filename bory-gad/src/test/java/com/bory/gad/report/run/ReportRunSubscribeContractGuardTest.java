@@ -1,0 +1,579 @@
+package com.bory.gad.report.run;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.bory.gad.report.run.constants.ReportExportTaskPermissions;
+import com.bory.gad.report.run.constants.ReportQueryProfilePermissions;
+import com.bory.gad.report.run.constants.ReportRunFilePermissions;
+import com.bory.gad.report.run.constants.ReportRunPermissions;
+import com.bory.gad.report.run.constants.ReportSchedulePermissions;
+import com.bory.gad.report.run.domain.ReportExportTask;
+import com.bory.gad.report.run.domain.ReportQueryProfile;
+import com.bory.gad.report.run.domain.ReportRun;
+import com.bory.gad.report.run.domain.ReportRunFile;
+import com.bory.gad.report.run.domain.ReportSchedule;
+import com.bory.gad.report.subscribe.constants.ReportSubscriptionDeliveryPermissions;
+import com.bory.gad.report.subscribe.constants.ReportSubscriptionPermissions;
+import com.bory.gad.report.subscribe.domain.ReportSubscription;
+import com.bory.gad.report.subscribe.domain.ReportSubscriptionDelivery;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * GAD-11 批次9B 契约守卫：41 权限常量 / 菜单 7C+34F / 7 表逐字 DDL / 4 条编号规则 8 号段 /
+ * 7 控制器 41 端点与 @PreAuthorize / 27 写端点注解 / 禁物理删除。
+ */
+class ReportRunSubscribeContractGuardTest {
+
+    private static final List<Class<?>> PERMISSION_CLASSES = List.of(
+            ReportQueryProfilePermissions.class,
+            ReportRunPermissions.class,
+            ReportRunFilePermissions.class,
+            ReportExportTaskPermissions.class,
+            ReportSchedulePermissions.class,
+            ReportSubscriptionPermissions.class,
+            ReportSubscriptionDeliveryPermissions.class);
+
+    private static final Map<String, Integer> EXPECTED_ENDPOINTS = new LinkedHashMap<>();
+
+    static {
+        EXPECTED_ENDPOINTS.put("ReportQueryProfileController", 6);
+        EXPECTED_ENDPOINTS.put("ReportRunController", 7);
+        EXPECTED_ENDPOINTS.put("ReportRunFileController", 4);
+        EXPECTED_ENDPOINTS.put("ReportExportTaskController", 8);
+        EXPECTED_ENDPOINTS.put("ReportScheduleController", 5);
+        EXPECTED_ENDPOINTS.put("ReportSubscriptionController", 5);
+        EXPECTED_ENDPOINTS.put("ReportSubscriptionDeliveryController", 6);
+    }
+
+    private static final Map<String, String> EXPECTED_ROOTS = new LinkedHashMap<>();
+
+    static {
+        EXPECTED_ROOTS.put("ReportQueryProfileController", "/gad/report/query-profile");
+        EXPECTED_ROOTS.put("ReportRunController", "/gad/report/run");
+        EXPECTED_ROOTS.put("ReportRunFileController", "/gad/report/run-file");
+        EXPECTED_ROOTS.put("ReportExportTaskController", "/gad/report/export-task");
+        EXPECTED_ROOTS.put("ReportScheduleController", "/gad/report/schedule");
+        EXPECTED_ROOTS.put("ReportSubscriptionController", "/gad/report/subscription");
+        EXPECTED_ROOTS.put("ReportSubscriptionDeliveryController",
+                "/gad/report/subscription-delivery");
+    }
+
+    private static final Map<String, Integer> EXPECTED_WRITES = new LinkedHashMap<>();
+
+    static {
+        EXPECTED_WRITES.put("ReportQueryProfileController", 4);
+        EXPECTED_WRITES.put("ReportRunController", 5);
+        EXPECTED_WRITES.put("ReportRunFileController", 2);
+        EXPECTED_WRITES.put("ReportExportTaskController", 6);
+        EXPECTED_WRITES.put("ReportScheduleController", 3);
+        EXPECTED_WRITES.put("ReportSubscriptionController", 3);
+        EXPECTED_WRITES.put("ReportSubscriptionDeliveryController", 4);
+    }
+
+    private static final List<String> EXPECTED_TABLES = List.of(
+            "gad_report_query_profile",
+            "gad_report_run",
+            "gad_report_run_file",
+            "gad_report_export_task",
+            "gad_report_schedule",
+            "gad_report_subscription",
+            "gad_report_subscription_delivery");
+
+    private static final List<String> EXPECTED_UNIQUE_KEYS = List.of(
+            "uk_gad_report_query_profile",
+            "uk_gad_report_run_no",
+            "uk_gad_report_run_file",
+            "uk_gad_report_export_no",
+            "uk_gad_report_schedule",
+            "uk_gad_report_subscription",
+            "uk_gad_report_subscription_delivery");
+
+    private static Path repoRoot() {
+        Path dir = Paths.get("").toAbsolutePath();
+        for (int i = 0; i < 6 && dir != null; i++) {
+            if (Files.exists(dir.resolve("sql/migration/20261217_gad11_run_subscribe_menu.sql"))) {
+                return dir;
+            }
+            dir = dir.getParent();
+        }
+        throw new IllegalStateException(
+                "未找到仓库根目录（sql/migration/20261217_gad11_run_subscribe_menu.sql）");
+    }
+
+    private static String read(Path relative) {
+        try {
+            String text = Files.readString(repoRoot().resolve(relative), StandardCharsets.UTF_8);
+            return text.replace("\r\n", "\n");
+        } catch (IOException ex) {
+            throw new IllegalStateException("读取文件失败：" + relative, ex);
+        }
+    }
+
+    private static int countOccurrences(String text, String token) {
+        int count = 0;
+        int index = 0;
+        while ((index = text.indexOf(token, index)) >= 0) {
+            count++;
+            index += token.length();
+        }
+        return count;
+    }
+
+    private static Set<String> permissionConstants() {
+        Set<String> values = new LinkedHashSet<>();
+        for (Class<?> type : PERMISSION_CLASSES) {
+            for (Field field : type.getDeclaredFields()) {
+                int modifiers = field.getModifiers();
+                if (Modifier.isStatic(modifiers) && Modifier.isFinal(modifiers)
+                        && field.getType() == String.class) {
+                    field.setAccessible(true);
+                    try {
+                        values.add((String) field.get(null));
+                    } catch (IllegalAccessException ex) {
+                        throw new IllegalStateException(ex);
+                    }
+                }
+            }
+        }
+        return values;
+    }
+
+    private static Map<String, String> permissionRefs() {
+        Map<String, String> refs = new LinkedHashMap<>();
+        for (Class<?> type : PERMISSION_CLASSES) {
+            for (Field field : type.getDeclaredFields()) {
+                int modifiers = field.getModifiers();
+                if (Modifier.isStatic(modifiers) && Modifier.isFinal(modifiers)
+                        && field.getType() == String.class) {
+                    field.setAccessible(true);
+                    try {
+                        refs.put(type.getSimpleName() + "." + field.getName(),
+                                (String) field.get(null));
+                    } catch (IllegalAccessException ex) {
+                        throw new IllegalStateException(ex);
+                    }
+                }
+            }
+        }
+        return refs;
+    }
+
+    private static List<String> matchGroups(String text, String regex, int group) {
+        Matcher matcher = Pattern.compile(regex).matcher(text);
+        List<String> values = new ArrayList<>();
+        while (matcher.find()) {
+            values.add(matcher.group(group));
+        }
+        return values;
+    }
+
+    private static String entityTable(Class<?> entity) {
+        TableName annotation = entity.getAnnotation(TableName.class);
+        assertNotNull(annotation, entity.getName() + " 缺少 @TableName");
+        return annotation.value();
+    }
+
+    private static String ddlBlock(String source, String table) {
+        String startToken = "CREATE TABLE IF NOT EXISTS " + table + " (";
+        int start = source.indexOf(startToken);
+        assertTrue(start >= 0, "原文 DDL 缺少建表块：" + table);
+        int end = source.indexOf(";", start);
+        assertTrue(end > start, "原文 DDL 建表块缺少分号结尾：" + table);
+        return source.substring(start, end + 1);
+    }
+
+    @Test
+    void permissionConstants_are41UniqueCodesWithExpectedDomainCounts() {
+        Set<String> permissions = permissionConstants();
+        assertEquals(41, permissions.size(), "权限常量必须为 41 个且不重复");
+        Pattern pattern = Pattern.compile("^gad:report:[a-z-]+:[a-z-]+$");
+        for (String permission : permissions) {
+            assertTrue(pattern.matcher(permission).matches(), "权限码格式不正确：" + permission);
+            assertTrue(permission.startsWith("gad:report:"), "权限码必须属于 gad:report 域");
+        }
+        Map<String, Integer> perDomain = new LinkedHashMap<>();
+        for (String permission : permissions) {
+            perDomain.merge(permission.split(":")[2], 1, Integer::sum);
+        }
+        assertEquals(6, perDomain.get("query-profile"));
+        assertEquals(7, perDomain.get("run"));
+        assertEquals(4, perDomain.get("run-file"));
+        assertEquals(8, perDomain.get("export-task"));
+        assertEquals(5, perDomain.get("schedule"));
+        assertEquals(5, perDomain.get("subscription"));
+        assertEquals(6, perDomain.get("subscription-delivery"));
+        assertEquals(7, perDomain.size(), "权限域必须为 7 个");
+        assertTrue(permissions.contains("gad:report:query-profile:default"),
+                "缺少查询方案设为默认权限码");
+        assertTrue(permissions.contains("gad:report:export-task:expire"),
+                "缺少导出任务过期权限码");
+        assertTrue(permissions.contains("gad:report:subscription-delivery:send"),
+                "缺少订阅发送执行权限码");
+    }
+
+    @Test
+    void entities_mapToSevenTablesWithAssignedIdAnnotations() {
+        Set<String> tables = new TreeSet<>(List.of(
+                entityTable(ReportQueryProfile.class),
+                entityTable(ReportRun.class),
+                entityTable(ReportRunFile.class),
+                entityTable(ReportExportTask.class),
+                entityTable(ReportSchedule.class),
+                entityTable(ReportSubscription.class),
+                entityTable(ReportSubscriptionDelivery.class)));
+        assertEquals(new TreeSet<>(EXPECTED_TABLES), tables, "7 个实体应映射到本批规定的 7 张表");
+        Map<String, String> entitySources = new LinkedHashMap<>();
+        entitySources.put("ReportQueryProfile",
+                "bory-gad/src/main/java/com/bory/gad/report/run/domain/ReportQueryProfile.java");
+        entitySources.put("ReportRun",
+                "bory-gad/src/main/java/com/bory/gad/report/run/domain/ReportRun.java");
+        entitySources.put("ReportRunFile",
+                "bory-gad/src/main/java/com/bory/gad/report/run/domain/ReportRunFile.java");
+        entitySources.put("ReportExportTask",
+                "bory-gad/src/main/java/com/bory/gad/report/run/domain/ReportExportTask.java");
+        entitySources.put("ReportSchedule",
+                "bory-gad/src/main/java/com/bory/gad/report/run/domain/ReportSchedule.java");
+        entitySources.put("ReportSubscription",
+                "bory-gad/src/main/java/com/bory/gad/report/subscribe/domain/ReportSubscription.java");
+        entitySources.put("ReportSubscriptionDelivery",
+                "bory-gad/src/main/java/com/bory/gad/report/subscribe/domain/ReportSubscriptionDelivery.java");
+        for (Map.Entry<String, String> entry : entitySources.entrySet()) {
+            String source = read(Path.of(entry.getValue()));
+            assertTrue(source.contains("@TableId(value = \"id\", type = IdType.ASSIGN_ID)"),
+                    entry.getKey() + " 主键必须为 @TableId(value=\"id\", type=IdType.ASSIGN_ID)");
+            assertTrue(source.contains("@TableField(") || source.contains("@TableId"),
+                    entry.getKey() + " 必须显式声明字段映射");
+        }
+    }
+
+    @Test
+    void schemaSql_matchesSevenTablesUniqueKeysAndVerbatimDdl() {
+        String sql = read(Path.of("sql/migration/20261217_gad11_run_subscribe_schema.sql"));
+        assertEquals(7, matchGroups(sql, "(?m)^CREATE TABLE IF NOT EXISTS ", 0).size(),
+                "建表脚本应包含 7 张表");
+        assertTrue(sql.contains("SET NAMES utf8mb4"));
+        assertTrue(sql.contains("回滚"), "建表脚本头部应包含回滚说明");
+        for (String table : EXPECTED_TABLES) {
+            assertTrue(sql.contains("CREATE TABLE IF NOT EXISTS " + table + " ("),
+                    "建表脚本缺少表：" + table);
+            assertTrue(sql.contains("DROP TABLE IF EXISTS " + table + ";"),
+                    "回滚脚本缺少表：" + table);
+        }
+        for (String key : EXPECTED_UNIQUE_KEYS) {
+            assertTrue(sql.contains(key), "建表脚本缺少唯一键：" + key);
+        }
+        assertTrue(sql.indexOf("DROP TABLE IF EXISTS gad_report_subscription_delivery;")
+                        < sql.indexOf("DROP TABLE IF EXISTS gad_report_query_profile;"),
+                "回滚顺序应与建表顺序相反");
+        int previous = -1;
+        for (int i = EXPECTED_TABLES.size() - 1; i >= 0; i--) {
+            int index = sql.indexOf("DROP TABLE IF EXISTS " + EXPECTED_TABLES.get(i) + ";");
+            assertTrue(index > previous,
+                    "回滚 DROP 必须按建表逆序排列：" + EXPECTED_TABLES.get(i));
+            previous = index;
+        }
+
+        String source = read(Path.of("deploy/gad/02-DDL/原文/批次12-GAD-11行政报表中心.sql"));
+        for (String table : EXPECTED_TABLES) {
+            String block = ddlBlock(source, table);
+            assertTrue(block.contains("ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"),
+                    "原文建表块缺少引擎/字符集：" + table);
+            assertTrue(sql.contains(block),
+                    "建表脚本未逐字照抄原文 CREATE TABLE 完整块（含索引与注释）：" + table);
+        }
+    }
+
+    @Test
+    void menuSql_hasSevenCAndThirtyFourFMenusMatchingPermissions() {
+        String sql = read(Path.of("sql/migration/20261217_gad11_run_subscribe_menu.sql"));
+        Set<String> permissions = permissionConstants();
+
+        List<String> menuPermissions = matchGroups(sql, "'(gad:report:[a-z-]+:[a-z-]+)'", 1);
+        assertEquals(41, menuPermissions.size(), "菜单种子权限码行数必须等于 41");
+        assertEquals(permissions, new LinkedHashSet<>(menuPermissions),
+                "菜单权限码必须与 Java 常量一一对应");
+
+        List<String> pagePermissions = matchGroups(sql, "'(gad:report:[a-z-]+:list)'", 1);
+        assertEquals(List.of(
+                        "gad:report:query-profile:list",
+                        "gad:report:run:list",
+                        "gad:report:run-file:list",
+                        "gad:report:export-task:list",
+                        "gad:report:schedule:list",
+                        "gad:report:subscription:list",
+                        "gad:report:subscription-delivery:list"),
+                pagePermissions,
+                "7 个 C 页面权限顺序必须为 query-profile/run/run-file/export-task/schedule/subscription/subscription-delivery");
+        assertEquals(7, pagePermissions.size(), "C 页面权限应为 7 个");
+        assertEquals(34, menuPermissions.size() - pagePermissions.size(), "F 按钮权限应为 34 个");
+
+        List<String> menuIds = matchGroups(sql, "(?:SELECT|UNION ALL SELECT) (75\\d\\d)\\b", 1);
+        assertEquals(41, menuIds.size(), "菜单行数必须为 41（7 C + 34 F）");
+        TreeSet<Integer> distinctIds = new TreeSet<>();
+        for (String menuId : menuIds) {
+            distinctIds.add(Integer.parseInt(menuId));
+        }
+        assertEquals(41, distinctIds.size(), "菜单 ID 不可重复");
+        assertEquals(7500, distinctIds.first());
+        assertEquals(7565, distinctIds.last());
+        Set<Integer> expectedIds = new TreeSet<>(List.of(
+                7500, 7501, 7502, 7503, 7504, 7505,
+                7510, 7511, 7512, 7513, 7514, 7515, 7516,
+                7520, 7521, 7522, 7523,
+                7530, 7531, 7532, 7533, 7534, 7535, 7536, 7537,
+                7540, 7541, 7542, 7543, 7544,
+                7550, 7551, 7552, 7553, 7554,
+                7560, 7561, 7562, 7563, 7564, 7565));
+        assertEquals(expectedIds, distinctIds, "菜单 ID 必须落在 7500-7565 规定段内");
+        for (Integer id : distinctIds) {
+            assertTrue(id >= 7500 && id <= 7599, "菜单 ID 必须在 7500-7599 段内：" + id);
+        }
+
+        List<String> orders = matchGroups(sql, "(219|22[0-5])(?: AS order_num|, 'report-)", 1);
+        assertEquals(List.of("219", "220", "221", "222", "223", "224", "225"), orders,
+                "C 页面 order_num 必须按域顺序从 219 连续递增至 225");
+
+        List<String> paths = new ArrayList<>(
+                new LinkedHashSet<>(matchGroups(sql, "'(report-[a-z-]+)'", 1)));
+        assertEquals(Set.of(
+                        "report-query-profile",
+                        "report-run",
+                        "report-run-file",
+                        "report-export-task",
+                        "report-schedule",
+                        "report-subscription",
+                        "report-subscription-delivery"),
+                new LinkedHashSet<>(paths), "C 页面路径应为 7 个规定的域路径");
+        Set<String> components = new LinkedHashSet<>(
+                matchGroups(sql, "'(gad/report/(?:run|subscribe)/[a-z-]+/index)'", 1));
+        assertEquals(Set.of(
+                        "gad/report/run/query-profile/index",
+                        "gad/report/run/run/index",
+                        "gad/report/run/run-file/index",
+                        "gad/report/run/export-task/index",
+                        "gad/report/run/schedule/index",
+                        "gad/report/subscribe/subscription/index",
+                        "gad/report/subscribe/subscription-delivery/index"),
+                components, "C 页面组件路径应为 7 个规定值");
+
+        assertTrue(sql.contains("SELECT x.menu_id, x.menu_name, 4653, x.order_num"),
+                "C 页面父目录必须为 4653");
+        assertTrue(sql.contains("SELECT x.menu_id, x.menu_name, x.parent_id, x.order_num"),
+                "F 按钮父菜单应取子查询中的 parent_id");
+        assertTrue(sql.contains("7504, '用户查询方案设为默认', 7500, 4, 'gad:report:query-profile:default'"),
+                "设为默认按钮必须挂在用户查询方案菜单(7500)下");
+        assertTrue(sql.contains("7537, '报表导出任务过期', 7530, 7, 'gad:report:export-task:expire'"),
+                "过期按钮必须挂在报表导出任务菜单(7530)下");
+        assertTrue(sql.contains("7554, '报表订阅状态变更', 7550, 4, 'gad:report:subscription:status'"),
+                "订阅状态按钮必须挂在报表订阅菜单(7550)下");
+        assertTrue(sql.contains("7563, '订阅发送执行', 7560, 3, 'gad:report:subscription-delivery:send'"),
+                "发送执行按钮必须挂在订阅发送记录菜单(7560)下");
+        assertTrue(sql.contains("m.menu_id = x.menu_id OR m.perms = x.perms"),
+                "菜单必须按 menu_id/perms 双键 NOT EXISTS 幂等");
+        assertEquals(2, countOccurrences(sql, "WHERE NOT EXISTS (SELECT 1 FROM sys_menu m"),
+                "C/F 两类菜单均需 NOT EXISTS 幂等守卫");
+        assertTrue(sql.contains("AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm"),
+                "角色授权需 NOT EXISTS 幂等守卫");
+        assertTrue(sql.contains("m.menu_id BETWEEN 7500 AND 7599"),
+                "角色授权应限定 7500-7599 菜单段");
+        assertTrue(sql.contains("rm.role_id = 1 AND rm.menu_id = m.menu_id"));
+        assertTrue(sql.contains("AS menus_added") && sql.contains("AS grants_added"),
+                "结尾需输出新增数量统计");
+    }
+
+    @Test
+    void numberRulesSql_hasFourRulesAndEightSegments() {
+        String sql = read(Path.of("sql/migration/20261217_gad11_run_subscribe_number_rules.sql"));
+        assertTrue(sql.contains("SET NAMES utf8mb4"));
+        assertTrue(sql.contains("INSERT INTO sys_number_rule"));
+        assertTrue(sql.contains("INSERT INTO sys_number_rule_segment"));
+        assertTrue(sql.contains("SELECT 1 FROM sys_number_rule r WHERE r.rule_code = x.rule_code"),
+                "编号规则需按 rule_code NOT EXISTS 幂等");
+        assertTrue(sql.contains("SELECT 1 FROM sys_number_rule_segment s WHERE s.id = x.id"),
+                "编号号段需按主键 NOT EXISTS 幂等");
+        assertTrue(sql.contains("JOIN sys_number_rule r ON r.rule_code = x.rule_code"),
+                "号段必须按 rule_code 关联规则主键");
+
+        List<String> ruleIds = matchGroups(sql,
+                "(?:SELECT|UNION ALL SELECT) (20261217160000010[1-4])\\b", 1);
+        assertEquals(List.of("202612171600000101", "202612171600000102",
+                        "202612171600000103", "202612171600000104"), ruleIds,
+                "应写入 4 条编号规则且 ID 为 202612171600000101-104");
+        List<String> segmentIds = matchGroups(sql,
+                "(?:SELECT|UNION ALL SELECT) (20261217160000038[1-8])\\b", 1);
+        assertEquals(8, segmentIds.size(), "应写入 8 个编号号段");
+        assertEquals(8, new LinkedHashSet<>(segmentIds).size(), "号段 ID 不可重复");
+        assertEquals("202612171600000381", segmentIds.get(0));
+        assertEquals("202612171600000388", segmentIds.get(7));
+
+        for (String code : List.of("GAD_REPORT_RUN", "GAD_REPORT_EXPORT",
+                "GAD_REPORT_SUBSCRIPTION", "GAD_REPORT_SUBSCRIPTION_DELIVERY")) {
+            assertTrue(sql.contains("'" + code + "'"), "缺少编号规则：" + code);
+        }
+        for (String prefix : List.of("GAD-RRUN", "GAD-REXP", "GAD-RSUB", "GAD-RDLV")) {
+            assertTrue(sql.contains("'" + prefix + "'"), "缺少编号前缀：" + prefix);
+        }
+        for (String segment : List.of("rrun_prefix", "rrun_seq", "rexp_prefix", "rexp_seq",
+                "rsub_prefix", "rsub_seq", "rdlv_prefix", "rdlv_seq")) {
+            assertTrue(sql.contains("'" + segment + "'"), "缺少号段编码：" + segment);
+        }
+        assertEquals(4, countOccurrences(sql, "'FIXED'"), "4 条规则各需 1 个 FIXED 前缀号段");
+        assertEquals(4, countOccurrences(sql, "'SEQUENCE'"), "4 条规则各需 1 个 SEQUENCE 顺序号段");
+        assertTrue(sql.contains("AS rules_added") && sql.contains("AS segments_added"),
+                "结尾需输出规则与号段数量统计");
+    }
+
+    @Test
+    void controllers_haveExpectedEndpointsPreAuthorizeAndPermissions() {
+        Set<String> permissions = permissionConstants();
+        Map<String, String> permissionRefs = permissionRefs();
+        Set<String> usedPermissions = new LinkedHashSet<>();
+        int totalEndpoints = 0;
+        int totalPreAuthorize = 0;
+        Pattern mappingPattern = Pattern.compile("@(GetMapping|PostMapping|PutMapping|DeleteMapping)");
+        Pattern constantPermiPattern = Pattern.compile(
+                "@PreAuthorize\\(\"@ss\\.hasPermi\\('\" \\+ ([A-Za-z]+Permissions)\\.([A-Z_]+)"
+                        + " \\+ \"'\\)\"\\)");
+        Pattern literalPermiPattern = Pattern.compile(
+                "@PreAuthorize\\(\"@ss\\.hasPermi\\('(gad:[^']+)'\\)\"\\)");
+
+        for (Map.Entry<String, Integer> entry : EXPECTED_ENDPOINTS.entrySet()) {
+            String fileName = entry.getKey() + ".java";
+            Path relative = Path.of(
+                    "bory-admin/src/main/java/com/bory/web/controller/gad/report", fileName);
+            assertTrue(Files.exists(repoRoot().resolve(relative)), "缺少控制器：" + relative);
+            String source = read(relative);
+            assertTrue(source.contains("extends BaseController"),
+                    entry.getKey() + " 必须继承 BaseController");
+            assertTrue(source.contains("@RestController"),
+                    entry.getKey() + " 必须为 @RestController");
+            assertTrue(source.contains("@RequestMapping(\"" + EXPECTED_ROOTS.get(entry.getKey())
+                            + "\")"),
+                    entry.getKey() + " 路由前缀不正确");
+            int mappings = matchGroups(source, mappingPattern.pattern(), 1).size();
+            int preAuthorize = matchGroups(source, "@PreAuthorize", 0).size();
+            assertEquals(entry.getValue().intValue(), mappings,
+                    entry.getKey() + " 端点数不正确");
+            assertEquals(entry.getValue().intValue(), preAuthorize,
+                    entry.getKey() + " @PreAuthorize 数不正确");
+            List<String> literalPerms = matchGroups(source, literalPermiPattern.pattern(), 1);
+            Matcher refMatcher = constantPermiPattern.matcher(source);
+            List<String> resolved = new ArrayList<>(literalPerms);
+            while (refMatcher.find()) {
+                String ref = refMatcher.group(1) + "." + refMatcher.group(2);
+                assertTrue(permissionRefs.containsKey(ref),
+                        entry.getKey() + " 引用了未登记的权限常量：" + ref);
+                resolved.add(permissionRefs.get(ref));
+            }
+            assertEquals(preAuthorize, resolved.size(),
+                    entry.getKey() + " 存在无法解析的 @PreAuthorize 权限表达式");
+            for (String permission : resolved) {
+                assertTrue(permissions.contains(permission),
+                        entry.getKey() + " 引用了未登记的权限码：" + permission);
+                usedPermissions.add(permission);
+            }
+            totalEndpoints += mappings;
+            totalPreAuthorize += preAuthorize;
+        }
+        assertEquals(41, totalEndpoints, "总端点数应为 41");
+        assertEquals(41, totalPreAuthorize, "@PreAuthorize 总数应为 41");
+        assertEquals(permissions, usedPermissions, "控制器权限码应完整覆盖 41 个权限常量");
+    }
+
+    @Test
+    void controllers_writeEndpointsHaveLogRepeatSubmitAndIdempotencyKey() {
+        int totalWrites = 0;
+        for (Map.Entry<String, Integer> entry : EXPECTED_WRITES.entrySet()) {
+            String source = read(Path.of(
+                    "bory-admin/src/main/java/com/bory/web/controller/gad/report/"
+                            + entry.getKey() + ".java"));
+            int writes = entry.getValue();
+            assertEquals(writes, countOccurrences(source, "@Log("),
+                    entry.getKey() + " @Log 数量应与写端点数量一致");
+            assertEquals(writes, countOccurrences(source, "@RepeatSubmit"),
+                    entry.getKey() + " @RepeatSubmit 数量应与写端点数量一致");
+            assertEquals(writes, countOccurrences(source, "Idempotency-Key"),
+                    entry.getKey() + " 写端点必须声明可选 Idempotency-Key 请求头");
+            assertEquals(writes,
+                    countOccurrences(source,
+                            "@RequestHeader(value = \"Idempotency-Key\", required = false)"),
+                    entry.getKey() + " 幂等键请求头必须声明为可选");
+            assertEquals(1, countOccurrences(source, "getDataTable("),
+                    entry.getKey() + " 列表端点必须使用 getDataTable 返回分页");
+            assertTrue(source.contains("@GetMapping(\"/list\")"),
+                    entry.getKey() + " 必须提供 GET /list 列表端点");
+            assertTrue(source.contains("@GetMapping(\"/{id}\")"),
+                    entry.getKey() + " 必须提供 GET /{id} 详情端点");
+            totalWrites += writes;
+        }
+        assertEquals(27, totalWrites, "写端点总数应为 27");
+    }
+
+    @Test
+    void serviceInterfaces_forbidPhysicalDelete() {
+        Pattern deleteMethod = Pattern.compile("\\b(delete|remove)[A-Za-z]*\\s*\\(");
+        List<Path> files = new ArrayList<>();
+        for (String dir : List.of(
+                "bory-gad/src/main/java/com/bory/gad/report/run/service",
+                "bory-gad/src/main/java/com/bory/gad/report/subscribe/service")) {
+            files.addAll(listJava(Path.of(dir)));
+            files.addAll(listJava(Path.of(dir, "impl")));
+        }
+        assertEquals(22, files.size(),
+                "run/subscribe 域应扫描到 7 接口 + 11 实现/写事务 + 1 支撑 + 3 写事务共 22 个源文件");
+        for (Path relative : files) {
+            String source = read(relative);
+            assertFalse(deleteMethod.matcher(source).find(),
+                    relative + " 不允许提供物理删除方法");
+        }
+        for (String name : List.of(
+                "bory-gad/src/main/java/com/bory/gad/report/run/service/IReportQueryProfileService.java",
+                "bory-gad/src/main/java/com/bory/gad/report/run/service/IReportRunService.java",
+                "bory-gad/src/main/java/com/bory/gad/report/run/service/IReportRunFileService.java",
+                "bory-gad/src/main/java/com/bory/gad/report/run/service/IReportExportTaskService.java",
+                "bory-gad/src/main/java/com/bory/gad/report/run/service/IReportScheduleService.java",
+                "bory-gad/src/main/java/com/bory/gad/report/subscribe/service/IReportSubscriptionService.java",
+                "bory-gad/src/main/java/com/bory/gad/report/subscribe/service/IReportSubscriptionDeliveryService.java")) {
+            String source = read(Path.of(name));
+            assertTrue(source.contains("page("), name + " 必须提供 page 查询");
+            assertTrue(source.contains("detail("), name + " 必须提供 detail 查询");
+        }
+    }
+
+    private static List<Path> listJava(Path relativeDir) {
+        Path dir = repoRoot().resolve(relativeDir);
+        List<Path> result = new ArrayList<>();
+        try (var stream = Files.list(dir)) {
+            for (Path file : stream.toList()) {
+                String fileName = file.getFileName().toString();
+                if (fileName.endsWith(".java")) {
+                    result.add(relativeDir.resolve(fileName));
+                }
+            }
+        } catch (IOException ex) {
+            throw new IllegalStateException("列目录失败：" + relativeDir, ex);
+        }
+        return result;
+    }
+}

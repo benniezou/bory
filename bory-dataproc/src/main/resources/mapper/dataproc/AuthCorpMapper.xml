@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 公司信息Mapper XML文件，当前为空（MyBatis要求文件必须存在） -->
+<!-- 所有CRUD操作由MyBatis-Plus BaseMapper自动完成 -->
+<mapper namespace="com.bory.dataproc.mapper.AuthCorpMapper">
+
+    <!-- 按应用ID取其所属公司。两张表都有 @TableLogic(deleted)，但手写 XML 不会自动带过滤，
+         删掉的应用照样能查到它的公司 → 停用/已删应用仍被拿去取外部数据。过滤条件要自己写全。 -->
+    <select id="selectCorpByAppId" resultType="AuthCorp">
+        SELECT c.*
+        FROM auth_corp c
+                 INNER JOIN auth_info a ON a.corp_id = c.id
+        WHERE a.id = #{appId}
+          AND a.deleted = 0
+          AND c.deleted = 0
+    </select>
+
+</mapper>

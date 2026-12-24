@@ -1,0 +1,138 @@
+package com.bory.gad.purchase.service.impl;
+
+import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.SecurityUtils;
+import com.bory.gad.common.support.OperatorContext;
+import com.bory.gad.common.support.ValueFormats;
+import com.bory.gad.purchase.constants.SupplyPermissions;
+import com.bory.gad.purchase.mapper.SupplyDashboardMapper;
+import com.bory.gad.purchase.service.SupplyDashboardService;
+import com.bory.gad.purchase.vo.SupplyDashboardAmountVO;
+import com.bory.gad.purchase.vo.SupplyDashboardTodoVO;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * 采购看板聚合查询。
+ *
+ * <p>看板没有自己的存储，全部实时算：一是避免快照与单据不一致，二是权限过滤必须发生在
+ * 计数之前，否则「无权查看的单据」会以计数形式泄露存在性。
+ */
+@Service
+public class SupplyDashboardServiceImpl implements SupplyDashboardService {
+
+    private static final Pattern PERIOD = Pattern.compile("\\d{6}");
+
+    private final SupplyDashboardMapper dashboardMapper;
+
+
+    public SupplyDashboardServiceImpl(SupplyDashboardMapper dashboardMapper) {
+        this.dashboardMapper = dashboardMapper;
+    }
+
+    @Override
+    public SupplyDashboardTodoVO todos() {
+        OperatorContext operator = OperatorContext.current();
+        SupplyDashboardTodoVO vo = new SupplyDashboardTodoVO();
+        vo.setDataTime(ValueFormats.dateTime(LocalDateTime.now()));
+
+        if (allowed(vo, SupplyPermissions.ITEM_CONFIRM, "itemConfirm")) {
+            vo.setPendingConfirmItemCount(dashboardMapper.countPendingConfirmItem());
+        }
+        if (allowed(vo, SupplyPermissions.REQUISITION_REVIEW, "requisitionReview")) {
+            vo.setPendingReviewRequestCount(dashboardMapper.countPendingReviewRequest());
+        }
+        if (allowed(vo, SupplyPermissions.TASK_ASSIGN, "taskAssign")) {
+            vo.setUnassignedTaskCount(dashboardMapper.countUnassignedTask());
+        }
+        if (allowed(vo, SupplyPermissions.TASK_QUERY, "taskQuery")) {
+            vo.setInProgressTaskCount(dashboardMapper.countInProgressTask(null));
+            vo.setMyInProgressTaskCount(dashboardMapper.countInProgressTask(operator.getOperatorId()));
+        }
+        if (allowed(vo, SupplyPermissions.EXECUTION_CONFIRM, "executionConfirm")) {
+            // 确认人不得是经办人，计数同样排除自己经办的单子，否则待办数点进去是空的
+            vo.setPendingConfirmExecutionCount(
+                    dashboardMapper.countPendingConfirmExecution(operator.getOperatorId()));
+        }
+        if (allowed(vo, SupplyPermissions.ACCEPTANCE_REVIEW, "acceptanceReview")) {
+            vo.setPendingAcceptanceCount(dashboardMapper.countPendingAcceptance());
+        }
+        if (allowed(vo, SupplyPermissions.STOCK_INBOUND, "stockInbound")) {
+            vo.setPendingInboundCount(dashboardMapper.countPendingInbound());
+        }
+        if (allowed(vo, SupplyPermissions.STOCK_CONFIRM, "stockConfirm")) {
+            vo.setPendingInboundReviewCount(
+                    dashboardMapper.countPendingInboundReview(operator.getOperatorId()));
+        }
+        if (allowed(vo, SupplyPermissions.EXCEPTION_QUERY, "exceptionQuery")) {
+            vo.setOpenExceptionCount(dashboardMapper.countOpenException(null));
+            vo.setMyOpenExceptionCount(dashboardMapper.countOpenException(operator.getOperatorId()));
+        }
+        if (allowed(vo, SupplyPermissions.LEDGER_RECONCILE, "ledgerReconcile")) {
+            vo.setOpenReconciliationDiffCount(dashboardMapper.countOpenReconciliationDiff(null));
+            vo.setEscalatedReconciliationDiffCount(dashboardMapper.countEscalatedReconciliationDiff());
+        }
+        if (allowed(vo, SupplyPermissions.CLOSE_LIST, "closeList")) {
+            vo.setOpenMonthCloseCount(dashboardMapper.countOpenMonthClose());
+        }
+        return vo;
+    }
+
+    @Override
+    public List<SupplyDashboardAmountVO> periodAmounts( String periodKey) {
+        OperatorContext operator = OperatorContext.current();
+        if (!SecurityUtils.hasPermi(SupplyPermissions.LEDGER_LIST)) {
+            throw new ServiceException("无权查看采购金额汇总");
+        }
+        String period = normalizePeriod(periodKey);
+        List<Map<String, Object>> rows = dashboardMapper.selectPeriodAmounts(period);
+        return rows.stream().map(this::toAmountVO).collect(java.util.stream.Collectors.toList());
+    }
+
+    private boolean allowed(SupplyDashboardTodoVO vo, String permission, String code) {
+        if (SecurityUtils.hasPermi(permission)) {
+            return true;
+        }
+        vo.getDeniedCodes().add(code);
+        return false;
+    }
+
+    private String normalizePeriod(String periodKey) {
+        String trimmed = periodKey == null ? null : periodKey.trim();
+        if (!StringUtils.hasText(trimmed)) {
+            return null;
+        }
+        if (!PERIOD.matcher(trimmed).matches()) {
+            throw new ServiceException("期间格式应为 yyyyMM");
+        }
+        return trimmed;
+    }
+
+    private SupplyDashboardAmountVO toAmountVO(Map<String, Object> row) {
+        SupplyDashboardAmountVO vo = new SupplyDashboardAmountVO();
+        Object currency = row.get("currencyCode");
+        vo.setCurrencyCode(currency == null ? null : currency.toString());
+        vo.setProcurementAmount(decimal(row.get("procurementAmount")));
+        vo.setAcceptanceAmount(decimal(row.get("acceptanceAmount")));
+        vo.setInvoiceAmount(decimal(row.get("invoiceAmount")));
+        vo.setPaymentAmount(decimal(row.get("paymentAmount")));
+        vo.setLedgerRows(longOf(row.get("executionRows")));
+        vo.setInvoiceRows(longOf(row.get("invoiceRows")));
+        vo.setPaymentRows(longOf(row.get("paymentRows")));
+        return vo;
+    }
+
+    private static String decimal(Object value) {
+        return value == null ? null : new BigDecimal(value.toString()).toPlainString();
+    }
+
+    private static Long longOf(Object value) {
+        return value == null ? null : Long.valueOf(value.toString());
+    }
+}
