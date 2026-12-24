@@ -253,9 +253,9 @@ public class ConfigServiceImpl extends ServiceImpl<ConfigMapper, Config> impleme
     @Override
     public void clearConfigCache()
     {
-        Collection<String> keys = redisCache.keys(CacheConstants.SYS_CONFIG_KEY + "*");
+        Collection<String> keys = redisCache.scanKeys(CacheConstants.SYS_CONFIG_KEY + "*");
         redisCache.deleteObject(keys);
-        Collection<String> nilKeys = redisCache.keys(CacheConstants.SYS_CONFIG_NIL_KEY + "*");
+        Collection<String> nilKeys = redisCache.scanKeys(CacheConstants.SYS_CONFIG_NIL_KEY + "*");
         redisCache.deleteObject(nilKeys);
     }
 

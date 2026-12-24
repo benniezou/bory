@@ -217,4 +217,33 @@ class ConfigServiceImplCacheTest
         verify(redisCache).deleteObject("sys_config:biz.key");
         verify(redisCache).deleteObject("sys_config_nil:biz.key");
     }
+
+    @Test
+    void clearConfigCacheScansBothNamespacesAndDeletesScannedKeys()
+    {
+        List<String> configKeys = List.of("sys_config:a", "sys_config:b");
+        List<String> nilKeys = List.of("sys_config_nil:x");
+        when(redisCache.scanKeys(CacheConstants.SYS_CONFIG_KEY + "*")).thenReturn(configKeys);
+        when(redisCache.scanKeys(CacheConstants.SYS_CONFIG_NIL_KEY + "*")).thenReturn(nilKeys);
+
+        service.clearConfigCache();
+
+        verify(redisCache).scanKeys(CacheConstants.SYS_CONFIG_KEY + "*");
+        verify(redisCache).scanKeys(CacheConstants.SYS_CONFIG_NIL_KEY + "*");
+        verify(redisCache).deleteObject(configKeys);
+        verify(redisCache).deleteObject(nilKeys);
+    }
+
+    @Test
+    void resetConfigCacheScansThenReloadsValues()
+    {
+        when(configMapper.selectConfigList(any(Config.class))).thenReturn(List.of(config(1L, "a.key", "v")));
+
+        service.resetConfigCache();
+
+        verify(redisCache).scanKeys(CacheConstants.SYS_CONFIG_KEY + "*");
+        verify(redisCache).scanKeys(CacheConstants.SYS_CONFIG_NIL_KEY + "*");
+        verify(redisCache).setCacheObject("sys_config:a.key", "v",
+                CacheConstants.CACHE_FALLBACK_TTL_HOURS, TimeUnit.HOURS);
+    }
 }

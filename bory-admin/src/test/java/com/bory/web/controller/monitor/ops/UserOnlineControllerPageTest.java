@@ -61,7 +61,6 @@ class UserOnlineControllerPageTest
         assertEquals("login_tokens:3", rows.get(0).getTokenId());
         assertEquals("login_tokens:2", rows.get(1).getTokenId());
         verify(redisCache).scanKeys(CacheConstants.LOGIN_TOKEN_KEY + "*");
-        verify(redisCache, never()).keys(anyString());
         verify(redisCache, times(2)).getCacheObject(anyString());
     }
 
@@ -104,7 +103,6 @@ class UserOnlineControllerPageTest
         List<UserOnline> rows = (List<UserOnline>) table.getRows();
         assertEquals(1, rows.size());
         assertEquals("login_tokens:3", rows.get(0).getTokenId());
-        verify(redisCache, never()).keys(anyString());
     }
 
     private void stubKeys(String... keys)

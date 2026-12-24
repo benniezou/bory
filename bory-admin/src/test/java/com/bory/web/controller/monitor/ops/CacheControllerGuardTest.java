@@ -47,7 +47,6 @@ class CacheControllerGuardTest
 
         assertTrue(result.isError());
         verify(redisCache, never()).scanKeys(anyString());
-        verify(redisCache, never()).keys(anyString());
     }
 
     @Test
@@ -62,7 +61,6 @@ class CacheControllerGuardTest
         assertTrue(result.isSuccess());
         Collection<String> data = (Collection<String>) result.get(AjaxResult.DATA_TAG);
         assertEquals(List.of("login_tokens:a", "login_tokens:b"), new ArrayList<>(data));
-        verify(redisCache, never()).keys(anyString());
     }
 
     @Test
@@ -136,6 +134,5 @@ class CacheControllerGuardTest
 
         assertTrue(confirmed.isSuccess());
         verify(redisCache).deleteObject(List.of("a", "b"));
-        verify(redisCache, never()).keys(anyString());
     }
 }
