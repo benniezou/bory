@@ -1,6 +1,5 @@
 package com.bory.weaver.pojo.auth.res;
 
-import com.alibaba.fastjson2.annotation.JSONField;
 import com.bory.weaver.pojo.NormalResult;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -14,17 +13,14 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public class AccessToken
 extends NormalResult {
     /** 授权令牌 */
-    @JSONField(name = "access_token")
     @JsonProperty("access_token")
     private String accessToken;
 
     /** 授权令牌有效期（秒），E10 返回字段为 expire */
-    @JSONField(name = "expire")
     @JsonProperty("expire")
     private int expiresIn;
 
     /** HTTP 状态码：成功 200，失败 400 */
-    @JSONField(name = "status")
     @JsonProperty("status")
     private Integer status;
 

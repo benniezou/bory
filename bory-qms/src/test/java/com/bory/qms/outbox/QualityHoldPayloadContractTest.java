@@ -1,9 +1,7 @@
 package com.bory.qms.outbox;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -27,8 +25,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.qms.constant.QualityStatus;
@@ -44,6 +41,8 @@ import com.bory.qms.outbox.domain.IntegrationOutbox;
 import com.bory.qms.outbox.service.IQualityOutboxService;
 import com.bory.qms.statuslog.service.IStatusLogService;
 import com.bory.system.service.IBusinessCodeService;
+
+import tools.jackson.databind.JsonNode;
 
 /**
  * N-210：质量冻结事件的报文键名是 QMS 到 ERP 的硬契约，此处钉住生产侧输出。
@@ -118,12 +117,12 @@ class QualityHoldPayloadContractTest
         return keys.stream().sorted().toList();
     }
 
-    private JSONObject capturePayload()
+    private JsonNode capturePayload()
     {
         ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
         verify(outboxService, times(1))
                 .enqueue(anyString(), anyString(), anyString(), anyLong(), payloadCaptor.capture());
-        return JSON.parseObject(payloadCaptor.getValue());
+        return BoryJson.wire().readTree(payloadCaptor.getValue());
     }
 
     private void stubReleaseFlow()
@@ -153,10 +152,10 @@ class QualityHoldPayloadContractTest
         stubReleaseFlow();
         service.release(releaseDto("10"), 9L);
 
-        JSONObject payload = capturePayload();
+        JsonNode payload = capturePayload();
         for (String key : CONSUMER_KEYS)
         {
-            assertTrue(payload.containsKey(key), "消费侧要读的键缺失：" + key);
+            assertTrue(payload.has(key), "消费侧要读的键缺失：" + key);
         }
     }
 
@@ -167,14 +166,14 @@ class QualityHoldPayloadContractTest
         stubReleaseFlow();
         service.release(releaseDto("10"), 9L);
 
-        assertEquals(sorted(PRODUCER_KEYS), sorted(capturePayload().keySet()),
+        assertEquals(sorted(PRODUCER_KEYS), sorted(capturePayload().propertyNames()),
                 "键集合变更即跨模块契约变更，需同步 OutboxConsumeTask 与消费侧用例");
     }
 
     /**
-     * fastjson2 默认不写 null 值键，所以「引用为空」在报文里表现为缺键而非 "ncrId":null。
+     * 报文编解码默认不写 null 值键，所以「引用为空」在报文里表现为缺键而非 "ncrId":null。
      * 消费侧 OutboxConsumeTask#listCandidates 把缺 warehouseId/locationId 当「不按仓库/地点过滤」，
-     * 与冻结单本身可跨仓库冻结的语义一致；这条一旦改成 WriteMapNullValue，报文形态就变了，必须留用例。
+     * 与冻结单本身可跨仓库冻结的语义一致；这条一旦改为输出 null 键，报文形态就变了，必须留用例。
      */
     @Test
     void absentReferencesAreOmittedFromWireRatherThanSentAsNull()
@@ -182,10 +181,11 @@ class QualityHoldPayloadContractTest
         stubReleaseFlow();
         service.release(releaseDto("10"), 9L);
 
-        JSONObject payload = capturePayload();
-        assertTrue(!payload.containsKey("ncrId"), "null 引用不应上线成 \"ncrId\":null");
+        JsonNode payload = capturePayload();
+        assertTrue(!payload.has("ncrId"), "null 引用不应上线成 \"ncrId\":null");
         assertEquals(13, payload.size(), "缺 ncrId 时应为 13 键");
-        assertNotNull(payload.getString("batchNo"));
+        assertNotNull(payload.get("batchNo"));
+        assertTrue(payload.get("batchNo").isString());
     }
 
     @Test
@@ -194,13 +194,13 @@ class QualityHoldPayloadContractTest
         stubReleaseFlow();
         service.release(releaseDto("10"), 9L);
 
-        JSONObject payload = capturePayload();
-        assertInstanceOf(String.class, payload.get("qty"), "qty 必须是字符串，消费侧按 payload.getString(\"qty\") 取数");
-        assertInstanceOf(String.class, payload.get("holdId"), "BIGINT id 走字符串出口，防前端/下游精度丢失");
-        assertInstanceOf(String.class, payload.get("materialId"));
-        assertInstanceOf(String.class, payload.get("warehouseId"));
-        assertInstanceOf(String.class, payload.get("locationId"));
-        assertEquals(0, new BigDecimal(payload.getString("qty")).compareTo(new BigDecimal("10")));
+        JsonNode payload = capturePayload();
+        assertTrue(payload.get("qty").isString(), "qty 必须是字符串，消费侧按 payload.path(\"qty\").asString() 取数");
+        assertTrue(payload.get("holdId").isString(), "BIGINT id 走字符串出口，防前端/下游精度丢失");
+        assertTrue(payload.get("materialId").isString());
+        assertTrue(payload.get("warehouseId").isString());
+        assertTrue(payload.get("locationId").isString());
+        assertEquals(0, new BigDecimal(payload.path("qty").asString()).compareTo(new BigDecimal("10")));
     }
 
     @Test
@@ -209,6 +209,6 @@ class QualityHoldPayloadContractTest
         stubReleaseFlow();
         service.release(releaseDto("10"), 9L);
 
-        assertEquals(1, capturePayload().getIntValue("schemaVersion"));
+        assertEquals(1, capturePayload().path("schemaVersion").asInt());
     }
 }

@@ -1,6 +1,7 @@
 package com.bory.framework.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -38,6 +39,9 @@ class RedisTemplateWiringTest
             assertNotNull(cache.redisTemplate, "RedisCache.redisTemplate 应由 RedisConfig 装配");
             assertNotNull(ctx.getBean(RateLimiterAspect.class), "RateLimiterAspect 应完成装配");
             assertSame(cache.redisTemplate, ctx.getBean(RedisTemplate.class));
+            RedisTemplate<?, ?> template = ctx.getBean(RedisTemplate.class);
+            assertInstanceOf(BoryRedisJsonSerializer.class, template.getValueSerializer(),
+                    "redisTemplate 值序列化器应无条件收敛到 Jackson 侧 BoryRedisJsonSerializer");
         }
     }
 

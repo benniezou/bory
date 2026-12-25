@@ -13,9 +13,12 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryTypeReference;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.OutboxEvent;
 import com.bory.inventory.domain.dto.QcTransitionCommand;
@@ -130,9 +133,9 @@ class InspectionResultConsumeTest
     void inspectionMissingMaterialIdFailsWithoutTouchingStock()
     {
         OutboxEvent event = inspectionEvent(25L, "PASS", "4", "1", null);
-        JSONObject payload = JSONObject.parseObject(event.getPayloadJson());
+        Map<String, Object> payload = parsePayload(event.getPayloadJson());
         payload.remove("materialId");
-        event.setPayloadJson(payload.toJSONString());
+        event.setPayloadJson(BoryJson.wire().toJson(payload));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
         when(outboxMapper.claim(eq(25L), any(Date.class))).thenReturn(1);
 
@@ -374,9 +377,9 @@ class InspectionResultConsumeTest
     void ncrClosedMissingBatchFailsWithoutTouchingStock()
     {
         OutboxEvent event = ncrEvent(38L, "1");
-        JSONObject payload = JSONObject.parseObject(event.getPayloadJson());
+        Map<String, Object> payload = parsePayload(event.getPayloadJson());
         payload.remove("batchNo");
-        event.setPayloadJson(payload.toJSONString());
+        event.setPayloadJson(BoryJson.wire().toJson(payload));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
         when(outboxMapper.claim(eq(38L), any(Date.class))).thenReturn(1);
 
@@ -401,9 +404,14 @@ class InspectionResultConsumeTest
         assertTrue(sql.contains("'NCR_CLOSED'"));
     }
 
+    private static Map<String, Object> parsePayload(String payloadJson)
+    {
+        return BoryJson.wire().fromJson(payloadJson, new BoryTypeReference<LinkedHashMap<String, Object>>() {});
+    }
+
     private OutboxEvent ncrEvent(Long id, String defectQty)
     {
-        JSONObject payload = new JSONObject();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("ncrId", "777");
         payload.put("ncrNo", "NCR-20261209-0001");
         payload.put("sourceType", "IQC");
@@ -418,7 +426,7 @@ class InspectionResultConsumeTest
         event.setEventKey("QMS:NCR_CLOSED:777");
         event.setEventType("NCR_CLOSED");
         event.setAggregateId(777L);
-        event.setPayloadJson(payload.toJSONString());
+        event.setPayloadJson(BoryJson.wire().toJson(payload));
         event.setPublishStatus("PENDING");
         event.setRetryCount(0);
         return event;
@@ -427,7 +435,7 @@ class InspectionResultConsumeTest
     private OutboxEvent inspectionEvent(Long id, String overallResult, String passQty, String failQty,
             String inspectionType)
     {
-        JSONObject payload = new JSONObject();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("orderId", "555");
         payload.put("inspectionNo", "QI-20261209-0001");
         payload.put("taskId", "666");
@@ -446,7 +454,7 @@ class InspectionResultConsumeTest
         event.setEventKey("QMS:INSPECTION_RESULT:555");
         event.setEventType("INSPECTION_RESULT");
         event.setAggregateId(555L);
-        event.setPayloadJson(payload.toJSONString());
+        event.setPayloadJson(BoryJson.wire().toJson(payload));
         event.setPublishStatus("PENDING");
         event.setRetryCount(0);
         return event;

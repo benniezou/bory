@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -13,7 +14,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import com.alibaba.fastjson2.JSON;
 import com.bory.common.json.BoryJson;
 import com.bory.weaver.pojo.dept.params.DeptSyncData;
 import com.bory.weaver.pojo.dept.params.DeptSyncRequest;
@@ -23,13 +23,11 @@ import com.bory.weaver.pojo.eb.params.datasetv2.E10FormDatasetRequest;
 import tools.jackson.databind.JsonNode;
 
 /**
- * fastjson2迁移 B4-0：泛微请求体 wire 序列化的黄金夹具。
+ * fastjson2迁移 B4-0（B6 起为固定黄金夹具）：泛微请求体 wire 序列化的字节契约。
  *
  * <p>判据：对端（E10）按字节接收请求体，迁移前后必须等价。
- * Map 夹具（Eb 与 Esb 系列六处调用点的真实形状）断言与 {@code JSON.toJSONString}（fastjson2 默认，
- * 即原 {@code JSONObject.toJSONString} 路径）**逐字节相等**；POJO 夹具不断言字节——fastjson2
- * bean 字段序为字母序、Jackson 为声明序（B4-0 偏差登记），改断言树等价 + 契约键名
- * （{@code access_token} 双注解）+ null 跳过语义。</p>
+ * Map 夹具（Eb 与 Esb 系列六处调用点的真实形状）断言与固定黄金字面量**逐字节相等**；
+ * POJO 夹具改断言树等价 + 契约键名（{@code access_token}）+ null 跳过语义。</p>
  */
 class E10WireJsonGoldenTest
 {
@@ -38,13 +36,8 @@ class E10WireJsonGoldenTest
         return BoryJson.wire().toJson(value);
     }
 
-    private String legacy(Object value)
-    {
-        return JSON.toJSONString(value);
-    }
-
     @Test
-    void linkedHashMapIsByteExactWithFastjson2()
+    void linkedHashMapIsByteExactWithWireContract()
     {
         Map<String, Object> paramMap = new LinkedHashMap<>();
         paramMap.put("access_token", "TGT-abc");
@@ -63,12 +56,14 @@ class E10WireJsonGoldenTest
         list.add(3);
         paramMap.put("list", list);
 
-        assertEquals(legacy(paramMap), wire(paramMap), "Map 请求体字节漂移: " + wire(paramMap));
-        assertFalse(wire(paramMap).contains("skippedNull"), "null 键必须省略（对齐 fastjson2 默认）");
+        assertEquals("{\"access_token\":\"TGT-abc\",\"userid\":\"1001\",\"disporder\":12,"
+                + "\"longId\":1234567890123456789,\"flag\":true,\"nested\":{\"k\":\"v\"},"
+                + "\"list\":[\"a\",null,3]}", wire(paramMap), "Map 请求体字节漂移: " + wire(paramMap));
+        assertFalse(wire(paramMap).contains("skippedNull"), "null 键必须省略");
     }
 
     @Test
-    void hashMapIsByteExactWithFastjson2()
+    void hashMapIsByteExactWithWireContract()
     {
         Map<String, Object> paramMap = new HashMap<>();
         paramMap.put("access_token", "TGT-abc");
@@ -76,24 +71,27 @@ class E10WireJsonGoldenTest
         paramMap.put("isReturnDetail", "0");
         paramMap.put("condition", null);
 
-        assertEquals(legacy(paramMap), wire(paramMap), "HashMap 迭代序两侧一致，必须逐字节相等");
+        assertEquals("{\"access_token\":\"TGT-abc\",\"objId\":\"88\",\"isReturnDetail\":\"0\"}", wire(paramMap),
+                "HashMap 迭代序与 null 跳过必须符合既有黄金字节");
     }
 
     @Test
-    void dateSerializedWithFastjson2Pattern()
+    void dateSerializedWithWirePattern()
     {
         Map<String, Object> paramMap = new LinkedHashMap<>();
         // 2026-12-25 08:30:15 本地时区
-        paramMap.put("createdate", new Date(1766622615000L));
+        Date createdate = new Date(1766622615000L);
+        paramMap.put("createdate", createdate);
 
-        assertEquals(legacy(paramMap), wire(paramMap),
-                "java.util.Date 必须沿用 fastjson2 的 yyyy-MM-dd HH:mm:ss 形态");
+        String expectedDate = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(createdate);
+        assertEquals("{\"createdate\":\"" + expectedDate + "\"}", wire(paramMap),
+                "java.util.Date 必须沿用 yyyy-MM-dd HH:mm:ss 形态");
         assertTrue(wire(paramMap).matches("\\{\"createdate\":\"\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\"}"),
                 "日期形态非对端契约: " + wire(paramMap));
     }
 
     @Test
-    void deptSyncRequestEmitsAccessTokenKeyAndTreeEqualsFastjson2()
+    void deptSyncRequestEmitsAccessTokenKeyAndTreeEqualsGolden()
     {
         DeptSyncRequest request = new DeptSyncRequest();
         request.setAccessToken("TGT-xyz");
@@ -111,9 +109,10 @@ class E10WireJsonGoldenTest
         assertFalse(json.contains("\"accessToken\""), "camelCase 泄漏到对端契约: " + json);
         assertFalse(json.contains("dataRule"), "null 字段必须省略");
 
-        JsonNode legacyTree = BoryJson.wire().readTree(legacy(request));
+        JsonNode goldenTree = BoryJson.wire().readTree(
+                "{\"access_token\":\"TGT-xyz\",\"data\":[{\"name\":\"生产部\",\"code\":\"SC\",\"disporder\":5}]}");
         JsonNode wireTree = BoryJson.wire().readTree(json);
-        assertEquals(legacyTree, wireTree, "POJO 树等价被破坏（字段序差异外）");
+        assertEquals(goldenTree, wireTree, "POJO 树等价被破坏（字段序差异外）");
     }
 
     @Test
@@ -132,6 +131,8 @@ class E10WireJsonGoldenTest
 
         String json = wire(request);
         assertFalse(json.contains("isReturnDetail"), "嵌套 POJO 的 null 字段必须跳过（E10ConditionOperation 契约）");
-        assertEquals(BoryJson.wire().readTree(legacy(request)), BoryJson.wire().readTree(json));
+        JsonNode goldenTree = BoryJson.wire().readTree(
+                "{\"access_token\":\"TGT-xyz\",\"userid\":\"1001\",\"datajson\":{\"condition\":{\"fieldNoFindIgnore\":\"dept\"},\"page\":1}}");
+        assertEquals(goldenTree, BoryJson.wire().readTree(json));
     }
 }

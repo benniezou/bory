@@ -14,9 +14,11 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -204,7 +206,7 @@ class OutboxConsumeTaskTest
 
     private String payload(String qty)
     {
-        JSONObject payload = new JSONObject();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("holdId", "10");
         payload.put("holdNo", "QH-2026-001");
         payload.put("eventType", "QUALITY_HOLD");
@@ -215,7 +217,7 @@ class OutboxConsumeTaskTest
         payload.put("warehouseId", "100");
         payload.put("locationId", "111");
         payload.put("qty", qty);
-        return payload.toJSONString();
+        return BoryJson.wire().toJson(payload);
     }
 
     private InventoryBalance balance(Long id, String onHand)

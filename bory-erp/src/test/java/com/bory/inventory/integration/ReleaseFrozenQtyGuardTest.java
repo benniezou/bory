@@ -13,9 +13,11 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.OutboxEvent;
 import com.bory.inventory.domain.dto.QcTransitionCommand;
@@ -185,19 +187,19 @@ class ReleaseFrozenQtyGuardTest
 
     private String payload(String qty)
     {
-        JSONObject payload = basePayload();
+        Map<String, Object> payload = basePayload();
         payload.put("qty", qty);
-        return payload.toJSONString();
+        return BoryJson.wire().toJson(payload);
     }
 
     private String payloadWithoutQty()
     {
-        return basePayload().toJSONString();
+        return BoryJson.wire().toJson(basePayload());
     }
 
-    private JSONObject basePayload()
+    private Map<String, Object> basePayload()
     {
-        JSONObject payload = new JSONObject();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("holdId", "10");
         payload.put("holdNo", "QH-2026-001");
         payload.put("eventType", "QUALITY_HOLD");
