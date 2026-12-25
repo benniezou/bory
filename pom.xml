@@ -173,6 +173,13 @@
                 <version>${bory.version}</version>
             </dependency>
 
+            <!-- 设备资产管理模块 eam（EAM-00 矩阵 B0：设备/模具主责自 gad 逐步析出）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-eam</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
             <!-- 业务模块 erp（客户/销售/采购/库存；原 bory-customer、bory-inventory 并入）-->
             <dependency>
                 <groupId>com.bory</groupId>
@@ -286,6 +293,7 @@
         <module>bory-quartz</module>
         <module>bory-dataproc</module>
         <module>bory-gad</module>
+        <module>bory-eam</module>
         <module>bory-erp</module>
         <module>bory-scm</module>
         <module>bory-qms</module>

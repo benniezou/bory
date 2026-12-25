@@ -79,6 +79,12 @@
             <artifactId>bory-gad</artifactId>
         </dependency>
 
+        <!-- 设备资产管理模块 EAM（设备/模具主责，EAM-00-B 矩阵 B0 骨架）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-eam</artifactId>
+        </dependency>
+
         <!-- 业务模块（客户/销售/采购/库存）-->
         <dependency>
             <groupId>com.bory</groupId>
