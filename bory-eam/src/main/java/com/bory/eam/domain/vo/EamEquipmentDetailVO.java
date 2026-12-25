@@ -4,7 +4,7 @@ import com.bory.gad.asset.domain.AssetInfo;
 import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.eam.domain.EamCalibrationRecord;
 import com.bory.eam.domain.EamEquipment;
-import com.bory.gad.insp.domain.EamMaintTask;
+import com.bory.eam.maintenance.domain.EamMaintTask;
 import java.util.List;
 
 /**

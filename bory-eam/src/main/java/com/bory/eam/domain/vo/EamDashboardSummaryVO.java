@@ -1,7 +1,7 @@
 package com.bory.eam.domain.vo;
 
 import com.bory.eam.domain.AssetRepairRecord;
-import com.bory.gad.insp.domain.EamMaintTask;
+import com.bory.eam.maintenance.domain.EamMaintTask;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;

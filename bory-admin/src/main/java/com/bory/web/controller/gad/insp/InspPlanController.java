@@ -6,12 +6,12 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
-import com.bory.gad.insp.constants.InspPermissions;
-import com.bory.gad.insp.domain.*;
-import com.bory.gad.insp.dto.InspActionRequest;
-import com.bory.gad.insp.service.InspPlanService;
-import com.bory.gad.insp.service.InspTaskGenerationService;
-import com.bory.gad.insp.support.InspIdempotency;
+import com.bory.eam.inspection.constants.InspPermissions;
+import com.bory.eam.inspection.domain.*;
+import com.bory.eam.inspection.dto.InspActionRequest;
+import com.bory.eam.inspection.service.InspPlanService;
+import com.bory.eam.inspection.service.InspTaskGenerationService;
+import com.bory.eam.inspection.support.InspIdempotency;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 

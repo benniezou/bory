@@ -3,8 +3,8 @@ package com.bory.web.controller.gad.insp;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
-import com.bory.gad.insp.constants.InspPermissions;
-import com.bory.gad.insp.service.InspTaskService;
+import com.bory.eam.inspection.constants.InspPermissions;
+import com.bory.eam.inspection.service.InspTaskService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
