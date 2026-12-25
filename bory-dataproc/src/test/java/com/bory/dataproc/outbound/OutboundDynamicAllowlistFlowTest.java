@@ -37,7 +37,6 @@ import com.bory.dataproc.outbound.exec.OutboundBulkhead;
 import com.bory.dataproc.outbound.policy.AllowlistTargetPolicy;
 import com.bory.dataproc.outbound.policy.TargetPolicy;
 import com.bory.dataproc.outbound.policy.TenantQuotaGuard;
-import com.bory.dataproc.outbound.policy.TrustedOriginPolicy;
 import com.bory.dataproc.outbound.service.ApiOutboundFacade;
 import com.bory.dataproc.outbound.service.DeadLetterAlerter;
 import com.bory.dataproc.outbound.service.OutboundSubmissionService;
@@ -125,8 +124,7 @@ class OutboundDynamicAllowlistFlowTest
 
         CanonicalJson json = new CanonicalJson();
         ApiOutboundAllowlistServiceImpl source = new ApiOutboundAllowlistServiceImpl(db.allowlistMapper, props);
-        policy = new AllowlistTargetPolicy(props, db.loopbackTolerantValidator(),
-                new TrustedOriginPolicy(props.getPolicy()), source);
+        policy = new AllowlistTargetPolicy(props, db.loopbackTolerantValidator(), source);
         OutboundApiExecutor executor = new OutboundApiExecutor(props, db.loopbackTolerantValidator(), json,
                 List.of(new ApiAuthRouter(List.of())));
         OutboundSubmissionService submissionService = new OutboundSubmissionService(props, policy,

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import com.bory.common.annotation.RateLimiter;
 import com.bory.common.constant.Constants;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.domain.entity.Menu;
@@ -15,6 +16,7 @@ import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginBody;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.core.text.Convert;
+import com.bory.common.enums.LimitType;
 import com.bory.common.utils.DateUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -53,6 +55,7 @@ public class LoginController
      * @param loginBody 登录信息
      * @return 结果
      */
+    @RateLimiter(time = 60, count = 20, limitType = LimitType.IP)
     @PostMapping("/login")
     public AjaxResult login(@RequestBody LoginBody loginBody)
     {

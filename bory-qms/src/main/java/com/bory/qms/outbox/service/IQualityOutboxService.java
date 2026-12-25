@@ -11,6 +11,10 @@ import com.bory.qms.outbox.domain.OutboxDeadLetterVo;
  * PENDING 事件并回写 publish_status。V1.0 不内置消费者。
  * </p>
  * <p>
+ * 表约定：一个集成方向一张 outbox 表。当前仅 QMS→ERP 的 {@code qm_integration_outbox}；
+ * ERP 侧 {@code OutboxEvent} 是同一张表的只读视图，不另建自有 outbox 表。
+ * </p>
+ * <p>
  * 状态回写只有 ERP 侧的 {@code com.bory.inventory.mapper.OutboxMapper} 一处：本服务不提供
  * markSuccess/markFailed，避免出现第二条改写同批行的路径（无租约前提、用 Java 时钟、不转 DEAD）。
  * 本服务只提供入队与只读/运维出口。
@@ -28,7 +32,8 @@ public interface IQualityOutboxService
     int MAX_DEAD_LETTER_LIMIT = 200;
 
     /**
-     * 事务内投递一条事件（eventKey 全局幂等，重复投递静默忽略）
+     * 事务内投递一条事件（eventKey 全局幂等，重复投递静默忽略）。
+     * 必须在调用方已开启的事务内执行，事务外调用直接拒绝。
      */
     void enqueue(String eventKey, String eventType, String aggregateType, Long aggregateId, String payloadJson);
 

@@ -111,7 +111,7 @@ class OutboundSqlDialectGuardTest
     @DisplayName("DDL 与调度入口：只留 MySQL 口径，周期任务走 Quartz")
     void ddlAndSchedulingEntryAreMysqlNative() throws Exception
     {
-        Path sql = moduleRoot().resolve("src/main/resources/outbound/api_outbound_gateway.sql");
+        Path sql = moduleRoot().resolve("src/main/resources/mapper/outbound/api_outbound_gateway.sql");
         assertTrue(Files.exists(sql), "生产 DDL 不见了: " + sql);
         String text = stripSqlComments(Files.readString(sql, StandardCharsets.UTF_8)).toLowerCase(Locale.ROOT);
         assertTrue(text.contains("engine = innodb"), "DDL 丢了 MySQL 引擎子句");

@@ -32,10 +32,10 @@ public class ProjectBomLink extends BaseEntity {
     /** 当前使用BOM版本ID */
     @TableField("bom_version_id")
     private Long bomVersionId;
-    /** BOM单号快照（关联时自 bory-md material_bom.bom_no 落库，Q118） */
+    /** BOM单号快照（关联时自 bory-plm material_bom.bom_no 落库，Q118） */
     @TableField("bom_no")
     private String bomNo;
-    /** BOM版本号快照（关联时自 bory-md material_bom.bom_version 落库，Q118） */
+    /** BOM版本号快照（关联时自 bory-plm material_bom.bom_version 落库，Q118） */
     @TableField("bom_version")
     private String bomVersion;
     /** 关联状态 */

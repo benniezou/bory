@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import com.bory.common.annotation.RateLimiter;
 import com.bory.common.enums.LimitType;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.CacheKeyUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.ip.IpUtils;
 
@@ -78,7 +79,7 @@ public class RateLimiterAspect
         StringBuffer stringBuffer = new StringBuffer(rateLimiter.key());
         if (rateLimiter.limitType() == LimitType.IP)
         {
-            stringBuffer.append(IpUtils.getIpAddr()).append("-");
+            stringBuffer.append(CacheKeyUtils.digest(IpUtils.getIpAddr())).append("-");
         }
         MethodSignature signature = (MethodSignature) point.getSignature();
         Method method = signature.getMethod();

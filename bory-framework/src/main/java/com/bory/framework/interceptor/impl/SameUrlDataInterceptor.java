@@ -8,10 +8,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import com.alibaba.fastjson2.JSON;
 import com.bory.common.constant.CacheConstants;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.filter.RepeatedlyRequestWrapper;
+import com.bory.common.utils.CacheKeyUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.http.HttpHelper;
 import com.bory.framework.interceptor.RepeatSubmitInterceptor;
@@ -61,7 +61,7 @@ public class SameUrlDataInterceptor extends RepeatSubmitInterceptor
         // body参数为空，获取Parameter的数据
         if (StringUtils.isEmpty(nowParams))
         {
-            nowParams = JSON.toJSONString(request.getParameterMap());
+            nowParams = jsonCodec.toJson(request.getParameterMap());
         }
         Map<String, Object> nowDataMap = new HashMap<String, Object>();
         nowDataMap.put(REPEAT_PARAMS, nowParams);
@@ -71,9 +71,9 @@ public class SameUrlDataInterceptor extends RepeatSubmitInterceptor
         String requestKey = request.getMethod() + ":" + request.getRequestURI()
                 + "?" + StringUtils.trimToEmpty(request.getQueryString());
 
-        // 唯一标识（请求标识 + 消息头里的令牌，区分不同用户）
-        String cacheRepeatKey = CacheConstants.REPEAT_SUBMIT_KEY + requestKey
-                + StringUtils.trimToEmpty(request.getHeader(header));
+        // 唯一标识（请求标识 + 消息头里的令牌，区分不同用户）摘要入键，避免明文地址与令牌可枚举
+        String identity = requestKey + "\n" + StringUtils.trimToEmpty(request.getHeader(header));
+        String cacheRepeatKey = CacheConstants.REPEAT_SUBMIT_KEY + CacheKeyUtils.digest(identity);
 
         Object sessionObj = redisCache.getCacheObject(cacheRepeatKey);
         if (sessionObj instanceof Map)

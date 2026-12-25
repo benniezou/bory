@@ -13,6 +13,9 @@ import com.bory.outsource.mapper.OsOutsideWarehouseMapper;
 import com.bory.outsource.service.IOutsourceWarehouseService;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.mapper.SiteMapper;
+import com.bory.scm.supplier.control.ScmSupplierControlBizType;
+import com.bory.scm.supplier.control.service.IScmSupplierControlGuard;
+import com.bory.scm.supplier.control.support.ScmSupplierControlModeSupport;
 import com.bory.scm.supplier.domain.Supplier;
 import com.bory.scm.supplier.service.ISupplierService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +57,12 @@ public class OutsourceWarehouseServiceImpl implements IOutsourceWarehouseService
 
     @Autowired
     private ISupplierService supplierService;
+
+    @Autowired
+    private IScmSupplierControlGuard supplierControlGuard;
+
+    @Autowired
+    private ScmSupplierControlModeSupport controlModeSupport;
 
     @Override
     public IPage<OsOutsideWarehouse> selectWarehousePage(Page<OsOutsideWarehouse> page,
@@ -157,6 +166,12 @@ public class OutsourceWarehouseServiceImpl implements IOutsourceWarehouseService
         if (supplier == null)
         {
             throw new ServiceException("OS_WAREHOUSE_SUPPLIER_NOT_FOUND: 供应商不存在或已删除");
+        }
+        ScmSupplierControlModeSupport.Gate controlGate = controlModeSupport.gate(
+                supplierControlGuard, supplierId, ScmSupplierControlBizType.OUTSOURCE, "outsource_warehouse_save");
+        if (controlGate.enforceBlocked())
+        {
+            throw new ServiceException("SCM 管控拦截：" + controlGate.blockReason());
         }
         return supplier;
     }

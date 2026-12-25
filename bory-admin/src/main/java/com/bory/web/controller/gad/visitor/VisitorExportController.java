@@ -1,11 +1,13 @@
 package com.bory.web.controller.gad.visitor;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RateLimiter;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.enums.LimitType;
 import com.bory.gad.visitor.constants.VisitorPermissions;
 import com.bory.gad.visitor.dto.VisitorExportQuery;
 import com.bory.gad.visitor.dto.VisitorExportRequest;
@@ -51,6 +53,7 @@ public class VisitorExportController extends BaseController {
     @PreAuthorize("@ss.hasPermi('" + VisitorPermissions.EXPORT_MANAGE + "')")
     @Log(title = "访客档案导出", businessType = BusinessType.INSERT)
     @RepeatSubmit
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping
     public AjaxResult create(@RequestBody VisitorExportRequest request,
                              @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {

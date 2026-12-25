@@ -146,7 +146,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     private static final String BOM_SUPPLY_PHANTOM = "3";
 
-    /** BOM 类型（字典 erp_bom_type）：1 制造 BOM，与 bory-md selectDefaultPublishedBom 口径一致 */
+    /** BOM 类型（字典 erp_bom_type）：1 制造 BOM，与 bory-plm selectDefaultPublishedBom 口径一致 */
     private static final String BOM_TYPE_MANUFACTURE = "1";
 
     /** 编码业务类型：工单 / 报工（与 sys_number_rule.business_type 一致，不是 rule_code） */
@@ -253,7 +253,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     @Autowired
     private IMaterialBomService materialBomService;
 
-    /** BOM 引擎（bory-md）：多层展开 + 循环引用守卫，工单用料快照的虚拟件穿透走这里 */
+    /** BOM 引擎（bory-plm）：多层展开 + 循环引用守卫，工单用料快照的虚拟件穿透走这里 */
     @Autowired
     private IMaterialBomEngineService materialBomEngineService;
 

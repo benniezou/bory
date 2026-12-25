@@ -45,7 +45,7 @@ import static org.mockito.Mockito.when;
 /**
  * BORY-12-0334（Q118）：PLM 跨模块引用落库前守卫。
  * <p>
- * linkBom 引用 bory-md material_bom：版本行必须存在、已发布（bom_status=2），
+ * linkBom 引用 bory-plm material_bom：版本行必须存在、已发布（bom_status=2），
  * 且与主档同族（parent_material_id + bom_type 一致），落库时快照 bomNo/bomVersion，
  * 履历快照 to/from 版本可读字段（悬空旧行仅快照置空、不阻断）；
  * linkQa 引用 bory-qms qm_inspection_task：检验批次必须存在、未取消且类型与
@@ -103,7 +103,7 @@ class CrossModuleRefGuardTest
 
     /* ================= 桩装配 ================= */
 
-    /** bory-md material_bom 版本行（每行即一个版本，id 为版本ID） */
+    /** bory-plm material_bom 版本行（每行即一个版本，id 为版本ID） */
     private static MaterialBom mdBom(Long id, String bomNo, String version, String status,
                                      Long parentMaterialId, String bomType)
     {

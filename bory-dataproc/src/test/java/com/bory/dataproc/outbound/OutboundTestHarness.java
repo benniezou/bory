@@ -37,7 +37,7 @@ import com.bory.dataproc.outbound.policy.UrlSecurityValidator;
  * 真实数据库上确实只让一个赢家通过，而 mock 只能证明「我调了某个方法」。
  * 状态机、行锁语义、CHECK 约束、唯一索引这些恰恰是 mock 永远测不出来的部分。
  *
- * <p>DDL 只有一份：{@code src/main/resources/outbound/api_outbound_gateway.sql}（生产口径），
+ * <p>DDL 只有一份：{@code src/main/resources/mapper/outbound/api_outbound_gateway.sql}（生产口径），
  * 测试执行前做机械转换去掉 MySQL 专属子句。转换的正确性由
  * {@code OutboundDdlContractTest} 的逐列比对守住 —— 它同时比对原始文件与转换后脚本，
  * 所以「转换把列吃掉」不会静默通过。
@@ -50,7 +50,7 @@ import com.bory.dataproc.outbound.policy.UrlSecurityValidator;
 final class OutboundTestHarness implements AutoCloseable
 {
     /** 生产 DDL 在模块资源里的位置（同时也是运维执行的那一份） */
-    static final String DDL_RESOURCE = "/outbound/api_outbound_gateway.sql";
+    static final String DDL_RESOURCE = "/mapper/outbound/api_outbound_gateway.sql";
 
     private final String jdbcUrl;
     private final SqlSessionFactory factory;

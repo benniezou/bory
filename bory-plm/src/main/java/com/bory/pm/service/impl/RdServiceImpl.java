@@ -34,7 +34,7 @@ import java.util.Objects;
 /**
  * 研发扩展档与项目BOM关联服务实现
  * <p>
- * BOM 关联（Q118）：引用落库前校验 bory-md 侧版本行存在且已发布、与主档同族，
+ * BOM 关联（Q118）：引用落库前校验 bory-plm 侧版本行存在且已发布、与主档同族，
  * 并快照 bomNo/bomVersion；历史悬空旧版本不阻断替换，履历快照相应置空。
  *
  * @author bory
@@ -46,7 +46,7 @@ public class RdServiceImpl implements IRdService
     /** 客户确认状态字典无专门定义，沿用 erp_pm_customer_feedback_status 的默认值 PENDING */
     private static final String DEFAULT_CUSTOMER_APPROVAL_STATUS = "PENDING";
 
-    /** bory-md 字典 erp_bom_status：2 已发布。仅已发布版本允许被项目关联（Q118） */
+    /** bory-plm 字典 erp_bom_status：2 已发布。仅已发布版本允许被项目关联（Q118） */
     private static final String MD_BOM_STATUS_PUBLISHED = "2";
 
     private final ProjectRdProfileMapper rdProfileMapper;
@@ -377,7 +377,7 @@ public class RdServiceImpl implements IRdService
         return profiles.isEmpty() ? null : profiles.get(0);
     }
 
-    /** 校验 bory-md 侧 BOM 版本行存在且已发布（Q118 跨模块引用守卫） */
+    /** 校验 bory-plm 侧 BOM 版本行存在且已发布（Q118 跨模块引用守卫） */
     private MaterialBom requirePublishedBomVersion(Long bomVersionId)
     {
         MaterialBom versionBom = materialBomMapper.selectById(bomVersionId);

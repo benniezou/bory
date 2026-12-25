@@ -53,4 +53,7 @@ public interface MdExchangeRateMapper extends BaseMapper<MdExchangeRate>
 
     /** 将指定记录标记为最新 */
     int markLatest(@Param("id") Long id);
+
+    /** 汇率档案表内最大生效日期（无记录返回 null） */
+    LocalDate selectMaxEffectiveDate();
 }

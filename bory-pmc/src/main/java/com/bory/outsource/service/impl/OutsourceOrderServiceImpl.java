@@ -25,6 +25,9 @@ import com.bory.mes.production.mapper.ProductionOrderMapper;
 import com.bory.mes.production.mapper.ProductionOrderMaterialMapper;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.mapper.SiteMapper;
+import com.bory.scm.supplier.control.ScmSupplierControlBizType;
+import com.bory.scm.supplier.control.service.IScmSupplierControlGuard;
+import com.bory.scm.supplier.control.support.ScmSupplierControlModeSupport;
 import com.bory.scm.supplier.domain.Supplier;
 import com.bory.scm.supplier.service.ISupplierService;
 import com.bory.system.service.IBusinessCodeService;
@@ -175,6 +178,12 @@ public class OutsourceOrderServiceImpl implements IOutsourceOrderService
     private ISupplierService supplierService;
 
     @Autowired
+    private IScmSupplierControlGuard supplierControlGuard;
+
+    @Autowired
+    private ScmSupplierControlModeSupport controlModeSupport;
+
+    @Autowired
     private IBusinessCodeService businessCodeService;
 
     @Override
@@ -258,6 +267,12 @@ public class OutsourceOrderServiceImpl implements IOutsourceOrderService
         if (supplier == null)
         {
             throw new ServiceException("OS_SUPPLIER_NOT_FOUND: 供应商不存在或已删除");
+        }
+        ScmSupplierControlModeSupport.Gate controlGate = controlModeSupport.gate(
+                supplierControlGuard, dto.getSupplierId(), ScmSupplierControlBizType.OUTSOURCE, "outsource_order_save");
+        if (controlGate.enforceBlocked())
+        {
+            throw new ServiceException("SCM 管控拦截：" + controlGate.blockReason());
         }
         requireInWarehouse(dto.getInWarehouseId());
         requireOutsideWarehouse(dto.getOutWarehouseId(), dto.getSupplierId());

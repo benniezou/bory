@@ -70,7 +70,7 @@ public class AuthService {
                 }
             }
         } catch (URISyntaxException e) {
-            log.warn("解析 E10 OAuth2 回调地址失败：{}", e.getMessage());
+            log.warn("解析 E10 OAuth2 回调地址失败：{}", e.getMessage(), e);
         }
         return null;
     }
@@ -86,7 +86,7 @@ public class AuthService {
         paramMap.put("redirect_uri", tokenParam.getRedirectUri());
         String resJson = HttpUtils.sendPost(
                 host + ACCESS_TOKEN_PATH + "?" + HttpUtils.buildUrlParams(paramMap), "", headers);
-        return JSONObject.parseObject(resJson, AccessToken.class);
+        return E10JsonParser.parseE10Json(resJson, "获取 E10 访问令牌").toJavaObject(AccessToken.class);
     }
 
     /** 使用访问令牌获取 E10 当前登录用户信息 */
@@ -96,7 +96,7 @@ public class AuthService {
         paramMap.put("access_token", accessToken);
         String resJson = HttpUtils.sendPost(
                 host + PROFILE_PATH + "?" + HttpUtils.buildUrlParams(paramMap), "", headers);
-        return JSONObject.parseObject(resJson);
+        return E10JsonParser.parseE10Json(resJson, "获取 E10 用户信息");
     }
 
     private static String decode(String value) {

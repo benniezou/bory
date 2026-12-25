@@ -1,10 +1,12 @@
 package com.bory.web.controller.dataproc.dispatch;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RateLimiter;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.enums.LimitType;
 import com.bory.common.utils.poi.ExcelUtil;
 import com.bory.dataproc.domain.DispatchSourceColumn;
 import com.bory.dataproc.service.IDispatchSourceColumnService;
@@ -54,6 +56,7 @@ public class DispatchSourceColumnController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('dispatch:standard:export')")
     @Log(title = "数据标准-字段", businessType = BusinessType.EXPORT)
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping("/export")
     public void export(HttpServletResponse response, DispatchSourceColumn sysSourceColumn)
     {

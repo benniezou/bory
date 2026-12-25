@@ -93,8 +93,9 @@ public class BusinessCodeServiceImpl extends ServiceImpl<CodeRuleMapper, CodeRul
         String periodKey = resolvePeriodKey(rule, resetType, businessDay);
         String datePart = resolveDatePart(rule, resetType, periodKey, businessDay);
 
-        // §6.4 第 3 步（前半）：初始化当期流水。并发首取时只有一个事务插得进去，其余返回 0 行且不报错
-        sequenceMapper.insertIgnoreSequence(IdWorker.getId(), rule.getRuleCode(), periodKey);
+        // §6.4 第 3 步（前半）：初始化当期流水并直接取得排他锁。并发首取只有一个事务插得进去，
+        // 其余走 ON DUPLICATE KEY UPDATE 等待排他锁，不再用 insert ignore 的共享锁升级（N-230）
+        sequenceMapper.insertOrLockSequence(IdWorker.getId(), rule.getRuleCode(), periodKey);
 
         // §6.4 第 3 步（后半）：锁行取号。FOR UPDATE 把「同一规则 + 同一周期」的并发请求排成队，锁到事务结束才放
         CodeSequence sequence = sequenceMapper.selectSequenceForUpdate(rule.getRuleCode(), periodKey);
@@ -109,7 +110,13 @@ public class BusinessCodeServiceImpl extends ServiceImpl<CodeRuleMapper, CodeRul
         String serial = formatSerial(rule, nextValue, sequenceLength);
 
         // §6.4 第 4 步：递增回写。号按已发出去算，提交后不再回收
-        sequenceMapper.updateSequenceValue(sequence.getId(), nextValue);
+        // 影响 0 行说明锁到的那行在锁间隙没了（人工清表/误删），此时号其实没占上，
+        // 静默返回会让下一张单拿到同一个号，所以必须抛（N-220 ②，与「每处 update 查行数」惯例对齐）。
+        if (sequenceMapper.updateSequenceValue(sequence.getId(), nextValue) != 1)
+        {
+            throw new ServiceException(String.format("编码规则【%s】周期【%s】的流水回写失败，未推进到 %d",
+                    rule.getRuleCode(), periodKey, nextValue));
+        }
 
         // §6.4 第 5 步：前缀 + 日期段 + 固定位数流水
         return buildCode(rule, datePart, serial);

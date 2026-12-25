@@ -1,5 +1,7 @@
 package com.bory.common.constant;
 
+import com.bory.common.utils.PasswordPolicy;
+
 /**
  * 用户常量信息
  * 
@@ -76,11 +78,13 @@ public class UserConstants
     /**
      * 密码长度限制（仅用于登录前置校验，BORY-12-0070）
      * <p>
-     * 故意低于设置侧口径（{@code PasswordPolicy} 最短 8 位）：存量短密码账号
+     * 下限故意低于设置侧口径（{@code PasswordPolicy} 最短 8 位）：存量短密码账号
      * 必须仍可登录（登录后经自助改密/管理员重置收紧），否则升级即锁死老账号。
+     * 上限直接引用 {@link PasswordPolicy#MAX_LENGTH}，任何设置侧允许的口令长度
+     * 都必须能通过登录前置校验，否则设 21-32 位密码成功却下次登录必失败。
      * 新建/重置/改密入口一律走 PasswordPolicy，不使用本常量。
      * </p>
      */
     public static final int PASSWORD_MIN_LENGTH = 5;
-    public static final int PASSWORD_MAX_LENGTH = 20;
+    public static final int PASSWORD_MAX_LENGTH = PasswordPolicy.MAX_LENGTH;
 }

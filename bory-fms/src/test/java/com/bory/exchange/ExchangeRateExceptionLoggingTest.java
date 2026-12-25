@@ -26,6 +26,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.exception.ServiceException;
 import com.bory.exchange.config.ExchangeRateProperties;
+import com.bory.exchange.constant.ExchangeRateConstants;
 import com.bory.exchange.domain.MdCurrency;
 import com.bory.exchange.domain.MdExchangeRateProvider;
 import com.bory.exchange.domain.vo.SyncStatusVO;
@@ -137,6 +138,7 @@ class ExchangeRateExceptionLoggingTest
         inject(service, "syncMapper", syncMapper);
         inject(service, "syncDetailMapper", detailMapper);
         inject(service, "providerMapper", providerMapper);
+        inject(service, "exchangeRateMapper", mock(MdExchangeRateMapper.class));
         inject(service, "currencyService", currencyService);
         inject(service, "properties", new ExchangeRateProperties());
 
@@ -166,9 +168,14 @@ class ExchangeRateExceptionLoggingTest
         ExchangeRateServiceImpl service = new ExchangeRateServiceImpl();
         MdExchangeRateMapper rateMapper = mock(MdExchangeRateMapper.class);
         RedisCache redisCache = mock(RedisCache.class);
+        ICurrencyService currencyService = mock(ICurrencyService.class);
+        MdCurrency usd = new MdCurrency();
+        usd.setCurrencyCode("USD");
+        usd.setStatus(ExchangeRateConstants.FLAG_YES);
+        when(currencyService.requireByCode("USD")).thenReturn(usd);
         when(redisCache.getCacheObject(anyString())).thenReturn("not-a-number");
         inject(service, "exchangeRateMapper", rateMapper);
-        inject(service, "currencyService", mock(ICurrencyService.class));
+        inject(service, "currencyService", currencyService);
         inject(service, "properties", new ExchangeRateProperties());
         inject(service, "redisCache", redisCache);
 

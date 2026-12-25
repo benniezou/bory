@@ -1,0 +1,42 @@
+# 企业微信服务端 API 接入配置样例（不会被 Spring Boot 自动加载）
+# 部署时把 bory.wecom.* 合并到目标环境的 application-{env}.yml，
+# 并在 bory.outbound.policy.tenant-allowlist 放行 qyapi.weixin.qq.com。
+bory:
+  wecom:
+    enabled: false
+    base-url: https://qyapi.weixin.qq.com
+    corp-id: wwxxxxxxxxxxxx
+    agent-id: 1000002
+    credential-key: WECOM_CORP_SECRET
+    tenant-id: T_WECOM
+    refresh-margin-seconds: 300
+    timeout: 10s
+    alert-user-id: zhangsan|lisi
+    callback:
+      enabled: false                          # 打开后注册匿名回调入口（必须先配置下方凭据）
+      path: /wecom/callback                   # 与企微管理端「接收消息」URL 保持一致
+      token-credential-key: WECOM_CALLBACK_TOKEN
+      encoding-aes-key-credential-key: WECOM_CALLBACK_AES_KEY
+      receive-id: ""                          # 留空取 corp-id（自建应用回调）；第三方事件填 suiteid
+      default-reply: "success"                # 无被动回复时的响应体；按具体回调业务文档可改为 ""
+      timestamp-tolerance-seconds: 300
+      replay-window-seconds: 7200
+      max-replay-entries: 10000
+      max-body-bytes: 65536
+      ip-allowlist: []                        # 建议填企微 getcallbackip 返回的 IP 段，如 ["1.2.3.0/24"]
+    jssdk:
+      enabled: false                          # 打开后注册签名服务；前端 ww.register / ww.scanQRCode 需要
+      ticket-refresh-margin-seconds: 300     # jsapi_ticket / agent_config ticket 提前刷新窗口
+      allowed-url-prefixes: []               # 空白名单=拒绝所有（fail-closed）；按 scheme/host/port/path 组件比较
+        # - https://wecom.example.com/app    # 填页面 URL 前缀，不要带 # 片段与通配符
+    scan:
+      enabled: false                          # 打开后注册扫码结果处理器（POST /wecom/scan/result 的后端）
+      max-result-bytes: 2048                 # 单条 resultStr 的 UTF-8 字节上限
+      dedup-max-entries: 10000               # 进程内幂等表上限（有界）
+      dedup-window-seconds: 3600             # 同一 userid + resultStr 的去重窗口
+
+  outbound:
+    policy:
+      tenant-allowlist:
+        T_WECOM:
+          - qyapi.weixin.qq.com

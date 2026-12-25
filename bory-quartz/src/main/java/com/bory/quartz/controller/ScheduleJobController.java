@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RateLimiter;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.constant.Constants;
 import com.bory.common.core.controller.BaseController;
@@ -22,6 +23,7 @@ import com.bory.common.core.domain.AjaxResult;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.enums.LimitType;
 import com.bory.common.exception.job.TaskException;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.poi.ExcelUtil;
@@ -58,6 +60,7 @@ public class ScheduleJobController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('monitor:job:export')")
     @Log(title = "定时任务", businessType = BusinessType.EXPORT)
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping("/export")
     public void export(HttpServletResponse response, ScheduleJob sysJob)
     {

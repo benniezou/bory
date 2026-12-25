@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.alibaba.fastjson2.JSONException;
 import com.alibaba.fastjson2.JSONObject;
 import com.bory.common.exception.ServiceException;
 import com.bory.weaver.pojo.eb.params.datasetv2.E10ConditionDataJson;
@@ -426,6 +427,46 @@ class E10FormDatasetServiceTest
         assertTrue(result.isSuccess());
         assertEquals(12, result.getCount());
         assertFalse(body.get().contains("objId\":null") || body.get().contains("/v1/"));
+    }
+
+    @Test
+    @DisplayName("E6 合法空 datas 页返回成功空列表（末页条件），不视为失败")
+    void e6EmptyDataPageIsSuccessful()
+    {
+        overrideResponse.set("{\"message\":{\"code\":\"0\",\"msg\":\"success\"},"
+                + "\"data\":{\"datajson\":{\"status\":true,\"datas\":[]}}}");
+
+        E10FormDataResult result = service.getAllData(conditionRequest(), baseUrl, null);
+
+        assertTrue(result.isSuccess());
+        assertTrue(result.getDataList().isEmpty());
+    }
+
+    @Test
+    @DisplayName("E6 空响应按调用失败上抛，不返回成功空页")
+    void e6BlankResponseIsCallFailure()
+    {
+        overrideResponse.set("");
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> service.getAllData(conditionRequest(), baseUrl, null));
+
+        assertTrue(ex.getMessage().contains("调用失败"));
+        assertTrue(ex.getMessage().contains("无响应或返回为空"));
+    }
+
+    @Test
+    @DisplayName("E6 HTML 响应按调用失败上抛并保留 JSONException cause")
+    void e6HtmlResponseIsCallFailureWithJsonCause()
+    {
+        overrideResponse.set("<html>502 Bad Gateway</html>");
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> service.getAllData(conditionRequest(), baseUrl, null));
+
+        assertTrue(ex.getMessage().contains("调用失败"));
+        assertTrue(ex.getMessage().contains("不是合法 JSON"));
+        assertTrue(ex.getCause() instanceof JSONException);
     }
 
     @Test

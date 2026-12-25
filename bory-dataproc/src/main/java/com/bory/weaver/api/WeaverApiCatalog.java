@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 泛微 API 路径目录检索：反射收集 {@link WeaverApiPaths} 全部常量，
- * 建立按路径 / 按分类索引。用法：
+ * 泛微 E10 API 路径目录检索：反射收集 {@link WeaverApiPaths} 全部 16 个常量，
+ * 建立按路径 / 按分类 / 按归一路径 / 按 HTTP method 索引（目录内不含 E9 遗留接口）。用法：
  * <pre>
  * List&lt;WeaverApiSpec&gt; v2 = WeaverApiCatalog.byCategory("Ebuilder");
  * boolean exists = WeaverApiCatalog.contains("/papi/openapi/api/hrm/restful/syncDepartment");
@@ -85,17 +85,6 @@ public final class WeaverApiCatalog
     public static Set<String> e10AbsolutePaths()
     {
         return BY_E10_ABSOLUTE.keySet();
-    }
-
-    /** 无 E10 官方文档支撑的 E9 遗留目录项。 */
-    public static List<WeaverApiSpec> e9Legacy()
-    {
-        return ALL.stream().filter(s -> !s.e10Documented()).toList();
-    }
-
-    public static int e9LegacyCount()
-    {
-        return e9Legacy().size();
     }
 
     /** 按固化 HTTP method 检索目录项。 */

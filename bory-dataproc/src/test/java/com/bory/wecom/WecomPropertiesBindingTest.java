@@ -41,7 +41,7 @@ import com.bory.wecom.config.WecomProperties;
  * 自成一个子域且已迁至 {@code com.bory.wecom}，外呼网关那份契约不会覆盖到它。
  *
  * <p>样例取值全部偏离默认值，因此这是绑定证明而非部署建议；生产口径见
- * {@code src/main/resources/wecom/wecom-example.yml}。
+ * {@code src/main/resources/mapper/wecom/wecom-example.yml}。
  *
  * @author bory
  */
@@ -173,6 +173,18 @@ class WecomPropertiesBindingTest
         assertEquals(5000, cb.getMaxReplayEntries());
         assertEquals(32768, cb.getMaxBodyBytes());
         assertEquals(List.of("10.20.0.0/16"), cb.getIpAllowlist());
+
+        var js = p.getJssdk();
+        assertTrue(js.isEnabled());
+        assertEquals(240, js.getTicketRefreshMarginSeconds());
+        assertEquals(List.of("https://wecom.example.com/app", "https://wecom.example.com/scan"),
+                js.getAllowedUrlPrefixes());
+
+        var scan = p.getScan();
+        assertTrue(scan.isEnabled());
+        assertEquals(4096, scan.getMaxResultBytes());
+        assertEquals(5000, scan.getDedupMaxEntries());
+        assertEquals(1800L, scan.getDedupWindowSeconds());
     }
 
     @Test

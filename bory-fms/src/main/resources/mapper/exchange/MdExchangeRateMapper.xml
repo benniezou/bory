@@ -113,4 +113,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         WHERE id = #{id}
     </update>
 
+    <!-- 汇率档案表内最大生效日期（最近实际写入日期） -->
+    <select id="selectMaxEffectiveDate" resultType="java.time.LocalDate">
+        SELECT MAX(effective_date)
+        FROM md_exchange_rate
+    </select>
+
 </mapper>

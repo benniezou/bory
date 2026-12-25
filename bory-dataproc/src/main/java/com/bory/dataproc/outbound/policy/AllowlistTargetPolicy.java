@@ -27,23 +27,20 @@ public class AllowlistTargetPolicy implements TargetPolicy
 
     private final OutboundProperties props;
     private final UrlSecurityValidator validator;
-    private final TrustedOriginPolicy trustedOrigins;
     private final TenantAllowlistSource dynamicSource;
 
     private volatile String lastRejectCode = "ALLOWED";
 
-    public AllowlistTargetPolicy(OutboundProperties props, UrlSecurityValidator validator,
-                                TrustedOriginPolicy trustedOrigins)
+    public AllowlistTargetPolicy(OutboundProperties props, UrlSecurityValidator validator)
     {
-        this(props, validator, trustedOrigins, null);
+        this(props, validator, null);
     }
 
     public AllowlistTargetPolicy(OutboundProperties props, UrlSecurityValidator validator,
-                                 TrustedOriginPolicy trustedOrigins, TenantAllowlistSource dynamicSource)
+                                 TenantAllowlistSource dynamicSource)
     {
         this.props = props;
         this.validator = validator;
-        this.trustedOrigins = trustedOrigins;
         this.dynamicSource = dynamicSource;
     }
 
@@ -91,12 +88,8 @@ public class AllowlistTargetPolicy implements TargetPolicy
         {
             return reject("HOST_NOT_ALLOWED", "host 不在租户白名单（" + layer + " 层）: " + host);
         }
-        // 受信任内网 origin（泛微 OA 这类固定目标）：origin + 网段双匹配才放行
-        if (trustedOrigins.isTrusted(url))
-        {
-            lastRejectCode = "ALLOWED";
-            return true;
-        }
+        // N-215 口径：不支持内网直连，所有目标（含内网 OA）一律过地址层校验；
+        // 历史上 trusted-internal-origins 只豁免提交阶段，执行阶段必被 CIDR 拦死（死配置，已删除）。
         try
         {
             validator.validate(url);

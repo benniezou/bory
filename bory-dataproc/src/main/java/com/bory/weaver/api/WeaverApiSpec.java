@@ -3,7 +3,7 @@ package com.bory.weaver.api;
 /**
  * 一条泛微服务端 API 的目录项。
  *
- * @param category  模块分类（{@link WeaverApiPaths} 嵌套类简名，如 {@code Workflow}、{@code Ebuilder}）
+ * @param category  模块分类（{@link WeaverApiPaths} 嵌套类简名：{@code SsoOAuth2}、{@code Hrm}、{@code Ebuilder}）
  * @param name      常量名（SCREAMING_SNAKE）
  * @param path      纯路径，以 {@code /} 开头，不含查询串与 {@code %s} 占位符
  * @param prefixKind 所属前缀体系
@@ -37,7 +37,7 @@ public record WeaverApiSpec(String category, String name, String path,
         return WeaverApiPaths.e10Absolute(path);
     }
 
-    /** 是否已有 E10 官方文档支撑；为 false 即 E9 遗留路径（仅固化代码现状）。 */
+    /** 是否已有 E10 官方文档支撑；目录内 16 条均为 true，未知路径返回 false。 */
     public boolean e10Documented()
     {
         return WeaverApiPaths.isE10Documented(path);

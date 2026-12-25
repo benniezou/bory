@@ -13,8 +13,10 @@ import com.bory.exchange.constant.ExchangeRateConstants;
 import com.bory.exchange.domain.MdCurrency;
 import com.bory.exchange.mapper.MdCurrencyMapper;
 import com.bory.exchange.service.ICurrencyService;
+import com.bory.exchange.service.IExchangeRateService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -30,6 +32,9 @@ public class CurrencyServiceImpl implements ICurrencyService
 
     @Autowired
     private MdCurrencyMapper currencyMapper;
+
+    @Autowired
+    private ObjectProvider<IExchangeRateService> exchangeRateServiceProvider;
 
     @Override
     public List<MdCurrency> selectEnabledList()
@@ -98,6 +103,7 @@ public class CurrencyServiceImpl implements ICurrencyService
             throw new ServiceException("币种记录不存在：" + currency.getId());
         }
 
+        boolean statusChanged = false;
         if (currency.getStatus() != null && !Objects.equals(existing.getStatus(), currency.getStatus()))
         {
             if (Objects.equals(existing.getIsBaseCurrency(), ExchangeRateConstants.FLAG_YES)
@@ -111,6 +117,7 @@ public class CurrencyServiceImpl implements ICurrencyService
                 throw new ServiceException("状态值不合法，只能是 1（启用）或 0（停用）");
             }
             existing.setStatus(currency.getStatus());
+            statusChanged = true;
         }
         if (currency.getSortOrder() != null)
         {
@@ -119,6 +126,14 @@ public class CurrencyServiceImpl implements ICurrencyService
         existing.setRemark(currency.getRemark());
         existing.setUpdateBy(currentOperator());
         currencyMapper.updateById(existing);
+        if (statusChanged)
+        {
+            IExchangeRateService exchangeRateService = exchangeRateServiceProvider.getIfAvailable();
+            if (exchangeRateService != null)
+            {
+                exchangeRateService.evictCache();
+            }
+        }
     }
 
     private String currentOperator()

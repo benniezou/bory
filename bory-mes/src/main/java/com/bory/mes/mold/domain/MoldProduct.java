@@ -36,7 +36,7 @@ public class MoldProduct extends BaseEntity
     @JsonSerialize(using = ToStringSerializer.class)
     private Long moldId;
 
-    /** 物料ID（逻辑关联 material，bory-md） */
+    /** 物料ID（逻辑关联 material，bory-plm） */
     @JsonSerialize(using = ToStringSerializer.class)
     private Long materialId;
 

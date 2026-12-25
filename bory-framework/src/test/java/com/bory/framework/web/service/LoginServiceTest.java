@@ -1,5 +1,6 @@
 package com.bory.framework.web.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -33,6 +34,7 @@ import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.PasswordPolicy;
 import com.bory.common.utils.spring.SpringUtils;
 import com.bory.system.domain.Logininfor;
 import com.bory.system.service.IConfigService;
@@ -73,9 +75,39 @@ class LoginServiceTest
     @Test
     void overLengthPasswordReportsExplicitRange()
     {
+        LoginService service = preCheckService();
         ServiceException ex = assertThrows(ServiceException.class,
-                () -> new LoginService().loginPreCheck("admin", "x".repeat(32)));
-        assertEquals("密码长度须在5到20个字符之间", ex.getMessage());
+                () -> service.loginPreCheck("admin", "x".repeat(33)));
+        assertEquals("密码长度须在5到32个字符之间", ex.getMessage());
+    }
+
+    @Test
+    void maxLengthPasswordPassesPreCheck()
+    {
+        LoginService service = preCheckService();
+        assertDoesNotThrow(() -> service.loginPreCheck("admin", "x".repeat(PasswordPolicy.MAX_LENGTH)));
+    }
+
+    @Test
+    void everyPasswordAcceptedByPasswordPolicyPassesPreCheck()
+    {
+        LoginService service = preCheckService();
+        for (int length = PasswordPolicy.MIN_LENGTH; length <= PasswordPolicy.MAX_LENGTH; length++)
+        {
+            String password = "Ab1!" + "x".repeat(length - 4);
+            assertNull(PasswordPolicy.check(password), "设置侧必须接受该长度: " + length);
+            assertDoesNotThrow(() -> service.loginPreCheck("admin", password),
+                    "设置侧允许的密码必须通过登录前置校验: length=" + length);
+        }
+    }
+
+    @Test
+    void legacyMinLengthPasswordStillPassesPreCheck()
+    {
+        LoginService service = preCheckService();
+        assertDoesNotThrow(() -> service.loginPreCheck("admin", "abcde"));
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.loginPreCheck("admin", "abcd"));
+        assertEquals("密码长度须在5到32个字符之间", ex.getMessage());
     }
 
     @Test
@@ -120,6 +152,13 @@ class LoginServiceTest
 
         assertNull(tokenService.captured.getUser().getPassword(), "认证成功后应在写入令牌缓存前清除密码散列");
         assertEquals(2L, tokenService.captured.getUserId());
+    }
+
+    private static LoginService preCheckService()
+    {
+        LoginService service = new LoginService();
+        ReflectionTestUtils.setField(service, "configService", configServiceWithoutCaptcha());
+        return service;
     }
 
     private static IConfigService configServiceWithoutCaptcha()

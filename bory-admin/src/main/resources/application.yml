@@ -136,6 +136,8 @@ bory:
       initial-delay-ms: ${BORY_POOL_SUMMARY_INITIAL_DELAY_MS:30000}
       # 使用率达到该百分比（或出现等待线程）时摘要由 INFO 升级为 WARN
       warn-usage-percent: ${BORY_POOL_SUMMARY_WARN_PERCENT:80}
+    # 缓存可观测指标（N-189）：GET /monitor/cache/metrics（权限点复用 monitor:cache:list）
+    # 返回 Redis INFO stats/commandstats 的命中率、驱逐数与命令平均耗时，不做全键空间扫描
   # 跨域允许来源（BORY-12-0068）：逗号分隔，[*] 表示任意端口；默认仅放行本机回环。
   # 开发经 vite 代理访问时浏览器 Origin 是前端地址（localhost:80），需在此放行；
   # 生产同源经 nginx 代理不触发 CORS，其他跨域部署按实际来源显式追加（env: BORY_CORS_ALLOWED_ORIGIN_PATTERNS）。
@@ -154,9 +156,9 @@ bory:
   # policy 决定「能不能往外发」，openapi 决定「外部系统能不能进来投递」；
   # http/retry/bulkhead/quota/retention/alert 不写即走代码默认值，需要调时再按样例补键。
   outbound:
-    # 网关总开关。真正的闸门是下面的租户白名单（fail-closed：没登记的租户一律拒），
-    # 这一位置 false 只是整体停用（排障/演练时用），不是「关掉白名单」。
-    enabled: ${BORY_OUTBOUND_ENABLED:true}
+    # 网关总开关（N-221：默认 false，与 openapi.enabled 的「安全能力默认关」口径一致）。
+    # 出网属敏感能力，显式置 true 才启用；租户白名单仍是第二道闸（fail-closed：没登记的租户一律拒）。
+    enabled: ${BORY_OUTBOUND_ENABLED:false}
     policy:
       # 动态层优先：先读 api_outbound_allowlist（+ 共享缓存），该租户一条都没登记才回退 tenant-allowlist
       dynamic-enabled: ${BORY_OUTBOUND_DYNAMIC_ENABLED:true}
@@ -167,10 +169,9 @@ bory:
       # YAML 兜底白名单（租户 -> host 模式，精确名或 *.example.com 只匹配子域）。
       # 常态在「外呼白名单」页面落库，改这里等于发版；两边都空的租户判定为 TENANT_NOT_CONFIGURED 直接拒。
       tenant-allowlist: {}
-      # 受信任内网 origin（泛微 OA 这类固定目标），必须带 scheme；空表示没有内网直连目标
-      trusted-internal-origins: ${BORY_OUTBOUND_TRUSTED_ORIGINS:}
-      # 上面这些 origin 允许解析到的网段，不在段内一律拒绝（防 DNS 重绑定）
-      trusted-internal-cidrs: ${BORY_OUTBOUND_TRUSTED_CIDRS:}
+      # N-215 口径：不支持内网直连，所有目标一律过地址层校验（内网段在 DEFAULT_DENY_CIDRS 内必拒）。
+      # 原 trusted-internal-origins / trusted-internal-cidrs 为死配置（提交放行、执行必 403），已删除；
+      # 内网 OA 投递请走公网入口 / DMZ 反向代理。
     openapi:
       # 对外机器接入层 /api/v1/outbound/**：只认 X-Api-Key + X-Tenant-Id，与后台 RBAC 登录态两套独立鉴权。
       # 默认 false —— 没登记 key 就打开等于留一条谁都能用的出网通道

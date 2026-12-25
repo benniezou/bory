@@ -508,17 +508,11 @@ public class OutboundProperties
         /** 允许的方法白名单，单独判定避免 GET 之外的写操作被顺手放开 */
         private List<String> allowedMethods = List.of("GET", "POST", "PUT", "PATCH", "DELETE");
 
-        /** 受信任内网 origin，必须带端口，例如 https://oa.company.local:8080 */
-        private List<String> trustedInternalOrigins = List.of();
-
         /** true = 先查动态层（api_outbound_allowlist），该租户一条都没登记才回退上面的 Map */
         private boolean dynamicEnabled = true;
 
         /** 动态层缓存时长：库里改了白名单最迟这么久后生效，也是新鲜度与库压力的折中 */
         private Duration refreshInterval = Duration.ofSeconds(30);
-
-        /** 上面这些 origin 允许解析到的网段；不在段内一律拒绝（防 DNS 重绑定） */
-        private List<String> trustedInternalCidrs = List.of();
 
         public Map<String, List<String>> getTenantAllowlist()
         {
@@ -538,26 +532,6 @@ public class OutboundProperties
         public void setAllowedMethods(List<String> allowedMethods)
         {
             this.allowedMethods = allowedMethods;
-        }
-
-        public List<String> getTrustedInternalOrigins()
-        {
-            return trustedInternalOrigins;
-        }
-
-        public void setTrustedInternalOrigins(List<String> trustedInternalOrigins)
-        {
-            this.trustedInternalOrigins = trustedInternalOrigins;
-        }
-
-        public List<String> getTrustedInternalCidrs()
-        {
-            return trustedInternalCidrs;
-        }
-
-        public void setTrustedInternalCidrs(List<String> trustedInternalCidrs)
-        {
-            this.trustedInternalCidrs = trustedInternalCidrs;
         }
 
         public boolean isDynamicEnabled()

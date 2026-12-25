@@ -13,6 +13,9 @@ import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseOrderItem;
+import com.bory.scm.supplier.control.service.IScmSupplierControlGuard;
+import com.bory.scm.supplier.control.support.ScmSupplierControlModeSupport;
+import com.bory.system.service.IConfigService;
 import com.bory.scm.supplier.domain.Supplier;
 import com.bory.scm.supplier.service.ISupplierService;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,9 +45,12 @@ class PurchaseOrderSupplierValidationTest
     {
         supplierService = mock(ISupplierService.class);
         materialInfoFiller = mock(MaterialInfoFiller.class);
+        IScmSupplierControlGuard controlGuard = mock(IScmSupplierControlGuard.class);
         service = new PurchaseOrderServiceImpl();
         inject("supplierService", supplierService);
         inject("materialInfoFiller", materialInfoFiller);
+        inject("supplierControlGuard", controlGuard);
+        inject("controlModeSupport", new ScmSupplierControlModeSupport(mock(IConfigService.class)));
     }
 
     private void inject(String field, Object value)

@@ -39,6 +39,9 @@ import com.bory.purchase.mapper.PurchaseOrderMapper;
 import com.bory.purchase.mapper.PurchaseReceiptMapper;
 import com.bory.purchase.service.IPurchaseOrderService;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
+import com.bory.scm.supplier.control.ScmSupplierControlBizType;
+import com.bory.scm.supplier.control.support.ScmSupplierControlModeSupport;
+import com.bory.scm.supplier.control.service.IScmSupplierControlGuard;
 import com.bory.scm.supplier.domain.Supplier;
 import com.bory.scm.supplier.service.ISupplierService;
 import com.bory.system.number.service.BusinessNumberService;
@@ -162,6 +165,12 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
 
     @Autowired
     private ISupplierService supplierService;
+
+    @Autowired
+    private IScmSupplierControlGuard supplierControlGuard;
+
+    @Autowired
+    private ScmSupplierControlModeSupport controlModeSupport;
 
     @Autowired
     private IDeleteLogService deleteLogService;
@@ -616,7 +625,7 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
             throw new ServiceException("采购订单没有明细，不能审批生效");
         }
         // 审批时复核供应商有效性：草稿期间供应商可能被停用，停用后不得再进入执行
-        assertSupplierPurchasable(order);
+        assertSupplierPurchasable(order, "purchase_order_approve");
         PurchaseOrder update = new PurchaseOrder();
         update.setId(id);
         update.setAuditStatus(AUDIT_APPROVED);
@@ -812,7 +821,7 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         {
             throw new ServiceException("采购订单至少需要一条明细");
         }
-        assertSupplierPurchasable(order);
+        assertSupplierPurchasable(order, "purchase_order_save");
         assertMaterialsPurchasable(items);
         if (StringUtils.isEmpty(order.getCurrency()))
         {
@@ -887,8 +896,11 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
     /**
      * 供应商可采购校验：存在且为启用态，与物料校验同口径，建单/改单共用。
      * 在快照前加载主档拦截，避免供应商缺失时快照为 NULL 反而绕过校验落库。
+     *
+     * <p>N-226-05 SCM 控制闸门（G-05a）：OBSERVE 只记决策日志、旧双检全量执行；
+     * ENFORCE 下 BLOCKED / MAPPING_MISSING 阻断，NOT_BLOCKED 跳过旧启用检但保留存在检。</p>
      */
-    private void assertSupplierPurchasable(PurchaseOrder order)
+    private void assertSupplierPurchasable(PurchaseOrder order, String entry)
     {
         if (order.getSupplierId() == null)
         {
@@ -899,9 +911,15 @@ public class PurchaseOrderServiceImpl implements IPurchaseOrderService
         {
             throw new ServiceException("供应商不存在或已删除");
         }
-        if (!SUPPLIER_ENABLED.equals(supplier.getStatus()))
+        ScmSupplierControlModeSupport.Gate gate = controlModeSupport.gate(
+                supplierControlGuard, order.getSupplierId(), ScmSupplierControlBizType.PURCHASE, entry);
+        if (!gate.skipLegacyStatus() && !SUPPLIER_ENABLED.equals(supplier.getStatus()))
         {
             throw new ServiceException(String.format("供应商【%s】已停用，不允许采购", supplier.getSupplierName()));
+        }
+        if (gate.enforceBlocked())
+        {
+            throw new ServiceException("SCM 管控拦截：" + gate.blockReason());
         }
     }
 

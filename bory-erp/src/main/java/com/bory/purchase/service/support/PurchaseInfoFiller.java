@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
  * 采购单据展示信息填充器
  * <p>
  * 采购六张表只落物料ID、单位ID、供应商ID，页面需要料号/品名/规格/单位名/供应商名称。
- * 物料与单位统一委托 bory-md 的 {@link MaterialInfoFiller}（一次批量查询），
+ * 物料与单位统一委托 bory-plm 的 {@link MaterialInfoFiller}（一次批量查询），
  * 供应商同样按去重后的 ID 集合一次批量取主档（IN 查询），列表页不再逐行回查。
  * fill* 只负责「补展示字段」；snapshot* 是写侧快照固化，主档取不到时显式报错拒绝落库
  * （BORY-12-0139 防 NULL 快照绕过），两者都不发起数据库写操作。

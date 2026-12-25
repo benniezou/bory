@@ -21,7 +21,6 @@ import com.bory.dataproc.outbound.policy.AllowlistTargetPolicy;
 import com.bory.dataproc.outbound.policy.TargetPolicy;
 import com.bory.dataproc.outbound.policy.TenantAllowlistSource;
 import com.bory.dataproc.outbound.policy.TenantQuotaGuard;
-import com.bory.dataproc.outbound.policy.TrustedOriginPolicy;
 import com.bory.dataproc.outbound.policy.UrlSecurityValidator;
 
 /**
@@ -58,12 +57,6 @@ public class OutboundGatewayConfiguration
         return v;
     }
 
-    @Bean
-    public TrustedOriginPolicy outboundTrustedOriginPolicy(OutboundProperties props)
-    {
-        return new TrustedOriginPolicy(props.getPolicy());
-    }
-
     /**
      * 白名单两层来源：动态层（api_outbound_allowlist + 缓存）优先，YAML 兜底。
      *
@@ -72,7 +65,6 @@ public class OutboundGatewayConfiguration
      */
     @Bean
     public TargetPolicy outboundTargetPolicy(OutboundProperties props, UrlSecurityValidator validator,
-                                            TrustedOriginPolicy trusted,
                                             @Autowired(required = false) TenantAllowlistSource allowlistSource)
     {
         if (allowlistSource == null)
@@ -84,7 +76,7 @@ public class OutboundGatewayConfiguration
         {
             log.info("动态白名单已登记但 policy.dynamic-enabled=false，判定仍只走 YAML 兜底");
         }
-        return new AllowlistTargetPolicy(props, validator, trusted, allowlistSource);
+        return new AllowlistTargetPolicy(props, validator, allowlistSource);
     }
 
     @Bean

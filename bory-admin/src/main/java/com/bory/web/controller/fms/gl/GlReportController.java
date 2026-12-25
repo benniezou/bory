@@ -1,7 +1,9 @@
 package com.bory.web.controller.fms.gl;
 
+import com.bory.common.annotation.RateLimiter;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
+import com.bory.common.enums.LimitType;
 import com.bory.fms.gl.service.IGlReportService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +24,7 @@ public class GlReportController extends BaseController
     }
 
     @PreAuthorize("@ss.hasPermi('fms:report:list')")
+    @RateLimiter(time = 60, count = 30, limitType = LimitType.IP)
     @GetMapping("/trial-balance")
     public AjaxResult trialBalance(@RequestParam Long periodId,
             @RequestParam(required = false) Long subjectId,
@@ -32,6 +35,7 @@ public class GlReportController extends BaseController
     }
 
     @PreAuthorize("@ss.hasPermi('fms:report:list')")
+    @RateLimiter(time = 60, count = 30, limitType = LimitType.IP)
     @GetMapping("/general-ledger")
     public AjaxResult generalLedger(@RequestParam Integer fiscalYear,
             @RequestParam(required = false) Long subjectId,
@@ -41,6 +45,7 @@ public class GlReportController extends BaseController
     }
 
     @PreAuthorize("@ss.hasPermi('fms:report:list')")
+    @RateLimiter(time = 60, count = 30, limitType = LimitType.IP)
     @GetMapping("/detail-ledger")
     public AjaxResult detailLedger(@RequestParam Long periodId,
             @RequestParam Long subjectId,
@@ -50,6 +55,7 @@ public class GlReportController extends BaseController
     }
 
     @PreAuthorize("@ss.hasPermi('fms:report:list')")
+    @RateLimiter(time = 60, count = 30, limitType = LimitType.IP)
     @GetMapping("/balance-sheet")
     public AjaxResult balanceSheet(@RequestParam Long periodId)
     {
@@ -57,6 +63,7 @@ public class GlReportController extends BaseController
     }
 
     @PreAuthorize("@ss.hasPermi('fms:report:list')")
+    @RateLimiter(time = 60, count = 30, limitType = LimitType.IP)
     @GetMapping("/income-statement")
     public AjaxResult incomeStatement(@RequestParam Long periodId)
     {
@@ -64,6 +71,7 @@ public class GlReportController extends BaseController
     }
 
     @PreAuthorize("@ss.hasPermi('fms:report:list')")
+    @RateLimiter(time = 60, count = 30, limitType = LimitType.IP)
     @GetMapping("/cash-flow")
     public AjaxResult cashFlow(@RequestParam Long periodId)
     {

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RateLimiter;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
@@ -29,6 +30,7 @@ import com.bory.common.core.domain.entity.Role;
 import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.enums.LimitType;
 import com.bory.common.enums.UserStatus;
 import com.bory.common.utils.PasswordPolicy;
 import com.bory.common.utils.SecurityUtils;
@@ -81,6 +83,7 @@ public class UserController extends BaseController
 
     @Log(title = "用户管理", businessType = BusinessType.EXPORT)
     @PreAuthorize("@ss.hasPermi('system:user:export')")
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping("/export")
     public void export(HttpServletResponse response, User user)
     {

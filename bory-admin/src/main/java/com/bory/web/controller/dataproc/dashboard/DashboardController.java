@@ -1,5 +1,7 @@
 package com.bory.web.controller.dataproc.dashboard;
 
+import com.bory.common.annotation.RateLimiter;
+import com.bory.common.enums.LimitType;
 import com.bory.dataproc.domain.Dashboard;
 import com.bory.dataproc.service.IDashboardService;
 import com.bory.common.annotation.Log;
@@ -54,6 +56,7 @@ public class DashboardController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('dashboard:info:export')")
     @Log(title = "看板信息", businessType = BusinessType.EXPORT)
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping("/export")
     public void export(HttpServletResponse response, Dashboard dashboard)
     {

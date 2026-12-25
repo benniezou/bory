@@ -452,7 +452,7 @@ public class MaterialBomLifecycleServiceImpl implements IMaterialBomLifecycleSer
                     targetBom.getBomStatus()));
         }
         // TODO(BORY-12-0132) 归档前「在用工单引用」校验需跨模块查询 bory-mes ProductionOrder.bom_id，
-        // bory-md 对业务模块无反向依赖先例（MaterialReferenceGuard SPI 按物料ID而非BOM ID匹配），
+        // bory-plm 对业务模块无反向依赖先例（MaterialReferenceGuard SPI 按物料ID而非BOM ID匹配），
         // 新增该耦合需主会话裁定，本批先不拦截。
 
         Date now = new Date();

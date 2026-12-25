@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 库存查询Controller（工作台 + 即时库存 + 流水）
  * <p>
- * 仓库/库区/库位的下拉不走本控制器，复用 bory-md 的统一地点选择器
+ * 仓库/库区/库位的下拉不走本控制器，复用 bory-gad 的统一地点选择器
  * GET /site/selectable?usageCode=WAREHOUSE|ZONE|BIN&parentId=…。
  * </p>
  *

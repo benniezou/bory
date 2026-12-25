@@ -20,7 +20,7 @@ import jakarta.validation.constraints.Size;
  */
 public class MoldProductDTO
 {
-    /** 物料ID（bory-md） */
+    /** 物料ID（bory-plm） */
     @NotNull(message = "适用物料不能为空")
     private Long materialId;
 

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -18,9 +19,13 @@ import com.bory.purchase.domain.PurchaseOrderItem;
 import com.bory.purchase.mapper.PurchaseApprovalRecordMapper;
 import com.bory.purchase.mapper.PurchaseOrderItemMapper;
 import com.bory.purchase.mapper.PurchaseOrderMapper;
+import com.bory.scm.supplier.control.service.IScmSupplierControlGuard;
+import com.bory.scm.supplier.control.support.ScmSupplierControlModeSupport;
+import com.bory.system.service.IConfigService;
 import com.bory.scm.supplier.domain.Supplier;
 import com.bory.scm.supplier.service.ISupplierService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -53,10 +58,22 @@ class PurchaseOrderApproveSupplierGuardTest
     private ISupplierService supplierService;
 
     @Mock
+    private IScmSupplierControlGuard supplierControlGuard;
+
+    @Mock
     private PurchaseApprovalRecordMapper approvalRecordMapper;
 
     @InjectMocks
     private PurchaseOrderServiceImpl orderService;
+
+    @BeforeEach
+    void injectControlModeSupport() throws Exception
+    {
+        // 真实 support + 空配置 mock：缺省 OBSERVE，既有四个旧闸门用例行为不变
+        java.lang.reflect.Field f = PurchaseOrderServiceImpl.class.getDeclaredField("controlModeSupport");
+        f.setAccessible(true);
+        f.set(orderService, new ScmSupplierControlModeSupport(mock(IConfigService.class)));
+    }
 
     private PurchaseOrder draft(Long supplierId)
     {

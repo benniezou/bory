@@ -14,11 +14,13 @@ import org.springframework.util.FastByteArrayOutputStream;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.google.code.kaptcha.Producer;
+import com.bory.common.annotation.RateLimiter;
 import com.bory.common.config.BoryConfig;
 import com.bory.common.constant.CacheConstants;
 import com.bory.common.constant.Constants;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.redis.RedisCache;
+import com.bory.common.enums.LimitType;
 import com.bory.common.utils.sign.Base64;
 import com.bory.common.utils.uuid.IdUtils;
 import com.bory.system.service.IConfigService;
@@ -47,6 +49,7 @@ public class CaptchaController
     /**
      * 生成验证码
      */
+    @RateLimiter(time = 60, count = 30, limitType = LimitType.IP)
     @GetMapping("/captchaImage")
     public AjaxResult getCode(HttpServletResponse response) throws IOException
     {

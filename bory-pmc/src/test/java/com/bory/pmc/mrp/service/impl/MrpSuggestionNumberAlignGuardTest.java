@@ -33,10 +33,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * N-215：MRP 采购建议号有引擎 A（工单齐套下推，ProductionOrderMrpPortAdapter）与
- * 引擎 B（本服务 businessCodeService.generate）两个写入点，同表同列同码空间，
- * 但「按存量最大流水抬升序列下界」的取号守卫只装在引擎 A 一侧（BORY-12-0119）。
- * 本组用例钉住引擎 B 侧补齐后的三件事：对齐先于发号、无存量时不改行为、无缺口时不做无谓对齐。
+ * N-215：MRP 采购建议号两个写入点（全量运算与工单齐套下推）同表同列同码空间，
+ * 但「按存量最大流水抬升序列下界」的取号守卫初期只装在工单下推一侧（BORY-12-0119）。
+ * 本组用例钉住全量运算补齐后的三件事：对齐先于发号、无存量时不改行为、无缺口时不做无谓对齐。
+ * N-231 起工单下推也收敛到同一引擎 B，两个写入点共用同一条流水。
  */
 @ExtendWith(MockitoExtension.class)
 class MrpSuggestionNumberAlignGuardTest

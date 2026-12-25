@@ -1,5 +1,6 @@
 package com.bory.exchange.domain.vo;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import com.bory.exchange.domain.MdExchangeRateSync;
@@ -9,7 +10,8 @@ import com.bory.exchange.domain.MdExchangeRateSyncDetail;
  * 汇率同步状态快照，供同步记录页顶部汇总与手工触发后轮询。
  * <p>
  * running=true 时前端禁用「立即同步」按钮；
- * latestBatch 携带最近一次批次及明细，lastSuccess 用于展示最近成功时间。
+ * latestBatch 携带最近一次批次及明细，lastSuccess 用于展示最近成功时间；
+ * skippedOnly 标记最近批次是否全部因已存在跳过，lastWrittenDate 为汇率表内最近生效日期。
  * </p>
  *
  * @author bory
@@ -34,6 +36,12 @@ public class SyncStatusVO
     /** 当前启用的数据源编码 */
     private String providerCode;
 
+    /** 最近一次批次是否全部因已存在跳过（无新写入） */
+    private Boolean skippedOnly;
+
+    /** 汇率档案表内最大生效日期（最近实际写入日期） */
+    private LocalDate lastWrittenDate;
+
     public Boolean getRunning() { return running; }
     public void setRunning(Boolean running) { this.running = running; }
 
@@ -51,4 +59,10 @@ public class SyncStatusVO
 
     public String getProviderCode() { return providerCode; }
     public void setProviderCode(String providerCode) { this.providerCode = providerCode; }
+
+    public Boolean getSkippedOnly() { return skippedOnly; }
+    public void setSkippedOnly(Boolean skippedOnly) { this.skippedOnly = skippedOnly; }
+
+    public LocalDate getLastWrittenDate() { return lastWrittenDate; }
+    public void setLastWrittenDate(LocalDate lastWrittenDate) { this.lastWrittenDate = lastWrittenDate; }
 }

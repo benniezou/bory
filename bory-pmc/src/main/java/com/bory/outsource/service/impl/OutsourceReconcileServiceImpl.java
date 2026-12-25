@@ -13,6 +13,9 @@ import com.bory.outsource.domain.vo.OsStatementDetailVO;
 import com.bory.outsource.mapper.OsCostRecordMapper;
 import com.bory.outsource.mapper.OsReconcileStatementMapper;
 import com.bory.outsource.service.IOutsourceReconcileService;
+import com.bory.scm.supplier.control.ScmSupplierControlBizType;
+import com.bory.scm.supplier.control.service.IScmSupplierControlGuard;
+import com.bory.scm.supplier.control.support.ScmSupplierControlModeSupport;
 import com.bory.scm.supplier.domain.Supplier;
 import com.bory.scm.supplier.service.ISupplierService;
 import com.bory.system.service.IBusinessCodeService;
@@ -81,6 +84,12 @@ public class OutsourceReconcileServiceImpl implements IOutsourceReconcileService
     @Autowired
     private ISupplierService supplierService;
 
+    @Autowired
+    private IScmSupplierControlGuard supplierControlGuard;
+
+    @Autowired
+    private ScmSupplierControlModeSupport controlModeSupport;
+
     @Override
     public IPage<OsReconcileStatement> selectStatementPage(Page<OsReconcileStatement> page,
             OsReconcileStatement query)
@@ -123,6 +132,12 @@ public class OutsourceReconcileServiceImpl implements IOutsourceReconcileService
         if (supplier == null)
         {
             throw new ServiceException("OS_SUPPLIER_NOT_FOUND: 供应商不存在或已删除");
+        }
+        ScmSupplierControlModeSupport.Gate controlGate = controlModeSupport.gate(
+                supplierControlGuard, dto.getSupplierId(), ScmSupplierControlBizType.OUTSOURCE, "outsource_statement_generate");
+        if (controlGate.enforceBlocked())
+        {
+            throw new ServiceException("SCM 管控拦截：" + controlGate.blockReason());
         }
         if (statementMapper.selectBySupplierPeriod(dto.getSupplierId(), period) != null)
         {

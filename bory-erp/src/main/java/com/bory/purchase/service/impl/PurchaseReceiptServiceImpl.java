@@ -473,7 +473,7 @@ public class PurchaseReceiptServiceImpl implements IPurchaseReceiptService
      * 口径与 {@code PurchaseOrderServiceImpl#normalize} 同源：行含税金额 = 本次到货数量 ×
      * 订单行含税单价（2 位 HALF_UP），未税额 = 含税金额 ÷ (1 + 税点/100)（税点 percent-number，
      * 除数 6 位、商 2 位 HALF_UP），税额 = 含税 − 未税。币种取订单币种（RMB 归一 CNY），
-     * 汇率经 bory-md 汇率模块统一入口取值：本位币恒 1 不落库调用；外币按收货日取，
+     * 汇率经 bory-fms 汇率模块统一入口取值：本位币恒 1 不落库调用；外币按收货日取，
      * 取不到时由汇率模块抛业务异常整单拒绝，绝不静默落 0/1（对齐 CostServiceImpl#applyFxSnapshot）。
      * 单价为空对齐订单侧 nvl 口径按 0 参与计算并显式落零；税点行缺省继承订单头，
      * 两者皆空属数据完整性缺陷，整单拒绝。头金额 = 行金额逐行舍入后汇总，

@@ -10,6 +10,7 @@ import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.exception.user.UserPasswordNotMatchException;
 import com.bory.common.exception.user.UserPasswordRetryLimitExceedException;
+import com.bory.common.utils.CacheKeyUtils;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.framework.security.context.AuthenticationContextHolder;
 
@@ -38,7 +39,7 @@ public class PasswordService
      */
     private String getCacheKey(String username)
     {
-        return CacheConstants.PWD_ERR_CNT_KEY + username;
+        return CacheConstants.PWD_ERR_CNT_KEY + CacheKeyUtils.digest(username);
     }
 
     public void validate(User user)

@@ -8,7 +8,7 @@ import com.bory.system.domain.CodeSequence;
  * 业务编码流水 数据层
  * <p>
  * 三条语句构成发号三件套（文档 §6.5），必须被同一个 Spring 事务、同一数据源连接执行：
- * {@code insertIgnoreSequence} 初始化当期流水 → {@code selectSequenceForUpdate} 锁行取号 →
+ * {@code insertOrLockSequence} 初始化当期流水并直接取排他锁 → {@code selectSequenceForUpdate} 读锁行 →
  * {@code updateSequenceValue} 递增回写。锁在事务外等于没锁（语句一结束锁就还回去了）。
  *
  * @author bory
@@ -16,17 +16,17 @@ import com.bory.system.domain.CodeSequence;
 public interface CodeSequenceMapper extends BaseMapper<CodeSequence>
 {
     /**
-     * 初始化当期流水行
+     * 初始化当期流水行并直接取得排他锁
      * <p>
-     * id 由应用侧雪花生成（本表不是 auto_increment），靠 uk_rule_period 去重：
-     * 并发首次初始化时只有一个事务插入成功，其余返回 0 行而不抛重复键异常。
+     * 靠 uk_rule_period 去重：并发首次初始化时只有一个事务插入成功，其余走 ON DUPLICATE KEY UPDATE
+     * 等待唯一键记录排他锁，而非以共享锁命中后再升级；已有流水行无操作，不改 current_value 与 update_time。
      *
-     * @param id       流水主键
-     * @param ruleCode 规则标识
+     * @param id        流水主键
+     * @param ruleCode  规则标识
      * @param periodKey 周期键
-     * @return 影响行数（0 表示该行已被别的事务建好）
+     * @return 影响行数（插入 1 / 已有行无操作 0）
      */
-    public int insertIgnoreSequence(@Param("id") Long id, @Param("ruleCode") String ruleCode,
+    public int insertOrLockSequence(@Param("id") Long id, @Param("ruleCode") String ruleCode,
             @Param("periodKey") String periodKey);
 
     /**

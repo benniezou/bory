@@ -41,7 +41,6 @@ import com.bory.dataproc.outbound.exec.OutboundBulkhead;
 import com.bory.dataproc.outbound.policy.AllowlistTargetPolicy;
 import com.bory.dataproc.outbound.policy.TargetPolicy;
 import com.bory.dataproc.outbound.policy.TenantQuotaGuard;
-import com.bory.dataproc.outbound.policy.TrustedOriginPolicy;
 import com.bory.dataproc.outbound.policy.UrlSecurityValidator;
 import com.bory.dataproc.outbound.service.ApiOutboundFacade;
 import com.bory.dataproc.outbound.service.DeadLetterAlerter;
@@ -185,8 +184,7 @@ class OutboundClosedLoopTest
 
         json = new CanonicalJson();
         validator = db.loopbackTolerantValidator();
-        TrustedOriginPolicy trusted = new TrustedOriginPolicy(props.getPolicy());
-        TargetPolicy policy = new AllowlistTargetPolicy(props, validator, trusted);
+        TargetPolicy policy = new AllowlistTargetPolicy(props, validator);
         quota = new TenantQuotaGuard(props);
         bulkhead = new OutboundBulkhead(props.getBulkhead());
         OutboundApiExecutor executor = new OutboundApiExecutor(props, validator, json,

@@ -1,6 +1,8 @@
 package com.bory.web.controller.dataproc.auth;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.bory.common.annotation.RateLimiter;
+import com.bory.common.enums.LimitType;
 import com.bory.dataproc.domain.AuthCorp;
 import com.bory.dataproc.service.IAuthCorpService;
 import com.bory.common.annotation.Log;
@@ -91,6 +93,7 @@ public class AuthCorpController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('auth:corp:export')")
     @Log(title = "公司信息", businessType = BusinessType.EXPORT)
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping("/export")
     public void export(HttpServletResponse response, AuthCorp corp)
     {

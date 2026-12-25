@@ -1,6 +1,8 @@
 package com.bory.web.controller.dataproc.outbound;
 
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -19,11 +21,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RateLimiter;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.enums.LimitType;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.poi.ExcelUtil;
@@ -126,7 +130,7 @@ public class ApiOutboundTaskController extends BaseController
     @Log(title = "外呼网关", businessType = BusinessType.INSERT)
     @RepeatSubmit
     @PostMapping("/submit")
-    public AjaxResult submit(@RequestBody SubmitRequest request)
+    public AjaxResult submit(@Valid @RequestBody SubmitRequest request)
     {
         ApiOutboundTask task = facade.submit(request.toSubmission(SecurityUtils.getUsername()));
         Map<String, Object> data = new LinkedHashMap<>();
@@ -198,6 +202,7 @@ public class ApiOutboundTaskController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('system:outbound:export')")
     @Log(title = "外呼网关", businessType = BusinessType.EXPORT)
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping("/export")
     public void export(HttpServletResponse response, ApiOutboundTask query)
     {
@@ -243,6 +248,7 @@ public class ApiOutboundTaskController extends BaseController
     /** 白名单导出（放开过哪些对端是安全审计要看的清单） */
     @PreAuthorize("@ss.hasPermi('system:outbound:export')")
     @Log(title = "外呼白名单", businessType = BusinessType.EXPORT)
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping("/allowlist/export")
     public void allowlistExport(HttpServletResponse response, ApiOutboundAllowlist query)
     {
@@ -311,10 +317,12 @@ public class ApiOutboundTaskController extends BaseController
      */
     public static final class SubmitRequest
     {
+        @NotBlank(message = "tenantId 不能为空")
         private String tenantId;
         private String bizType;
         private String bizTraceId;
         private String idempotencyKey;
+        @NotBlank(message = "url 不能为空")
         private String url;
         private String method = "POST";
         private Map<String, String> headers;

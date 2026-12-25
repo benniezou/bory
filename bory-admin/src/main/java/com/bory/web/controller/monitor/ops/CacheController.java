@@ -22,6 +22,7 @@ import com.bory.common.constant.CacheConstants;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.utils.StringUtils;
+import com.bory.framework.metrics.RedisMetricsCollector;
 import com.bory.system.domain.Cache;
 
 /**
@@ -38,6 +39,9 @@ public class CacheController
 
     @Autowired
     private RedisCache redisCache;
+
+    @Autowired
+    private RedisMetricsCollector redisMetricsCollector;
 
     private final static List<Cache> caches = new ArrayList<Cache>();
     {
@@ -75,6 +79,13 @@ public class CacheController
         });
         result.put("commandStats", pieList);
         return AjaxResult.success(result);
+    }
+
+    @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
+    @GetMapping("/metrics")
+    public AjaxResult metrics()
+    {
+        return AjaxResult.success(redisMetricsCollector.collect());
     }
 
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")

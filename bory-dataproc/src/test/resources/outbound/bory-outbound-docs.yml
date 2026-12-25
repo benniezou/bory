@@ -53,10 +53,6 @@ bory:
       allowed-methods:
         - GET
         - POST
-      trusted-internal-origins:
-        - https://intranet.example.com
-      trusted-internal-cidrs:
-        - 10.20.0.0/16
     retention:
       retain-days: 7
       batch-size: 500

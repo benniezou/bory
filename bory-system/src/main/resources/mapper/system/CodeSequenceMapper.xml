@@ -12,12 +12,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="gmtModified"   column="update_time"   />
     </resultMap>
 
-    <!-- 发号三件套之一：初始化当期流水。
-         靠 uk_rule_period (rule_code, period_key) 去重：并发首次取号时只有一个事务插得进去，
-         其余返回 0 行而不是抛重复键异常，所以调用方不用为 0 行回滚。 -->
-    <insert id="insertIgnoreSequence">
-        insert ignore into sys_code_sequence (id, rule_code, period_key, current_value)
+    <!-- 发号三件套之一：初始化并锁定当期流水。
+         必须用 on duplicate key update 直接取唯一键记录的排他锁；不能退回 insert ignore：
+         后者命中重复键只取共享锁，随后的 select ... for update 升级锁会形成 S→X 并发死锁（N-230）。
+         靠 uk_rule_period 去重；已有行时更新为无操作，不改 current_value 与 update_time。 -->
+    <insert id="insertOrLockSequence">
+        insert into sys_code_sequence (id, rule_code, period_key, current_value)
         values (#{id}, #{ruleCode}, #{periodKey}, 0)
+        on duplicate key update current_value = current_value
     </insert>
 
     <!-- 发号三件套之二：锁行取号。

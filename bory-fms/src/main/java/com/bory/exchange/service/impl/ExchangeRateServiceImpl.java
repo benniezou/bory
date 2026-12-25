@@ -112,11 +112,7 @@ public class ExchangeRateServiceImpl implements IExchangeRateService
         LocalDate date = requireNotFuture(request.getEffectiveDate());
         BigDecimal amount = requireNonNegative(request.getAmount());
 
-        MdCurrency currencyEntity = currencyService.requireByCode(currency);
-        if (!Integer.valueOf(ExchangeRateConstants.FLAG_YES).equals(currencyEntity.getStatus()))
-        {
-            throw new ServiceException("币种 " + currency + " 已停用，不允许用于新业务换算");
-        }
+        MdCurrency currencyEntity = requireEnabledCurrency(currency);
 
         ExchangeRateConvertResult result = new ExchangeRateConvertResult();
         result.setCurrencyCode(currency);
@@ -180,6 +176,7 @@ public class ExchangeRateServiceImpl implements IExchangeRateService
     public MdExchangeRate selectEffectiveRate(String currencyCode, String baseCurrencyCode, String rateType,
                                               LocalDate effectiveDate, String providerCode)
     {
+        requireEnabledCurrency(currencyCode);
         return exchangeRateMapper.selectEffectiveRate(currencyCode, baseCurrencyCode, rateType,
                 effectiveDate, providerCode);
     }
@@ -252,6 +249,17 @@ public class ExchangeRateServiceImpl implements IExchangeRateService
             vo.setCurrencySymbol(currency.getCurrencySymbol());
         }
         return vo;
+    }
+
+    /** 校验币种存在且处于启用状态，停用币种不允许进入取数/换算 */
+    private MdCurrency requireEnabledCurrency(String currencyCode)
+    {
+        MdCurrency currencyEntity = currencyService.requireByCode(currencyCode);
+        if (!Integer.valueOf(ExchangeRateConstants.FLAG_YES).equals(currencyEntity.getStatus()))
+        {
+            throw new ServiceException("币种 " + currencyEntity.getCurrencyCode() + " 已停用，不允许用于新业务换算");
+        }
+        return currencyEntity;
     }
 
     private int minorUnit(MdCurrency currency)

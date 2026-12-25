@@ -11,6 +11,8 @@ import java.util.Map;
 import org.slf4j.MDC;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +34,8 @@ import com.bory.dataproc.outbound.service.IApiOutboundTaskService;
 import com.bory.dataproc.outbound.service.OutboundSubmission;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 
 /**
  * 动态外呼网关的对外机器接入层（{@code /api/v1/outbound/**}）。
@@ -91,7 +95,7 @@ public class OutboundOpenApiController
      */
     @PostMapping("/execute")
     public ResponseEntity<Map<String, Object>> execute(HttpServletRequest servletRequest,
-                                                       @RequestBody CallRequest request)
+                                                       @Valid @RequestBody CallRequest request)
     {
         String tenant = authenticatedTenant(servletRequest);
         try
@@ -131,7 +135,7 @@ public class OutboundOpenApiController
      */
     @PostMapping("/tasks")
     public ResponseEntity<Map<String, Object>> submitTask(HttpServletRequest servletRequest,
-                                                          @RequestBody CallRequest request)
+                                                          @Valid @RequestBody CallRequest request)
     {
         String tenant = authenticatedTenant(servletRequest);
         String idempotencyKey = guard.requireIdempotencyKey(
@@ -210,6 +214,20 @@ public class OutboundOpenApiController
         return problem(reject);
     }
 
+    /**
+     * B-4：{@code @Valid} 失败同样收口成 problem+json（真实 400），
+     * 与 {@link #onReject} 同一口径 —— 不放给全局处理器，那会把机器端点降级成 200 + body.code。
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> onInvalidBody(MethodArgumentNotValidException e)
+    {
+        String detail = e.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(FieldError::getDefaultMessage)
+                .orElse("请求体校验失败");
+        return problem(new OpenApiRejectException(OpenApiRejectException.INVALID_REQUEST, 400, detail));
+    }
+
     private Map<String, Object> submitResult(ApiOutboundTask task, boolean duplicate)
     {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -286,6 +304,7 @@ public class OutboundOpenApiController
      */
     public static final class CallRequest
     {
+        @NotBlank(message = "url 不能为空")
         private String url;
 
         private String method = "POST";

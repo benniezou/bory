@@ -3,11 +3,9 @@ package com.bory.pmc.mrp.support;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -23,10 +21,9 @@ import com.bory.pmc.mrp.mapper.MrpProductionSuggestionMapper;
 import com.bory.pmc.mrp.mapper.MrpPurchaseSuggestionMapper;
 import com.bory.pmc.mrp.mapper.ProductionOrderMrpRelMapper;
 import com.bory.pmc.mrp.service.MrpLinkedRecalcService;
-import com.bory.system.number.service.BusinessNumberService;
+import com.bory.system.service.IBusinessCodeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 /**
  * 工单 MRP 出口端口的 PMC 侧适配实现
@@ -42,8 +39,8 @@ import org.springframework.util.StringUtils;
 @Service
 public class ProductionOrderMrpPortAdapter implements ProductionOrderMrpPort
 {
-    /** 编码业务类型：MRP 建议（与 sys_number_rule.business_type 一致，不是 rule_code） */
-    private static final String BUSINESS_TYPE_MRP = "MRP_SUGGESTION";
+    /** 编码规则标识：MRP 建议（与 sys_code_rule.rule_code 一致） */
+    private static final String RULE_MRP = "MRP_SUGGESTION";
 
     /** MRP 建议状态（字典 erp_mrp_status） */
     private static final String MRP_OPEN = "OPEN";
@@ -73,9 +70,9 @@ public class ProductionOrderMrpPortAdapter implements ProductionOrderMrpPort
     @Autowired
     private IInventoryPostingService postingService;
 
-    /** 统一业务编码引擎 */
+    /** 统一业务编码服务（引擎 B：与全量 MRP 同源，N-231） */
     @Autowired
-    private BusinessNumberService businessNumberService;
+    private IBusinessCodeService businessCodeService;
 
     @Override
     public Map<Long, MoShortageSuggestionVO> openPurchaseSuggestions(Long moId)
@@ -93,9 +90,8 @@ public class ProductionOrderMrpPortAdapter implements ProductionOrderMrpPort
     {
         Map<Long, MrpPurchaseSuggestion> openByMaterial = loadOpenEntities(command.moId());
         List<MoShortageSuggestionVO> result = new ArrayList<>();
-        // 取号守卫：建议单号存量可能高于序列（迁移/导入无编码日志），循环前对齐一次即可（BORY-12-0119）
-        alignSequenceWithExisting(BUSINESS_TYPE_MRP, new HashMap<>(2),
-                suggestionMapper::selectMaxSuggestionSerial);
+        // 取号守卫：建议单号存量可能高于序列（迁移/导入），循环前对齐一次即可（BORY-12-0119 / N-231）
+        alignSequenceWithExisting();
         for (Map.Entry<Long, BigDecimal> entry : command.shortageByMaterial().entrySet())
         {
             Long materialId = entry.getKey();
@@ -107,10 +103,8 @@ public class ProductionOrderMrpPortAdapter implements ProductionOrderMrpPort
             if (existing == null)
             {
                 MrpPurchaseSuggestion suggestion = new MrpPurchaseSuggestion();
-                // 主键预生成：编码日志可用 business_id 反查建议单
                 suggestion.setId(IdWorker.getId());
-                suggestion.setSuggestionNo(businessNumberService.generate(BUSINESS_TYPE_MRP, new HashMap<>(2),
-                        suggestion.getId()));
+                suggestion.setSuggestionNo(businessCodeService.generate(RULE_MRP));
                 suggestion.setSourceMoId(command.moId());
                 suggestion.setSourceMoNo(command.moNo());
                 suggestion.setMaterialId(ref.getMaterialId());
@@ -208,27 +202,16 @@ public class ProductionOrderMrpPortAdapter implements ProductionOrderMrpPort
     }
 
     /**
-     * 通用取号守卫（BORY-12-0119）：存量业务单号由迁移/手工导入产生、序列落后于表内最大流水时，
-     * generate 会发出已占用的单号并撞业务表唯一键（Duplicate entry 500）。取号前先按预览编码
-     * 解析当前周期前缀，查出该前缀下存量最大流水并抬升序列下界（只升不降）；无存量时不做任何更新。
+     * 取号守卫（BORY-12-0119 / N-215 / N-231）：与全量 MRP 共用引擎 B，按当前周期前缀回查
+     * 表内最大流水并抬升下界（只升不降）；无存量时不做任何更新，整批只对齐一次。
      */
-    private void alignSequenceWithExisting(String businessType, Map<String, Object> numberContext,
-            Function<String, Long> maxSerialFinder)
+    private void alignSequenceWithExisting()
     {
-        String preview = businessNumberService.preview(businessType, numberContext);
-        if (!StringUtils.hasText(preview))
-        {
-            return;
-        }
-        int serialSeparator = preview.lastIndexOf('-');
-        if (serialSeparator < 0 || serialSeparator == preview.length() - 1)
-        {
-            return;
-        }
-        Long maxSerial = maxSerialFinder.apply(preview.substring(0, serialSeparator + 1));
+        String prefix = businessCodeService.currentPrefix(RULE_MRP);
+        Long maxSerial = suggestionMapper.selectMaxSuggestionSerial(prefix);
         if (maxSerial != null && maxSerial > 0)
         {
-            businessNumberService.ensureMinimum(businessType, numberContext, maxSerial);
+            businessCodeService.ensureMinimum(RULE_MRP, maxSerial);
         }
     }
 

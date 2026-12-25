@@ -4,7 +4,8 @@ package com.bory.common.utils;
  * 密码强度策略（BORY-12-0070）
  * <p>
  * 仅约束“设置/重置新密码”的入口（注册、新增用户、管理员重置、自助改密）。
- * 登录侧的长度校验保持 {@code UserConstants} 原口径，避免历史短密码账号被直接锁死。
+ * 登录侧的长度校验下限保持 {@code UserConstants} 的更低口径（5 位），避免历史短密码账号被直接锁死；
+ * 上限与 {@link #MAX_LENGTH} 对齐，避免设置侧允许的口令在登录前置校验被拒。
  * </p>
  *
  * @author bory

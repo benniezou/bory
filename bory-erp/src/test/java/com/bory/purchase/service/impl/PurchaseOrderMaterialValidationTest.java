@@ -13,6 +13,9 @@ import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseOrderItem;
+import com.bory.scm.supplier.control.service.IScmSupplierControlGuard;
+import com.bory.scm.supplier.control.support.ScmSupplierControlModeSupport;
+import com.bory.system.service.IConfigService;
 import com.bory.scm.supplier.domain.Supplier;
 import com.bory.scm.supplier.service.ISupplierService;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +43,7 @@ class PurchaseOrderMaterialValidationTest
     void setUp()
     {
         materialInfoFiller = mock(MaterialInfoFiller.class);
+        IScmSupplierControlGuard controlGuard = mock(IScmSupplierControlGuard.class);
         // normalize 先校验供应商再校验物料：这里固定一个启用态供应商，聚焦物料口径
         ISupplierService supplierService = mock(ISupplierService.class);
         Supplier supplier = new Supplier();
@@ -56,6 +60,12 @@ class PurchaseOrderMaterialValidationTest
             Field s = PurchaseOrderServiceImpl.class.getDeclaredField("supplierService");
             s.setAccessible(true);
             s.set(service, supplierService);
+            Field g = PurchaseOrderServiceImpl.class.getDeclaredField("supplierControlGuard");
+            g.setAccessible(true);
+            g.set(service, controlGuard);
+            Field m = PurchaseOrderServiceImpl.class.getDeclaredField("controlModeSupport");
+            m.setAccessible(true);
+            m.set(service, new ScmSupplierControlModeSupport(mock(IConfigService.class)));
         }
         catch (ReflectiveOperationException e)
         {

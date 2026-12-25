@@ -194,8 +194,6 @@ class OutboundPropertiesBindingTest
         assertEquals(List.of("*.partner-b.example.com"), p.getPolicy().getTenantAllowlist().get("T_PARTNER_B"));
         assertEquals(2, p.getPolicy().getTenantAllowlist().size(), "租户白名单 Map 只绑进了一半");
         assertEquals(List.of("GET", "POST"), p.getPolicy().getAllowedMethods());
-        assertEquals(List.of("https://intranet.example.com"), p.getPolicy().getTrustedInternalOrigins());
-        assertEquals(List.of("10.20.0.0/16"), p.getPolicy().getTrustedInternalCidrs());
         assertFalse(p.getPolicy().isDynamicEnabled(), "dynamic-enabled=false 没绑上：白名单会去读库而不是只读 YAML");
         assertEquals(Duration.ofSeconds(45), p.getPolicy().getRefreshInterval(), "动态层缓存时长没绑上");
 

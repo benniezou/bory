@@ -282,8 +282,9 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
         batch.setEndTime(new Date());
         inTransaction(() -> syncMapper.updateById(batch));
 
-        if (success > 0 || skipped > 0)
+        if (success > 0)
         {
+            // 只有真正写入新汇率才需要刷新缓存版本；全部幂等跳过不触发缓存重灌
             exchangeRateService.evictCache();
         }
 
@@ -299,14 +300,15 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
         SyncStatusVO vo = new SyncStatusVO();
         MdExchangeRateSync latest = syncMapper.selectLatestBatch();
         vo.setLatestBatch(latest);
-        if (latest != null)
-        {
-            vo.setLatestDetails(syncDetailMapper.selectBySyncId(latest.getId()));
-        }
+        List<MdExchangeRateSyncDetail> latestDetails =
+                latest == null ? null : syncDetailMapper.selectBySyncId(latest.getId());
+        vo.setLatestDetails(latestDetails);
         vo.setRunning(isBatchFresh(latest) && ExchangeRateConstants.SYNC_RUNNING.equals(latest.getSyncStatus()));
+        vo.setSkippedOnly(isSkippedOnly(latest, latestDetails));
         String providerCode = resolveProviderCodeQuietly();
         vo.setProviderCode(providerCode);
         vo.setLastSuccess(providerCode == null ? null : syncMapper.selectLastFinishedBatch(providerCode));
+        vo.setLastWrittenDate(exchangeRateMapper.selectMaxEffectiveDate());
         vo.setCurrencyCount(currencyService.selectEnabledList().size());
         return vo;
     }
@@ -321,6 +323,18 @@ public class ExchangeRateSyncServiceImpl implements IExchangeRateSyncService
     public List<MdExchangeRateSyncDetail> selectDetails(Long syncId)
     {
         return syncDetailMapper.selectBySyncId(syncId);
+    }
+
+    /** 最近批次是否全部币种均因已存在跳过：批次已收敛、明细非空且逐项 SKIPPED */
+    private boolean isSkippedOnly(MdExchangeRateSync latest, List<MdExchangeRateSyncDetail> details)
+    {
+        if (latest == null || details == null || details.isEmpty()
+                || ExchangeRateConstants.SYNC_RUNNING.equals(latest.getSyncStatus()))
+        {
+            return false;
+        }
+        return details.stream().allMatch(detail ->
+                ExchangeRateConstants.RESULT_SKIPPED.equals(detail.getResultStatus()));
     }
 
     /** 幂等检查：同 (币种,本位币,类型,生效日期,数据源) 唯一 */

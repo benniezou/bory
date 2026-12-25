@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import com.bory.dataproc.outbound.config.OutboundProperties;
 import com.bory.dataproc.outbound.policy.AllowlistTargetPolicy;
 import com.bory.dataproc.outbound.policy.TenantAllowlistSource;
-import com.bory.dataproc.outbound.policy.TrustedOriginPolicy;
 import com.bory.dataproc.outbound.policy.UrlSecurityValidator;
 
 /**
@@ -42,7 +41,6 @@ class OutboundAllowlistPolicyTest
 {
     private OutboundProperties props;
     private UrlSecurityValidator realValidator;
-    private TrustedOriginPolicy trusted;
 
     @BeforeEach
     void setUp()
@@ -50,7 +48,6 @@ class OutboundAllowlistPolicyTest
         props = new OutboundProperties();
         props.getPolicy().setTenantAllowlist(new LinkedHashMap<>());
         realValidator = new UrlSecurityValidator(props.getHttp());
-        trusted = new TrustedOriginPolicy(props.getPolicy());
     }
 
     /** host 名单照判，地址一律当作公网可路由：把 DNS 从这组用例里摘出去 */
@@ -76,7 +73,7 @@ class OutboundAllowlistPolicyTest
 
     private AllowlistTargetPolicy policy(TenantAllowlistSource source)
     {
-        return new AllowlistTargetPolicy(props, offlineValidator(), trusted, source);
+        return new AllowlistTargetPolicy(props, offlineValidator(), source);
     }
 
     private static TenantAllowlistSource sourceOf(Map<String, List<String>> rows)
@@ -183,7 +180,7 @@ class OutboundAllowlistPolicyTest
     void allowlistHitStillSubjectToAddressChecks()
     {
         yaml("T_SSRF", "127.0.0.1");
-        AllowlistTargetPolicy policy = new AllowlistTargetPolicy(props, realValidator, trusted, null);
+        AllowlistTargetPolicy policy = new AllowlistTargetPolicy(props, realValidator);
 
         assertFalse(policy.isAllowed("T_SSRF", "https://127.0.0.1/latest/meta-data", "GET"));
         String code = policy.lastRejectCode();

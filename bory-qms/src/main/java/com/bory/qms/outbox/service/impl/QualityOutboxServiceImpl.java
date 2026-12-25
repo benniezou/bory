@@ -5,6 +5,8 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.bory.qms.constant.QualityStatus;
 import com.bory.qms.outbox.domain.IntegrationOutbox;
@@ -28,6 +30,7 @@ public class QualityOutboxServiceImpl implements IQualityOutboxService
     private final AtomicLong idempotentConflictCount = new AtomicLong();
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void enqueue(String eventKey, String eventType, String aggregateType, Long aggregateId, String payloadJson)
     {
         IntegrationOutbox event = new IntegrationOutbox();

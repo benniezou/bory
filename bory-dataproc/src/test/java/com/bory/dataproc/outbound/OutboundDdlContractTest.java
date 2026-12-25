@@ -34,7 +34,7 @@ import com.bory.dataproc.outbound.domain.ApiOutboundTask;
 /**
  * DDL / 实体 / 真库 三方对账（P-06 落库口径）。
  *
- * <p>三张表的结构只有一份来源（{@code src/main/resources/outbound/api_outbound_gateway.sql}），
+ * <p>三张表的结构只有一份来源（{@code src/main/resources/mapper/outbound/api_outbound_gateway.sql}），
  * 但「改了实体忘了改表」这类漂移在 MyBatis-Plus 下不会编译报错，只会在现网第一次写入时炸
  * Unknown column。所以这里同时比对：
  * <ul>

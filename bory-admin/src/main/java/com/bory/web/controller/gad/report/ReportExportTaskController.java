@@ -1,11 +1,13 @@
 package com.bory.web.controller.gad.report;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RateLimiter;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.enums.LimitType;
 import com.bory.gad.report.run.constants.ReportExportTaskPermissions;
 import com.bory.gad.report.run.dto.ReportExportTaskActionRequest;
 import com.bory.gad.report.run.dto.ReportExportTaskCreateRequest;
@@ -48,6 +50,7 @@ public class ReportExportTaskController extends BaseController {
     @PreAuthorize("@ss.hasPermi('" + ReportExportTaskPermissions.ADD + "')")
     @Log(title = "报表导出任务创建", businessType = BusinessType.INSERT)
     @RepeatSubmit
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping
     public AjaxResult create(@RequestBody ReportExportTaskCreateRequest request,
                              @RequestHeader(value = "Idempotency-Key", required = false)

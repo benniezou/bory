@@ -1,6 +1,5 @@
 package com.bory.wecom.service;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Locale;

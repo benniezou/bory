@@ -1,5 +1,7 @@
 package com.bory.web.controller.dataproc.auth;
 
+import com.bory.common.annotation.RateLimiter;
+import com.bory.common.enums.LimitType;
 import com.bory.dataproc.domain.AuthInfo;
 import com.bory.dataproc.service.IAuthInfoService;
 import com.bory.common.annotation.Log;
@@ -55,6 +57,7 @@ public class AuthInfoController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('auth:info:export')")
     @Log(title = "应用信息", businessType = BusinessType.EXPORT)
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping("/export")
     public void export(HttpServletResponse response, AuthInfo apps)
     {

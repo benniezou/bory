@@ -61,6 +61,20 @@ class ExchangeMapperXmlNamespaceTest
         }
     }
 
+    @Test
+    void maxEffectiveDateSelectsTableMaxFromExchangeRate() throws Exception
+    {
+        Element mapper = readMapperRoot("/mapper/exchange/MdExchangeRateMapper.xml");
+        Element select = statements(mapper).stream()
+                .filter(element -> "select".equals(element.getTagName()))
+                .filter(element -> "selectMaxEffectiveDate".equals(element.getAttribute("id")))
+                .findFirst().orElse(null);
+        assertNotNull(select, "缺少 selectMaxEffectiveDate 查询");
+        String sql = select.getTextContent().replaceAll("\\s+", " ").toLowerCase();
+        assertTrue(sql.contains("max(effective_date)"), "查询应为表内最大生效日期");
+        assertTrue(sql.contains("from md_exchange_rate"), "查询对象应为汇率档案表");
+    }
+
     private static Element readMapperRoot(String resource) throws Exception
     {
         try (InputStream in = ExchangeMapperXmlNamespaceTest.class.getResourceAsStream(resource))
@@ -74,12 +88,18 @@ class ExchangeMapperXmlNamespaceTest
         }
     }
 
-    private static List<String> statementIds(Element mapper)
+    private static List<Element> statements(Element mapper)
     {
         NodeList statements = mapper.getElementsByTagName("*");
         return java.util.stream.IntStream.range(0, statements.getLength())
                 .mapToObj(i -> (Element) statements.item(i))
                 .filter(element -> List.of("select", "insert", "update", "delete").contains(element.getTagName()))
+                .collect(Collectors.toList());
+    }
+
+    private static List<String> statementIds(Element mapper)
+    {
+        return statements(mapper).stream()
                 .map(element -> element.getAttribute("id"))
                 .collect(Collectors.toList());
     }

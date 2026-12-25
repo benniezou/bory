@@ -28,3 +28,14 @@ bory:
       max-body-bytes: 32768
       ip-allowlist:
         - 10.20.0.0/16
+    jssdk:
+      enabled: true
+      ticket-refresh-margin-seconds: 240
+      allowed-url-prefixes:
+        - https://wecom.example.com/app
+        - https://wecom.example.com/scan
+    scan:
+      enabled: true
+      max-result-bytes: 4096
+      dedup-max-entries: 5000
+      dedup-window-seconds: 1800

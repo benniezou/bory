@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -24,11 +25,15 @@ import com.bory.purchase.mapper.PurchaseOrderItemMapper;
 import com.bory.purchase.mapper.PurchaseOrderMapper;
 import com.bory.purchase.mapper.PurchaseReceiptMapper;
 import com.bory.purchase.service.support.PurchaseInfoFiller;
+import com.bory.scm.supplier.control.service.IScmSupplierControlGuard;
+import com.bory.scm.supplier.control.support.ScmSupplierControlModeSupport;
+import com.bory.system.service.IConfigService;
 import com.bory.scm.supplier.domain.Supplier;
 import com.bory.scm.supplier.service.ISupplierService;
 import com.bory.system.number.service.BusinessNumberService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -73,8 +78,19 @@ class PurchaseOrderTransitionLockTest
     @Mock
     private ISupplierService supplierService;
 
+    @Mock
+    private IScmSupplierControlGuard supplierControlGuard;
+
     @InjectMocks
     private PurchaseOrderServiceImpl orderService;
+
+    @BeforeEach
+    void injectControlModeSupport() throws Exception
+    {
+        java.lang.reflect.Field f = PurchaseOrderServiceImpl.class.getDeclaredField("controlModeSupport");
+        f.setAccessible(true);
+        f.set(orderService, new ScmSupplierControlModeSupport(mock(IConfigService.class)));
+    }
 
     @InjectMocks
     private PurchaseReceiptServiceImpl receiptService;

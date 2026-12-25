@@ -1,11 +1,13 @@
 package com.bory.web.controller.gad.resource;
 
 import com.bory.common.annotation.Log;
+import com.bory.common.annotation.RateLimiter;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.enums.LimitType;
 import com.bory.gad.resource.exchange.constants.ResourceExportTaskPermissions;
 import com.bory.gad.resource.exchange.dto.ResourceExportCompleteRequest;
 import com.bory.gad.resource.exchange.dto.ResourceExportFailRequest;
@@ -53,6 +55,7 @@ public class ResourceExportTaskController extends BaseController {
     @PreAuthorize("@ss.hasPermi('" + ResourceExportTaskPermissions.ADD + "')")
     @Log(title = "资源导出任务申请", businessType = BusinessType.INSERT)
     @RepeatSubmit
+    @RateLimiter(time = 60, count = 10, limitType = LimitType.IP)
     @PostMapping
     public AjaxResult create(@RequestBody ResourceExportTaskCreateRequest request,
                              @RequestHeader(value = "Idempotency-Key", required = false)

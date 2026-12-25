@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.ConnectException;
+import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.URLConnection;
@@ -31,6 +32,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.bory.common.constant.Constants;
+import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import org.springframework.http.MediaType;
 
@@ -134,16 +136,83 @@ public class HttpUtils
         return "length=" + body.length() + ", head=" + SENSITIVE_VALUE.matcher(head).replaceAll("$1$2***");
     }
 
+    /** 非 2xx 分档用语：让异常消息一眼分出认证失败与对端故障（N-217） */
+    private static String non2xxHint(int status)
+    {
+        if (status == 401 || status == 403)
+        {
+            return "认证或授权失败";
+        }
+        if (status >= 500)
+        {
+            return "对端服务异常";
+        }
+        return status >= 400 ? "请求被对端拒绝" : "非成功状态";
+    }
+
+    /**
+     * 取成功响应流：HTTP 连接先按状态码分档，非 2xx 直接抛失败，不靠 getInputStream 的 IOException 兜底。
+     * <p>
+     * 失败一律抛 {@link ServiceException}，不得回落成空串——调用方（weaver 访问层）拿到空串会
+     * parseObject 成 null 并当成「无数据」，把一次故障显示成同步成功（N-217）。
+     * </p>
+     */
+    private static InputStream openSuccessStream(URLConnection connection, String url, String method)
+            throws IOException
+    {
+        if (connection instanceof HttpURLConnection http)
+        {
+            int status = http.getResponseCode();
+            if (status < HttpURLConnection.HTTP_OK || status >= HttpURLConnection.HTTP_MULT_CHOICE)
+            {
+                throw new ServiceException("远程接口返回状态码 " + status + "（" + non2xxHint(status) + "）："
+                        + method + " " + logPath(url));
+            }
+        }
+        return connection.getInputStream();
+    }
+
+    /**
+     * IO 类失败的统一出口：按异常型分档。只拼 path 与异常类名——IOException 的消息常带回 query 的
+     * 完整 URL（可能含令牌），不能原样进异常消息；堆栈仍由调用方的 log.error 记录。
+     */
+    private static ServiceException remoteFailure(String url, String method, IOException e)
+    {
+        String reason;
+        if (e instanceof ConnectException)
+        {
+            reason = "连接失败";
+        }
+        else if (e instanceof SocketTimeoutException)
+        {
+            reason = "响应超时";
+        }
+        else
+        {
+            reason = "调用失败";
+        }
+        return new ServiceException("远程接口" + reason + "（" + e.getClass().getSimpleName() + "）："
+                + method + " " + logPath(url));
+    }
+
     /** 宽松模式专用信任库工厂：TLS 协议 + 全信任 TrustManager，仅在显式开关打开时装配 */
-    private static SSLSocketFactory insecureSocketFactory() throws Exception
+    private static SSLSocketFactory insecureSocketFactory()
     {
         SSLSocketFactory factory = insecureSocketFactory;
         if (factory == null)
         {
-            SSLContext sc = SSLContext.getInstance("TLS");
-            sc.init(null, new TrustManager[] { new InsecureTrustAnyTrustManager() },
-                    new java.security.SecureRandom());
-            factory = new TlsRestrictedSocketFactory(sc.getSocketFactory());
+            try
+            {
+                SSLContext sc = SSLContext.getInstance("TLS");
+                sc.init(null, new TrustManager[] { new InsecureTrustAnyTrustManager() },
+                        new java.security.SecureRandom());
+                factory = new TlsRestrictedSocketFactory(sc.getSocketFactory());
+            }
+            catch (Exception e)
+            {
+                // 此前这里被 sendSSLPost 的 catch (Exception) 吞掉；TLS 初始化失败是环境问题，不是远端调用失败
+                throw new IllegalStateException("宽松 TLS 工厂初始化失败", e);
+            }
             insecureSocketFactory = factory;
         }
         return factory;
@@ -211,7 +280,7 @@ public class HttpUtils
             connection.setRequestProperty("connection", "Keep-Alive");
             connection.setRequestProperty("user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
             connection.connect();
-            in = new BufferedReader(new InputStreamReader(connection.getInputStream(), contentType));
+            in = new BufferedReader(new InputStreamReader(openSuccessStream(connection, url, HttpMethod.GET), contentType));
             String line;
             while ((line = in.readLine()) != null)
             {
@@ -223,21 +292,19 @@ public class HttpUtils
         {
             log.error("调用HttpUtils.sendGet ConnectException, url={}, paramLength={}",
                     logPath(url), lengthOf(param), e);
+            throw remoteFailure(url, HttpMethod.GET, e);
         }
         catch (SocketTimeoutException e)
         {
             log.error("调用HttpUtils.sendGet SocketTimeoutException, url={}, paramLength={}",
                     logPath(url), lengthOf(param), e);
+            throw remoteFailure(url, HttpMethod.GET, e);
         }
         catch (IOException e)
         {
             log.error("调用HttpUtils.sendGet IOException, url={}, paramLength={}",
                     logPath(url), lengthOf(param), e);
-        }
-        catch (Exception e)
-        {
-            log.error("调用HttpsUtil.sendGet Exception, url={}, paramLength={}",
-                    logPath(url), lengthOf(param), e);
+            throw remoteFailure(url, HttpMethod.GET, e);
         }
         finally
         {
@@ -299,7 +366,7 @@ public class HttpUtils
             out = new PrintWriter(conn.getOutputStream());
             out.print(param);
             out.flush();
-            in = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+            in = new BufferedReader(new InputStreamReader(openSuccessStream(conn, url, HttpMethod.POST), StandardCharsets.UTF_8));
             String line;
             while ((line = in.readLine()) != null)
             {
@@ -311,21 +378,19 @@ public class HttpUtils
         {
             log.error("调用HttpUtils.sendPost ConnectException, url={}, bodyLength={}",
                     logPath(url), lengthOf(param), e);
+            throw remoteFailure(url, HttpMethod.POST, e);
         }
         catch (SocketTimeoutException e)
         {
             log.error("调用HttpUtils.sendPost SocketTimeoutException, url={}, bodyLength={}",
                     logPath(url), lengthOf(param), e);
+            throw remoteFailure(url, HttpMethod.POST, e);
         }
         catch (IOException e)
         {
             log.error("调用HttpUtils.sendPost IOException, url={}, bodyLength={}",
                     logPath(url), lengthOf(param), e);
-        }
-        catch (Exception e)
-        {
-            log.error("调用HttpsUtil.sendPost Exception, url={}, bodyLength={}",
-                    logPath(url), lengthOf(param), e);
+            throw remoteFailure(url, HttpMethod.POST, e);
         }
         finally
         {
@@ -383,7 +448,7 @@ public class HttpUtils
                 conn.setHostnameVerifier(InsecureTrustAnyHostnameVerifier.INSTANCE);
             }
             conn.connect();
-            InputStream is = conn.getInputStream();
+            InputStream is = openSuccessStream(conn, url, HttpMethod.POST);
             BufferedReader br = new BufferedReader(new InputStreamReader(is));
             String ret = "";
             while ((ret = br.readLine()) != null)
@@ -401,21 +466,19 @@ public class HttpUtils
         {
             log.error("调用HttpUtils.sendSSLPost ConnectException, url={}, paramLength={}",
                     logPath(url), lengthOf(param), e);
+            throw remoteFailure(url, HttpMethod.POST, e);
         }
         catch (SocketTimeoutException e)
         {
             log.error("调用HttpUtils.sendSSLPost SocketTimeoutException, url={}, paramLength={}",
                     logPath(url), lengthOf(param), e);
+            throw remoteFailure(url, HttpMethod.POST, e);
         }
         catch (IOException e)
         {
             log.error("调用HttpUtils.sendSSLPost IOException, url={}, paramLength={}",
                     logPath(url), lengthOf(param), e);
-        }
-        catch (Exception e)
-        {
-            log.error("调用HttpsUtil.sendSSLPost Exception, url={}, paramLength={}",
-                    logPath(url), lengthOf(param), e);
+            throw remoteFailure(url, HttpMethod.POST, e);
         }
         return result.toString();
     }
@@ -488,13 +551,13 @@ public class HttpUtils
             connection.setConnectTimeout(CONNECT_TIMEOUT);
             connection.setReadTimeout(READ_TIMEOUT);
             applyHeaders(connection, headers);
-            return connection.getInputStream();
+            return openSuccessStream(connection, urlNameString, HttpMethod.GET);
         }
         catch (IOException e)
         {
             log.error("调用HttpUtils.sendGetStream IOException, url={}, paramLength={}",
                     logPath(url), lengthOf(param), e);
-            throw new RuntimeException("下载失败: " + e.getMessage(), e);
+            throw remoteFailure(url, HttpMethod.GET, e);
         }
     }
 
@@ -526,7 +589,7 @@ public class HttpUtils
                 }
             }
             try (BufferedReader in = new BufferedReader(
-                    new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8)))
+                    new InputStreamReader(openSuccessStream(connection, url, method), StandardCharsets.UTF_8)))
             {
                 String line;
                 while ((line = in.readLine()) != null)
@@ -539,14 +602,17 @@ public class HttpUtils
         catch (ConnectException e)
         {
             log.error("调用HttpUtils.request ConnectException, url=" + url + ",method=" + method, e);
+            throw remoteFailure(url, method, e);
         }
         catch (SocketTimeoutException e)
         {
             log.error("调用HttpUtils.request SocketTimeoutException, url=" + url + ",method=" + method, e);
+            throw remoteFailure(url, method, e);
         }
         catch (IOException e)
         {
             log.error("调用HttpUtils.request IOException, url=" + url + ",method=" + method, e);
+            throw remoteFailure(url, method, e);
         }
         return result.toString();
     }

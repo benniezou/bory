@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.alibaba.fastjson2.JSONException;
 import com.bory.common.exception.ServiceException;
 import com.sun.net.httpserver.HttpServer;
 
@@ -35,6 +36,7 @@ class EsbTableServiceTest
         register("/token-invalid", "{\"code\":\"1012\",\"msg\":\"参数access_token值失效\",\"status\":400}");
         register("/no-data", "{\"code\":\"0\",\"msg\":\"SUCCESS\"}");
         register("/empty", "");
+        register("/null", "null");
         register("/html", "<html>404</html>");
         server.start();
         baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -72,14 +74,25 @@ class EsbTableServiceTest
     }
 
     @Test
-    @DisplayName("缺少 data 字段、空响应、非 JSON 均抛出可读异常")
+    @DisplayName("缺少 data 字段、空响应、null body、非 JSON 均抛出可读异常并带 cause")
     void rejectsMalformedResponses()
     {
         assertTrue(assertThrows(ServiceException.class,
                 () -> service.getEsbTable(baseUrl + "/no-data", new HashMap<>(), null))
                 .getMessage().contains("data"));
-        assertThrows(ServiceException.class, () -> service.getEsbTable(baseUrl + "/empty", new HashMap<>(), null));
-        assertThrows(ServiceException.class, () -> service.getEsbTable(baseUrl + "/html", new HashMap<>(), null));
+        ServiceException empty = assertThrows(ServiceException.class,
+                () -> service.getEsbTable(baseUrl + "/empty", new HashMap<>(), null));
+        assertTrue(empty.getMessage().contains("调用失败"));
+        assertTrue(empty.getMessage().contains("无响应或返回为空"));
+        ServiceException nullBody = assertThrows(ServiceException.class,
+                () -> service.getEsbTable(baseUrl + "/null", new HashMap<>(), null));
+        assertTrue(nullBody.getMessage().contains("调用失败"));
+        assertTrue(nullBody.getMessage().contains("不是合法 JSON 对象"));
+        ServiceException html = assertThrows(ServiceException.class,
+                () -> service.getEsbTable(baseUrl + "/html", new HashMap<>(), null));
+        assertTrue(html.getMessage().contains("调用失败"));
+        assertTrue(html.getMessage().contains("不是合法 JSON"));
+        assertTrue(html.getCause() instanceof JSONException);
     }
 
     private void register(String path, String body)

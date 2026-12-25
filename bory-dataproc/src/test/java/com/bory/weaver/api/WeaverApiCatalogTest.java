@@ -16,11 +16,14 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 校验泛微 API 路径总表的格式、唯一性、索引完整性，以及与台账 §1 索引的对应关系。 */
+/**
+ * 校验泛微 E10 API 路径总表（16 条，不含 E9 遗留）的格式、唯一性、索引完整性，
+ * 以及与台账 §1 索引的对应关系。
+ */
 class WeaverApiCatalogTest
 {
     @Test
-    @DisplayName("目录反射收集覆盖 WeaverApiPaths 全部常量，无遗漏")
+    @DisplayName("目录反射收集覆盖 WeaverApiPaths 全部常量，共 16 条 / 3 个分类")
     void catalogCoversEveryConstantField() throws Exception
     {
         List<WeaverApiSpec> expected = new ArrayList<>();
@@ -40,9 +43,10 @@ class WeaverApiCatalogTest
         }
         assertEquals(expected.size(), WeaverApiCatalog.size(), "目录项数应等于常量字段数");
         assertTrue(WeaverApiCatalog.all().containsAll(expected), "目录应包含每一个常量");
-        assertEquals(302, WeaverApiCatalog.size(), "路径总表应覆盖 302 条唯一路径");
-        assertEquals(302, WeaverApiCatalog.distinctPathCount(), "本目录不应出现重复路径");
-        assertEquals(30, WeaverApiCatalog.categories().size(), "应有 30 个分类");
+        assertEquals(16, WeaverApiCatalog.size(), "E10 目录应覆盖 16 条有文档支撑的路径");
+        assertEquals(16, WeaverApiCatalog.distinctPathCount(), "本目录不应出现重复路径");
+        assertEquals(3, WeaverApiCatalog.categories().size(), "应有 3 个分类");
+        assertEquals(Set.of("SsoOAuth2", "Hrm", "Ebuilder"), WeaverApiCatalog.categories());
     }
 
     @Test
@@ -60,11 +64,12 @@ class WeaverApiCatalogTest
             assertTrue(spec.name().matches("[A-Z0-9_]+"), spec.name() + " 应为 SCREAMING_SNAKE");
             assertEquals(WeaverApiPaths.prefixKindOf(path), spec.prefixKind(),
                     spec.name() + " 前缀体系标注不一致");
+            assertTrue(spec.e10Documented(), spec.name() + " 应有 E10 官方文档支撑");
         }
     }
 
     @Test
-    @DisplayName("前缀体系分布与代码真实字面量一致")
+    @DisplayName("前缀体系分布：SSO 3 / OPENAPI 7 / API_RELATIVE 6，无 E9 遗留前缀")
     void prefixKindDistribution()
     {
         long sso = WeaverApiCatalog.all().stream()
@@ -73,12 +78,10 @@ class WeaverApiCatalogTest
                 .filter(s -> s.prefixKind() == WeaverApiPaths.PrefixKind.OPENAPI).count();
         long relative = WeaverApiCatalog.all().stream()
                 .filter(s -> s.prefixKind() == WeaverApiPaths.PrefixKind.API_RELATIVE).count();
-        long legacy = WeaverApiCatalog.all().stream()
-                .filter(s -> s.prefixKind() == WeaverApiPaths.PrefixKind.LEGACY).count();
         assertEquals(3, sso);
         assertEquals(7, openapi);
-        assertEquals(157, relative);
-        assertEquals(135, legacy);
+        assertEquals(6, relative);
+        assertEquals(16, sso + openapi + relative);
     }
 
     @Test
@@ -153,6 +156,25 @@ class WeaverApiCatalogTest
     }
 
     @Test
+    @DisplayName("E9 遗留路径不在目录，且无文档支撑 / 无固化 method")
+    void e9LegacyPathsAreAbsent()
+    {
+        for (String path : List.of("/workflow/v2/create", "/api/doc/document/v2/create",
+                "/api/crm/v2/employeeComment"))
+        {
+            assertFalse(WeaverApiCatalog.contains(path), "E9 遗留路径不应进目录: " + path);
+            assertFalse(WeaverApiPaths.isE10Documented(path));
+            assertThrows(IllegalArgumentException.class, () -> WeaverApiPaths.methodOf(path));
+        }
+        // 非 /api/ 前缀的 E9 风格相对路径（如 /workflow/v2）不属于目录的三类前缀体系
+        assertThrows(IllegalArgumentException.class,
+                () -> WeaverApiPaths.prefixKindOf("/workflow/v2/create"));
+        // /api/ 前缀与 SDK 相对路径共用 API_RELATIVE，仅靠前缀无法区分，需靠目录成员判定
+        assertEquals(WeaverApiPaths.PrefixKind.API_RELATIVE,
+                WeaverApiPaths.prefixKindOf("/api/doc/document/v2/create"));
+    }
+
+    @Test
     @DisplayName("按路径 / 按分类索引与全量目录一致")
     void indexesAreConsistent()
     {
@@ -172,14 +194,18 @@ class WeaverApiCatalogTest
     }
 
     @Test
-    @DisplayName("查询参数提示可反查，未知路径返回空列表，非法路径被拒绝")
+    @DisplayName("16 条路径均无查询串，未知路径与非法目录项被拒绝")
     void queryHintsUnknownPathAndMalformedSpec()
     {
         assertTrue(WeaverApiCatalog.byPath("/not/exists").isEmpty());
         assertTrue(WeaverApiCatalog.byCategory("NotExists").isEmpty());
         assertFalse(WeaverApiCatalog.contains("/not/exists"));
-        assertFalse(WeaverApiPaths.queryHint("/api/attend/web/open/check").isEmpty());
-        assertTrue(WeaverApiPaths.queryHint("/papi/sso/oauth2.0/authorize").isEmpty());
+        for (WeaverApiSpec spec : WeaverApiCatalog.all())
+        {
+            assertTrue(spec.queryHint().isEmpty(), "E10 目录不应有查询串提示: " + spec.name());
+            assertTrue(WeaverApiPaths.queryHint(spec.path()).isEmpty());
+        }
+        assertTrue(WeaverApiPaths.queryHint("/api/attend/web/open/check").isEmpty());
         assertThrows(IllegalArgumentException.class,
                 () -> new WeaverApiSpec("X", "Y", "/api/x?a=1",
                         WeaverApiPaths.PrefixKind.API_RELATIVE, ""));
@@ -188,14 +214,14 @@ class WeaverApiCatalogTest
                         WeaverApiPaths.PrefixKind.API_RELATIVE, ""));
         assertThrows(IllegalArgumentException.class,
                 () -> new WeaverApiSpec("X", "Y", "/papi/sso/oauth2.0/authorize",
-                        WeaverApiPaths.PrefixKind.LEGACY, ""));
+                        WeaverApiPaths.PrefixKind.API_RELATIVE, ""));
     }
 
     @Test
-    @DisplayName("E10 风格归一视图：302 条归一路径唯一，且与已落地绝对路径零冲突")
+    @DisplayName("E10 风格归一视图：16 条归一路径唯一，10 条绝对路径与 6 条归一路径零冲突")
     void e10AbsoluteNormalizationIsUniqueAndNonConflicting()
     {
-        assertEquals(302, WeaverApiCatalog.e10AbsolutePaths().size(), "归一视图不应出现重复路径");
+        assertEquals(16, WeaverApiCatalog.e10AbsolutePaths().size(), "归一视图不应出现重复路径");
         for (WeaverApiSpec spec : WeaverApiCatalog.all())
         {
             assertTrue(WeaverApiCatalog.byE10Absolute(spec.e10AbsolutePath()).contains(spec),
@@ -211,22 +237,14 @@ class WeaverApiCatalogTest
             }
         }
         assertEquals(10, absolute.size());
-        for (WeaverApiSpec legacy : WeaverApiCatalog.e9Legacy())
+        for (WeaverApiSpec spec : WeaverApiCatalog.all())
         {
-            assertFalse(absolute.contains(legacy.e10AbsolutePath()),
-                    "E9 遗留归一路径不得与已落地 E10 绝对路径冲突: " + legacy.e10AbsolutePath());
+            if (spec.prefixKind() == WeaverApiPaths.PrefixKind.API_RELATIVE)
+            {
+                assertFalse(absolute.contains(spec.e10AbsolutePath()),
+                        "SDK 相对路径归一后不应与已落地绝对路径冲突: " + spec.e10AbsolutePath());
+            }
         }
-    }
-
-    @Test
-    @DisplayName("E10 文档支撑 16 条，E9 遗留 286 条，两者互补")
-    void documentedAndE9LegacyCounts()
-    {
-        long documented = WeaverApiCatalog.all().stream().filter(WeaverApiSpec::e10Documented).count();
-        assertEquals(16, documented);
-        assertEquals(286, WeaverApiCatalog.e9LegacyCount());
-        assertEquals(WeaverApiCatalog.size(), documented + WeaverApiCatalog.e9LegacyCount());
-        assertTrue(WeaverApiCatalog.e9Legacy().stream().noneMatch(WeaverApiSpec::e10Documented));
     }
 
     @Test
@@ -255,16 +273,17 @@ class WeaverApiCatalogTest
     {
         assertEquals("/papi/sso/oauth2.0/authorize",
                 WeaverApiPaths.e10Absolute("/papi/sso/oauth2.0/authorize"));
-        assertEquals("/papi/openapi/workflow/v2/create",
-                WeaverApiPaths.e10Absolute("/workflow/v2/create"));
-        assertEquals(WeaverApiPaths.e10Absolute("/api/doc/document/v2/create"),
-                WeaverApiPaths.e10Absolute(WeaverApiPaths.e10Absolute("/api/doc/document/v2/create")));
+        assertEquals("/papi/openapi/api/ebuilder/form/dataset/v1/getFields",
+                WeaverApiPaths.e10Absolute("/api/ebuilder/form/dataset/v1/getFields"));
+        assertEquals(WeaverApiPaths.e10Absolute("/api/ebuilder/form/dataset/v1/getDetail"),
+                WeaverApiPaths.e10Absolute(
+                        WeaverApiPaths.e10Absolute("/api/ebuilder/form/dataset/v1/getDetail")));
         assertThrows(IllegalArgumentException.class, () -> WeaverApiPaths.e10Absolute(null));
         assertThrows(IllegalArgumentException.class, () -> WeaverApiPaths.e10Absolute("no-leading-slash"));
     }
 
     @Test
-    @DisplayName("302 条路径全部固化 HTTP method，且 BY_METHOD 索引与全量一致")
+    @DisplayName("16 条路径全部固化 HTTP method，且 BY_METHOD 索引与全量一致")
     void everyPathHasFixedHttpMethod()
     {
         for (WeaverApiSpec spec : WeaverApiCatalog.all())
@@ -279,12 +298,11 @@ class WeaverApiCatalogTest
     }
 
     @Test
-    @DisplayName("HTTP method 分布与代码真实调用一致：POST 235 / GET 67")
+    @DisplayName("HTTP method 分布：POST 15 / GET 1（A1 浏览器授权跳转）")
     void httpMethodDistributionMatchesRealCalls()
     {
-        assertEquals(235, WeaverApiCatalog.methodCount(WeaverApiPaths.HttpMethod.POST));
-        assertEquals(67, WeaverApiCatalog.methodCount(WeaverApiPaths.HttpMethod.GET));
-        // 已落地 E10 绝对路径：OPENAPI 7 + SSO POST 2 = 9 POST，A1 为 GET（浏览器授权跳转）
+        assertEquals(15, WeaverApiCatalog.methodCount(WeaverApiPaths.HttpMethod.POST));
+        assertEquals(1, WeaverApiCatalog.methodCount(WeaverApiPaths.HttpMethod.GET));
         long papiPost = WeaverApiCatalog.all().stream()
                 .filter(s -> s.path().startsWith("/papi/"))
                 .filter(s -> s.method() == WeaverApiPaths.HttpMethod.POST).count();
@@ -296,7 +314,7 @@ class WeaverApiCatalogTest
     }
 
     @Test
-    @DisplayName("固化结果与台账 §1 文档「请求方式」一致（20 POST + A1 GET）")
+    @DisplayName("固化结果与台账 §1 文档「请求方式」一致（15 POST + A1 GET）")
     void httpMethodAgreesWithLedgerRequestMethod()
     {
         assertEquals(WeaverApiPaths.HttpMethod.GET,

@@ -36,7 +36,6 @@ import com.bory.dataproc.outbound.exec.OutboundBulkhead;
 import com.bory.dataproc.outbound.policy.AllowlistTargetPolicy;
 import com.bory.dataproc.outbound.policy.TargetPolicy;
 import com.bory.dataproc.outbound.policy.TenantQuotaGuard;
-import com.bory.dataproc.outbound.policy.TrustedOriginPolicy;
 import com.bory.dataproc.outbound.policy.UrlSecurityValidator;
 import com.bory.dataproc.outbound.service.ApiOutboundFacade;
 import com.bory.dataproc.outbound.service.DeadLetterAlerter;
@@ -250,7 +249,7 @@ class OutboundSecurityGuardTest
         props.getBulkhead().setPerHostPermits(perHostPermits);
 
         UrlSecurityValidator tolerant = db.loopbackTolerantValidator();
-        TargetPolicy policy = new AllowlistTargetPolicy(props, tolerant, new TrustedOriginPolicy(props.getPolicy()));
+        TargetPolicy policy = new AllowlistTargetPolicy(props, tolerant);
         TenantQuotaGuard quota = new TenantQuotaGuard(props);
         bulkhead = new OutboundBulkhead(props.getBulkhead());
         executor = new OutboundApiExecutor(props, tolerant, json, List.of(new ApiAuthRouter(List.of())));
