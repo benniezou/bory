@@ -18,7 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.bory.common.exception.ServiceException;
 import com.bory.weaver.pojo.eb.params.datasetv2.E10ConditionDataJson;
 import com.bory.weaver.pojo.eb.params.datasetv2.E10ConditionOperation;
@@ -32,6 +32,7 @@ import com.bory.weaver.pojo.eb.params.datasetv2.E10UpdateOperation;
 import com.bory.weaver.pojo.eb.res.datasetv2.E10FieldValue;
 import com.bory.weaver.pojo.eb.res.datasetv2.E10FormDataResult;
 import com.sun.net.httpserver.HttpServer;
+import tools.jackson.databind.JsonNode;
 
 /** E10 ebuilder 表单数据集 v2（E1–E6）协议契约：路径、方法、请求体与返回判定。 */
 class E10FormDatasetServiceTest
@@ -174,17 +175,17 @@ class E10FormDatasetServiceTest
         assertEquals("POST", method.get());
         assertEquals(E10FormDatasetService.GET_ALL_DATA_COUNT_PATH, path.get());
         assertTrue(contentType.get().startsWith("application/json"));
-        JSONObject sent = JSONObject.parseObject(body.get());
-        assertEquals(TOKEN, sent.getString("access_token"));
-        assertEquals(USER_ID, sent.getString("userid"));
-        JSONObject dataJson = sent.getJSONObject("datajson");
-        assertEquals(OBJ_ID, dataJson.getJSONObject("header").getString("objId"));
-        assertEquals("1231211", dataJson.getJSONObject("mainTable").getString("sz"));
-        assertEquals("903090872022286341", dataJson.getJSONObject("mainTable").getString("id"));
-        assertEquals("false", dataJson.getJSONObject("operationinfo").getString("fieldNoFindIgnore"));
-        assertFalse(dataJson.getJSONObject("operationinfo").containsKey("isReturnDetail"),
+        JsonNode sent = BoryJson.wire().readTree(body.get());
+        assertEquals(TOKEN, sent.path("access_token").asString());
+        assertEquals(USER_ID, sent.path("userid").asString());
+        JsonNode dataJson = sent.path("datajson");
+        assertEquals(OBJ_ID, dataJson.path("header").path("objId").asString());
+        assertEquals("1231211", dataJson.path("mainTable").path("sz").asString());
+        assertEquals("903090872022286341", dataJson.path("mainTable").path("id").asString());
+        assertEquals("false", dataJson.path("operationinfo").path("fieldNoFindIgnore").asString());
+        assertFalse(dataJson.path("operationinfo").has("isReturnDetail"),
                 "E1 不应附带 E5 专属的 isReturnDetail");
-        assertFalse(dataJson.containsKey("datas"), "条件型请求不应携带 datas");
+        assertFalse(dataJson.has("datas"), "条件型请求不应携带 datas");
 
         assertEquals("0", result.getRequestCode());
         assertEquals("success", result.getRequestMsg());
@@ -200,9 +201,9 @@ class E10FormDatasetServiceTest
 
         assertEquals("POST", method.get());
         assertEquals(E10FormDatasetService.DELETE_DATA_PATH, path.get());
-        JSONObject sent = JSONObject.parseObject(body.get());
-        assertEquals(TOKEN, sent.getString("access_token"));
-        assertTrue(sent.getJSONObject("datajson").containsKey("mainTable"));
+        JsonNode sent = BoryJson.wire().readTree(body.get());
+        assertEquals(TOKEN, sent.path("access_token").asString());
+        assertTrue(sent.path("datajson").has("mainTable"));
         assertTrue(result.isSuccess());
         assertEquals(List.of("903090872022286341", "903090872022286342"), result.getDataIdList());
     }
@@ -232,15 +233,15 @@ class E10FormDatasetServiceTest
                 formDataRequest(new E10SaveOperation("false")), baseUrl, null);
 
         assertEquals(E10FormDatasetService.SAVE_FORM_DATA_PATH, path.get());
-        JSONObject dataJson = JSONObject.parseObject(body.get()).getJSONObject("datajson");
-        assertEquals(OBJ_ID, dataJson.getJSONObject("header").getString("objId"));
-        assertEquals("false", dataJson.getJSONObject("operationinfo").getString("doAction"));
-        JSONObject item = dataJson.getJSONArray("datas").getJSONObject(0);
-        assertEquals("123123", item.getJSONObject("mainTable").getString("dxwb"));
-        assertEquals(4, item.getIntValue("classification"));
-        assertEquals("10年", item.getString("classificationExpire"));
-        assertEquals("222", item.getJSONArray("detail1").getJSONObject(1).getString("dxwbdt1"));
-        assertFalse(dataJson.containsKey("mainTable"), "数据型请求顶层不应携带 mainTable 条件");
+        JsonNode dataJson = BoryJson.wire().readTree(body.get()).path("datajson");
+        assertEquals(OBJ_ID, dataJson.path("header").path("objId").asString());
+        assertEquals("false", dataJson.path("operationinfo").path("doAction").asString());
+        JsonNode item = dataJson.path("datas").get(0);
+        assertEquals("123123", item.path("mainTable").path("dxwb").asString());
+        assertEquals(4, item.path("classification").asInt());
+        assertEquals("10年", item.path("classificationExpire").asString());
+        assertEquals("222", item.path("detail1").get(1).path("dxwbdt1").asString());
+        assertFalse(dataJson.has("mainTable"), "数据型请求顶层不应携带 mainTable 条件");
 
         assertTrue(result.isSuccess());
         assertEquals(List.of("938283417605275641"), result.getDataIdList());
@@ -260,14 +261,14 @@ class E10FormDatasetServiceTest
         E10FormDataResult result = service.updateFormData(formDataRequest(operation), baseUrl, null);
 
         assertEquals(E10FormDatasetService.UPDATE_FORM_DATA_PATH, path.get());
-        JSONObject info = JSONObject.parseObject(body.get()).getJSONObject("datajson")
-                .getJSONObject("operationinfo");
-        assertEquals("false", info.getString("doAction"));
-        assertEquals("true", info.getString("needAdd"));
-        assertEquals("ids/updatePolicy", info.getString("updateType"));
-        assertEquals("sz", info.getJSONObject("updateField").getJSONArray("mainTable").getString(0));
-        assertEquals("dxwbdt1", info.getJSONObject("updateField").getJSONArray("detail1").getString(0));
-        assertEquals("cover", info.getJSONObject("operateType").getString("detail1"));
+        JsonNode info = BoryJson.wire().readTree(body.get()).path("datajson")
+                .path("operationinfo");
+        assertEquals("false", info.path("doAction").asString());
+        assertEquals("true", info.path("needAdd").asString());
+        assertEquals("ids/updatePolicy", info.path("updateType").asString());
+        assertEquals("sz", info.path("updateField").path("mainTable").get(0).asString());
+        assertEquals("dxwbdt1", info.path("updateField").path("detail1").get(0).asString());
+        assertEquals("cover", info.path("operateType").path("detail1").asString());
 
         assertTrue(result.isSuccess());
         assertEquals(List.of("938283417605275649"), result.getDataIdList());
@@ -329,19 +330,19 @@ class E10FormDatasetServiceTest
         assertEquals("POST", method.get());
         assertEquals(E10FormDatasetService.GET_DATA_BY_ID_PATH, path.get());
         assertTrue(contentType.get().startsWith("application/json"));
-        JSONObject sent = JSONObject.parseObject(body.get());
-        assertEquals(TOKEN, sent.getString("access_token"));
-        assertEquals(USER_ID, sent.getString("userid"));
-        JSONObject sentDataJson = sent.getJSONObject("datajson");
-        assertEquals(OBJ_ID, sentDataJson.getJSONObject("header").getString("objId"));
-        assertEquals("1231211", sentDataJson.getJSONObject("mainTable").getString("sz"));
-        assertEquals("y", sentDataJson.getJSONObject("operationinfo").getString("isReturnDetail"));
-        assertEquals("false", sentDataJson.getJSONObject("operationinfo").getString("fieldNoFindIgnore"));
+        JsonNode sent = BoryJson.wire().readTree(body.get());
+        assertEquals(TOKEN, sent.path("access_token").asString());
+        assertEquals(USER_ID, sent.path("userid").asString());
+        JsonNode sentDataJson = sent.path("datajson");
+        assertEquals(OBJ_ID, sentDataJson.path("header").path("objId").asString());
+        assertEquals("1231211", sentDataJson.path("mainTable").path("sz").asString());
+        assertEquals("y", sentDataJson.path("operationinfo").path("isReturnDetail").asString());
+        assertEquals("false", sentDataJson.path("operationinfo").path("fieldNoFindIgnore").asString());
 
         assertTrue(result.isSuccess());
         assertEquals(1, result.getDataList().size());
         assertEquals(null, result.getCount(), "E5 的 datas 是数组，不能按 E1 总数解析");
-        JSONObject main = result.getDataList().get(0).getJSONObject("mainTable");
+        JsonNode main = result.getDataList().get(0).path("mainTable");
         assertEquals("NumberComponent", result.getFieldValues(main, "sz").get(0).getFieldType());
         assertEquals("8888", result.getFieldValues(main, "sz").get(0).getFieldValue());
         assertEquals("123123", result.getFieldValues(main, "dxwb").get(0).getFieldValue());
@@ -352,7 +353,7 @@ class E10FormDatasetServiceTest
         assertEquals("899353146808803329", result.getFieldValues(main, "id").get(0).getSubFormId());
         assertEquals(2L, result.getFieldValues(main, "id").get(0).getDataIndex());
 
-        List<JSONObject> detail1 = result.getDetailList(result.getDataList().get(0), 1);
+        List<JsonNode> detail1 = result.getDetailList(result.getDataList().get(0), 1);
         assertEquals(2, detail1.size());
         assertEquals("前台保存数据", result.getFieldValues(detail1.get(0), "dxwbdt1").get(0).getFieldValue());
         assertEquals("后台更新id数据", result.getFieldValues(detail1.get(1), "dxwbdt1").get(0).getFieldValue());
@@ -373,22 +374,22 @@ class E10FormDatasetServiceTest
         assertEquals("POST", method.get());
         assertEquals(E10FormDatasetService.GET_ALL_DATA_PATH, path.get());
         assertTrue(contentType.get().startsWith("application/json"));
-        JSONObject sentDataJson = JSONObject.parseObject(body.get()).getJSONObject("datajson");
-        assertEquals(OBJ_ID, sentDataJson.getJSONObject("header").getString("objId"));
-        assertEquals(1, sentDataJson.getJSONObject("pageInfo").getIntValue("pageNo"));
-        assertEquals(10, sentDataJson.getJSONObject("pageInfo").getIntValue("pageSize"));
-        assertEquals("false", sentDataJson.getJSONObject("operationinfo").getString("fieldNoFindIgnore"));
-        assertFalse(sentDataJson.containsKey("mainTable"), "示例注释掉 mainTable，未传不应出现");
+        JsonNode sentDataJson = BoryJson.wire().readTree(body.get()).path("datajson");
+        assertEquals(OBJ_ID, sentDataJson.path("header").path("objId").asString());
+        assertEquals(1, sentDataJson.path("pageInfo").path("pageNo").asInt());
+        assertEquals(10, sentDataJson.path("pageInfo").path("pageSize").asInt());
+        assertEquals("false", sentDataJson.path("operationinfo").path("fieldNoFindIgnore").asString());
+        assertFalse(sentDataJson.has("mainTable"), "示例注释掉 mainTable，未传不应出现");
 
         assertTrue(result.isSuccess());
         assertEquals(3, result.getDataList().size());
         assertEquals(null, result.getCount(), "分页接口的 datas 是数组");
         assertEquals("密级保存测试数据", result.getFieldValues(
-                result.getDataList().get(1).getJSONObject("mainTable"), "dxwb").get(0).getFieldValue());
+                result.getDataList().get(1).path("mainTable"), "dxwb").get(0).getFieldValue());
         assertEquals("", result.getFieldValues(
-                result.getDataList().get(1).getJSONObject("mainTable"), "id").get(0).getFieldType());
+                result.getDataList().get(1).path("mainTable"), "id").get(0).getFieldType());
         List<E10FieldValue> dept = result.getFieldValues(
-                result.getDataList().get(2).getJSONObject("mainTable"), "bmxz_r2iz");
+                result.getDataList().get(2).path("mainTable"), "bmxz_r2iz");
         assertEquals("Department", dept.get(0).getFieldType());
         assertEquals("40qGv6TQYq6yF3bhjTE7j28SMTKiyVJJfpDZqxx1QYE", dept.get(0).getFieldOptionName());
         assertEquals(1, result.getDetailList(result.getDataList().get(0), 1).size());
@@ -400,7 +401,7 @@ class E10FormDatasetServiceTest
     {
         E10FormDataResult noPage = service.getAllData(conditionRequest(), baseUrl, null);
         assertTrue(noPage.isSuccess());
-        assertFalse(JSONObject.parseObject(body.get()).getJSONObject("datajson").containsKey("pageInfo"),
+        assertFalse(BoryJson.wire().readTree(body.get()).path("datajson").has("pageInfo"),
                 "未传 pageInfo 时 E6 请求体不应出现该键");
 
         E10ConditionDataJson tooLarge = new E10ConditionDataJson(new E10FormHeader(OBJ_ID), null,

@@ -10,10 +10,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryTypeReference;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.http.HttpUtils;
+import tools.jackson.databind.JsonNode;
 
 /**
  * 泛微 E10 ESB 数据查询客户端。
@@ -31,21 +32,29 @@ public class EsbTableService {
 
     public List<?> getEsbTable(String url, HashMap<String, Object> paramMap, Map<String, String> headers) {
         String resJson = HttpUtils.sendPostJson(url, BoryJson.wire().toJson(paramMap), headers);
-        JSONObject body = E10JsonParser.parseE10Json(resJson, "E10 数据接口");
-        String code = body.getString("code");
-        Integer status = body.getInteger("status");
+        JsonNode body = E10JsonParser.parseE10Json(resJson, "E10 数据接口");
+        JsonNode codeNode = body.get("code");
+        String code = codeNode == null || codeNode.isNull() ? null : codeNode.asString();
+        JsonNode statusNode = body.get("status");
+        Integer status = statusNode == null || statusNode.isNull() ? null : statusNode.asInt();
         boolean error = (code != null && !SUCCESS_CODES.contains(code))
                 || (status != null && status != 200);
         if (error) {
-            String msg = body.getString("msg");
+            JsonNode msgNode = body.get("msg");
+            String msg = msgNode == null || msgNode.isNull() ? null : msgNode.asString();
             log.error("E10 数据接口返回错误：url={}, code={}, status={}, msg={}", url, code, status, msg);
             throw new ServiceException("E10 数据接口返回错误：[" + code + "]" + msg);
         }
-        if (!body.containsKey("data")) {
-            log.error("E10 数据接口返回缺少 data 字段：url={}, keys={}", url, body.keySet());
+        JsonNode dataNode = body.get("data");
+        if (dataNode == null) {
+            log.error("E10 数据接口返回缺少 data 字段：url={}, 顶层键数={}", url, body.size());
             throw new ServiceException("E10 数据接口返回结构异常：缺少 data 字段");
         }
-        List<?> list = body.getList("data", Object.class);
+        if (dataNode.isNull()) {
+            // 对齐迁移前契约：data 键存在但为 JSON null 时返回空列表而非失败
+            return Collections.emptyList();
+        }
+        List<?> list = BoryJson.wire().convert(dataNode, new BoryTypeReference<List<Object>>() {});
         return list == null ? Collections.emptyList() : list;
     }
 }

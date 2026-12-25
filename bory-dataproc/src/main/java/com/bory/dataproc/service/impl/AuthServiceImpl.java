@@ -1,6 +1,5 @@
 package com.bory.dataproc.service.impl;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.bory.common.json.BoryJson;
 import com.bory.common.json.BoryJsonException;
 import com.bory.common.core.redis.RedisCache;
@@ -192,18 +191,20 @@ public class AuthServiceImpl implements IAuthService {
         if (StringUtils.isBlank(expectedProfileId)) {
             return;
         }
-        JSONObject profile = authService.getProfile(accessToken, corp.getBaseUrl(), null);
-        if (profile == null) {
-            throw new ServiceException("校验 E10 授权账号失败：E10 未返回用户信息");
-        }
-        String code = profile.getString("code");
-        Integer status = profile.getInteger("status");
+        JsonNode profile = authService.getProfile(accessToken, corp.getBaseUrl(), null);
+        JsonNode codeNode = profile.get("code");
+        String code = codeNode == null || codeNode.isNull() ? null : codeNode.asString();
+        JsonNode statusNode = profile.get("status");
+        Integer status = statusNode == null || statusNode.isNull() ? null : statusNode.asInt();
+        JsonNode msgNode = profile.get("msg");
+        String msg = msgNode == null || msgNode.isNull() ? null : msgNode.asString();
         if (!E10_SUCCESS_CODE.equals(code) || (status != null && status != 200)) {
             log.error("校验 E10 授权账号被拒绝：appId={}, code={}, status={}, msg={}",
-                    apps.getId(), code, status, profile.getString("msg"));
-            throw new ServiceException("校验 E10 授权账号失败：E10 返回[" + code + "]" + profile.getString("msg"));
+                    apps.getId(), code, status, msg);
+            throw new ServiceException("校验 E10 授权账号失败：E10 返回[" + code + "]" + msg);
         }
-        String actualProfileId = profile.getString("id");
+        JsonNode idNode = profile.get("id");
+        String actualProfileId = idNode == null || idNode.isNull() ? null : idNode.asString();
         if (!expectedProfileId.equals(actualProfileId)) {
             log.error("E10 授权账号与配置不一致，拒绝缓存令牌：appId={}, expected={}, actual={}",
                     apps.getId(), expectedProfileId, actualProfileId);

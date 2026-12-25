@@ -76,7 +76,7 @@ public class EbFormService {
         paramMap.put("objId", ebFormVo.getObjId());
         paramMap.put("isReturnDetail", ebFormVo.getIsReturnDetail());
         String resJson = HttpUtils.sendPostJson(host + "/api/ebuilder/form/dataset/v1/getFields", BoryJson.wire().toJson(paramMap), headers);
-        return E10JsonParser.parseE10Json(resJson, "获取表单字段信息").toJavaObject(EbFormFieldResultVo.class);
+        return E10JsonParser.parseE10Json(resJson, "获取表单字段信息", EbFormFieldResultVo.class);
     }
 
     /** P1 数据权限校验（v1，官方未提供 V2 替代文档，待文档）；语义非取数据详情。 */
@@ -88,6 +88,6 @@ public class EbFormService {
         paramMap.put("objId", ebFormVo.getObjId());
         paramMap.put("dataId", ebFormVo.getDataId());
         String resJson = HttpUtils.sendPostJson(host + "/api/ebuilder/form/dataset/v1/getDetail", BoryJson.wire().toJson(paramMap), headers);
-        return E10JsonParser.parseE10Json(resJson, "数据权限校验").toJavaObject(EbFormAuthDetailResultVo.class);
+        return E10JsonParser.parseE10Json(resJson, "数据权限校验", EbFormAuthDetailResultVo.class);
     }
 }

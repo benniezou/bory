@@ -4,9 +4,9 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.alibaba.fastjson2.JSONArray;
-import com.alibaba.fastjson2.JSONObject;
 import com.bory.common.exception.ServiceException;
+
+import tools.jackson.databind.JsonNode;
 
 /**
  * E10 ebuilder 数据集 v2 统一返回包装（E1–E5 共用）。
@@ -17,125 +17,122 @@ import com.bory.common.exception.ServiceException;
  *
  * <p>⚠️ E4 失败实例证明 message.code 仍为 "0"/msg 仍为 "success" 时业务可失败，
  * 因此业务成功必须以 data.datajson.status 为准，不能只看顶层 message.code。</p>
+ *
+ * <p>B4-4 起底层树为 Jackson {@link JsonNode}（原 fastjson2 JSONObject，语义逐方法对齐）。</p>
  */
 public class E10FormDataResult implements Serializable
 {
     private static final long serialVersionUID = 1L;
 
-    private final JSONObject raw;
+    private final JsonNode raw;
 
-    public E10FormDataResult(JSONObject raw)
+    public E10FormDataResult(JsonNode raw)
     {
         this.raw = raw;
     }
 
-    public JSONObject getRaw()
+    public JsonNode getRaw()
     {
         return raw;
     }
 
-    /** 顶层 message 对象（请求级状态） */
-    public JSONObject getMessage()
+    /** 顶层 message 对象（请求级状态），缺失或 null 返回 null */
+    public JsonNode getMessage()
     {
-        return raw == null ? null : raw.getJSONObject("message");
+        return child(raw, "message");
     }
 
     public String getRequestCode()
     {
-        JSONObject message = getMessage();
-        return message == null ? null : message.getString("code");
+        JsonNode message = getMessage();
+        return message == null ? null : text(message, "code");
     }
 
     public String getRequestMsg()
     {
-        JSONObject message = getMessage();
-        return message == null ? null : message.getString("msg");
+        JsonNode message = getMessage();
+        return message == null ? null : text(message, "msg");
     }
 
     /** data.datajson（业务结果） */
-    public JSONObject getDataJson()
+    public JsonNode getDataJson()
     {
-        if (raw == null)
-        {
-            return null;
-        }
-        JSONObject data = raw.getJSONObject("data");
-        return data == null ? null : data.getJSONObject("datajson");
+        JsonNode data = child(raw, "data");
+        return data == null ? null : child(data, "datajson");
     }
 
     /** 业务成功判定：data.datajson.status 为 true（兼容布尔与 "true" 字符串） */
     public boolean isSuccess()
     {
-        JSONObject dataJson = getDataJson();
+        JsonNode dataJson = getDataJson();
         if (dataJson == null)
         {
             return false;
         }
-        Object status = dataJson.get("status");
-        return Boolean.TRUE.equals(status) || "true".equalsIgnoreCase(String.valueOf(status));
+        JsonNode status = dataJson.get("status");
+        if (status == null || status.isNull())
+        {
+            return false;
+        }
+        return status.isBoolean() ? status.asBoolean() : "true".equalsIgnoreCase(status.asString());
     }
 
     public String getStatusText()
     {
-        JSONObject dataJson = getDataJson();
-        return dataJson == null ? null : String.valueOf(dataJson.get("status"));
+        JsonNode dataJson = getDataJson();
+        if (dataJson == null)
+        {
+            return null;
+        }
+        JsonNode status = dataJson.get("status");
+        return status == null || status.isNull() ? null : status.asString();
     }
 
     /** 失败时的业务异常信息（data.datajson.message） */
     public String getErrorMessage()
     {
-        JSONObject dataJson = getDataJson();
-        return dataJson == null ? null : dataJson.getString("message");
+        JsonNode dataJson = getDataJson();
+        return dataJson == null ? null : text(dataJson, "message");
     }
 
     /**
      * E5 数据详情列表（data.datajson.datas 为数组，每项含 mainTable 与 detailN）。
      * E1 的 datas 是数字，此处返回空列表；E1 应改用 {@link #getCount()}。
      */
-    public List<JSONObject> getDataList()
+    public List<JsonNode> getDataList()
     {
-        List<JSONObject> list = new ArrayList<JSONObject>();
-        JSONObject dataJson = getDataJson();
-        Object value = dataJson == null ? null : dataJson.get("datas");
-        if (value instanceof JSONArray)
+        List<JsonNode> list = new ArrayList<JsonNode>();
+        JsonNode dataJson = getDataJson();
+        JsonNode datas = dataJson == null ? null : dataJson.get("datas");
+        if (datas != null && datas.isArray())
         {
-            for (Object item : (JSONArray) value)
+            for (JsonNode item : datas)
             {
-                if (item instanceof JSONObject)
+                if (item.isObject())
                 {
-                    list.add((JSONObject) item);
-                }
-            }
-        }
-        else if (value instanceof List)
-        {
-            for (Object item : (List<?>) value)
-            {
-                if (item instanceof JSONObject)
-                {
-                    list.add((JSONObject) item);
+                    list.add(item);
                 }
             }
         }
         return list;
     }
 
-    /** E5 明细表数据：detail1/detail2… 对应明细表顺序，元素为 Map（dataKey → FieldValue） */
-    public List<JSONObject> getDetailList(JSONObject data, int detailNo)
+    /** E5 明细表数据：detail1/detail2… 对应明细表顺序，元素为对象节点（dataKey → FieldValue） */
+    public List<JsonNode> getDetailList(JsonNode data, int detailNo)
     {
-        List<JSONObject> list = new ArrayList<JSONObject>();
+        List<JsonNode> list = new ArrayList<JsonNode>();
         if (data == null)
         {
             return list;
         }
-        Object value = data.get("detail" + detailNo);
-        if (value instanceof JSONArray)
+        JsonNode value = data.get("detail" + detailNo);
+        if (value != null && value.isArray())
         {
-            for (Object item : (JSONArray) value)
+            for (JsonNode item : value)
             {
-                if (item instanceof JSONObject)
+                if (item.isObject())
                 {
-                    list.add((JSONObject) item);
+                    list.add(item);
                 }
             }
         }
@@ -143,7 +140,7 @@ public class E10FormDataResult implements Serializable
     }
 
     /** E5 按 dataKey 取字段值（mainTable 或明细表行均可；兼容单对象与数组两种 FieldValue 形态） */
-    public List<E10FieldValue> getFieldValues(JSONObject container, String dataKey)
+    public List<E10FieldValue> getFieldValues(JsonNode container, String dataKey)
     {
         return container == null ? new ArrayList<E10FieldValue>()
                 : E10FieldValue.parse(container.get(dataKey));
@@ -152,19 +149,23 @@ public class E10FormDataResult implements Serializable
     /** E1 数据总数（datas 示例为数字 12，文档标 String，两种都兼容；E5 的 datas 为数组时返回 null） */
     public Integer getCount()
     {
-        JSONObject dataJson = getDataJson();
-        if (dataJson == null || dataJson.get("datas") == null)
+        JsonNode dataJson = getDataJson();
+        if (dataJson == null)
         {
             return null;
         }
-        Object value = dataJson.get("datas");
-        if (value instanceof Number)
+        JsonNode value = dataJson.get("datas");
+        if (value == null || value.isNull() || value.isArray())
         {
-            return ((Number) value).intValue();
+            return null;
+        }
+        if (value.isNumber())
+        {
+            return value.asInt();
         }
         try
         {
-            return Integer.valueOf(String.valueOf(value));
+            return Integer.valueOf(value.asString());
         }
         catch (NumberFormatException e)
         {
@@ -172,35 +173,32 @@ public class E10FormDataResult implements Serializable
         }
     }
 
-    /** 原始 dataIds：E2/E3 为 List，E4 为逗号分隔 String */
-    public Object getDataIds()
+    /** 原始 dataIds：E2/E3 为数组节点，E4 为逗号分隔字符串节点；缺失或 null 返回 null */
+    public JsonNode getDataIds()
     {
-        JSONObject dataJson = getDataJson();
-        return dataJson == null ? null : dataJson.get("dataIds");
+        JsonNode dataJson = getDataJson();
+        return dataJson == null ? null : child(dataJson, "dataIds");
     }
 
-    /** 统一成 id 字符串列表（兼容 List 与逗号分隔 String） */
+    /** 统一成 id 字符串列表（兼容数组与逗号分隔 String） */
     public List<String> getDataIdList()
     {
         List<String> ids = new ArrayList<String>();
-        Object value = getDataIds();
-        if (value instanceof JSONArray)
+        JsonNode value = getDataIds();
+        if (value == null)
         {
-            for (Object item : (JSONArray) value)
+            return ids;
+        }
+        if (value.isArray())
+        {
+            for (JsonNode item : value)
             {
-                ids.add(String.valueOf(item));
+                ids.add(item.asString());
             }
         }
-        else if (value instanceof List)
+        else
         {
-            for (Object item : (List<?>) value)
-            {
-                ids.add(String.valueOf(item));
-            }
-        }
-        else if (value != null)
-        {
-            for (String part : String.valueOf(value).split(","))
+            for (String part : value.asString().split(","))
             {
                 if (!part.trim().isEmpty())
                 {
@@ -219,5 +217,23 @@ public class E10FormDataResult implements Serializable
             String message = getErrorMessage();
             throw new ServiceException(apiName + "失败：" + (message == null ? "E10 返回 status=false" : message));
         }
+    }
+
+    /** 取子对象节点；缺失或 JSON null 返回 null（对齐原 fastjson2 getJSONObject 语义） */
+    private static JsonNode child(JsonNode node, String key)
+    {
+        if (node == null)
+        {
+            return null;
+        }
+        JsonNode child = node.get(key);
+        return child == null || child.isNull() ? null : child;
+    }
+
+    /** 取字符串值；缺失或 JSON null 返回 null；其余节点取字面文本（对齐原 getString 语义） */
+    private static String text(JsonNode node, String key)
+    {
+        JsonNode child = node.get(key);
+        return child == null || child.isNull() ? null : child.asString();
     }
 }
