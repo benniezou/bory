@@ -46,9 +46,9 @@ public class User extends BaseEntity
     /**
      * 用户ID：库列沿用既有的自增主键 user_id（建表脚本 auto_increment），不是 id。
      * bigint 可能超出 JS Number.MAX_SAFE_INTEGER，HTTP 侧必须按字符串出参；
-     * User 会随 LoginUser 进 Redis 缓存，FastJson2 也识别 @JsonFormat(STRING)，
-     * 正确性依赖序列化器开启 NotWriteNumberClassName（见 FastJson2JsonRedisSerializer），
-     * 不能用 @JSONField(serialize = false) 跳过主键——那会让缓存回读后用户主键恒为 null。
+     * User 会随 LoginUser 进 Redis 缓存，正确性依赖字段级 {@link JsonSerialize}（ToStringSerializer）
+     * 与 Jackson 侧 {@code BoryRedisJsonSerializer} 的往返规则（见 BoryRedisJsonSerializerTest），
+     * 不能用 @JsonIgnore 跳过主键——那会让缓存回读后用户主键恒为 null。
      */
     @Excel(name = "用户序号", type = Type.EXPORT, cellType = ColumnType.TEXT, prompt = "用户编号")
     @JsonSerialize(using = ToStringSerializer.class)

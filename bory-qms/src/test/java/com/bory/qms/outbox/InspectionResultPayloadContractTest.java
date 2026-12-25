@@ -2,7 +2,6 @@ package com.bory.qms.outbox;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -24,8 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.qms.constant.QualityStatus;
@@ -38,6 +36,8 @@ import com.bory.qms.inspection.service.impl.InspectionExecutionServiceImpl;
 import com.bory.qms.noncon.service.INonconformanceService;
 import com.bory.qms.outbox.service.IQualityOutboxService;
 import com.bory.qms.statuslog.service.IStatusLogService;
+
+import tools.jackson.databind.JsonNode;
 
 /**
  * N-210：QMS→ERP 的检验结果报文键名同样是硬契约，此处钉住生产侧输出。
@@ -128,12 +128,12 @@ class InspectionResultPayloadContractTest
         return keys.stream().sorted().toList();
     }
 
-    private JSONObject capturePayload()
+    private JsonNode capturePayload()
     {
         ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
         verify(outboxService, times(1)).enqueue(anyString(), anyString(), anyString(), anyLong(),
                 payloadCaptor.capture());
-        return JSON.parseObject(payloadCaptor.getValue());
+        return BoryJson.wire().readTree(payloadCaptor.getValue());
     }
 
     @Test
@@ -142,10 +142,10 @@ class InspectionResultPayloadContractTest
         stubConfirmFlow();
         service.confirm(77L, confirmDto(QualityStatus.Result.PASS, "全数合格"), 9L);
 
-        JSONObject payload = capturePayload();
+        JsonNode payload = capturePayload();
         for (String key : CONSUMER_KEYS)
         {
-            assertTrue(payload.containsKey(key), "消费侧要读的键缺失：" + key);
+            assertTrue(payload.has(key), "消费侧要读的键缺失：" + key);
         }
     }
 
@@ -155,7 +155,7 @@ class InspectionResultPayloadContractTest
         stubConfirmFlow();
         service.confirm(77L, confirmDto(QualityStatus.Result.PASS, "全数合格"), 9L);
 
-        assertEquals(sorted(PRODUCER_KEYS), sorted(capturePayload().keySet()),
+        assertEquals(sorted(PRODUCER_KEYS), sorted(capturePayload().propertyNames()),
                 "键集合变更即跨模块契约变更，需同步 OutboxConsumeTask#syncInspectionResult");
     }
 
@@ -165,23 +165,23 @@ class InspectionResultPayloadContractTest
         stubConfirmFlow();
         service.confirm(77L, confirmDto(QualityStatus.Result.PASS, "全数合格"), 9L);
 
-        JSONObject payload = capturePayload();
-        assertInstanceOf(String.class, payload.get("orderId"), "消费侧 longValue(payload.getString(\"orderId\"))");
-        assertInstanceOf(String.class, payload.get("taskId"));
-        assertInstanceOf(String.class, payload.get("sourceId"));
-        assertInstanceOf(String.class, payload.get("materialId"));
-        assertInstanceOf(String.class, payload.get("passQty"), "decimal 走 toPlainString，避免 48.00 变成数字后丢标度");
-        assertInstanceOf(String.class, payload.get("failQty"));
-        assertInstanceOf(String.class, payload.get("lotQty"));
-        assertInstanceOf(String.class, payload.get("inspectedQty"));
-        assertInstanceOf(String.class, payload.get("confirmedAt"));
-        assertEquals("48", payload.getString("passQty"));
-        assertEquals("2", payload.getString("failQty"));
+        JsonNode payload = capturePayload();
+        assertTrue(payload.get("orderId").isString(), "消费侧按字符串读取 payload.path(\"orderId\").asString()");
+        assertTrue(payload.get("taskId").isString());
+        assertTrue(payload.get("sourceId").isString());
+        assertTrue(payload.get("materialId").isString());
+        assertTrue(payload.get("passQty").isString(), "decimal 走 toPlainString，避免 48.00 变成数字后丢标度");
+        assertTrue(payload.get("failQty").isString());
+        assertTrue(payload.get("lotQty").isString());
+        assertTrue(payload.get("inspectedQty").isString());
+        assertTrue(payload.get("confirmedAt").isString());
+        assertEquals("48", payload.path("passQty").asString());
+        assertEquals("2", payload.path("failQty").asString());
     }
 
     /**
-     * fastjson2 默认不写 null 值键：来源单据为空时是缺键而不是 "sourceId":null。
-     * 这两个键消费侧不读，属于纯留痕字段，所以缺键不影响联动；改开 WriteMapNullValue 会改变报文形态。
+     * 报文编解码默认不写 null 值键：来源单据为空时是缺键而不是 "sourceId":null。
+     * 这两个键消费侧不读，属于纯留痕字段，所以缺键不影响联动；改为输出 null 键会改变报文形态。
      */
     @Test
     void absentReferencesAreOmittedFromWireRatherThanSentAsNull()
@@ -190,11 +190,11 @@ class InspectionResultPayloadContractTest
         stubConfirmFlow();
         service.confirm(77L, confirmDto(QualityStatus.Result.PASS, null), 9L);
 
-        JSONObject payload = capturePayload();
-        assertFalse(payload.containsKey("sourceId"), "null 引用不应上线成 \"sourceId\":null");
-        assertFalse(payload.containsKey("conclusion"));
+        JsonNode payload = capturePayload();
+        assertFalse(payload.has("sourceId"), "null 引用不应上线成 \"sourceId\":null");
+        assertFalse(payload.has("conclusion"));
         assertEquals(14, payload.size(), "缺 sourceId/conclusion 时应为 14 键");
-        assertTrue(payload.containsKey("batchNo"), "消费侧必需的键不受引用为空影响");
+        assertTrue(payload.has("batchNo"), "消费侧必需的键不受引用为空影响");
     }
 
     /**
@@ -207,10 +207,10 @@ class InspectionResultPayloadContractTest
         stubConfirmFlow();
         service.confirm(77L, confirmDto(QualityStatus.Result.FAIL, "批次不合格"), 9L);
 
-        JSONObject payload = capturePayload();
-        assertEquals("FAIL", payload.getString("overallResult"));
-        assertEquals("48", payload.getString("passQty"));
-        assertEquals("2", payload.getString("failQty"));
+        JsonNode payload = capturePayload();
+        assertEquals("FAIL", payload.path("overallResult").asString());
+        assertEquals("48", payload.path("passQty").asString());
+        assertEquals("2", payload.path("failQty").asString());
     }
 
     /** 去重键/事件类型/聚合类型是消费侧路由与幂等的依据，改一处就等于换了一条链路 */

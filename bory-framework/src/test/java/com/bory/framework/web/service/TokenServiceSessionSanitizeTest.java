@@ -22,7 +22,7 @@ import org.springframework.util.ReflectionUtils;
 import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.core.redis.RedisCache;
-import com.bory.framework.config.FastJson2JsonRedisSerializer;
+import com.bory.framework.config.BoryRedisJsonSerializer;
 
 /**
  * BORY-12-0071：会话写入 Redis 前必须剥离口令散列。
@@ -30,7 +30,7 @@ import com.bory.framework.config.FastJson2JsonRedisSerializer;
  * login_tokens 的唯一写入点是 TokenService.refreshToken。散列剥离必须落在这个咽喉点本身，
  * 而不是只依赖调用方（LoginService.login）记得调 eraseCredentials——任何新调用方携带
  * 未清除散列的 LoginUser 调 setLoginUser/refreshToken 都不允许把 BCrypt 散列持久化进 Redis。
- * 断言对象是 setCacheObject 调用时刻序列化出的真实字节（模拟 FastJson2JsonRedisSerializer
+ * 断言对象是 setCacheObject 调用时刻序列化出的真实字节（模拟 BoryRedisJsonSerializer
  * 的线上行为），而非事后再看内存对象。
  */
 class TokenServiceSessionSanitizeTest
@@ -101,8 +101,8 @@ class TokenServiceSessionSanitizeTest
     }
 
     /**
-     * 探针（红阶段实测）：FastJson2JsonRedisSerializer 2.0.66 目前恰好遵从 User.getPassword()
-     * 上的 Jackson @JsonProperty(WRITE_ONLY)，未剥离的散列不会进 JSON 字节——这意味着字节级保护
+     * 探针（红阶段实测）：Jackson 侧 BoryRedisJsonSerializer 遵从 User.getPassword()
+     * 上的 @JsonProperty(WRITE_ONLY)，未剥离的散列不会进 JSON 字节——这意味着字节级保护
      * 只是一层注解巧合，注解被删或序列化器更换（如切 GenericJackson2）即裸奔。
      * 故本测试反向防漂移：钉住该注解存在，同时真正的保证是上面的写入瞬间对象剥离。
      */
@@ -138,8 +138,8 @@ class TokenServiceSessionSanitizeTest
     /** 在 setCacheObject 调用时刻用线上同款序列化器取字节快照，等价于真实落盘内容 */
     private static class CapturingRedisCache extends RedisCache
     {
-        private static final FastJson2JsonRedisSerializer<Object> SERIALIZER =
-                new FastJson2JsonRedisSerializer<>(Object.class);
+        private static final BoryRedisJsonSerializer SERIALIZER =
+                new BoryRedisJsonSerializer();
 
         private final List<String> keys = new ArrayList<>();
 

@@ -2,7 +2,6 @@ package com.bory.weaver.pojo.eb.params.datasetv2;
 
 import java.io.Serializable;
 
-import com.alibaba.fastjson2.annotation.JSONField;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
@@ -19,7 +18,6 @@ public class E10FormDatasetRequest implements Serializable
     private static final long serialVersionUID = 1L;
 
     /** 调用接口凭证（OpenAPI 凭证，非统一认证中心 TGT） */
-    @JSONField(name = "access_token")
     @JsonProperty("access_token")
     private String accessToken;
 

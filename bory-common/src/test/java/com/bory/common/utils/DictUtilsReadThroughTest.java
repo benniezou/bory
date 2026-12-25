@@ -10,12 +10,13 @@ import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
 import com.bory.common.core.domain.entity.DictData;
 import com.bory.common.core.redis.RedisCache;
 import com.bory.common.core.service.DictDataReadThrough;
+import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryTypeReference;
 import com.bory.common.utils.spring.SpringUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -111,10 +112,11 @@ class DictUtilsReadThroughTest
         verify(readThrough, never()).selectDictDataByType(anyString());
     }
 
-    private static JSONArray cacheArray()
+    private static List<Map<String, Object>> cacheArray()
     {
-        JSONArray array = JSON.parseArray("[{\"dictLabel\":\"轻缺陷\",\"dictValue\":\"1\"},{\"dictLabel\":\"重缺陷\",\"dictValue\":\"2\"}]");
-        return array;
+        return BoryJson.wire().fromJson(
+                "[{\"dictLabel\":\"轻缺陷\",\"dictValue\":\"1\"},{\"dictLabel\":\"重缺陷\",\"dictValue\":\"2\"}]",
+                new BoryTypeReference<List<Map<String, Object>>>() {});
     }
 
     private static List<DictData> dictDatas()

@@ -10,7 +10,7 @@ import com.bory.common.core.redis.RedisCache;
 /**
  * 基于现有 {@link RedisCache} 的集群共享 Token 缓存。
  *
- * <p>RedisTemplate 的值序列化是 FastJson2JsonRedisSerializer(Object.class)，因此只存纯字符串，
+ * <p>RedisTemplate 的值序列化是 Jackson 侧的 BoryRedisJsonSerializer，因此只存纯字符串，
  * 避免记录类型在反序列化时的类型信息问题。条件失效是「读回比对 + delete」，
  * 跨实例极端并发下可能多刷新一次 gettoken（仍在频率阈值内），不会产生脏 token。
  *

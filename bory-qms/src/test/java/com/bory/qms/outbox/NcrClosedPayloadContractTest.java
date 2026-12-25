@@ -2,7 +2,6 @@ package com.bory.qms.outbox;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -24,8 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.qms.constant.QualityStatus;
@@ -37,6 +35,8 @@ import com.bory.qms.noncon.mapper.NonconformanceMapper;
 import com.bory.qms.noncon.service.impl.NonconformanceServiceImpl;
 import com.bory.qms.outbox.service.IQualityOutboxService;
 import com.bory.qms.statuslog.service.IStatusLogService;
+
+import tools.jackson.databind.JsonNode;
 
 /**
  * N-210：NCR 关闭报文的键名契约（第三个事件面）。
@@ -114,12 +114,12 @@ class NcrClosedPayloadContractTest
         return keys.stream().sorted().toList();
     }
 
-    private JSONObject capturePayload()
+    private JsonNode capturePayload()
     {
         ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
         verify(outboxService, times(1)).enqueue(anyString(), anyString(), anyString(), anyLong(),
                 payloadCaptor.capture());
-        return JSON.parseObject(payloadCaptor.getValue());
+        return BoryJson.wire().readTree(payloadCaptor.getValue());
     }
 
     @Test
@@ -128,10 +128,10 @@ class NcrClosedPayloadContractTest
         stubCloseFlow();
         service.close(3001L, 9L);
 
-        JSONObject payload = capturePayload();
+        JsonNode payload = capturePayload();
         for (String key : CONSUMER_KEYS)
         {
-            assertTrue(payload.containsKey(key), "消费侧要读的键缺失：" + key);
+            assertTrue(payload.has(key), "消费侧要读的键缺失：" + key);
         }
     }
 
@@ -141,7 +141,7 @@ class NcrClosedPayloadContractTest
         stubCloseFlow();
         service.close(3001L, 9L);
 
-        assertEquals(sorted(PRODUCER_KEYS), sorted(capturePayload().keySet()),
+        assertEquals(sorted(PRODUCER_KEYS), sorted(capturePayload().propertyNames()),
                 "键集合变更即跨模块契约变更，需同步 OutboxConsumeTask#syncNcrClosed");
     }
 
@@ -155,8 +155,8 @@ class NcrClosedPayloadContractTest
         stubCloseFlow();
         service.close(3001L, 9L);
 
-        JSONObject payload = capturePayload();
-        assertFalse(payload.containsKey("dispositionType"), "处置方式由消费侧直查 qm_nonconformance_disposition");
+        JsonNode payload = capturePayload();
+        assertFalse(payload.has("dispositionType"), "处置方式由消费侧直查 qm_nonconformance_disposition");
         assertEquals(9, payload.size());
     }
 
@@ -166,14 +166,14 @@ class NcrClosedPayloadContractTest
         stubCloseFlow();
         service.close(3001L, 9L);
 
-        JSONObject payload = capturePayload();
-        assertInstanceOf(String.class, payload.get("ncrId"));
-        assertInstanceOf(String.class, payload.get("sourceTaskId"));
-        assertInstanceOf(String.class, payload.get("sourceOrderId"));
-        assertInstanceOf(String.class, payload.get("materialId"), "消费侧 longValue(payload.getString(\"materialId\"))");
-        assertInstanceOf(String.class, payload.get("defectQty"), "decimal 走 toPlainString");
-        assertInstanceOf(String.class, payload.get("closedAt"));
-        assertEquals(0, new BigDecimal(payload.getString("defectQty")).compareTo(new BigDecimal("20")));
+        JsonNode payload = capturePayload();
+        assertTrue(payload.get("ncrId").isString());
+        assertTrue(payload.get("sourceTaskId").isString());
+        assertTrue(payload.get("sourceOrderId").isString());
+        assertTrue(payload.get("materialId").isString(), "消费侧按字符串读取 payload.path(\"materialId\").asString()");
+        assertTrue(payload.get("defectQty").isString(), "decimal 走 toPlainString");
+        assertTrue(payload.get("closedAt").isString());
+        assertEquals(0, new BigDecimal(payload.path("defectQty").asString()).compareTo(new BigDecimal("20")));
     }
 
     @Test
@@ -184,11 +184,11 @@ class NcrClosedPayloadContractTest
         stubCloseFlow();
         service.close(3001L, 9L);
 
-        JSONObject payload = capturePayload();
-        assertFalse(payload.containsKey("sourceTaskId"), "null 引用不应上线成 \"sourceTaskId\":null");
-        assertFalse(payload.containsKey("sourceOrderId"));
+        JsonNode payload = capturePayload();
+        assertFalse(payload.has("sourceTaskId"), "null 引用不应上线成 \"sourceTaskId\":null");
+        assertFalse(payload.has("sourceOrderId"));
         assertEquals(7, payload.size(), "缺两个来源引用时应为 7 键");
-        assertTrue(payload.containsKey("defectQty"), "消费侧必需的键不受引用为空影响");
+        assertTrue(payload.has("defectQty"), "消费侧必需的键不受引用为空影响");
     }
 
     @Test
