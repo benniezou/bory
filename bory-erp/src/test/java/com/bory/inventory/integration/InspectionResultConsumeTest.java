@@ -13,9 +13,12 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryTypeReference;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.OutboxEvent;
 import com.bory.inventory.domain.dto.QcTransitionCommand;
@@ -53,7 +56,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = inspectionEvent(21L, "PASS", "4", "1", null);
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(21L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(21L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(555L), eq("QI-20261209-0001"), eq("21"))).thenReturn(0L);
         when(balanceMapper.selectList(any())).thenReturn(List.of(balance(900L, "10.000000")));
 
@@ -78,7 +81,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = inspectionEvent(22L, "FAIL", "4", "1", null);
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(22L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(22L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(555L), eq("QI-20261209-0001"), eq("22"))).thenReturn(0L);
         when(balanceMapper.selectList(any())).thenReturn(List.of(balance(901L, "5.000000")));
 
@@ -98,7 +101,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = inspectionEvent(23L, "CONCESSION", "4", "1", null);
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(23L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(23L), any(Date.class), anyInt())).thenReturn(1);
 
         task.consume();
 
@@ -115,7 +118,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = inspectionEvent(24L, "PASS", "4", "1", "IPQC");
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(24L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(24L), any(Date.class), anyInt())).thenReturn(1);
 
         task.consume();
 
@@ -130,11 +133,11 @@ class InspectionResultConsumeTest
     void inspectionMissingMaterialIdFailsWithoutTouchingStock()
     {
         OutboxEvent event = inspectionEvent(25L, "PASS", "4", "1", null);
-        JSONObject payload = JSONObject.parseObject(event.getPayloadJson());
+        Map<String, Object> payload = parsePayload(event.getPayloadJson());
         payload.remove("materialId");
-        event.setPayloadJson(payload.toJSONString());
+        event.setPayloadJson(BoryJson.wire().toJson(payload));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(25L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(25L), any(Date.class), anyInt())).thenReturn(1);
 
         task.consume();
 
@@ -150,7 +153,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = inspectionEvent(26L, "PASS", "0", "1", null);
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(26L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(26L), any(Date.class), anyInt())).thenReturn(1);
 
         task.consume();
 
@@ -166,7 +169,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = inspectionEvent(27L, "FAIL", "4", "3", null);
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(27L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(27L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(555L), eq("QI-20261209-0001"), eq("27"))).thenReturn(0L);
         when(balanceMapper.selectList(any()))
                 .thenReturn(List.of(balance(902L, "1.000000")))
@@ -186,7 +189,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = inspectionEvent(28L, "PASS", "4", "1", null);
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(28L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(28L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(555L), eq("QI-20261209-0001"), eq("28"))).thenReturn(0L);
         when(balanceMapper.selectList(any()))
                 .thenReturn(List.of())
@@ -203,7 +206,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = inspectionEvent(29L, "PASS", "4", "1", null);
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(29L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(29L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(555L), eq("QI-20261209-0001"), eq("29"))).thenReturn(2L);
 
         task.consume();
@@ -218,7 +221,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = inspectionEvent(30L, "PASS", "4", "1", null);
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(30L), any(Date.class))).thenReturn(0);
+        when(outboxMapper.claim(eq(30L), any(Date.class), anyInt())).thenReturn(0);
 
         task.consume();
 
@@ -233,7 +236,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = ncrEvent(31L, "1");
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(31L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(31L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(777L), eq("NCR-20261209-0001"), eq("31"))).thenReturn(0L);
         when(outboxMapper.selectCompletedDispositionTypes(eq(777L))).thenReturn(List.of("SCRAP"));
         when(outboxMapper.selectCompletedScrapQty(eq(777L))).thenReturn(new BigDecimal("1.000000"));
@@ -259,7 +262,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = ncrEvent(32L, "1");
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(32L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(32L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(777L), eq("NCR-20261209-0001"), eq("32"))).thenReturn(0L);
         when(outboxMapper.selectCompletedDispositionTypes(eq(777L))).thenReturn(List.of("RETURN"));
 
@@ -279,7 +282,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = ncrEvent(33L, "3");
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(33L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(33L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(777L), eq("NCR-20261209-0001"), eq("33"))).thenReturn(0L);
         when(outboxMapper.selectCompletedDispositionTypes(eq(777L))).thenReturn(List.of("REWORK", "SCRAP"));
 
@@ -297,7 +300,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = ncrEvent(34L, "1");
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(34L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(34L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(777L), eq("NCR-20261209-0001"), eq("34"))).thenReturn(0L);
         when(outboxMapper.selectCompletedDispositionTypes(eq(777L))).thenReturn(List.of());
 
@@ -315,7 +318,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = ncrEvent(35L, "2");
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(35L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(35L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(777L), eq("NCR-20261209-0001"), eq("35"))).thenReturn(0L);
         when(outboxMapper.selectCompletedDispositionTypes(eq(777L))).thenReturn(List.of("SCRAP"));
         when(outboxMapper.selectCompletedScrapQty(eq(777L))).thenReturn(new BigDecimal("1.000000"));
@@ -334,7 +337,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = ncrEvent(36L, "3");
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(36L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(36L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(777L), eq("NCR-20261209-0001"), eq("36"))).thenReturn(0L);
         when(outboxMapper.selectCompletedDispositionTypes(eq(777L))).thenReturn(List.of("SCRAP"));
         when(outboxMapper.selectCompletedScrapQty(eq(777L))).thenReturn(new BigDecimal("3.000000"));
@@ -356,7 +359,7 @@ class InspectionResultConsumeTest
     {
         OutboxEvent event = ncrEvent(37L, "3");
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(37L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(37L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(777L), eq("NCR-20261209-0001"), eq("37"))).thenReturn(0L);
         when(outboxMapper.selectCompletedDispositionTypes(eq(777L))).thenReturn(List.of("SCRAP"));
         when(outboxMapper.selectCompletedScrapQty(eq(777L))).thenReturn(new BigDecimal("3.000000"));
@@ -374,11 +377,11 @@ class InspectionResultConsumeTest
     void ncrClosedMissingBatchFailsWithoutTouchingStock()
     {
         OutboxEvent event = ncrEvent(38L, "1");
-        JSONObject payload = JSONObject.parseObject(event.getPayloadJson());
+        Map<String, Object> payload = parsePayload(event.getPayloadJson());
         payload.remove("batchNo");
-        event.setPayloadJson(payload.toJSONString());
+        event.setPayloadJson(BoryJson.wire().toJson(payload));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(38L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(38L), any(Date.class), anyInt())).thenReturn(1);
 
         task.consume();
 
@@ -401,9 +404,14 @@ class InspectionResultConsumeTest
         assertTrue(sql.contains("'NCR_CLOSED'"));
     }
 
+    private static Map<String, Object> parsePayload(String payloadJson)
+    {
+        return BoryJson.wire().fromJson(payloadJson, new BoryTypeReference<LinkedHashMap<String, Object>>() {});
+    }
+
     private OutboxEvent ncrEvent(Long id, String defectQty)
     {
-        JSONObject payload = new JSONObject();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("ncrId", "777");
         payload.put("ncrNo", "NCR-20261209-0001");
         payload.put("sourceType", "IQC");
@@ -418,7 +426,7 @@ class InspectionResultConsumeTest
         event.setEventKey("QMS:NCR_CLOSED:777");
         event.setEventType("NCR_CLOSED");
         event.setAggregateId(777L);
-        event.setPayloadJson(payload.toJSONString());
+        event.setPayloadJson(BoryJson.wire().toJson(payload));
         event.setPublishStatus("PENDING");
         event.setRetryCount(0);
         return event;
@@ -427,7 +435,7 @@ class InspectionResultConsumeTest
     private OutboxEvent inspectionEvent(Long id, String overallResult, String passQty, String failQty,
             String inspectionType)
     {
-        JSONObject payload = new JSONObject();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("orderId", "555");
         payload.put("inspectionNo", "QI-20261209-0001");
         payload.put("taskId", "666");
@@ -446,7 +454,7 @@ class InspectionResultConsumeTest
         event.setEventKey("QMS:INSPECTION_RESULT:555");
         event.setEventType("INSPECTION_RESULT");
         event.setAggregateId(555L);
-        event.setPayloadJson(payload.toJSONString());
+        event.setPayloadJson(BoryJson.wire().toJson(payload));
         event.setPublishStatus("PENDING");
         event.setRetryCount(0);
         return event;

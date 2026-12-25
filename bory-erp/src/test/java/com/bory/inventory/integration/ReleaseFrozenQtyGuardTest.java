@@ -13,9 +13,11 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.bory.inventory.domain.InventoryBalance;
 import com.bory.inventory.domain.OutboxEvent;
 import com.bory.inventory.domain.dto.QcTransitionCommand;
@@ -51,7 +53,7 @@ class ReleaseFrozenQtyGuardTest
     {
         OutboxEvent event = event(11L, "QUALITY_RELEASE", payload("8"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(11L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(11L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), eq("QH-2026-001"), eq("11"))).thenReturn(0L);
         when(outboxMapper.selectSuccessByHoldId(eq(10L)))
                 .thenReturn(List.of(event(1L, "QUALITY_HOLD", payload("10"))));
@@ -73,7 +75,7 @@ class ReleaseFrozenQtyGuardTest
     {
         OutboxEvent event = event(12L, "QUALITY_RELEASE", payload("11"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(12L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(12L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), eq("QH-2026-001"), eq("12"))).thenReturn(0L);
         when(outboxMapper.selectSuccessByHoldId(eq(10L)))
                 .thenReturn(List.of(event(1L, "QUALITY_HOLD", payload("10"))));
@@ -94,7 +96,7 @@ class ReleaseFrozenQtyGuardTest
     {
         OutboxEvent event = event(13L, "QUALITY_RELEASE", payload("1"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(13L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(13L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), eq("QH-2026-001"), eq("13"))).thenReturn(0L);
         when(outboxMapper.selectSuccessByHoldId(eq(10L))).thenReturn(List.of());
 
@@ -114,7 +116,7 @@ class ReleaseFrozenQtyGuardTest
     {
         OutboxEvent event = event(14L, "QUALITY_RELEASE", payload("1"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(14L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(14L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), eq("QH-2026-001"), eq("14"))).thenReturn(0L);
         when(outboxMapper.selectSuccessByHoldId(eq(10L)))
                 .thenReturn(List.of(event(2L, "QUALITY_RELEASE", payload("8"))));
@@ -134,7 +136,7 @@ class ReleaseFrozenQtyGuardTest
     {
         OutboxEvent event = event(15L, "QUALITY_RELEASE", payload("3"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(15L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(15L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), eq("QH-2026-001"), eq("15"))).thenReturn(0L);
         when(outboxMapper.selectSuccessByHoldId(eq(10L))).thenReturn(List.of(
                 event(1L, "QUALITY_HOLD", payload("10")),
@@ -155,7 +157,7 @@ class ReleaseFrozenQtyGuardTest
     {
         OutboxEvent event = event(16L, "QUALITY_RELEASE", payload("1"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(16L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(16L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), eq("QH-2026-001"), eq("16"))).thenReturn(0L);
         when(outboxMapper.selectSuccessByHoldId(eq(10L)))
                 .thenReturn(List.of(event(1L, "QUALITY_HOLD", payloadWithoutQty())));
@@ -185,19 +187,19 @@ class ReleaseFrozenQtyGuardTest
 
     private String payload(String qty)
     {
-        JSONObject payload = basePayload();
+        Map<String, Object> payload = basePayload();
         payload.put("qty", qty);
-        return payload.toJSONString();
+        return BoryJson.wire().toJson(payload);
     }
 
     private String payloadWithoutQty()
     {
-        return basePayload().toJSONString();
+        return BoryJson.wire().toJson(basePayload());
     }
 
-    private JSONObject basePayload()
+    private Map<String, Object> basePayload()
     {
-        JSONObject payload = new JSONObject();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("holdId", "10");
         payload.put("holdNo", "QH-2026-001");
         payload.put("eventType", "QUALITY_HOLD");
