@@ -128,7 +128,8 @@ class QualityHoldPayloadContractTest
 
     private void stubReleaseFlow()
     {
-        when(holdMapper.selectById(5L)).thenReturn(hold);
+        when(holdMapper.selectByIdForUpdate(5L)).thenReturn(hold);
+        when(holdMapper.update(any(), any())).thenReturn(1);
         when(eventMapper.insert(any(QualityHoldEvent.class))).thenAnswer(invocation ->
         {
             QualityHoldEvent event = invocation.getArgument(0, QualityHoldEvent.class);

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -66,10 +67,10 @@ import org.mockito.Mock;
  * 重复键不再 insert（库侧由 uk_qm_outbox_event_key 唯一键兜底）。</li>
  * </ul>
  * <p>
- * 口径说明：main 基线的 release/cancel 仍走 {@code get(holdId)}（selectById），
- * 「先锁行再累加」的 selectByIdForUpdate 整改随 f319563 留在 fix/p1-20261212
- * （Q152 待用户合并），本类只改测试不改业务实现，故不断言行锁；
- * 合并后需在 f319563 版本上保留本类的 id 回填与键级断言。
+ * 口径说明（N-216 后更新）：release/cancel 已改为锁内重读
+ * （{@code QualityHoldMapper#selectByIdForUpdate}）+ 条件更新查行数，本类的桩随之改指锁读；
+ * 行锁与影响行数本身的守卫锚点在 {@code QualityHoldReleaseLockGuardTest}，
+ * 本类继续只钉事件键（id 回填与键级唯一）。
  * </p>
  */
 @ExtendWith(MockitoExtension.class)
@@ -120,6 +121,8 @@ class QualityHoldConcurrencyTest
         hold.setHoldQty(new BigDecimal("30"));
         hold.setReleasedQty(BigDecimal.ZERO);
         hold.setHoldStatus(QualityStatus.HoldStatus.HELD);
+        // 条件更新按成功（1 行）打桩；0 行必抛的守卫在 QualityHoldReleaseLockGuardTest 钉
+        lenient().when(holdMapper.update(any(), any())).thenReturn(1);
     }
 
     private void stubEventInsertBackfillingId()
@@ -135,7 +138,7 @@ class QualityHoldConcurrencyTest
     @Test
     void releaseEventKeyCarriesBackfilledEventIdNotNull()
     {
-        when(holdMapper.selectById(5L)).thenReturn(hold);
+        when(holdMapper.selectByIdForUpdate(5L)).thenReturn(hold);
         when(eventMapper.selectCount(any())).thenReturn(1L);
         stubEventInsertBackfillingId();
 
@@ -163,7 +166,7 @@ class QualityHoldConcurrencyTest
     void releaseRejectsOverReleaseAndEmitsNoEvent()
     {
         hold.setReleasedQty(new BigDecimal("25"));
-        when(holdMapper.selectById(5L)).thenReturn(hold);
+        when(holdMapper.selectByIdForUpdate(5L)).thenReturn(hold);
 
         assertThrows(ServiceException.class, () -> service.release(dto("10"), 9L));
 
@@ -174,13 +177,13 @@ class QualityHoldConcurrencyTest
     @Test
     void cancelEventKeyCarriesBackfilledEventIdAndCancelsOnce()
     {
-        when(holdMapper.selectById(5L)).thenReturn(hold);
+        when(holdMapper.selectByIdForUpdate(5L)).thenReturn(hold);
         when(eventMapper.selectCount(any())).thenReturn(0L);
         stubEventInsertBackfillingId();
 
         service.cancel(5L, "客户取消", 9L);
 
-        verify(holdMapper, times(1)).updateById(hold);
+        verify(holdMapper, times(1)).update(any(), any());
         assertEquals(QualityStatus.HoldStatus.CANCELLED, hold.getHoldStatus());
         ArgumentCaptor<QualityHoldEvent> eventCaptor = ArgumentCaptor.forClass(QualityHoldEvent.class);
         verify(eventMapper, times(1)).insert(eventCaptor.capture());
@@ -202,7 +205,7 @@ class QualityHoldConcurrencyTest
     @Test
     void twoReleasesProduceDistinctNonNullEventIds()
     {
-        when(holdMapper.selectById(5L)).thenReturn(hold);
+        when(holdMapper.selectByIdForUpdate(5L)).thenReturn(hold);
         when(eventMapper.selectCount(any())).thenReturn(0L, 1L);
         stubEventInsertBackfillingId();
 
@@ -235,7 +238,7 @@ class QualityHoldConcurrencyTest
     @Test
     void duplicateFullReleaseEmitsSingleEventWithSingleKey()
     {
-        when(holdMapper.selectById(5L)).thenReturn(hold);
+        when(holdMapper.selectByIdForUpdate(5L)).thenReturn(hold);
         when(eventMapper.selectCount(any())).thenReturn(0L);
         stubEventInsertBackfillingId();
 
