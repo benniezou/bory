@@ -10,7 +10,7 @@
     "build:prod": "vite build",
     "build:stage": "vite build --mode staging",
     "preview": "vite preview",
-    "type-check": "vue-tsc --noEmit"
+    "type-check": "NODE_OPTIONS=--max-old-space-size=8192 vue-tsc --noEmit"
   },
   "dependencies": {
     "@element-plus/icons-vue": "2.3.2",

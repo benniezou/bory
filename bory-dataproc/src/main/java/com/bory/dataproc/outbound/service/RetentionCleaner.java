@@ -6,7 +6,10 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.dataproc.outbound.config.OutboundProperties;
@@ -42,6 +45,9 @@ public class RetentionCleaner
     private final ApiOutboundOutboxMapper outboxMapper;
     private final OutboundProperties props;
 
+    /** 每批归档+删除必须同一事务：归档成功而删除失败会留下双份，删除成功而归档失败会丢历史 */
+    private TransactionTemplate transactionTemplate;
+
     private static final Logger log = LoggerFactory.getLogger(RetentionCleaner.class);
 
     public RetentionCleaner(ApiOutboundTaskMapper taskMapper, ApiOutboundAttemptMapper attemptMapper,
@@ -51,6 +57,12 @@ public class RetentionCleaner
         this.attemptMapper = attemptMapper;
         this.outboxMapper = outboxMapper;
         this.props = props;
+    }
+
+    @Autowired(required = false)
+    public void setTransactionManager(PlatformTransactionManager transactionManager)
+    {
+        this.transactionTemplate = transactionManager == null ? null : new TransactionTemplate(transactionManager);
     }
 
     /**
@@ -96,8 +108,18 @@ public class RetentionCleaner
         return new CleanResult(archived, deleted, batches);
     }
 
-    /** 单批：选行 → 归档 → 删子表 → 删主表，全在同一批的 task_id 集合上，不做二次扫描 */
+    /** 单批：选行 → 归档 → 删子表 → 删主表，全在同一事务与同一批 task_id 集合上，不做二次扫描 */
     private BatchResult cleanOneBatch(Date cutoff, int batch)
+    {
+        if (transactionTemplate == null)
+        {
+            return doCleanOneBatch(cutoff, batch);
+        }
+        BatchResult result = transactionTemplate.execute(status -> doCleanOneBatch(cutoff, batch));
+        return result == null ? new BatchResult(0, 0, 0) : result;
+    }
+
+    private BatchResult doCleanOneBatch(Date cutoff, int batch)
     {
         List<Long> ids = taskMapper.selectArchivableTaskIds(cutoff, batch);
         if (ids.isEmpty())

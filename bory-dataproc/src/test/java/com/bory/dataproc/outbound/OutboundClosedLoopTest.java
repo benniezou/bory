@@ -483,6 +483,12 @@ class OutboundClosedLoopTest
         Long eventId = events.get(0).getId();
 
         OutboxRelay relay = new OutboxRelay(db.outboxMapper, props);
+        assertEquals(0, relay.relayOnce(), "未配置投递通道时不得推进事件状态");
+        ApiOutboundOutbox untouched = db.outboxMapper.selectById(eventId);
+        assertEquals("NEW", untouched.getStatus());
+        assertEquals(0, untouched.getPublishAttempt(), "未配置通道时不得抢占递增尝试次数");
+
+        relay.setPublisher(event -> { });
         assertEquals(1, relay.relayOnce());
         assertEquals("PUBLISHED", db.outboxMapper.selectById(eventId).getStatus());
         assertEquals(0, relay.relayOnce(), "已发布事件被重复投递");

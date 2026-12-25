@@ -236,7 +236,7 @@
     </el-dialog>
       </el-tab-pane>
 
-      <el-tab-pane label="出网白名单" name="allowlist" lazy>
+      <el-tab-pane v-if="hasAllowlistPermi" label="出网白名单" name="allowlist" lazy>
         <OutboundAllowlist />
       </el-tab-pane>
     </el-tabs>
@@ -266,6 +266,9 @@ import {
 } from '@/api/dataproc/outbound/task'
 
 const { proxy } = getCurrentInstance()
+
+/** 白名单 Tab 入口权限：与 20261224_outbound_allowlist_export_menu.sql 的 system:outbound:allowlist 对齐 */
+const hasAllowlistPermi = computed(() => !!proxy?.$auth?.hasPermi('system:outbound:allowlist'))
 
 /** 白名单 Tab 懒挂载：只看台账的运维不必触发一次白名单查询 */
 const activeTab = ref<string>("task")

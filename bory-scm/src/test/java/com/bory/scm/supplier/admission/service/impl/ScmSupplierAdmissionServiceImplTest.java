@@ -15,6 +15,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,6 +34,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.constant.HttpStatus;
 import com.bory.common.exception.ServiceException;
+import com.bory.scm.supplier.admission.constants.ScmSupplierAdmissionConstants;
 import com.bory.scm.supplier.admission.domain.ScmSupplierAdmission;
 import com.bory.scm.supplier.admission.domain.ScmSupplierAdmissionReview;
 import com.bory.scm.supplier.admission.domain.ScmSupplierAdmissionRule;
@@ -665,6 +668,68 @@ class ScmSupplierAdmissionServiceImplTest
 
         assertEquals("当前状态不允许取消准入申请",
                 assertThrows(ServiceException.class, () -> service.cancel(100L, null, 99L)).getMessage());
+    }
+
+    @Test
+    void stateMachineRejectsTransitionOutsideGraphBeforeAnyWrite()
+    {
+        ScmSupplierAdmission draft = draftAdmission(100L, "DRAFT", proposedJson("草稿供应商"));
+        when(admissionMapper.selectByIdForUpdate(100L)).thenReturn(draft);
+        when(reviewMapper.selectMaxRound(100L)).thenReturn(null);
+
+        ServiceException rejected = assertThrows(ServiceException.class,
+                () -> invokeAction(100L, Set.of("DRAFT"), "当前状态不允许操作", "APPROVED", "APPROVED"));
+        assertEquals("当前状态不允许操作", rejected.getMessage());
+        verify(reviewMapper, never()).insert(any(ScmSupplierAdmissionReview.class));
+        verify(admissionMapper, never()).updateById(any(ScmSupplierAdmission.class));
+
+        assertTrue(ScmSupplierAdmissionConstants.canTransition("DRAFT", "SUBMITTED"));
+        assertTrue(ScmSupplierAdmissionConstants.canTransition("DRAFT", "CANCELLED"));
+        assertFalse(ScmSupplierAdmissionConstants.canTransition("DRAFT", "APPROVED"));
+        assertFalse(ScmSupplierAdmissionConstants.canTransition("APPROVED", "DRAFT"));
+    }
+
+    @Test
+    void actionAllowsTransitionInsideGraphAndPersistsReview()
+    {
+        ScmSupplierAdmission draft = draftAdmission(101L, "DRAFT", proposedJson("草稿供应商"));
+        when(admissionMapper.selectByIdForUpdate(101L)).thenReturn(draft);
+        when(reviewMapper.selectMaxRound(101L)).thenReturn(null);
+        when(reviewMapper.insert(any(ScmSupplierAdmissionReview.class))).thenReturn(1);
+        when(admissionMapper.updateById(any(ScmSupplierAdmission.class))).thenReturn(1);
+
+        AdmissionVO cancelled = invokeAction(101L, Set.of("DRAFT"), "当前状态不允许操作",
+                "CANCELLED", "CANCELLED");
+
+        assertEquals("CANCELLED", cancelled.admissionStatus());
+        verify(reviewMapper).insert(any(ScmSupplierAdmissionReview.class));
+        verify(admissionMapper).updateById(draft);
+    }
+
+    private AdmissionVO invokeAction(Long admissionId, Set<String> allowedStatuses, String invalidStatusMessage,
+            String targetStatus, String reviewResult)
+    {
+        try
+        {
+            Method method = ScmSupplierAdmissionServiceImpl.class.getDeclaredMethod("action",
+                    Long.class, AdmissionActionRequest.class, Long.class, Set.class, String.class,
+                    String.class, String.class);
+            method.setAccessible(true);
+            return (AdmissionVO) method.invoke(service, admissionId, new AdmissionActionRequest("理由"), 99L,
+                    allowedStatuses, invalidStatusMessage, targetStatus, reviewResult);
+        }
+        catch (InvocationTargetException e)
+        {
+            if (e.getCause() instanceof RuntimeException runtime)
+            {
+                throw runtime;
+            }
+            throw new IllegalStateException(e.getCause());
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

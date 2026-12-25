@@ -2,6 +2,8 @@ package com.bory.crm.customer.vo;
 
 import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.bory.common.annotation.Sensitive;
+import com.bory.common.enums.DesensitizedType;
 import com.bory.crm.customer.domain.CrmCustomerContact;
 
 public record CrmCustomerContactVO(
@@ -11,9 +13,9 @@ public record CrmCustomerContactVO(
         String contactName,
         String departmentName,
         String positionName,
-        String mobile,
-        String telephone,
-        String email,
+        @Sensitive(desensitizedType = DesensitizedType.PHONE) String mobile,
+        @Sensitive(desensitizedType = DesensitizedType.TELEPHONE) String telephone,
+        @Sensitive(desensitizedType = DesensitizedType.EMAIL) String email,
         String wechatOrMessaging,
         String decisionRole,
         String preferredContactMethod,

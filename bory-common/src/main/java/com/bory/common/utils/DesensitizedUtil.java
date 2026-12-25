@@ -23,6 +23,30 @@ public class DesensitizedUtil
     }
 
     /**
+     * 电话号码脱敏：11 位手机号保留前3后4，其余固定电话形态只保留末4位
+     *
+     * @param telephone 电话号码
+     * @return 脱敏后的电话号码
+     */
+    public static String telephone(String telephone)
+    {
+        if (StringUtils.isBlank(telephone))
+        {
+            return StringUtils.EMPTY;
+        }
+        String value = telephone.trim();
+        if (value.matches("\\d{11}"))
+        {
+            return value.replaceAll("(\\d{3})\\d{4}(\\d{4})", "$1****$2");
+        }
+        if (value.length() <= 4)
+        {
+            return StringUtils.repeat('*', value.length());
+        }
+        return StringUtils.repeat('*', value.length() - 4) + value.substring(value.length() - 4);
+    }
+
+    /**
      * 车牌中间用*代替，如果是错误的车牌，不处理
      *
      * @param carLicense 完整的车牌号

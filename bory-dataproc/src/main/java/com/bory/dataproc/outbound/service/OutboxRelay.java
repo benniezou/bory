@@ -42,7 +42,7 @@ public class OutboxRelay
     private final ApiOutboundOutboxMapper outboxMapper;
     private final OutboundProperties props;
 
-    /** 真实投递通道。没有 bean 时只推进状态并记日志（本模块不绑定任何具体 MQ） */
+    /** 真实投递通道。未配置时事件保持 NEW 不推进，避免无消费者却假装已发布 */
     private OutboxPublisher publisher;
 
     public OutboxRelay(ApiOutboundOutboxMapper outboxMapper, OutboundProperties props)
@@ -82,6 +82,11 @@ public class OutboxRelay
      */
     public int relayOnce()
     {
+        if (publisher == null)
+        {
+            log.debug("未配置 OutboxPublisher，本轮不推进任何事件状态");
+            return 0;
+        }
         Date now = outboxMapper.selectDbNow();
         if (now == null)
         {
@@ -107,14 +112,7 @@ public class OutboxRelay
             }
             try
             {
-                if (publisher == null)
-                {
-                    log.debug("未配置 OutboxPublisher，事件仅推进状态: id={} type={}", id, event.getEventType());
-                }
-                else
-                {
-                    publisher.publish(event);
-                }
+                publisher.publish(event);
                 if (outboxMapper.markPublished(id, now) == 1)
                 {
                     published++;

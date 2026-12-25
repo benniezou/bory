@@ -31,6 +31,11 @@ public enum DesensitizedType
     PHONE(s -> s.replaceAll("(\\d{3})\\d{4}(\\d{4})", "$1****$2")),
 
     /**
+     * 固定电话/办公电话，手机号按中间4位掩码，其余形态保留末4位
+     */
+    TELEPHONE(DesensitizedUtil::telephone),
+
+    /**
      * 电子邮箱，仅显示第一个字母和@后面的地址显示，其他星号替换
      */
     EMAIL(s -> s.replaceAll("(^.)[^@]*(@.*$)", "$1****$2")),

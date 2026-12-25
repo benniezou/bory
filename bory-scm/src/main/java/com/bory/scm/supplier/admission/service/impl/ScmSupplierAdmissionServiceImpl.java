@@ -6,6 +6,7 @@ import static com.bory.scm.supplier.admission.constants.ScmSupplierAdmissionCons
 import static com.bory.scm.supplier.admission.constants.ScmSupplierAdmissionConstants.APPLICANT_PORTAL;
 import static com.bory.scm.supplier.admission.constants.ScmSupplierAdmissionConstants.APPLICANT_TYPES;
 import static com.bory.scm.supplier.admission.constants.ScmSupplierAdmissionConstants.CANCELLABLE_STATUSES;
+import static com.bory.scm.supplier.admission.constants.ScmSupplierAdmissionConstants.canTransition;
 import static com.bory.scm.supplier.admission.constants.ScmSupplierAdmissionConstants.EDITABLE_STATUSES;
 import static com.bory.scm.supplier.admission.constants.ScmSupplierAdmissionConstants.REVIEWABLE_STATUSES;
 import static com.bory.scm.supplier.admission.constants.ScmSupplierAdmissionConstants.REVIEW_RESULTS;
@@ -385,6 +386,7 @@ public class ScmSupplierAdmissionServiceImpl implements IScmSupplierAdmissionSer
         {
             throw new ServiceException("当前状态不允许提交准入申请");
         }
+        requireTransition(admission.getAdmissionStatus(), STATUS_SUBMITTED, "当前状态不允许提交准入申请");
         if (admission.getSupplierId() != null
                 && admissionMapper.countActiveBySupplierId(admission.getSupplierId(),
                         ACTIVE_ADMISSION_STATUSES, admissionId) > 0)
@@ -552,6 +554,7 @@ public class ScmSupplierAdmissionServiceImpl implements IScmSupplierAdmissionSer
         {
             throw new ServiceException(invalidStatusMessage);
         }
+        requireTransition(admission.getAdmissionStatus(), targetStatus, invalidStatusMessage);
         LocalDateTime now = LocalDateTime.now();
         Integer maxRound = reviewMapper.selectMaxRound(admissionId);
         int round = maxRound == null ? 0 : maxRound;
@@ -656,6 +659,12 @@ public class ScmSupplierAdmissionServiceImpl implements IScmSupplierAdmissionSer
         {
             throw new ServiceException("当前用户无权审核该环节", HttpStatus.FORBIDDEN);
         }
+        boolean finalStep = pendingSteps.size() == 1;
+        String targetStatus = REVIEW_RESULT_RETURNED.equals(result) ? STATUS_RETURNED
+                : REVIEW_RESULT_REJECTED.equals(result) ? STATUS_REJECTED
+                : finalStep ? STATUS_APPROVED : STATUS_UNDER_REVIEW;
+        requireTransition(admission.getAdmissionStatus(), targetStatus,
+                "当前准入申请状态不允许审核：" + admission.getAdmissionStatus() + " -> " + targetStatus);
         LocalDateTime now = LocalDateTime.now();
         ScmSupplierAdmissionReview review = new ScmSupplierAdmissionReview();
         review.setId(IdWorker.getId());
@@ -691,7 +700,6 @@ public class ScmSupplierAdmissionServiceImpl implements IScmSupplierAdmissionSer
             admissionMapper.updateById(admission);
             return toVO(admission);
         }
-        boolean finalStep = pendingSteps.size() == 1;
         if (!finalStep)
         {
             admission.setAdmissionStatus(STATUS_UNDER_REVIEW);
@@ -704,8 +712,18 @@ public class ScmSupplierAdmissionServiceImpl implements IScmSupplierAdmissionSer
         return toVO(admission);
     }
 
+    private static void requireTransition(String fromStatus, String toStatus, String message)
+    {
+        if (!canTransition(fromStatus, toStatus))
+        {
+            throw new ServiceException(message);
+        }
+    }
+
     private void approveFinal(ScmSupplierAdmission admission, Long reviewerId, LocalDateTime now)
     {
+        requireTransition(admission.getAdmissionStatus(), STATUS_APPROVED,
+                "当前准入申请状态不允许审核通过：" + admission.getAdmissionStatus());
         if (admission.getSupplierId() != null)
         {
             ScmSupplier supplier = supplierMapper.selectById(admission.getSupplierId());
