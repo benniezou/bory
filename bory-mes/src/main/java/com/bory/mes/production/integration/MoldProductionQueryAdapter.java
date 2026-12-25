@@ -5,8 +5,8 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-import com.bory.mes.mold.domain.vo.MoldProductionOrderView;
-import com.bory.mes.mold.service.IMoldProductionQueryPort;
+import com.bory.eam.mold.domain.vo.MoldProductionOrderView;
+import com.bory.eam.mold.service.IMoldProductionQueryPort;
 import com.bory.mes.production.domain.ProductionOrder;
 import com.bory.mes.production.mapper.ProductionOrderMapper;
 import com.bory.mes.production.mapper.ProductionWorkReportMapper;
