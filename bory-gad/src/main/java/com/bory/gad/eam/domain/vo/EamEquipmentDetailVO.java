@@ -4,7 +4,7 @@ import com.bory.gad.asset.domain.AssetInfo;
 import com.bory.gad.eam.domain.AssetRepairRecord;
 import com.bory.gad.eam.domain.EamCalibrationRecord;
 import com.bory.gad.eam.domain.EamEquipment;
-import com.bory.gad.eam.domain.EamMaintenanceTask;
+import com.bory.gad.insp.domain.EamMaintTask;
 import java.util.List;
 
 /**
@@ -24,7 +24,7 @@ public class EamEquipmentDetailVO
     private List<AssetRepairRecord> recentRepairs;
 
     /** 最近保养任务（按设备关联，最多 5 条） */
-    private List<EamMaintenanceTask> recentMaintenances;
+    private List<EamMaintTask> recentMaintenances;
 
     /** 最近校准记录（按设备关联，最多 5 条） */
     private List<EamCalibrationRecord> recentCalibrations;
@@ -38,8 +38,8 @@ public class EamEquipmentDetailVO
     public List<AssetRepairRecord> getRecentRepairs() { return recentRepairs; }
     public void setRecentRepairs(List<AssetRepairRecord> recentRepairs) { this.recentRepairs = recentRepairs; }
 
-    public List<EamMaintenanceTask> getRecentMaintenances() { return recentMaintenances; }
-    public void setRecentMaintenances(List<EamMaintenanceTask> recentMaintenances) { this.recentMaintenances = recentMaintenances; }
+    public List<EamMaintTask> getRecentMaintenances() { return recentMaintenances; }
+    public void setRecentMaintenances(List<EamMaintTask> recentMaintenances) { this.recentMaintenances = recentMaintenances; }
 
     public List<EamCalibrationRecord> getRecentCalibrations() { return recentCalibrations; }
     public void setRecentCalibrations(List<EamCalibrationRecord> recentCalibrations) { this.recentCalibrations = recentCalibrations; }

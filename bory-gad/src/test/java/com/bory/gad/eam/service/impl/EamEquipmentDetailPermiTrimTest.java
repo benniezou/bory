@@ -23,12 +23,12 @@ import com.bory.common.core.domain.model.LoginUser;
 import com.bory.gad.eam.domain.AssetRepairRecord;
 import com.bory.gad.eam.domain.EamCalibrationRecord;
 import com.bory.gad.eam.domain.EamEquipment;
-import com.bory.gad.eam.domain.EamMaintenanceTask;
+import com.bory.gad.insp.domain.EamMaintTask;
 import com.bory.gad.eam.domain.vo.EamEquipmentDetailVO;
 import com.bory.gad.eam.mapper.AssetRepairRecordMapper;
 import com.bory.gad.eam.mapper.EamCalibrationRecordMapper;
 import com.bory.gad.eam.mapper.EamEquipmentMapper;
-import com.bory.gad.eam.mapper.EamMaintenanceTaskMapper;
+import com.bory.gad.insp.mapper.EamMaintTaskMapper;
 import com.bory.gad.eam.service.impl.EamEquipmentServiceImpl;
 import com.bory.system.number.service.BusinessNumberService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -65,7 +65,7 @@ class EamEquipmentDetailPermiTrimTest
     private AssetRepairRecordMapper assetRepairRecordMapper;
 
     @Mock
-    private EamMaintenanceTaskMapper maintenanceTaskMapper;
+    private EamMaintTaskMapper maintenanceTaskMapper;
 
     @Mock
     private EamCalibrationRecordMapper calibrationRecordMapper;
@@ -81,7 +81,7 @@ class EamEquipmentDetailPermiTrimTest
     {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
         TableInfoHelper.initTableInfo(assistant, AssetRepairRecord.class);
-        TableInfoHelper.initTableInfo(assistant, EamMaintenanceTask.class);
+        TableInfoHelper.initTableInfo(assistant, EamMaintTask.class);
         TableInfoHelper.initTableInfo(assistant, EamCalibrationRecord.class);
     }
 
@@ -125,7 +125,7 @@ class EamEquipmentDetailPermiTrimTest
         AssetInfo asset = new AssetInfo();
         when(assetInfoMapper.selectById(77L)).thenReturn(asset);
         AssetRepairRecord repair = new AssetRepairRecord();
-        EamMaintenanceTask maintenance = new EamMaintenanceTask();
+        EamMaintTask maintenance = new EamMaintTask();
         EamCalibrationRecord calibration = new EamCalibrationRecord();
         when(assetRepairRecordMapper.selectList(any())).thenReturn(List.of(repair));
         when(maintenanceTaskMapper.selectList(any())).thenReturn(List.of(maintenance));

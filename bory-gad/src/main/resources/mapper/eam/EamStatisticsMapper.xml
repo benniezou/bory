@@ -51,17 +51,17 @@
         ORDER BY faultCount DESC
     </select>
 
-    <!-- 保养完成率（按月；endMonth 为闭区间末月） -->
+    <!-- 保养完成率（按月；endMonth 为闭区间末月；2026-12-25 起读新引擎 eam_maintenance_task） -->
     <select id="selectMaintenanceCompletionByMonth" resultType="java.util.Map">
-        SELECT DATE_FORMAT(plan_date, '%Y-%m') AS month,
+        SELECT DATE_FORMAT(planned_finish_at, '%Y-%m') AS month,
                COUNT(*) AS total,
-               SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed
-        FROM md_equipment_maintenance_task
-        WHERE is_deleted = 0 AND plan_date &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
+               SUM(CASE WHEN task_status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed
+        FROM eam_maintenance_task
+        WHERE del_flag = '0' AND planned_finish_at &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')
         <if test="endMonth != null">
-            AND plan_date &lt; STR_TO_DATE(CONCAT(#{endMonth}, '-01'), '%Y-%m-%d') + INTERVAL 1 MONTH
+            AND planned_finish_at &lt; STR_TO_DATE(CONCAT(#{endMonth}, '-01'), '%Y-%m-%d') + INTERVAL 1 MONTH
         </if>
-        GROUP BY DATE_FORMAT(plan_date, '%Y-%m')
+        GROUP BY DATE_FORMAT(planned_finish_at, '%Y-%m')
         ORDER BY month
     </select>
 

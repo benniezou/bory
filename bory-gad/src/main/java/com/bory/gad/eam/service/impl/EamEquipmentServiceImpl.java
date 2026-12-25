@@ -14,10 +14,10 @@ import com.bory.gad.asset.mapper.AssetCategoryMapper;
 import com.bory.gad.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.gad.asset.mapper.AssetInfoMapper;
 import com.bory.gad.eam.domain.EamCalibrationRecord;
-import com.bory.gad.eam.domain.EamMaintenanceTask;
+import com.bory.gad.insp.domain.EamMaintTask;
 import com.bory.gad.eam.mapper.AssetRepairRecordMapper;
 import com.bory.gad.eam.mapper.EamCalibrationRecordMapper;
-import com.bory.gad.eam.mapper.EamMaintenanceTaskMapper;
+import com.bory.gad.insp.mapper.EamMaintTaskMapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.common.utils.SecurityUtils;
@@ -84,7 +84,7 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
     private AssetRepairRecordMapper assetRepairRecordMapper;
 
     @Autowired
-    private EamMaintenanceTaskMapper maintenanceTaskMapper;
+    private EamMaintTaskMapper maintenanceTaskMapper;
 
     @Autowired
     private EamCalibrationRecordMapper calibrationRecordMapper;
@@ -317,9 +317,9 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
                         .last("LIMIT 5"))
                 : Collections.emptyList());
         vo.setRecentMaintenances(SecurityUtils.hasPermi("eam:maintenance:query")
-                ? maintenanceTaskMapper.selectList(new LambdaQueryWrapper<EamMaintenanceTask>()
-                        .eq(EamMaintenanceTask::getEquipId, eq.getId())
-                        .orderByDesc(EamMaintenanceTask::getGmtCreate)
+                ? maintenanceTaskMapper.selectList(new LambdaQueryWrapper<EamMaintTask>()
+                        .eq(EamMaintTask::getEquipmentId, eq.getId())
+                        .orderByDesc(EamMaintTask::getCreateTime)
                         .last("LIMIT 5"))
                 : Collections.emptyList());
         vo.setRecentCalibrations(SecurityUtils.hasPermi("eam:calibration:query")
@@ -400,9 +400,9 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         }
         // design §5.1/§6：存在未完成保养任务（计划中/执行中）同样拒绝，避免任务成为孤儿
         List<Long> equipIds = equipments.stream().map(EamEquipment::getId).collect(Collectors.toList());
-        Long openTasks = maintenanceTaskMapper.selectCount(new LambdaQueryWrapper<EamMaintenanceTask>()
-                .in(EamMaintenanceTask::getEquipId, equipIds)
-                .in(EamMaintenanceTask::getStatus, "SCHEDULED", "EXECUTING"));
+        Long openTasks = maintenanceTaskMapper.selectCount(new LambdaQueryWrapper<EamMaintTask>()
+                .in(EamMaintTask::getEquipmentId, equipIds)
+                .notIn(EamMaintTask::getTaskStatus, "COMPLETED", "CANCELLED"));
         if (openTasks != null && openTasks > 0)
         {
             throw new ServiceException("存在未完成的保养任务，不能删除设备");

@@ -1,7 +1,7 @@
 package com.bory.gad.eam.domain.vo;
 
 import com.bory.gad.eam.domain.AssetRepairRecord;
-import com.bory.gad.eam.domain.EamMaintenanceTask;
+import com.bory.gad.insp.domain.EamMaintTask;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -57,7 +57,7 @@ public class EamDashboardSummaryVO
     private List<AssetRepairRecord> pendingRepairs;
 
     /** 逾期保养任务 */
-    private List<EamMaintenanceTask> overdueTasks;
+    private List<EamMaintTask> overdueTasks;
 
     public int getTotal() { return total; }
     public void setTotal(int total) { this.total = total; }
@@ -101,6 +101,6 @@ public class EamDashboardSummaryVO
     public List<AssetRepairRecord> getPendingRepairs() { return pendingRepairs; }
     public void setPendingRepairs(List<AssetRepairRecord> pendingRepairs) { this.pendingRepairs = pendingRepairs; }
 
-    public List<EamMaintenanceTask> getOverdueTasks() { return overdueTasks; }
-    public void setOverdueTasks(List<EamMaintenanceTask> overdueTasks) { this.overdueTasks = overdueTasks; }
+    public List<EamMaintTask> getOverdueTasks() { return overdueTasks; }
+    public void setOverdueTasks(List<EamMaintTask> overdueTasks) { this.overdueTasks = overdueTasks; }
 }

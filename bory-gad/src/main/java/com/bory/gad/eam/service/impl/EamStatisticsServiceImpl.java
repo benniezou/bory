@@ -5,16 +5,16 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.gad.eam.domain.AssetRepairRecord;
 import com.bory.gad.eam.domain.EamCalibrationRecord;
-import com.bory.gad.eam.domain.EamMaintenanceTask;
 import com.bory.gad.eam.domain.vo.EamDashboardSummaryVO;
 import com.bory.gad.eam.domain.vo.EamStatisticsSummaryVO;
 import com.bory.gad.eam.domain.vo.EamTrendPointVO;
 import com.bory.gad.eam.mapper.AssetRepairRecordMapper;
 import com.bory.gad.eam.mapper.EamCalibrationRecordMapper;
-import com.bory.gad.eam.mapper.EamMaintenanceTaskMapper;
 import com.bory.gad.eam.mapper.EamStatisticsMapper;
 import com.bory.gad.eam.service.IEamCalibrationRecordService;
 import com.bory.gad.eam.service.IEamStatisticsService;
+import com.bory.gad.insp.domain.EamMaintTask;
+import com.bory.gad.insp.mapper.EamMaintTaskMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -55,7 +55,7 @@ public class EamStatisticsServiceImpl implements IEamStatisticsService
     private AssetRepairRecordMapper repairRecordMapper;
 
     @Autowired
-    private EamMaintenanceTaskMapper maintenanceTaskMapper;
+    private EamMaintTaskMapper maintenanceTaskMapper;
 
     @Autowired
     private EamCalibrationRecordMapper calibrationRecordMapper;
@@ -97,15 +97,17 @@ public class EamStatisticsServiceImpl implements IEamStatisticsService
         // 校准预警：next_cal_date <= 今天+30（含已过期）
         vo.setCalibrationWarning(calibrationRecordMapper.selectCount(new LambdaQueryWrapper<EamCalibrationRecord>()
                 .le(EamCalibrationRecord::getNextCalDate, today.plusDays(CALIBRATION_WARNING_DAYS))).intValue());
-        List<EamMaintenanceTask> overdue = maintenanceTaskMapper.selectList(new LambdaQueryWrapper<EamMaintenanceTask>()
-                .lt(EamMaintenanceTask::getPlanDate, today)
-                .ne(EamMaintenanceTask::getStatus, "COMPLETED")
-                .orderByAsc(EamMaintenanceTask::getPlanDate)
+        // 逾期口径迁新引擎：计划完成时间已过且未完结（COMPLETED/CANCELLED 之外）
+        LocalDateTime overdueBefore = LocalDateTime.now();
+        List<EamMaintTask> overdue = maintenanceTaskMapper.selectList(new LambdaQueryWrapper<EamMaintTask>()
+                .lt(EamMaintTask::getPlannedFinishAt, overdueBefore)
+                .notIn(EamMaintTask::getTaskStatus, "COMPLETED", "CANCELLED")
+                .orderByAsc(EamMaintTask::getPlannedFinishAt)
                 .last("LIMIT 10"));
         // KPI 取真实逾期总数，列表仅返回前 10 条
-        vo.setOverdueMaintenance(maintenanceTaskMapper.selectCount(new LambdaQueryWrapper<EamMaintenanceTask>()
-                .lt(EamMaintenanceTask::getPlanDate, today)
-                .ne(EamMaintenanceTask::getStatus, "COMPLETED")).intValue());
+        vo.setOverdueMaintenance(maintenanceTaskMapper.selectCount(new LambdaQueryWrapper<EamMaintTask>()
+                .lt(EamMaintTask::getPlannedFinishAt, overdueBefore)
+                .notIn(EamMaintTask::getTaskStatus, "COMPLETED", "CANCELLED")).intValue());
         vo.setOverdueTasks(overdue);
         vo.setPendingRepairs(repairRecordMapper.selectList(new LambdaQueryWrapper<AssetRepairRecord>()
                 .in(AssetRepairRecord::getRepairStatus, "PENDING", "REPAIRING")
