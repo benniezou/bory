@@ -86,6 +86,36 @@ class ProfileConfigContractTest
     }
 
     @Test
+    void prodProfileExplicitlyDeclaresOutboundGatewaySafeDefaults() throws IOException
+    {
+        Map<String, String> prod = load("application-prod.yml");
+
+        assertEquals("${BORY_OUTBOUND_ENABLED:false}", value(prod, "bory.outbound.enabled").trim(),
+                "生产档必须显式声明外呼网关总开关，默认关闭");
+        assertEquals("${BORY_OUTBOUND_DYNAMIC_ENABLED:true}",
+                value(prod, "bory.outbound.policy.dynamic-enabled").trim(),
+                "生产档必须显式声明动态白名单层开关");
+        assertEquals("${BORY_OUTBOUND_REFRESH_INTERVAL:30s}",
+                value(prod, "bory.outbound.policy.refresh-interval").trim(),
+                "生产档必须显式声明白名单刷新间隔");
+        assertEquals("GET,POST,PUT,PATCH,DELETE", value(prod, "bory.outbound.policy.allowed-methods").trim(),
+                "生产档必须显式声明允许的外呼方法");
+        assertTrue(prod.containsKey("bory.outbound.policy.tenant-allowlist"),
+                "生产档必须显式声明静态兜底白名单（默认空，fail-closed）");
+        assertEquals("${BORY_OUTBOUND_OPENAPI_ENABLED:false}",
+                value(prod, "bory.outbound.openapi.enabled").trim(),
+                "生产档必须显式关闭对外机器接入层");
+        assertEquals("${BORY_OUTBOUND_OPENAPI_RATE:120}",
+                value(prod, "bory.outbound.openapi.rate-per-minute").trim(),
+                "生产档必须显式声明对外机器接入限流");
+        assertTrue(prod.containsKey("bory.outbound.openapi.clients"),
+                "生产档必须显式声明机器接入客户端摘要映射（默认空）");
+        assertEquals("${BORY_OUTBOUND_OPENAPI_CLIENT_SEED:}",
+                value(prod, "bory.outbound.openapi.client-seed").trim(),
+                "生产档必须显式声明机器接入客户端摘要种子入口");
+    }
+
+    @Test
     void druidDefaultsAvoidProductionDatabaseAndRootDefault() throws IOException
     {
         Map<String, String> druid = load("application-druid.yml");

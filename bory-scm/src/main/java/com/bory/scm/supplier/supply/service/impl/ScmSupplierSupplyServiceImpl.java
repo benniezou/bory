@@ -75,6 +75,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ScmSupplierSupplyServiceImpl implements IScmSupplierSupplyService
 {
+    private static final String UK_SUPPLY_APPLY_NEW_SCOPE = "uk_supply_apply_new_scope";
+
     private final ScmSupplierSupplyQualificationMapper qualificationMapper;
     private final ScmSupplierSupplyQualificationVersionMapper versionMapper;
     private final ScmSupplierSupplyQualificationReceiveMapper receiveMapper;
@@ -475,6 +477,10 @@ public class ScmSupplierSupplyServiceImpl implements IScmSupplierSupplyService
         }
         catch (DuplicateKeyException e)
         {
+            if (violatesConstraint(e, UK_SUPPLY_APPLY_NEW_SCOPE))
+            {
+                throw new ServiceException("该供应商物料及生产来源地点已存在供货资格", HttpStatus.CONFLICT);
+            }
             throw new ServiceException("供货资格申请编码已存在，请重试", HttpStatus.CONFLICT);
         }
         return new ApplyDetailVO(ApplyVO.from(apply), VersionVO.from(version), List.of());
@@ -581,7 +587,18 @@ public class ScmSupplierSupplyServiceImpl implements IScmSupplierSupplyService
         apply.setSourceRelId(normalized.sourceRelId());
         apply.setSourceSiteId(normalized.sourceSiteId());
         apply.setApplyReason(normalized.applyReason());
-        applyMapper.updateById(apply);
+        try
+        {
+            applyMapper.updateById(apply);
+        }
+        catch (DuplicateKeyException e)
+        {
+            if (violatesConstraint(e, UK_SUPPLY_APPLY_NEW_SCOPE))
+            {
+                throw new ServiceException("该供应商物料及生产来源地点已存在供货资格", HttpStatus.CONFLICT);
+            }
+            throw new ServiceException("供货资格申请已存在，请刷新后重试", HttpStatus.CONFLICT);
+        }
         return new ApplyDetailVO(ApplyVO.from(apply), VersionVO.from(version), reviewsOf(applyId));
     }
 
@@ -1420,6 +1437,17 @@ public class ScmSupplierSupplyServiceImpl implements IScmSupplierSupplyService
         {
             throw new ServiceException("操作人不能为空");
         }
+    }
+
+    private static boolean violatesConstraint(DuplicateKeyException e, String constraintName)
+    {
+        Throwable cause = e.getMostSpecificCause();
+        String message = cause == null ? null : cause.getMessage();
+        if (message == null)
+        {
+            message = e.getMessage();
+        }
+        return message != null && message.contains(constraintName);
     }
 
     private record NormalizedApply(

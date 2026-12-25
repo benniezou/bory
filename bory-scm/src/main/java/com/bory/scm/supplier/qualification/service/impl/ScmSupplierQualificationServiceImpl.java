@@ -575,7 +575,14 @@ public class ScmSupplierQualificationServiceImpl implements IScmSupplierQualific
             entity.setEffectiveAt(now);
             entity.setExpireAt(scopeExpireAt);
             entity.setCreatedAt(now);
-            scopeMapper.insert(entity);
+            try
+            {
+                scopeMapper.insert(entity);
+            }
+            catch (DuplicateKeyException e)
+            {
+                throw new ServiceException("资质适用范围已存在，请刷新后重试", HttpStatus.CONFLICT);
+            }
         }
         Long oldVersionId = qualification.getCurrentVersionId();
         if (oldVersionId != null && !oldVersionId.equals(version.getId()))

@@ -177,6 +177,10 @@ public class OutboundRetryScheduler
      */
     public void reclaimExpiredLeases()
     {
+        if (!props.isEnabled())
+        {
+            return;
+        }
         try
         {
             Date now = facade.dbNow();

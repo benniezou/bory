@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.bory.common.constant.HttpStatus;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
@@ -131,7 +132,7 @@ public class CustomerBankServiceImpl extends ServiceImpl<CustomerBankMapper, Cus
         }
         catch (DuplicateKeyException e)
         {
-            throw new ServiceException("该客户已存在默认银行账户，请刷新后重试");
+            throw new ServiceException(duplicateConflictMessage(e), HttpStatus.CONFLICT);
         }
     }
 
@@ -184,7 +185,7 @@ public class CustomerBankServiceImpl extends ServiceImpl<CustomerBankMapper, Cus
         }
         catch (DuplicateKeyException e)
         {
-            throw new ServiceException("该客户已存在默认银行账户，请刷新后重试");
+            throw new ServiceException(duplicateConflictMessage(e), HttpStatus.CONFLICT);
         }
     }
 
@@ -271,8 +272,23 @@ public class CustomerBankServiceImpl extends ServiceImpl<CustomerBankMapper, Cus
                 .ne(excludeId != null, CustomerBank::getId, excludeId));
         if (count != null && count > 0)
         {
-            throw new ServiceException("该银行账号已存在，请勿重复录入");
+            throw new ServiceException("该银行账号已存在，请勿重复录入", HttpStatus.CONFLICT);
         }
+    }
+
+    private static String duplicateConflictMessage(DuplicateKeyException e)
+    {
+        Throwable cause = e.getMostSpecificCause();
+        String message = cause == null ? null : cause.getMessage();
+        if (message == null)
+        {
+            message = e.getMessage();
+        }
+        if (message != null && message.contains("uk_bank_active_hash"))
+        {
+            return "该银行账号已存在，请勿重复录入";
+        }
+        return "该客户已存在默认银行账户，请刷新后重试";
     }
 
     private void clearDefault(Long customerId, Long excludeId)

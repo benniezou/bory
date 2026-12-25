@@ -67,7 +67,7 @@ public class RetentionCleaner
 
     /**
      * Quartz 入口 —— <b>必须无参</b>：{@code sys_job.invoke_target} 写
-     * {@code apiOutboundDispatchTask.cleanExpiredSuccessTasks()}，带参反射调用会因找不到
+     * {@code apiOutboundDispatchTask.cleanExpiredTasks()}，带参反射调用会因找不到
      * 无参方法而直接失败，且失败只体现在任务日志里，很容易长期没人看。
      */
     public void cleanExpiredSuccessTasks()

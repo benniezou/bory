@@ -749,6 +749,29 @@ class ScmSupplierQualificationServiceImplTest
     }
 
     @Test
+    void activateVersionConvertsDuplicateActiveScopeToConflict()
+    {
+        ScmSupplierQualification qual = qualification(100L, "PENDING", null);
+        ScmSupplierQualificationVersion version = storedVersion(100L, 901L, 1, "APPROVED", "PENDING",
+                "CERT-1", "机构", today, today, future,
+                List.of(new ScopeSnapshot("ALL", null, null, null, null)));
+        when(versionMapper.selectById(901L)).thenReturn(version);
+        when(qualificationMapper.selectByIdForUpdate(100L)).thenReturn(qual);
+        when(versionMapper.selectByIdForUpdate(901L)).thenReturn(version);
+        when(scopeMapper.insert(any(ScmSupplierQualificationScope.class)))
+                .thenThrow(new DuplicateKeyException(
+                        "Duplicate entry '100|ALL|*|*|*|*' for key "
+                                + "'scm_supplier_qualification_scope.uk_qualification_scope_active'"));
+
+        ServiceException e = assertThrows(ServiceException.class,
+                () -> service.activateVersion(901L, 99L));
+        assertEquals(HttpStatus.CONFLICT, e.getCode());
+        assertEquals("资质适用范围已存在，请刷新后重试", e.getMessage());
+        verify(versionMapper, never()).updateById(version);
+        verify(qualificationMapper, never()).updateById(qual);
+    }
+
+    @Test
     void activateVersionRejectsInvalidStateDatesAndScopes()
     {
         ScmSupplierQualification qual = qualification(100L, "ACTIVE", 900L);

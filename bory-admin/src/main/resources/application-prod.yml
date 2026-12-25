@@ -27,6 +27,24 @@ bory:
   dataproc:
     # 无默认值：缺失即启动失败。外部集成凭据密文（ENC: 前缀）与历史密文同钥绑定（Q032/BORY-12-0074）
     credential-key: ${BORY_DATAPROC_CREDENTIAL_KEY}
+  # 动态外呼网关（bory-dataproc.outbound）生产档显式声明安全默认：
+  # 总开关与机器接入层默认关闭；静态白名单默认空（fail-closed），不在仓库预置任何出网目标。
+  # 启用前须确认 api_outbound_allowlist 表已就绪、白名单已登记且投递凭据已配置。
+  # 其余 http/retry/bulkhead/quota/retention/alert 走 OutboundProperties 默认值，
+  # 需要调整时按 bory-dataproc/src/test/resources/outbound/bory-outbound-docs.yml 补键。
+  outbound:
+    enabled: ${BORY_OUTBOUND_ENABLED:false}
+    policy:
+      dynamic-enabled: ${BORY_OUTBOUND_DYNAMIC_ENABLED:true}
+      refresh-interval: ${BORY_OUTBOUND_REFRESH_INTERVAL:30s}
+      allowed-methods: GET,POST,PUT,PATCH,DELETE
+      # 动态层无启用行时才回退此静态兜底；留空即拒绝所有未登记租户
+      tenant-allowlist: {}
+    openapi:
+      enabled: ${BORY_OUTBOUND_OPENAPI_ENABLED:false}
+      rate-per-minute: ${BORY_OUTBOUND_OPENAPI_RATE:120}
+      clients: {}
+      client-seed: ${BORY_OUTBOUND_OPENAPI_CLIENT_SEED:}
 
 spring:
   # BORY-12-0071：生产 Redis 口令必填。无默认值占位符——REDIS_PASSWORD 未注入即占位符

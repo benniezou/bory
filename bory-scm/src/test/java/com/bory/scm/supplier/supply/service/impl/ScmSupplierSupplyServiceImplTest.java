@@ -24,6 +24,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.constant.HttpStatus;
 import com.bory.common.exception.ServiceException;
+import org.springframework.dao.DuplicateKeyException;
 import com.bory.scm.supplier.master.domain.ScmSupplier;
 import com.bory.scm.supplier.master.mapper.ScmSupplierMapper;
 import com.bory.scm.supplier.master.support.ScmNumberService;
@@ -366,6 +367,73 @@ class ScmSupplierSupplyServiceImplTest
         existing.setQualificationStatus("SUSPENDED");
         ApplyDetailVO restoreResult = service.createApply(restoreOnApproved, 99L);
         assertEquals("RESTORE", restoreResult.apply().applyType());
+    }
+
+    @Test
+    void createNewApplyMapsActiveBusinessScopeDuplicateKeyToConflict()
+    {
+        when(materialMapper.selectById(20L)).thenReturn(material(20L, 10L, 100L, "ACTIVE"));
+        when(sourceRelMapper.selectById(40L)).thenReturn(relation(40L, 10L, 30L, "ACTIVE", 1, 2));
+        when(qualificationMapper.countOpenByBusinessScope(20L, 30L, 50L)).thenReturn(0);
+        when(applyMapper.insert(any(ScmSupplierSupplyQualificationApply.class)))
+                .thenThrow(new DuplicateKeyException(
+                        "Duplicate entry '20|30|50' for key "
+                                + "'scm_supplier_supply_qualification_apply.uk_supply_apply_new_scope'"));
+        ApplySaveRequest request = new ApplySaveRequest(null, 10L, 20L, 100L, 30L, 40L, 50L, "NEW",
+                "首次申请", "SPECIFIED", List.of(202L, 201L),
+                List.of(new ShippingSiteInput(60L, 1)), LocalDateTime.of(2027, 12, 31, 23, 59, 59));
+
+        ServiceException e = assertThrows(ServiceException.class,
+                () -> service.createApply(request, 99L));
+        assertEquals(HttpStatus.CONFLICT, e.getCode());
+        assertEquals("该供应商物料及生产来源地点已存在供货资格", e.getMessage());
+    }
+
+    @Test
+    void createNewApplyKeepsApplyCodeConflictMessageForOtherDuplicateKeys()
+    {
+        when(materialMapper.selectById(20L)).thenReturn(material(20L, 10L, 100L, "ACTIVE"));
+        when(sourceRelMapper.selectById(40L)).thenReturn(relation(40L, 10L, 30L, "ACTIVE", 1, 2));
+        when(qualificationMapper.countOpenByBusinessScope(20L, 30L, 50L)).thenReturn(0);
+        when(applyMapper.insert(any(ScmSupplierSupplyQualificationApply.class)))
+                .thenThrow(new DuplicateKeyException(
+                        "Duplicate entry 'SCM-SA-202612-000001' for key "
+                                + "'scm_supplier_supply_qualification_apply.uk_supply_apply_code'"));
+        ApplySaveRequest request = new ApplySaveRequest(null, 10L, 20L, 100L, 30L, 40L, 50L, "NEW",
+                "首次申请", "SPECIFIED", List.of(202L, 201L),
+                List.of(new ShippingSiteInput(60L, 1)), LocalDateTime.of(2027, 12, 31, 23, 59, 59));
+
+        ServiceException e = assertThrows(ServiceException.class,
+                () -> service.createApply(request, 99L));
+        assertEquals(HttpStatus.CONFLICT, e.getCode());
+        assertEquals("供货资格申请编码已存在，请重试", e.getMessage());
+    }
+
+    @Test
+    void updateApplyMapsActiveBusinessScopeDuplicateKeyToConflict()
+    {
+        ScmSupplierSupplyQualification qualification = qualification(70L, "DRAFT", null, 1);
+        ScmSupplierSupplyQualificationApply apply = apply(80L, 70L, 72L, "NEW", "DRAFT");
+        ScmSupplierSupplyQualificationVersion version = version(72L, 70L, 1, "SPECIFIED",
+                List.of(201L), List.of(new ShippingSiteSnapshot(60L, 0)), "DRAFT", "PENDING",
+                LocalDateTime.of(2027, 12, 31, 23, 59, 59));
+        when(applyMapper.selectByIdForUpdate(80L)).thenReturn(apply);
+        when(qualificationMapper.selectByIdForUpdate(70L)).thenReturn(qualification);
+        when(versionMapper.selectByIdForUpdate(72L)).thenReturn(version);
+        when(materialMapper.selectById(20L)).thenReturn(material(20L, 10L, 100L, "ACTIVE"));
+        when(sourceRelMapper.selectById(40L)).thenReturn(relation(40L, 10L, 30L, "ACTIVE", 1, 2));
+        when(applyMapper.updateById(any(ScmSupplierSupplyQualificationApply.class)))
+                .thenThrow(new DuplicateKeyException(
+                        "Duplicate entry '20|30|50' for key "
+                                + "'scm_supplier_supply_qualification_apply.uk_supply_apply_new_scope'"));
+        ApplySaveRequest request = new ApplySaveRequest(70L, 10L, 20L, 100L, 30L, 40L, 50L, "NEW",
+                "变更来源地点", "SPECIFIED", List.of(203L, 202L),
+                List.of(new ShippingSiteInput(61L, 1)), LocalDateTime.of(2028, 3, 31, 23, 59, 59));
+
+        ServiceException e = assertThrows(ServiceException.class,
+                () -> service.updateApply(80L, request, 99L));
+        assertEquals(HttpStatus.CONFLICT, e.getCode());
+        assertEquals("该供应商物料及生产来源地点已存在供货资格", e.getMessage());
     }
 
     @Test
