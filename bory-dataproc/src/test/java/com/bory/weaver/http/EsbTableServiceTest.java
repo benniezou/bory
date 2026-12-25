@@ -16,8 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.alibaba.fastjson2.JSONException;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.json.BoryJsonException;
 import com.sun.net.httpserver.HttpServer;
 
 /** E10 ESB 数据接口容错契约：错误码透出、非 JSON/空响应/缺 data 不再抛 NPE。 */
@@ -92,7 +92,7 @@ class EsbTableServiceTest
                 () -> service.getEsbTable(baseUrl + "/html", new HashMap<>(), null));
         assertTrue(html.getMessage().contains("调用失败"));
         assertTrue(html.getMessage().contains("不是合法 JSON"));
-        assertTrue(html.getCause() instanceof JSONException);
+        assertTrue(html.getCause() instanceof BoryJsonException);
     }
 
     private void register(String path, String body)

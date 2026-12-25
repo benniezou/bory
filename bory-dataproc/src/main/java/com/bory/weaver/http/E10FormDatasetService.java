@@ -5,7 +5,6 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.bory.common.json.BoryJson;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
@@ -16,6 +15,7 @@ import com.bory.weaver.pojo.eb.params.datasetv2.E10FormDatasetRequest;
 import com.bory.weaver.pojo.eb.params.datasetv2.E10PageInfo;
 import com.bory.weaver.pojo.eb.res.datasetv2.E10FormDataResult;
 import com.bory.weaver.util.HostUtil;
+import tools.jackson.databind.JsonNode;
 
 /**
  * E10 最新开放接口：ebuilder 表单数据集 v2 客户端。
@@ -210,7 +210,7 @@ public class E10FormDatasetService
     {
         host = HostUtil.beforeRequestCheckHeaders(host, headers, "application/json");
         String resJson = HttpUtils.sendPostJson(host + path, BoryJson.wire().toJson(request), headers);
-        JSONObject raw = E10JsonParser.parseE10Json(resJson, apiName);
+        JsonNode raw = E10JsonParser.parseE10Json(resJson, apiName);
         return new E10FormDataResult(raw);
     }
 }

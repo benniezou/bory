@@ -208,7 +208,7 @@ class AuthServiceCacheKeyTest
         when(credentialCipher.decryptCompat("SECRET")).thenReturn("PLAIN");
         when(authService.getAuthAccessToken(any(), eq(BASE_URL), any())).thenReturn(accessToken("TK-5", 7200));
         when(authService.getProfile(eq("TK-5"), eq(BASE_URL), isNull()))
-                .thenReturn(com.alibaba.fastjson2.JSONObject.parseObject(
+                .thenReturn(com.bory.common.json.BoryJson.wire().readTree(
                         "{\"msg\":\"SUCCESS\",\"code\":\"0\",\"id\":\"18229708888\",\"status\":200}"));
 
         String result = service.getAccessToken(app);
@@ -229,7 +229,7 @@ class AuthServiceCacheKeyTest
         when(credentialCipher.decryptCompat("SECRET")).thenReturn("PLAIN");
         when(authService.getAuthAccessToken(any(), eq(BASE_URL), any())).thenReturn(accessToken("TK-6", 7200));
         when(authService.getProfile(eq("TK-6"), eq(BASE_URL), isNull()))
-                .thenReturn(com.alibaba.fastjson2.JSONObject.parseObject(
+                .thenReturn(com.bory.common.json.BoryJson.wire().readTree(
                         "{\"msg\":\"SUCCESS\",\"code\":\"0\",\"id\":\"99999999999\",\"status\":200}"));
 
         ServiceException ex = assertThrows(ServiceException.class, () -> service.getAccessToken(app));

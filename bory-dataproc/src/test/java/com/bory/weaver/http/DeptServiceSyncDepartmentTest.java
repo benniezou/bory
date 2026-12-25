@@ -17,13 +17,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.json.BoryJson;
 import com.bory.weaver.pojo.dept.params.DeptSyncData;
 import com.bory.weaver.pojo.dept.params.DeptSyncDataRule;
 import com.bory.weaver.pojo.dept.params.DeptSyncMultiObj;
 import com.bory.weaver.pojo.dept.params.DeptSyncRequest;
 import com.sun.net.httpserver.HttpServer;
+import tools.jackson.databind.JsonNode;
 
 /** E10「同步部门」协议契约：POST JSON 到 syncDepartment，请求体字段对齐官方文档。 */
 class DeptServiceSyncDepartmentTest
@@ -80,25 +81,25 @@ class DeptServiceSyncDepartmentTest
         DeptSyncRequest request = new DeptSyncRequest("TK-ACCESS-1", List.of(dept),
                 new DeptSyncDataRule("code", "job_num"));
 
-        JSONObject result = deptService.syncDepartment(request, baseUrl, null);
+        JsonNode result = deptService.syncDepartment(request, baseUrl, null);
 
-        assertEquals("0", result.getString("code"));
+        assertEquals("0", result.path("code").asString());
         assertEquals("POST", method.get());
         assertEquals("/papi/openapi/api/hrm/restful/syncDepartment", path.get());
         assertTrue(contentType.get().startsWith("application/json"));
 
-        JSONObject sent = JSONObject.parseObject(body.get());
-        assertEquals("TK-ACCESS-1", sent.getString("access_token"));
-        JSONObject item = sent.getJSONArray("data").getJSONObject(0);
-        assertEquals("测试部", item.getString("name"));
-        assertEquals("D001", item.getString("code"));
-        assertEquals("总部", item.getString("parent"));
-        assertEquals("1", item.getString("status"));
-        assertEquals(10, item.getIntValue("disporder"));
-        assertEquals("Test Dept", item.getJSONObject("multiObj").getJSONObject("name").getString("8"));
-        JSONObject rule = sent.getJSONObject("dataRule");
-        assertEquals("code", rule.getString("department"));
-        assertEquals("job_num", rule.getString("employee"));
+        JsonNode sent = BoryJson.wire().readTree(body.get());
+        assertEquals("TK-ACCESS-1", sent.path("access_token").asString());
+        JsonNode item = sent.path("data").get(0);
+        assertEquals("测试部", item.path("name").asString());
+        assertEquals("D001", item.path("code").asString());
+        assertEquals("总部", item.path("parent").asString());
+        assertEquals("1", item.path("status").asString());
+        assertEquals(10, item.path("disporder").asInt());
+        assertEquals("Test Dept", item.path("multiObj").path("name").path("8").asString());
+        JsonNode rule = sent.path("dataRule");
+        assertEquals("code", rule.path("department").asString());
+        assertEquals("job_num", rule.path("employee").asString());
     }
 
     @Test

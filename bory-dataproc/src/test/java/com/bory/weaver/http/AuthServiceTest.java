@@ -13,11 +13,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.alibaba.fastjson2.JSONObject;
+import com.bory.common.json.BoryJson;
 import com.bory.weaver.pojo.auth.params.AccessTokenParam;
 import com.bory.weaver.pojo.auth.params.CodeParam;
 import com.bory.weaver.pojo.auth.res.AccessToken;
 import com.sun.net.httpserver.HttpServer;
+import tools.jackson.databind.JsonNode;
 
 /**
  * E10 统一认证中心 OAuth2.0 协议契约测试：路径、参数名与返回字段严格对齐官方文档。
@@ -52,10 +53,10 @@ class AuthServiceTest
     }
 
     @Test
-    @DisplayName("fastjson2 按 E10 官方返回解析 access_token 与 expire")
+    @DisplayName("wire mapper 按 E10 官方返回解析 access_token 与 expire")
     void accessTokenDeserializesE10SuccessAndError()
     {
-        AccessToken ok = JSONObject.parseObject(
+        AccessToken ok = BoryJson.wire().fromJson(
                 "{\"msg\":\"SUCCESS\",\"access_token\":\"TGT-17-xxx\",\"code\":\"0\",\"expire\":7200,\"status\":200}",
                 AccessToken.class);
         assertEquals("TGT-17-xxx", ok.getAccessToken());
@@ -64,7 +65,7 @@ class AuthServiceTest
         assertEquals("SUCCESS", ok.getMsg());
         assertEquals(200, ok.getStatus());
 
-        AccessToken fail = JSONObject.parseObject(
+        AccessToken fail = BoryJson.wire().fromJson(
                 "{\"msg\":\"参数client_id不能为空\",\"code\":\"1002\",\"status\":400}",
                 AccessToken.class);
         assertEquals("1002", fail.getCode());
@@ -104,8 +105,8 @@ class AuthServiceTest
             assertTrue(tokenRequest.get().contains("code=ST-57-xxx"));
             assertTrue(tokenRequest.get().contains("redirect_uri=https%3A%2F%2Fbory.example.com%2Foauth%2Fcallback"));
 
-            JSONObject profile = authService.getProfile("TGT-17-xxx", host, null);
-            assertEquals("18229708888", profile.getString("id"));
+            JsonNode profile = authService.getProfile("TGT-17-xxx", host, null);
+            assertEquals("18229708888", profile.path("id").asString());
             assertTrue(profileRequest.get().startsWith("POST /papi/sso/oauth2.0/profile?access_token=TGT-17-xxx"));
         } finally {
             server.stop(0);

@@ -1,6 +1,5 @@
 package com.bory.weaver.http;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.http.HttpUtils;
 import com.bory.weaver.pojo.auth.params.AccessTokenParam;
@@ -10,6 +9,7 @@ import com.bory.weaver.util.HostUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URI;
@@ -86,11 +86,11 @@ public class AuthService {
         paramMap.put("redirect_uri", tokenParam.getRedirectUri());
         String resJson = HttpUtils.sendPost(
                 host + ACCESS_TOKEN_PATH + "?" + HttpUtils.buildUrlParams(paramMap), "", headers);
-        return E10JsonParser.parseE10Json(resJson, "获取 E10 访问令牌").toJavaObject(AccessToken.class);
+        return E10JsonParser.parseE10Json(resJson, "获取 E10 访问令牌", AccessToken.class);
     }
 
     /** 使用访问令牌获取 E10 当前登录用户信息 */
-    public JSONObject getProfile(String accessToken, String host, Map<String, String> headers) {
+    public JsonNode getProfile(String accessToken, String host, Map<String, String> headers) {
         host = HostUtil.beforeRequestCheckHeaders(host, headers, "application/x-www-form-urlencoded");
         HashMap<String, String> paramMap = new HashMap<String, String>();
         paramMap.put("access_token", accessToken);

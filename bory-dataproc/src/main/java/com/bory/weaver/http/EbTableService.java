@@ -18,7 +18,7 @@ public class EbTableService {
         paramMap.put("userid", tableVo.getUserid());
         paramMap.put("listId", tableVo.getListId());
         String resJson = HttpUtils.sendPostJson(host + "/api/ebuilder/form/formcfg/list/listFilter/v1/getSearchFilters", BoryJson.wire().toJson(paramMap), headers);
-        return E10JsonParser.parseE10Json(resJson, "获取查询过滤项").toJavaObject(EbTableResultVo.class);
+        return E10JsonParser.parseE10Json(resJson, "获取查询过滤项", EbTableResultVo.class);
     }
 
     public EbTableResultVo listInit(EbTableVo tableVo, String host, Map<String, String> headers) {
@@ -28,7 +28,7 @@ public class EbTableService {
         paramMap.put("userid", tableVo.getUserid());
         paramMap.put("listId", tableVo.getListId());
         String resJson = HttpUtils.sendPostJson(host + "/api/ebuilder/form/formcfg/list/v1/listInit", BoryJson.wire().toJson(paramMap), headers);
-        return E10JsonParser.parseE10Json(resJson, "初始化列表").toJavaObject(EbTableResultVo.class);
+        return E10JsonParser.parseE10Json(resJson, "初始化列表", EbTableResultVo.class);
     }
 
     public EbTableResultVo getListPermission(EbTableVo tableVo, String host, Map<String, String> headers) {
@@ -38,7 +38,7 @@ public class EbTableService {
         paramMap.put("userid", tableVo.getUserid());
         paramMap.put("listId", tableVo.getListId());
         String resJson = HttpUtils.sendPostJson(host + "/api/ebuilder/form/formcfg/list/permission/v1/getList", BoryJson.wire().toJson(paramMap), headers);
-        return E10JsonParser.parseE10Json(resJson, "获取列表权限").toJavaObject(EbTableResultVo.class);
+        return E10JsonParser.parseE10Json(resJson, "获取列表权限", EbTableResultVo.class);
     }
 
     public EbTableResultVo getListDatas(EbTableVo tableVo, String host, Map<String, String> headers) {
@@ -48,7 +48,7 @@ public class EbTableService {
         paramMap.put("userid", tableVo.getUserid());
         paramMap.put("listId", tableVo.getListId());
         String resJson = HttpUtils.sendPostJson(host + "/api/ebuilder/form/formcfg/list/v1/getListDatas", BoryJson.wire().toJson(paramMap), headers);
-        return E10JsonParser.parseE10Json(resJson, "获取列表数据").toJavaObject(EbTableResultVo.class);
+        return E10JsonParser.parseE10Json(resJson, "获取列表数据", EbTableResultVo.class);
     }
 }
 
