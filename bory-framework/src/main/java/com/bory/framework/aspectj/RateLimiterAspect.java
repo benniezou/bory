@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import com.bory.common.annotation.RateLimiter;
 import com.bory.common.enums.LimitType;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.CacheKeyUtils;
 import com.bory.common.utils.StringUtils;
 import com.bory.common.utils.ip.IpUtils;
 
@@ -30,12 +31,12 @@ public class RateLimiterAspect
 {
     private static final Logger log = LoggerFactory.getLogger(RateLimiterAspect.class);
 
-    private RedisTemplate<Object, Object> redisTemplate;
+    private RedisTemplate<String, Object> redisTemplate;
 
     private RedisScript<Long> limitScript;
 
     @Autowired
-    public void setRedisTemplate1(RedisTemplate<Object, Object> redisTemplate)
+    public void setRedisTemplate1(RedisTemplate<String, Object> redisTemplate)
     {
         this.redisTemplate = redisTemplate;
     }
@@ -53,7 +54,7 @@ public class RateLimiterAspect
         int count = rateLimiter.count();
 
         String combineKey = getCombineKey(rateLimiter, point);
-        List<Object> keys = Collections.singletonList(combineKey);
+        List<String> keys = Collections.singletonList(combineKey);
         try
         {
             Long number = redisTemplate.execute(limitScript, keys, count, time);
