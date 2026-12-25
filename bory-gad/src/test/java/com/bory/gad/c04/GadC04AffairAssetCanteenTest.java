@@ -357,49 +357,6 @@ class GadC04AffairAssetCanteenTest {
         }
     }
 
-    @Test
-    void eamEquipmentImportDuplicateKeyDegradesToSkipAndLogsCause() throws Exception {
-        Class<?> serviceType = Class.forName("com.bory.gad.eam.service.impl.EamEquipmentServiceImpl");
-        Object svc = newWithMockDeps(serviceType);
-        Object asset = newDomain("com.bory.gad.asset.domain.AssetInfo");
-        setProperty(asset, "id", 2L);
-        setProperty(asset, "assetCode", "AST002");
-        setProperty(asset, "assetName", "设备A");
-        setProperty(asset, "categoryId", 4L);
-        setProperty(asset, "assetStatus", "IDLE");
-        Object category = newDomain("com.bory.gad.asset.domain.AssetCategory");
-        setProperty(category, "id", 4L);
-        setProperty(category, "categoryCode", "B01");
-        setProperty(category, "categoryName", "设备类");
-
-        installMock(svc, "assetInfoMapper", inv ->
-                "selectById".equals(inv.getMethod().getName()) ? asset : defaultValue(inv));
-        installMock(svc, "assetCategoryMapper", inv ->
-                "selectById".equals(inv.getMethod().getName()) ? category : defaultValue(inv));
-        installMock(svc, "equipmentMapper", inv -> {
-            String name = inv.getMethod().getName();
-            if ("selectCount".equals(name)) {
-                return 0L;
-            }
-            if ("insert".equals(name)) {
-                return throwRuntime(new DuplicateKeyException("uk_equipment_code_active"));
-            }
-            return defaultValue(inv);
-        });
-        installDefaultMock(svc, "assetEquipmentInfoMapper");
-        installMock(svc, "businessNumberService", inv ->
-                "generate".equals(inv.getMethod().getName()) ? "EQ-001" : defaultValue(inv));
-
-        try (GadC04TestSupport.LogCapture logs = capture(serviceType)) {
-            Object result = invoke(svc, "importEquipments", List.of(2L));
-            assertEquals(0, getProperty(result, "successCount"));
-            assertEquals(1, getProperty(result, "skipCount"));
-            assertWarn(logs, "设备引入唯一键冲突降级跳过", DuplicateKeyException.class,
-                    "assetId=2", "assetCode=AST002",
-                    "reason=设备编号在本公司内重复（取号异常，请排查编号规则）");
-        }
-    }
-
     private static RuntimeException throwRuntime(Throwable throwable) {
         if (throwable instanceof RuntimeException) {
             throw (RuntimeException) throwable;

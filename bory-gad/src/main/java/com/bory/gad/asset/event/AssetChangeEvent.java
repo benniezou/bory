@@ -7,7 +7,7 @@ package com.bory.gad.asset.event;
  * 同步消费（同一事务）。事件只携带最小标识，消费方需要更多快照时自行回查。
  * </p>
  * <p>
- * 现有消费者：{@code com.bory.gad.eam.listener.AssetScrapEquipmentListener}，只处理
+ * 现有消费者：{@code com.bory.eam.listener.AssetScrapEquipmentListener}，只处理
  * {@link #TYPE_SCRAP}（设备随之置 SCRAPPED）。变更单类型原值目前<b>无人消费</b>——
  * 设备侧的车间/产线/责任人是运营可编辑字段，覆盖策略未定，见该监听器的类注释。
  * </p>

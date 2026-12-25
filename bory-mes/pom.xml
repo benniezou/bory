@@ -109,6 +109,11 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-gad</artifactId>
         </dependency>
+        <!-- EAM-B2：设备主档 EamEquipment/EamEquipmentMapper 随设备链迁至 bory-eam -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-eam</artifactId>
+        </dependency>
         <!-- 引擎组件单测（JUnit 5，仅 test 范围）：父 POM 引入的 Boot BOM 未提供
              spring-boot-starter-test 工件，这里直接引 Jupiter，版本见上方 dependencyManagement -->
         <dependency>

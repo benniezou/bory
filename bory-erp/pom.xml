@@ -107,6 +107,11 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-gad</artifactId>
         </dependency>
+        <!-- 维修备件领用：实现 bory-eam 的 IRepairPartIssuePort（EAM-B2 起端口随设备链迁出） -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-eam</artifactId>
+        </dependency>
         <!-- 供应商主档（bory-scm）：采购订单/协议/寻源/收货校验与展示供应商信息 -->
         <dependency>
             <groupId>com.bory</groupId>
