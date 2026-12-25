@@ -15,7 +15,7 @@ import java.util.List;
 public interface ApiOutboundAttemptMapper extends BaseMapper<ApiOutboundAttempt>
 {
     /**
-     * 归档：把选中的任务行整行搬进历史表。
+     * 归档任务行：把选中的 SUCCESS 任务整行搬进历史表；非 SUCCESS 不归档，避免清理窗口内状态变化误删。
      *
      * <p>用 {@code INSERT ... SELECT} 而不是「读出来再写回去」：后者在两千万行的
      * 清理任务里会把数据在应用侧过一遍，既慢又把 MEDIUMTEXT 拉进 JVM。
@@ -30,7 +30,25 @@ public interface ApiOutboundAttemptMapper extends BaseMapper<ApiOutboundAttempt>
             + "INSERT INTO api_outbound_task_history "
             + "SELECT * FROM api_outbound_task t WHERE t.task_id IN ("
             + "<foreach collection='taskIds' item='id' open='' separator=',' close=''>#{id}</foreach>"
-            + ") AND NOT EXISTS (SELECT 1 FROM api_outbound_task_history h WHERE h.task_id = t.task_id)"
+            + ") AND t.status = 'SUCCESS'"
+            + " AND NOT EXISTS (SELECT 1 FROM api_outbound_task_history h WHERE h.task_id = t.task_id)"
             + "</script>")
     int archiveTasks(@Param("taskIds") List<Long> taskIds);
+
+    /**
+     * 归档尝试历史：与任务归档同批同事务执行，否则清理删除 attempt 主表行后尝试记录永久丢失。
+     *
+     * <p>同样用 {@code INSERT ... SELECT} + {@code NOT EXISTS} 保证幂等；只归档仍处于 SUCCESS
+     * 任务的尝试行，与任务清理的硬约束一致。
+     */
+    @Insert("<script>"
+            + "INSERT INTO api_outbound_attempt_history "
+            + "SELECT * FROM api_outbound_attempt a WHERE a.task_id IN ("
+            + "<foreach collection='taskIds' item='id' open='' separator=',' close=''>#{id}</foreach>"
+            + ") AND EXISTS (SELECT 1 FROM api_outbound_task t"
+            + " WHERE t.task_id = a.task_id AND t.status = 'SUCCESS')"
+            + " AND NOT EXISTS (SELECT 1 FROM api_outbound_attempt_history h"
+            + " WHERE h.attempt_id = a.attempt_id)"
+            + "</script>")
+    int archiveAttempts(@Param("taskIds") List<Long> taskIds);
 }

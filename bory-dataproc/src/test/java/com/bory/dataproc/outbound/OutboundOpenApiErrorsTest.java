@@ -93,6 +93,7 @@ class OutboundOpenApiErrorsTest
     {
         assertAnswer("请求体超过上限 65536 字节，实际 100000", OpenApiRejectException.PAYLOAD_TOO_LARGE, 413);
         assertAnswer("该租户未完成外呼任务已达上限 2000，请稍后重试", OpenApiRejectException.QUOTA_EXCEEDED, 429);
+        assertAnswer("该租户同步外呼并发已达上限 4，请稍后重试", OpenApiRejectException.QUOTA_EXCEEDED, 429);
         assertAnswer("数据库时钟不可用，拒绝投递外呼任务", OutboundOpenApiErrors.GATEWAY_UNAVAILABLE, 503);
     }
 

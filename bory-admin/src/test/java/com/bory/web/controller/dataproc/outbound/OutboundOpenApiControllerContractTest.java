@@ -140,7 +140,7 @@ class OutboundOpenApiControllerContractTest
     @DisplayName("运维端点齐件且与机器前缀互不相交")
     void twoTracksDoNotOverlap()
     {
-        Set<String> ops = handlerMappings(ApiOutboundTaskController.class, "/mapper/outbound/task");
+        Set<String> ops = handlerMappings(ApiOutboundTaskController.class, "/outbound/task");
         assertTrue(ops.containsAll(OPS_ENDPOINTS),
                 "运维端点缺件会直接打断前端现役调用: " + ops);
         for (String entry : ops)

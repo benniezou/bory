@@ -64,6 +64,10 @@ public class OutboundSubmissionService
     private static final int MIN_TIMEOUT_MS = 200;
     private static final int MAX_TIMEOUT_MS = 30_000;
     private static final int MAX_HEADER_VALUE = 1024;
+    /** 与 DDL ck_outb_attempts CHECK (max_attempts BETWEEN 1 AND 20) 保持一致 */
+    private static final int MIN_MAX_ATTEMPTS = 1;
+    private static final int MAX_MAX_ATTEMPTS = 20;
+    private static final Duration DEFAULT_IDEMPOTENCY_WINDOW = Duration.ofDays(7);
 
     private final OutboundProperties props;
     private final TargetPolicy targetPolicy;
@@ -106,11 +110,19 @@ public class OutboundSubmissionService
             throw new ServiceException("目标地址被策略拒绝[" + targetPolicy.lastRejectCode() + "]，拒绝投递");
         }
 
-        // ② 幂等：命中即返回原任务，绝不新建一条然后重复打对端
+        // ② 幂等窗口：窗口边界用 DB 时钟计算，命中即返回原任务，绝不新建一条然后重复打对端
+        Date now = taskMapper.selectDbNow();
+        if (now == null)
+        {
+            // 时钟取不到就不能算幂等窗口 / next_retry_time。退回应用时钟会让多节点（时区/偏移不同）
+            // 算出不同的时间边界，宁可投递失败也不要写入一个错误的时间边界。
+            throw new ServiceException("数据库时钟不可用，拒绝投递外呼任务");
+        }
+        Date cutoff = idempotencyCutoff(props, now);
         String idempotencyKey = blankToNull(submission.idempotencyKey());
         if (idempotencyKey != null)
         {
-            ApiOutboundTask existing = taskMapper.selectByIdempotencyKey(tenantId, idempotencyKey);
+            ApiOutboundTask existing = taskMapper.selectByIdempotencyKey(tenantId, idempotencyKey, cutoff);
             if (existing != null)
             {
                 log.info("外呼投递命中幂等键，返回原任务: tenant={} key={} taskId={}",
@@ -119,33 +131,39 @@ public class OutboundSubmissionService
             }
         }
 
-        // ③ 配额：未完成量闸门。排队等许可没有意义 —— 队列本身就是等待，快速失败让业务自己决定降级
+        // ③ 配额：未完成量以 DB 行数为准（多节点同口径）。本地 tryAcquireSubmit 只是本 JVM 的
+        // 并发突发闸，落库后立即释放，不再冒充累计配额。排队等许可没有意义 —— 队列本身就是等待
+        int pendingLimit = props.getQuota().getPendingPerTenant();
+        if (taskMapper.countUnfinished(tenantId) >= pendingLimit)
+        {
+            throw new ServiceException("该租户未完成外呼任务已达上限 " + pendingLimit + "，请稍后重试");
+        }
         if (!quotaGuard.tryAcquireSubmit(tenantId))
         {
-            throw new ServiceException("该租户未完成外呼任务已达上限 " + props.getQuota().getPendingPerTenant()
-                    + "，请稍后重试");
+            throw new ServiceException("该租户未完成外呼任务已达上限 " + pendingLimit + "，请稍后重试");
         }
         try
         {
-            return insertTask(submission, tenantId, idempotencyKey, request);
+            return insertTask(submission, tenantId, idempotencyKey, request, now, cutoff);
         }
         finally
         {
-            // 落库成功后配额计入 DB 行数（countUnfinished），内存计数立即释放，避免双计
+            // 只释放本地并发突发闸；累计未完成量由 DB countUnfinished 统计，避免双计
             quotaGuard.releaseSubmit(tenantId);
         }
     }
 
-    private ApiOutboundTask insertTask(OutboundSubmission submission, String tenantId, String idempotencyKey,
-                                       OutboundRequest request)
+    /** 幂等窗口边界：DB 时钟向前回溯 idempotencyWindow；null 配置退回默认 7 天 */
+    static Date idempotencyCutoff(OutboundProperties props, Date now)
     {
-        Date now = taskMapper.selectDbNow();
-        if (now == null)
-        {
-            // 时钟取不到就不能算 next_retry_time。退回应用时钟会让多节点（时区/偏移不同）算出不同的
-            // 重试时刻，而清理与租约判断都以 DB 时钟为准，宁可投递失败也不要写入一个错误的时间边界。
-            throw new ServiceException("数据库时钟不可用，拒绝投递外呼任务");
-        }
+        Duration window = props.getQuota().getIdempotencyWindow();
+        long windowMs = (window == null ? DEFAULT_IDEMPOTENCY_WINDOW : window).toMillis();
+        return new Date(now.getTime() - Math.max(0L, windowMs));
+    }
+
+    private ApiOutboundTask insertTask(OutboundSubmission submission, String tenantId, String idempotencyKey,
+                                       OutboundRequest request, Date now, Date cutoff)
+    {
         URI uri = parseUri(request.url());
         List<Map.Entry<String, String>> headerPairs = sanitizeHeaders(request.headers());
 
@@ -183,8 +201,15 @@ public class OutboundSubmissionService
                 : request.authType().trim().toUpperCase(Locale.ROOT));
         task.setCredentialKey(blankToNull(request.credentialKey()));
         task.setTimeoutMs(clampTimeout(request.timeout()));
-        task.setMaxAttempts(submission.maxAttempts() == null ? props.getRetry().getMaxAttempts()
-                : Math.min(Math.max(1, submission.maxAttempts()), props.getRetry().getMaxAttempts()));
+        int requestedAttempts = submission.maxAttempts() == null
+                ? props.getRetry().getMaxAttempts() : submission.maxAttempts();
+        int maxAttempts = Math.max(MIN_MAX_ATTEMPTS, Math.min(requestedAttempts, MAX_MAX_ATTEMPTS));
+        if (maxAttempts != requestedAttempts)
+        {
+            log.info("外呼最大尝试次数由 {} 夹取为 {}（DDL 允许 1~20）",
+                    requestedAttempts, maxAttempts);
+        }
+        task.setMaxAttempts(maxAttempts);
         task.setStatus("PENDING");
         task.setAttemptNo(0);
         task.setNextRetryTime(now);
@@ -196,13 +221,19 @@ public class OutboundSubmissionService
 
         try
         {
+            if (idempotencyKey != null)
+            {
+                // 窗口外复用同一业务键：先释放旧行的幂等键，否则会被唯一索引永久拦住
+                taskMapper.releaseExpiredIdempotencyKey(tenantId, idempotencyKey, cutoff);
+            }
             taskMapper.insert(task);
         }
         catch (DuplicateKeyException dup)
         {
-            // 并发下两个线程同时过 ② 的检查：唯一索引兜底，谁先插谁赢
+            // 并发下两个线程同时过 ② 的检查：唯一索引兜底，谁先插谁赢。
+            // 快照读可能看不到并发事务刚提交的行，回读必须用当前读（FOR UPDATE）
             ApiOutboundTask existing = idempotencyKey == null ? null
-                    : taskMapper.selectByIdempotencyKey(tenantId, idempotencyKey);
+                    : taskMapper.selectByIdempotencyKeyForUpdate(tenantId, idempotencyKey, cutoff);
             if (existing != null)
             {
                 return existing;
@@ -347,6 +378,12 @@ public class OutboundSubmissionService
     private static String blankToNull(String s)
     {
         return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    /** 供门面同步入口与投递入参共用同一套租户并发闸门 */
+    TenantQuotaGuard quotaGuard()
+    {
+        return quotaGuard;
     }
 
     /** 供控制器/门面在投递后立刻读行 */

@@ -12,9 +12,10 @@
  * - 客户/合同/应收计划选项通过本模块封装的真实列表接口获取，接口不可用时表单降级为手工输入 ID。
  */
 import { computed, getCurrentInstance, nextTick, onMounted, reactive, ref, watch } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { normalizeError } from '@/utils/gad/common/error-normalizer'
+import { checkPermi } from '@/utils/permission'
 import { formatDateTime } from '@/utils/gad/common/display'
 import EmployeeSelect from '@/components/gad/common/selector/EmployeeSelect.vue'
 import {
@@ -63,6 +64,16 @@ import type {
 } from '@/types/crm/receivable'
 
 const { proxy } = getCurrentInstance() as any
+
+const PERM = {
+  list: 'crm:receivable:list',
+  adjust: 'crm:receivable:adjust'
+} as const
+
+const perms = reactive({
+  list: checkPermi([PERM.list]),
+  adjust: checkPermi([PERM.adjust])
+})
 
 /* ==================== 字典与本地兜底文案 ==================== */
 
@@ -424,6 +435,10 @@ function isPlanMutable(row: ReceivablePlanVO): boolean {
 }
 
 async function getPlanList(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有应收查询权限')
+    return
+  }
   const [planDateFrom, planDateTo] = rangeValues(planDateRange.value)
   planQuery.planDateFrom = planDateFrom
   planQuery.planDateTo = planDateTo
@@ -468,6 +483,10 @@ const planDetail = ref<ReceivablePlanVO | null>(null)
 const planDetailId = ref('')
 
 async function loadPlanDetail(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有应收计划详情查看权限')
+    return
+  }
   if (!planDetailId.value) return
   planDetailLoading.value = true
   planDetailError.value = ''
@@ -482,6 +501,10 @@ async function loadPlanDetail(): Promise<void> {
 }
 
 function openPlanDetail(row: ReceivablePlanVO): void {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有应收计划详情查看权限')
+    return
+  }
   planDetailId.value = row.id
   planDetail.value = null
   planDetailError.value = ''
@@ -588,6 +611,10 @@ function handlePlanContractChange(): void {
 }
 
 function openPlanCreate(): void {
+  if (!perms.adjust) {
+    ElMessage.warning('当前用户没有应收调整权限')
+    return
+  }
   planFormMode.value = 'create'
   Object.assign(planForm, createEmptyPlanForm())
   planSubmitError.value = ''
@@ -597,6 +624,10 @@ function openPlanCreate(): void {
 }
 
 function openPlanEdit(row: ReceivablePlanVO): void {
+  if (!perms.adjust) {
+    ElMessage.warning('当前用户没有应收调整权限')
+    return
+  }
   planFormMode.value = 'edit'
   Object.assign(planForm, {
     id: row.id,
@@ -621,6 +652,10 @@ function openPlanEdit(row: ReceivablePlanVO): void {
 }
 
 async function submitPlan(): Promise<void> {
+  if (!perms.adjust) {
+    ElMessage.warning('当前用户没有应收调整权限')
+    return
+  }
   const form = planFormRef.value
   if (!form) return
   const valid = await form.validate().catch(() => false)
@@ -685,6 +720,10 @@ const adjustRules: FormRules = {
 }
 
 function openAdjustCreate(row: ReceivablePlanVO): void {
+  if (!perms.adjust) {
+    ElMessage.warning('当前用户没有应收调整权限')
+    return
+  }
   adjustTargetPlan.value = row
   adjustForm.afterAmount = undefined
   adjustForm.afterDate = (row.planDate ?? '').slice(0, 10)
@@ -695,6 +734,10 @@ function openAdjustCreate(row: ReceivablePlanVO): void {
 }
 
 async function submitAdjustment(): Promise<void> {
+  if (!perms.adjust) {
+    ElMessage.warning('当前用户没有应收调整权限')
+    return
+  }
   const target = adjustTargetPlan.value
   const form = adjustFormRef.value
   if (!target || !form) return
@@ -744,6 +787,10 @@ const adjustmentQuery = reactive<ReceivableAdjustmentQuery>({
 })
 
 async function getAdjustmentList(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有应收查询权限')
+    return
+  }
   adjustmentLoading.value = true
   adjustmentError.value = ''
   try {
@@ -782,6 +829,10 @@ const adjustmentDetail = ref<ReceivableAdjustmentVO | null>(null)
 const adjustmentDetailId = ref('')
 
 async function loadAdjustmentDetail(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有计划调整详情查看权限')
+    return
+  }
   if (!adjustmentDetailId.value) return
   adjustmentDetailLoading.value = true
   adjustmentDetailError.value = ''
@@ -796,6 +847,10 @@ async function loadAdjustmentDetail(): Promise<void> {
 }
 
 function openAdjustmentDetail(row: ReceivableAdjustmentVO): void {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有计划调整详情查看权限')
+    return
+  }
   adjustmentDetailId.value = row.id
   adjustmentDetail.value = null
   adjustmentDetailError.value = ''
@@ -812,6 +867,10 @@ const approveSubmitting = ref(false)
 const approveSubmitError = ref('')
 
 function openAdjustmentApprove(row: ReceivableAdjustmentVO): void {
+  if (!perms.adjust) {
+    ElMessage.warning('当前用户没有应收调整权限')
+    return
+  }
   approveTarget.value = row
   approveDecision.value = 'approve'
   approveSubmitError.value = ''
@@ -819,6 +878,10 @@ function openAdjustmentApprove(row: ReceivableAdjustmentVO): void {
 }
 
 async function submitAdjustmentApprove(): Promise<void> {
+  if (!perms.adjust) {
+    ElMessage.warning('当前用户没有应收调整权限')
+    return
+  }
   const target = approveTarget.value
   if (!target) return
   approveSubmitting.value = true
@@ -845,6 +908,10 @@ async function submitAdjustmentApprove(): Promise<void> {
 const applyingId = ref('')
 
 async function handleApplyAdjustment(row: ReceivableAdjustmentVO): Promise<void> {
+  if (!perms.adjust) {
+    ElMessage.warning('当前用户没有应收调整权限')
+    return
+  }
   try {
     await ElMessageBox.confirm(
       `确认应用调整单「${row.adjustmentNo}」？应用后应收计划金额与日期将回写为调整后值，且不可撤销。`,
@@ -890,6 +957,10 @@ const paymentQuery = reactive<PaymentRecordQuery>({
 })
 
 async function getPaymentList(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有应收查询权限')
+    return
+  }
   const [paymentDateFrom, paymentDateTo] = rangeValues(paymentDateRange.value)
   paymentQuery.paymentDateFrom = paymentDateFrom
   paymentQuery.paymentDateTo = paymentDateTo
@@ -1018,6 +1089,10 @@ function handlePaymentPlanChange(): void {
 }
 
 function openPaymentCreate(): void {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有付款申报权限')
+    return
+  }
   Object.assign(paymentForm, createEmptyPaymentForm())
   paymentSubmitError.value = ''
   paymentDialogVisible.value = true
@@ -1027,6 +1102,10 @@ function openPaymentCreate(): void {
 }
 
 async function submitPayment(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有付款申报权限')
+    return
+  }
   const form = paymentFormRef.value
   if (!form) return
   const valid = await form.validate().catch(() => false)
@@ -1083,6 +1162,10 @@ const followupQuery = reactive<CollectionFollowupQuery>({
 })
 
 async function getFollowupList(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有应收查询权限')
+    return
+  }
   followupQuery.followupAtFrom = rangeValues(followupAtRange.value)[0]
   followupQuery.followupAtTo = rangeValues(followupAtRange.value)[1]
   followupLoading.value = true
@@ -1213,6 +1296,10 @@ function handleFollowupPlanChange(): void {
 }
 
 function openFollowupCreate(): void {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有催收跟进权限')
+    return
+  }
   Object.assign(followupForm, createEmptyFollowupForm())
   followupSubmitError.value = ''
   followupDialogVisible.value = true
@@ -1222,6 +1309,10 @@ function openFollowupCreate(): void {
 }
 
 async function submitFollowup(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有催收跟进权限')
+    return
+  }
   const form = followupFormRef.value
   if (!form) return
   const valid = await form.validate().catch(() => false)
@@ -1269,6 +1360,10 @@ const overdueQuery = reactive<OverdueReceivableQuery>({
 })
 
 async function getOverdueList(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有应收查询权限')
+    return
+  }
   overdueLoading.value = true
   overdueError.value = ''
   try {
@@ -1320,6 +1415,10 @@ const receiptQuery = reactive<ErpReceiptQuery>({
 })
 
 async function getReceiptList(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有应收查询权限')
+    return
+  }
   const [receiptDateFrom, receiptDateTo] = rangeValues(receiptDateRange.value)
   receiptQuery.receiptDateFrom = receiptDateFrom
   receiptQuery.receiptDateTo = receiptDateTo
@@ -1378,6 +1477,10 @@ const allocationQuery = reactive<ReceiptAllocationQuery>({
 })
 
 async function getAllocationList(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有应收查询权限')
+    return
+  }
   const [allocationDateFrom, allocationDateTo] = rangeValues(allocationDateRange.value)
   allocationQuery.allocationDateFrom = allocationDateFrom
   allocationQuery.allocationDateTo = allocationDateTo
@@ -1537,7 +1640,7 @@ onMounted(() => {
             </el-table-column>
             <el-table-column label="操作" width="220" fixed="right" align="center">
               <template #default="{ row }">
-                <el-button link type="primary" icon="View" @click="openPlanDetail(row)">详情</el-button>
+                <el-button link type="primary" icon="View" v-hasPermi="['crm:receivable:list']" @click="openPlanDetail(row)">详情</el-button>
                 <el-button v-if="isPlanMutable(row)" link type="primary" icon="Edit" v-hasPermi="['crm:receivable:adjust']" @click="openPlanEdit(row)">修改</el-button>
                 <el-button v-if="isPlanMutable(row)" link type="warning" icon="Promotion" v-hasPermi="['crm:receivable:adjust']" @click="openAdjustCreate(row)">调整申请</el-button>
               </template>
@@ -1632,7 +1735,7 @@ onMounted(() => {
             </el-table-column>
             <el-table-column label="操作" width="210" fixed="right" align="center">
               <template #default="{ row }">
-                <el-button link type="primary" icon="View" @click="openAdjustmentDetail(row)">详情</el-button>
+                <el-button link type="primary" icon="View" v-hasPermi="['crm:receivable:list']" @click="openAdjustmentDetail(row)">详情</el-button>
                 <el-button v-if="row.adjustStatus === 'PENDING_APPROVAL'" link type="primary" icon="CircleCheck" v-hasPermi="['crm:receivable:adjust']" @click="openAdjustmentApprove(row)">审批</el-button>
                 <el-button v-if="row.adjustStatus === 'APPROVED'" link type="warning" icon="RefreshRight" :loading="applyingId === row.id" v-hasPermi="['crm:receivable:adjust']" @click="handleApplyAdjustment(row)">应用</el-button>
               </template>

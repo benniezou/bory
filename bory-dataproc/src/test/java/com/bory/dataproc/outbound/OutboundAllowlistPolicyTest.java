@@ -10,6 +10,11 @@ import java.net.UnknownHostException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -206,5 +211,43 @@ class OutboundAllowlistPolicyTest
         assertFalse(policy.isAllowed("T_A", "not-a-url", "GET"));
         assertEquals("URL_MALFORMED", policy.lastRejectCode());
         assertEquals(0, calls[0], "前置校验没拦住，白名单层被空跑");
+    }
+
+    @Test
+    @DisplayName("lastRejectCode 按线程隔离：并发判定互不串码")
+    void lastRejectCodeIsThreadIsolated() throws Exception
+    {
+        AllowlistTargetPolicy policy = policy(sourceOf(rows("T_A", "allowed.example.com")));
+        CountDownLatch aRejected = new CountDownLatch(1);
+        CountDownLatch bRejected = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try
+        {
+            Future<String> a = pool.submit(() ->
+            {
+                assertFalse(policy.isAllowed("T_A", "https://denied.example.com/api", "GET"));
+                String first = policy.lastRejectCode();
+                aRejected.countDown();
+                assertTrue(bRejected.await(5, TimeUnit.SECONDS), "线程 B 未完成判定");
+                return first + "|" + policy.lastRejectCode();
+            });
+            assertTrue(aRejected.await(5, TimeUnit.SECONDS), "线程 A 未完成判定");
+            Future<String> b = pool.submit(() ->
+            {
+                assertFalse(policy.isAllowed("T_B", "https://allowed.example.com/api", "GET"));
+                String first = policy.lastRejectCode();
+                bRejected.countDown();
+                return first + "|" + policy.lastRejectCode();
+            });
+            assertEquals("HOST_NOT_ALLOWED|HOST_NOT_ALLOWED", a.get(5, TimeUnit.SECONDS),
+                    "线程 B 的拒绝码覆盖了线程 A 的 ThreadLocal 结果");
+            assertEquals("TENANT_NOT_CONFIGURED|TENANT_NOT_CONFIGURED", b.get(5, TimeUnit.SECONDS),
+                    "线程 B 的拒绝码在自身线程内不稳定");
+        }
+        finally
+        {
+            pool.shutdownNow();
+        }
+        assertEquals("ALLOWED", policy.lastRejectCode(), "工作线程的判定污染了调用线程的拒绝码");
     }
 }

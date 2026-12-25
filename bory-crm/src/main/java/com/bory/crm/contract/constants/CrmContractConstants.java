@@ -12,6 +12,8 @@ public final class CrmContractConstants
     }
 
     public static final String PERM_LIST = "crm:contract:list";
+    public static final String PERM_ADD = "crm:contract:add";
+    public static final String PERM_EDIT = "crm:contract:edit";
     public static final String PERM_APPROVE = "crm:contract:approve";
     public static final String PERM_CHANGE = "crm:contract:change";
 

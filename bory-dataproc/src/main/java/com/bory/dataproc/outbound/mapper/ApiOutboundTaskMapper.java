@@ -158,12 +158,40 @@ public interface ApiOutboundTaskMapper extends BaseMapper<ApiOutboundTask>
             + " WHERE task_id = #{taskId} AND status IN ('PENDING', 'RETRY_WAIT')")
     int cancelTask(@Param("taskId") Long taskId, @Param("now") Date now, @Param("updateBy") String updateBy);
 
-    /** 幂等回读：命中即返回原任务，绝不新建一条然后重复打对端 */
+    /**
+     * 幂等回读：仅在幂等窗口内命中（create_time >= cutoff），命中即返回原任务，绝不新建一条然后重复打对端。
+     * cutoff 由调用方用 DB 时钟与 idempotencyWindow 计算，避免多节点应用时钟漂移。
+     */
     @Select("SELECT * FROM api_outbound_task"
             + " WHERE tenant_id = #{tenantId} AND idempotency_key = #{idempotencyKey}"
+            + "   AND create_time >= #{cutoff,jdbcType=TIMESTAMP}"
             + " ORDER BY task_id LIMIT 1")
     ApiOutboundTask selectByIdempotencyKey(@Param("tenantId") String tenantId,
-                                           @Param("idempotencyKey") String idempotencyKey);
+                                           @Param("idempotencyKey") String idempotencyKey,
+                                           @Param("cutoff") Date cutoff);
+
+    /**
+     * 唯一键冲突后的当前读回读：事务快照可能看不到并发事务刚提交的幂等行，
+     * 必须用锁定读绕过快照，否则会把自己的重复提交误判成异常。
+     */
+    @Select("SELECT * FROM api_outbound_task"
+            + " WHERE tenant_id = #{tenantId} AND idempotency_key = #{idempotencyKey}"
+            + "   AND create_time >= #{cutoff,jdbcType=TIMESTAMP} FOR UPDATE")
+    ApiOutboundTask selectByIdempotencyKeyForUpdate(@Param("tenantId") String tenantId,
+                                                    @Param("idempotencyKey") String idempotencyKey,
+                                                    @Param("cutoff") Date cutoff);
+
+    /**
+     * 幂等窗口外释放旧键：把 create_time 早于 cutoff 的旧行 idempotency_key 置 NULL，
+     * 允许同一业务键在窗口过期后重新投递（唯一索引仍由数据库兜底）。
+     */
+    @Update("UPDATE api_outbound_task"
+            + "   SET idempotency_key = NULL, update_by = 'SYSTEM', update_time = NOW(3)"
+            + " WHERE tenant_id = #{tenantId} AND idempotency_key = #{idempotencyKey}"
+            + "   AND create_time < #{cutoff,jdbcType=TIMESTAMP}")
+    int releaseExpiredIdempotencyKey(@Param("tenantId") String tenantId,
+                                     @Param("idempotencyKey") String idempotencyKey,
+                                     @Param("cutoff") Date cutoff);
 
     /** 配额观测：该租户当前未完成任务数 */
     @Select("SELECT COUNT(1) FROM api_outbound_task"

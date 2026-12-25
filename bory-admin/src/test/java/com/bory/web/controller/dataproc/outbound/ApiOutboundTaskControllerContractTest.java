@@ -91,7 +91,7 @@ class ApiOutboundTaskControllerContractTest
             String action = (String) row[0];
             Method m = controllerMethod((String) row[1]);
             assertNotNull(m.getAnnotation(PostMapping.class), action + " 必须是 POST");
-            paths.add("/mapper/outbound/task/" + mappingOf(m));
+            paths.add("/outbound/task/" + mappingOf(m));
 
             PreAuthorize pa = m.getAnnotation(PreAuthorize.class);
             assertNotNull(pa, action + " 裸奔：没有 @PreAuthorize");
@@ -227,7 +227,7 @@ class ApiOutboundTaskControllerContractTest
 
         RequestMapping rm = ApiOutboundTaskController.class.getAnnotation(RequestMapping.class);
         assertNotNull(rm);
-        assertEquals("/mapper/outbound/task", rm.value()[0]);
+        assertEquals("/outbound/task", rm.value()[0]);
     }
 
     @Test

@@ -10,8 +10,8 @@ import { formatDateTime } from '@/utils/gad/common/display'
 /**
  * 服务商状态变更历史（GAD-FE-04.4.7.5）。
  *
- * 后端只有 `/histories`，这里通过 `historyType=STATUS` + 前端兜底过滤派生，
- * `backendFiltered=false` 时必须在页面上标注，否则「总数变少」会被当成丢数据。
+ * 数据来自后端独立接口 `GET /gad/base/provider/{id}/status-history`；
+ * `backendFiltered` 目前恒为 true，保留提示分支以防后端退化为按页派生。
  */
 const props = defineProps<{
   vendorId: string

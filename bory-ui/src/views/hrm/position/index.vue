@@ -55,6 +55,8 @@ const positionOptions = ref<Position[]>([])
 /** 当前编辑岗位的组织归属与上下级关系记录（用于弹窗摘要） */
 const affiliationRecords = ref<OrgPosition[]>([])
 const relationRecords = ref<PositionRelation[]>([])
+/** 岗位上下级关系加载失败（区别于“暂无关系”，避免静默吞错造成误导） */
+const relationLoadFailed = ref(false)
 
 const activeJobCategoryOptions = computed(() =>
   jobCategoryOptions.value.filter((c: JobCategory) => c.status === 'ACTIVE')
@@ -250,12 +252,14 @@ function loadAffiliationRecords(positionId: string) {
 }
 
 function loadRelationRecords(positionId: string) {
+  relationLoadFailed.value = false
   listPositionRelationByPosition(positionId)
     .then((res) => {
       relationRecords.value = res.data || []
     })
     .catch(() => {
       relationRecords.value = []
+      relationLoadFailed.value = true
     })
 }
 
@@ -297,6 +301,7 @@ function resetForm() {
   form.remark = ''
   affiliationRecords.value = []
   relationRecords.value = []
+  relationLoadFailed.value = false
   orgPanelVisible.value = false
   relationPanelVisible.value = false
   proxy.resetForm('formRef')
@@ -648,6 +653,7 @@ onMounted(() => {
                   {{ positionLabel(r.parentPositionId) }}
                 </el-tag>
               </template>
+              <span v-else-if="relationLoadFailed" class="summary-empty summary-error">岗位上下级关系加载失败，请稍后重试</span>
               <span v-else class="summary-empty">暂无当前生效上级岗位</span>
             </template>
           </div>
@@ -663,6 +669,7 @@ onMounted(() => {
                   {{ positionLabel(r.childPositionId) }}
                 </el-tag>
               </template>
+              <span v-else-if="relationLoadFailed" class="summary-empty summary-error">岗位上下级关系加载失败，请稍后重试</span>
               <span v-else class="summary-empty">暂无当前生效下级岗位</span>
             </template>
           </div>
@@ -719,5 +726,8 @@ onMounted(() => {
 .summary-empty {
   color: var(--el-text-color-secondary);
   font-size: 12px;
+}
+.summary-error {
+  color: var(--el-color-danger);
 }
 </style>

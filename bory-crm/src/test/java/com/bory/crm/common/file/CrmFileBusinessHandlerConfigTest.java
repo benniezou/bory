@@ -147,6 +147,45 @@ class CrmFileBusinessHandlerConfigTest
         }
     }
 
+    @Test
+    void contractAttachmentPermissionsSplitReadAndManage()
+    {
+        FileProperties properties = new FileProperties();
+        properties.setCompanyId(1L);
+        CrmContractMapper contractMapper = mock(CrmContractMapper.class);
+        stub(contractMapper, new CrmContract());
+        FileBusinessHandler handler = new CrmFileBusinessHandlerConfig()
+                .crmContractFileBusinessHandler(contractMapper, properties);
+
+        User listOnly = new User();
+        listOnly.setUserId(11L);
+        User adder = new User();
+        adder.setUserId(12L);
+        User editor = new User();
+        editor.setUserId(13L);
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class,
+                org.mockito.Mockito.CALLS_REAL_METHODS))
+        {
+            security.when(() -> SecurityUtils.isAdmin(11L)).thenReturn(false);
+            security.when(SecurityUtils::getLoginUser)
+                    .thenReturn(new LoginUser(11L, 1L, listOnly, Set.of("crm:contract:list")));
+            assertTrue(handler.canViewAttachment(11L, 1L, 100L));
+            assertFalse(handler.canManageAttachment(11L, 1L, 100L));
+
+            security.when(() -> SecurityUtils.isAdmin(12L)).thenReturn(false);
+            security.when(SecurityUtils::getLoginUser)
+                    .thenReturn(new LoginUser(12L, 1L, adder, Set.of("crm:contract:add")));
+            assertTrue(handler.canManageAttachment(12L, 1L, 100L));
+            assertFalse(handler.canViewAttachment(12L, 1L, 100L));
+
+            security.when(() -> SecurityUtils.isAdmin(13L)).thenReturn(false);
+            security.when(SecurityUtils::getLoginUser)
+                    .thenReturn(new LoginUser(13L, 1L, editor, Set.of("crm:contract:edit")));
+            assertTrue(handler.canManageAttachment(13L, 1L, 100L));
+            assertFalse(handler.canViewAttachment(13L, 1L, 100L));
+        }
+    }
+
     private static <T extends CrmAuditEntity> void stub(com.baomidou.mybatisplus.core.mapper.BaseMapper<T> mapper,
             T entity)
     {

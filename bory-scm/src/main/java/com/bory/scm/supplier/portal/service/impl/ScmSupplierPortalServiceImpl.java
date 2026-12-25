@@ -101,6 +101,11 @@ public class ScmSupplierPortalServiceImpl implements IScmSupplierPortalService
             }
             return IdentityVO.from(identity);
         }
+        if (!request.supplierId().equals(existing.getSupplierId()))
+        {
+            throw new ServiceException("门户身份已绑定其他供应商，不可跨供应商改绑",
+                    HttpStatus.CONFLICT);
+        }
         if (ScmSupplierPortalConstants.STATUS_ACTIVE.equals(existing.getIdentityStatus()))
         {
             throw new ServiceException("门户身份已绑定", HttpStatus.CONFLICT);

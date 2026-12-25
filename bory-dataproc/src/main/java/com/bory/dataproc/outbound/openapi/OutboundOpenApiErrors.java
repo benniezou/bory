@@ -92,6 +92,11 @@ public final class OutboundOpenApiErrors
             return new OpenApiRejectException(OpenApiRejectException.QUOTA_EXCEEDED, 429,
                     "该租户未完成的外呼任务已达上限");
         }
+        if (lower.contains("并发已达上限"))
+        {
+            return new OpenApiRejectException(OpenApiRejectException.QUOTA_EXCEEDED, 429,
+                    "该租户同步外呼并发已达上限");
+        }
         if (lower.contains("数据库时钟"))
         {
             return new OpenApiRejectException(GATEWAY_UNAVAILABLE, 503, "网关暂时不可用，请稍后重试");

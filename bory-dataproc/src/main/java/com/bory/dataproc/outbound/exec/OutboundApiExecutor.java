@@ -241,7 +241,8 @@ public class OutboundApiExecutor implements AutoCloseable
             for (RequestDecorator d : decorators)
             {
                 d.decorate(new SigningContext(request.method(), finalUri, headers, bodyBytes,
-                        headers.get("Content-Type"), null, request.authType(), request.credentialKey()));
+                        headers.get("Content-Type"), request.tenantId(), request.authType(),
+                        request.credentialKey()));
             }
 
             HttpHost pinned = pinnedHost(target, finalUri);
@@ -334,7 +335,7 @@ public class OutboundApiExecutor implements AutoCloseable
         Map<String, Object> merged = new LinkedHashMap<>(request.queryParams());
         for (RequestPreparer p : preparers)
         {
-            Map<String, Object> extra = p.prepare(request.authType(), request.credentialKey(), null);
+            Map<String, Object> extra = p.prepare(request.authType(), request.credentialKey(), request.tenantId());
             if (extra != null)
             {
                 merged.putAll(extra);
@@ -345,7 +346,13 @@ public class OutboundApiExecutor implements AutoCloseable
 
     static URI buildUri(ValidatedTarget target, Map<String, Object> queryParams)
     {
-        StringBuilder sb = new StringBuilder(target.uri().getScheme()).append("://").append(target.host());
+        String host = target.host();
+        if (host.indexOf(':') >= 0 && !(host.startsWith("[") && host.endsWith("]")))
+        {
+            // IPv6 字面量必须带方括号，否则 URI.create 解析失败/把地址段当端口
+            host = "[" + host + "]";
+        }
+        StringBuilder sb = new StringBuilder(target.uri().getScheme()).append("://").append(host);
         if (target.port() != 80 && target.port() != 443)
         {
             sb.append(':').append(target.port());

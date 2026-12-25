@@ -75,9 +75,12 @@ import { checkPermi } from '@/utils/permission'
  *
  * 对应后端 CrmContractController（基路径 `/crm/contract`）：
  * - 列表/详情/变更历史：crm:contract:list（列表/详情/变更历史 GET 均由 list 权限保护）
- * - 创建（直接/来源报价版本）、修改、提交审批：crm:contract:list
+ * - 创建（直接/来源报价版本）：crm:contract:add
+ * - 修改、提交审批：crm:contract:edit
  * - 审批通过/驳回/生效：crm:contract:approve
  * - 发起/提交变更、应用变更：crm:contract:change；变更审批通过/驳回：crm:contract:approve
+ * - 附件查看：crm:contract:list；附件上传/维护：crm:contract:add 或 crm:contract:edit
+ *   （与后端 CONTRACT_MANAGE_PERMISSIONS 保持一致）
  *
  * 说明：合同变更单需先提交审批（DRAFT→PENDING_APPROVAL），审批通过后才可应用（APPROVED→APPLIED）；
  * 最终状态与金额以服务端校验为准。
@@ -86,6 +89,8 @@ import { checkPermi } from '@/utils/permission'
 
 const PERM = {
   list: 'crm:contract:list',
+  add: 'crm:contract:add',
+  edit: 'crm:contract:edit',
   approve: 'crm:contract:approve',
   change: 'crm:contract:change'
 } as const
@@ -114,6 +119,8 @@ function hasPerm(code: string): boolean {
 
 const perms = reactive({
   list: hasPerm(PERM.list),
+  add: hasPerm(PERM.add),
+  edit: hasPerm(PERM.edit),
   approve: hasPerm(PERM.approve),
   change: hasPerm(PERM.change)
 })
@@ -272,6 +279,10 @@ function buildQueryParams(): ContractQuery {
 }
 
 async function loadList(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有合同查询权限')
+    return
+  }
   listLoading.value = true
   listError.value = ''
   try {
@@ -355,7 +366,7 @@ const detailStatusActions = computed<ContractActionCode[]>(() =>
 
 function canAction(code: ContractActionCode): boolean {
   if (!detailStatusActions.value.includes(code)) return false
-  if (code === 'EDIT' || code === 'SUBMIT') return perms.list
+  if (code === 'EDIT' || code === 'SUBMIT') return perms.edit
   if (code === 'APPROVE' || code === 'REJECT' || code === 'ACTIVATE') return perms.approve
   if (code === 'CHANGE') return perms.change
   return false
@@ -364,7 +375,7 @@ function canAction(code: ContractActionCode): boolean {
 const canManageAttachment = computed(() => {
   const current = detail.value
   if (!current) return false
-  return perms.list && Boolean(current.id)
+  return (perms.add || perms.edit) && Boolean(current.id)
 })
 
 const attachmentBusinessId = computed(() => detail.value?.id || '')
@@ -391,6 +402,10 @@ function canOperateChange(row: ContractChangeVO): boolean {
 }
 
 async function loadChanges(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有合同查询权限')
+    return
+  }
   const id = detailId.value
   if (!id) return
   const seq = ++changesSeq
@@ -409,6 +424,10 @@ async function loadChanges(): Promise<void> {
 }
 
 async function loadDetailById(id: string): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有合同详情查看权限')
+    return
+  }
   const seq = ++detailSeq
   detailLoading.value = true
   detailError.value = ''
@@ -438,6 +457,10 @@ function retryLoadDetail(): void {
 }
 
 async function openDetailById(id: string): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有合同详情查看权限')
+    return
+  }
   detailId.value = id
   detailVisible.value = true
   detail.value = null
@@ -532,6 +555,14 @@ const actionMeta = computed<ActionDialogMeta>(
 )
 
 function openActionDialog(code: ActionDialogCode): void {
+  if (code === 'SUBMIT' && !perms.edit) {
+    ElMessage.warning('当前用户没有合同编辑/提交权限')
+    return
+  }
+  if ((code === 'APPROVE' || code === 'REJECT') && !perms.approve) {
+    ElMessage.warning('当前用户没有合同审批权限')
+    return
+  }
   actionDialogCode.value = code
   actionForm.comment = ''
   actionForm.approverEmployeeId = null
@@ -543,9 +574,17 @@ function handleActionApproverChange(value: unknown): void {
 }
 
 async function submitActionDialog(): Promise<void> {
+  const code = actionDialogCode.value as ActionDialogCode
+  if (code === 'SUBMIT' && !perms.edit) {
+    ElMessage.warning('当前用户没有合同编辑/提交权限')
+    return
+  }
+  if ((code === 'APPROVE' || code === 'REJECT') && !perms.approve) {
+    ElMessage.warning('当前用户没有合同审批权限')
+    return
+  }
   const current = detail.value
   if (!current) return
-  const code = actionDialogCode.value as ActionDialogCode
   const meta = CONTRACT_ACTION_META[code]
   const comment = actionForm.comment.trim()
   if (meta.commentRequired && !comment) {
@@ -611,6 +650,10 @@ const activateFormRules: FormRules = {
 function openActivateDialog(): void {
   const current = detail.value
   if (!current) return
+  if (!perms.approve) {
+    ElMessage.warning('当前用户没有合同生效审批权限')
+    return
+  }
   Object.assign(activateForm, {
     signedContractFileId: current.signedContractFileId || '',
     signedDate: current.signedDate || '',
@@ -621,6 +664,10 @@ function openActivateDialog(): void {
 }
 
 async function submitActivate(): Promise<void> {
+  if (!perms.approve) {
+    ElMessage.warning('当前用户没有合同生效审批权限')
+    return
+  }
   if (activateSubmitting.value) return
   const current = detail.value
   const formEl = activateFormRef.value
@@ -699,6 +746,14 @@ const changeActionMeta = computed<ActionDialogMeta>(
 )
 
 function openChangeActionDialog(row: ContractChangeVO, code: ActionDialogCode): void {
+  if (code === 'SUBMIT' && !perms.change) {
+    ElMessage.warning('当前用户没有合同变更权限')
+    return
+  }
+  if ((code === 'APPROVE' || code === 'REJECT') && !perms.approve) {
+    ElMessage.warning('当前用户没有合同审批权限')
+    return
+  }
   changeActionRow.value = row
   changeActionCode.value = code
   changeActionForm.comment = ''
@@ -711,9 +766,17 @@ function handleChangeActionApproverChange(value: unknown): void {
 }
 
 async function submitChangeActionDialog(): Promise<void> {
+  const code = changeActionCode.value as ActionDialogCode
+  if (code === 'SUBMIT' && !perms.change) {
+    ElMessage.warning('当前用户没有合同变更权限')
+    return
+  }
+  if ((code === 'APPROVE' || code === 'REJECT') && !perms.approve) {
+    ElMessage.warning('当前用户没有合同审批权限')
+    return
+  }
   const row = changeActionRow.value
   if (!row) return
-  const code = changeActionCode.value as ActionDialogCode
   const meta = CHANGE_ACTION_META[code]
   const comment = changeActionForm.comment.trim()
   if (meta.commentRequired && !comment) {
@@ -766,6 +829,10 @@ async function submitChangeActionDialog(): Promise<void> {
 const applyingChangeId = ref<string | null>(null)
 
 async function handleApplyChange(row: ContractChangeVO): Promise<void> {
+  if (!perms.change) {
+    ElMessage.warning('当前用户没有合同变更权限')
+    return
+  }
   const current = detail.value
   if (!current) return
   if (!contractChangeCanApply(row.changeStatus)) {
@@ -948,7 +1015,10 @@ function handleContractOwnerChange(value: unknown): void {
 }
 
 function openCreateContractDialog(): void {
-  if (!perms.list) return
+  if (!perms.add) {
+    ElMessage.warning('当前用户没有合同新增权限')
+    return
+  }
   editSource.value = null
   Object.assign(contractForm, {
     customerId: null,
@@ -981,7 +1051,10 @@ function openCreateContractDialog(): void {
 function openEditContractDialog(): void {
   const current = detail.value
   if (!current) return
-  if (!perms.list) return
+  if (!perms.edit) {
+    ElMessage.warning('当前用户没有合同编辑权限')
+    return
+  }
   if (current.contractStatus !== 'DRAFT') {
     ElMessage.warning('仅草稿状态的合同可以编辑')
     return
@@ -1191,6 +1264,14 @@ function buildContractBasePayload(): ContractCreatePayload {
 }
 
 async function submitContractDialog(): Promise<void> {
+  if (contractDialogMode.value === 'create' && !perms.add) {
+    ElMessage.warning('当前用户没有合同新增权限')
+    return
+  }
+  if (contractDialogMode.value === 'edit' && !perms.edit) {
+    ElMessage.warning('当前用户没有合同编辑权限')
+    return
+  }
   if (contractSubmitting.value) return
   const formEl = contractFormRef.value
   if (formEl) {
@@ -1279,7 +1360,10 @@ const availabilityLoading = ref(false)
 const availabilityError = ref('')
 
 function openFromQuoteDialog(): void {
-  if (!perms.list) return
+  if (!perms.add) {
+    ElMessage.warning('当前用户没有合同新增权限')
+    return
+  }
   Object.assign(fromQuoteForm, {
     sourceQuoteVersionId: '',
     contractName: '',
@@ -1313,6 +1397,10 @@ watch(
 )
 
 async function queryAvailability(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有合同查询权限')
+    return
+  }
   const versionId = fromQuoteForm.sourceQuoteVersionId.trim()
   if (!versionId) {
     ElMessage.warning('请输入来源报价版本ID')
@@ -1332,6 +1420,10 @@ async function queryAvailability(): Promise<void> {
 }
 
 async function submitFromQuote(): Promise<void> {
+  if (!perms.add) {
+    ElMessage.warning('当前用户没有合同新增权限')
+    return
+  }
   if (fromQuoteSubmitting.value) return
   const formEl = fromQuoteFormRef.value
   if (!formEl) return
@@ -1430,7 +1522,10 @@ const changeAddRows = ref<ChangeAddRow[]>([])
 function openChangeDialog(): void {
   const current = detail.value
   if (!current) return
-  if (!perms.change) return
+  if (!perms.change) {
+    ElMessage.warning('当前用户没有合同变更权限')
+    return
+  }
   if (current.contractStatus !== 'ACTIVE') {
     ElMessage.warning('仅生效中的合同可以发起变更')
     return
@@ -1555,6 +1650,10 @@ function validateChangeForm(): string | null {
 }
 
 async function submitChangeDialog(): Promise<void> {
+  if (!perms.change) {
+    ElMessage.warning('当前用户没有合同变更权限')
+    return
+  }
   if (changeSubmitting.value) return
   const current = detail.value
   const formEl = changeFormRef.value
@@ -1728,10 +1827,10 @@ onMounted(() => {
       <div class="table-toolbar">
         <div class="table-toolbar__title">合同列表</div>
         <div class="table-toolbar__actions">
-          <el-button v-if="perms.list" type="primary" plain icon="Plus" @click="openCreateContractDialog">
+          <el-button v-if="perms.add" type="primary" plain icon="Plus" @click="openCreateContractDialog">
             新建合同
           </el-button>
-          <el-button v-if="perms.list" plain icon="DocumentAdd" @click="openFromQuoteDialog">
+          <el-button v-if="perms.add" plain icon="DocumentAdd" @click="openFromQuoteDialog">
             从报价版本创建
           </el-button>
         </div>
@@ -1799,7 +1898,7 @@ onMounted(() => {
         <el-table-column label="操作" width="80" fixed="right" align="center">
           <template #default="{ row }">
             <div class="row-actions">
-              <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
+              <el-button v-if="perms.list" link type="primary" size="small" @click="openDetail(row)">详情</el-button>
             </div>
           </template>
         </el-table-column>

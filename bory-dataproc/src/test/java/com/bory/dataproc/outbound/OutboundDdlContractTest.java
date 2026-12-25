@@ -70,7 +70,8 @@ class OutboundDdlContractTest
     {
         assertTrue(RAW_DDL.length() > 4000, "DDL 体量异常，只有 " + RAW_DDL.length() + " 字符");
         for (String table : new String[] { "api_outbound_task", "api_outbound_task_history",
-                "api_outbound_attempt", "api_outbound_outbox", "api_outbound_allowlist" })
+                "api_outbound_attempt", "api_outbound_attempt_history", "api_outbound_outbox",
+                "api_outbound_allowlist" })
         {
             assertTrue(RAW_DDL.contains("CREATE TABLE IF NOT EXISTS " + table), "缺少建表语句: " + table);
         }
@@ -135,6 +136,22 @@ class OutboundDdlContractTest
         assertEquals(task, history, "归档表列集必须与主表一致，否则 INSERT...SELECT 会静默掉列");
         assertTrue(RAW_DDL.toLowerCase(Locale.ROOT).contains("like api_outbound_task"),
                 "归档表应靠 CREATE TABLE ... LIKE 保持同构");
+        assertTrue(RAW_DDL.toLowerCase(Locale.ROOT).contains(
+                        "alter table api_outbound_task_history drop index uk_outb_idempotency"),
+                "归档表继承的幂等唯一索引必须移除，否则跨时间复用幂等键会让归档 INSERT 撞键");
+    }
+
+    @Test
+    @DisplayName("尝试归档表与 attempt 主表同构，避免清理删除后尝试记录永久丢失")
+    void attemptHistoryTableMirrorsAttemptTable()
+    {
+        Set<String> attempt = dbColumns("api_outbound_attempt");
+        Set<String> history = dbColumns("api_outbound_attempt_history");
+        assertTrue(attempt.size() >= 10 && history.size() >= 10,
+                "attempt/归档表列数异常: attempt=" + attempt.size() + " history=" + history.size());
+        assertEquals(attempt, history, "尝试归档表列集必须与 attempt 主表一致，否则 INSERT...SELECT 会静默掉列");
+        assertTrue(RAW_DDL.toLowerCase(Locale.ROOT).contains("like api_outbound_attempt"),
+                "尝试归档表应靠 CREATE TABLE ... LIKE 保持同构");
     }
 
     @Test
@@ -290,6 +307,7 @@ class OutboundDdlContractTest
         // 转换后只应少掉这些子句，列名一个不能少（由上面三个用例保证）
         String h2 = OutboundTestHarness.toH2(RAW_DDL).toLowerCase(Locale.ROOT);
         assertFalse(h2.contains("engine ="), "H2 转换没清掉 MySQL 子句");
+        assertFalse(h2.contains("drop index"), "H2 转换没清掉仅适配 MySQL 的归档索引 ALTER");
         assertTrue(h2.contains("create table") && h2.contains("api_outbound_outbox"));
     }
 

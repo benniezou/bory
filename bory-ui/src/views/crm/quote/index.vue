@@ -70,7 +70,7 @@ import { checkPermi } from '@/utils/permission'
  * - 列表/详情/可转额度/来源合同：crm:quote:list
  * - 创建报价 / 新建版本 / 修改草稿 / 提交 / 拒绝：crm:quote:submit
  * - 客户确认：crm:quote:confirm
- * - 转合同调用 CrmContractController（POST /crm/contract/from-quote-version），后端权限 crm:contract:list
+ * - 转合同调用 CrmContractController（POST /crm/contract/from-quote-version），后端权限 crm:contract:add
  *
  * 说明：后端 CrmQuoteVO 无报价名称与负责人姓名字段（主表仅 quoteNo），
  * 负责人/审批人姓名通过 /hrm/employee/{id} 回填展示；金额均为服务端计算结果，本地仅做预估展示。
@@ -80,7 +80,7 @@ const PERM = {
   list: 'crm:quote:list',
   submit: 'crm:quote:submit',
   confirm: 'crm:quote:confirm',
-  contractList: 'crm:contract:list'
+  contractAdd: 'crm:contract:add'
 } as const
 
 const {
@@ -106,9 +106,10 @@ function hasPerm(code: string): boolean {
 }
 
 const perms = reactive({
+  list: hasPerm(PERM.list),
   submit: hasPerm(PERM.submit),
   confirm: hasPerm(PERM.confirm),
-  contractList: hasPerm(PERM.contractList)
+  contractAdd: hasPerm(PERM.contractAdd)
 })
 
 function errorMessage(error: unknown): string {
@@ -244,6 +245,10 @@ function buildQueryParams(): QuoteQuery {
 }
 
 async function loadList(): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有报价查询权限')
+    return
+  }
   listLoading.value = true
   listError.value = ''
   try {
@@ -369,7 +374,7 @@ const canRejectSelected = computed(
 )
 const canConvertSelected = computed(
   () =>
-    perms.contractList &&
+    perms.contractAdd &&
     !!selectedVersion.value &&
     selectedVersion.value.versionStatus === 'CONFIRMED'
 )
@@ -391,6 +396,10 @@ function versionNoLabel(versionId?: string | null): string {
 }
 
 async function loadDetailById(quoteId: string, versionId?: string | null): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有报价详情查看权限')
+    return
+  }
   const seq = ++detailSeq
   detailLoading.value = true
   detailError.value = ''
@@ -425,6 +434,10 @@ function retryLoadDetail(): void {
 }
 
 async function openDetail(row: QuoteVO): Promise<void> {
+  if (!perms.list) {
+    ElMessage.warning('当前用户没有报价详情查看权限')
+    return
+  }
   detailId.value = row.id
   detailVisible.value = true
   detail.value = null
@@ -560,18 +573,34 @@ const actionSubmitting = ref(false)
 const actionMeta = computed<ActionMeta>(() => ACTION_META[actionCode.value as ActionCode])
 
 function openActionDialog(code: ActionCode): void {
+  if (code === 'CONFIRM' && !perms.confirm) {
+    ElMessage.warning('当前用户没有报价客户确认权限')
+    return
+  }
+  if ((code === 'SUBMIT' || code === 'REJECT') && !perms.submit) {
+    ElMessage.warning('当前用户没有报价提交/拒绝权限')
+    return
+  }
   actionCode.value = code
   actionText.value = ''
   actionDialogVisible.value = true
 }
 
 async function submitActionDialog(): Promise<void> {
+  const code = actionCode.value as ActionCode
+  if (code === 'CONFIRM' && !perms.confirm) {
+    ElMessage.warning('当前用户没有报价客户确认权限')
+    return
+  }
+  if ((code === 'SUBMIT' || code === 'REJECT') && !perms.submit) {
+    ElMessage.warning('当前用户没有报价提交/拒绝权限')
+    return
+  }
   const version = selectedVersion.value
   if (!version) {
     ElMessage.warning('未选择报价版本')
     return
   }
-  const code = actionCode.value as ActionCode
   const meta = ACTION_META[code]
   const text = actionText.value.trim()
   if (meta.required && !text) {
@@ -821,7 +850,10 @@ function handleVersionOwnerChange(value: unknown): void {
 }
 
 function openCreateQuoteDialog(): void {
-  if (!perms.submit) return
+  if (!perms.submit) {
+    ElMessage.warning('当前用户没有报价提交权限')
+    return
+  }
   resetVersionForm()
   addVersionItem()
   contactOptions.value = []
@@ -835,7 +867,10 @@ function openCreateQuoteDialog(): void {
 const rowVersionLoadingId = ref<string | null>(null)
 
 async function openNewVersionDialog(quoteId: string): Promise<void> {
-  if (!perms.submit) return
+  if (!perms.submit) {
+    ElMessage.warning('当前用户没有报价提交权限')
+    return
+  }
   try {
     const data = await getQuote(quoteId)
     const source = data.currentVersion || data.selectedVersion || data.versions[0] || null
@@ -855,6 +890,10 @@ async function openNewVersionDialog(quoteId: string): Promise<void> {
 }
 
 async function handleRowCreateVersion(row: QuoteVO): Promise<void> {
+  if (!perms.submit) {
+    ElMessage.warning('当前用户没有报价提交权限')
+    return
+  }
   if (rowVersionLoadingId.value) return
   rowVersionLoadingId.value = row.id
   try {
@@ -865,6 +904,10 @@ async function handleRowCreateVersion(row: QuoteVO): Promise<void> {
 }
 
 async function handleCreateVersionFromDetail(): Promise<void> {
+  if (!perms.submit) {
+    ElMessage.warning('当前用户没有报价提交权限')
+    return
+  }
   const id = quoteInfo.value?.id
   if (!id || rowVersionLoadingId.value) return
   rowVersionLoadingId.value = id
@@ -878,7 +921,10 @@ async function handleCreateVersionFromDetail(): Promise<void> {
 function openEditVersionDialog(): void {
   const version = selectedVersion.value
   if (!version) return
-  if (!perms.submit) return
+  if (!perms.submit) {
+    ElMessage.warning('当前用户没有报价提交权限')
+    return
+  }
   if (version.versionStatus !== 'DRAFT') {
     ElMessage.warning('仅草稿版本可以编辑')
     return
@@ -1059,6 +1105,10 @@ function buildVersionFieldsPayload() {
 }
 
 async function submitVersionDialog(): Promise<void> {
+  if (!perms.submit) {
+    ElMessage.warning('当前用户没有报价提交权限')
+    return
+  }
   if (versionSubmitting.value) return
   const formEl = versionFormRef.value
   if (formEl) {
@@ -1183,6 +1233,10 @@ const convertContracts = ref<QuoteSourceContractVO[]>([])
 const convertContractsError = ref('')
 
 function openConvertDialog(): void {
+  if (!perms.contractAdd) {
+    ElMessage.warning('当前用户没有合同新增权限，无法转为合同')
+    return
+  }
   const version = selectedVersion.value
   const info = quoteInfo.value
   if (!version || !info) return
@@ -1281,6 +1335,10 @@ function validateConvertItems(): string | null {
 }
 
 async function submitConvert(): Promise<void> {
+  if (!perms.contractAdd) {
+    ElMessage.warning('当前用户没有合同新增权限，无法转为合同')
+    return
+  }
   if (convertSubmitting.value) return
   const version = selectedVersion.value
   const info = quoteInfo.value
@@ -1523,7 +1581,7 @@ onMounted(() => {
         <el-table-column label="操作" width="150" fixed="right" align="center">
           <template #default="{ row }">
             <div class="row-actions">
-              <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
+              <el-button v-if="perms.list" link type="primary" size="small" @click="openDetail(row)">详情</el-button>
               <el-button
                 v-if="perms.submit"
                 link

@@ -108,7 +108,7 @@ public class RetentionCleaner
         return new CleanResult(archived, deleted, batches);
     }
 
-    /** 单批：选行 → 归档 → 删子表 → 删主表，全在同一事务与同一批 task_id 集合上，不做二次扫描 */
+    /** 单批：选行 → 归档任务与 attempt → 删子表 → 删主表，全在同一事务与同一批 task_id 集合上，不做二次扫描 */
     private BatchResult cleanOneBatch(Date cutoff, int batch)
     {
         if (transactionTemplate == null)
@@ -130,6 +130,8 @@ public class RetentionCleaner
         if (props.getRetention().isArchiveEnabled())
         {
             archived = attemptMapper.archiveTasks(ids);
+            // attempt 行删除后不可恢复，必须和任务行同批同事务先归档；否则审计轨迹永久丢失
+            attemptMapper.archiveAttempts(ids);
         }
         // 子表先删：它们只按 task_id 关联，主表先删就会留下删不掉也查不到的孤儿行
         attemptMapper.delete(Wrappers.<ApiOutboundAttempt>lambdaQuery().in(ApiOutboundAttempt::getTaskId, ids));
@@ -137,6 +139,12 @@ public class RetentionCleaner
         int deleted = taskMapper.delete(Wrappers.<ApiOutboundTask>lambdaQuery()
                 .in(ApiOutboundTask::getTaskId, ids)
                 .eq(ApiOutboundTask::getStatus, "SUCCESS"));
+        if (deleted != ids.size())
+        {
+            // 选中后状态被并发改变（或行被别的清理抢走）：整批回滚，避免 attempt/outbox 已删而任务仍在
+            throw new IllegalStateException("外呼清理批次删除行数与选中不一致: selected=" + ids.size()
+                    + ", deleted=" + deleted + "，回滚本批");
+        }
         return new BatchResult(archived, deleted, ids.size());
     }
 

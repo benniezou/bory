@@ -495,6 +495,28 @@ class OutboundSecurityGuardTest
         assertEquals(100, b.availableGlobal(), "淘汰条目时把全局许可一起漏掉了");
     }
 
+    @Test
+    @DisplayName("舱壁主机表 TTL 过期不重置在途许可")
+    void bulkheadTtlDoesNotOverAdmit() throws Exception
+    {
+        OutboundProperties p = new OutboundProperties();
+        p.getBulkhead().setGlobalPermits(10);
+        p.getBulkhead().setPerHostPermits(1);
+        p.getBulkhead().setHostCacheExpire(Duration.ofMillis(30));
+        OutboundBulkhead b = new OutboundBulkhead(p.getBulkhead());
+
+        String host = "slow.example.com";
+        assertTrue(b.tryAcquire(host), "首次获取许可应成功");
+        Thread.sleep(80L);
+        assertEquals(0, b.availableHost(host), "在途许可不应被 TTL 重建");
+        assertFalse(b.tryAcquire(host), "TTL 过期后重建满额 permit 导致同 host 超限");
+        assertEquals(9, b.availableGlobal(), "被拒请求占用的全局许可必须归还");
+
+        b.release(host);
+        assertEquals(10, b.availableGlobal(), "在途请求归还后全局许可必须恢复");
+        assertEquals(1, b.availableHost(host), "在途请求归还后单 host 许可必须恢复");
+    }
+
     // ==========================================================================
     // 辅助
     // ==========================================================================

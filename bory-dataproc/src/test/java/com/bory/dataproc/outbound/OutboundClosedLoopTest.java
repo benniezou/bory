@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.OutputStream;
@@ -15,6 +16,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +29,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.bory.common.exception.ServiceException;
 import com.bory.dataproc.outbound.auth.ApiAuthRouter;
+import com.bory.dataproc.outbound.auth.CredentialResolver;
+import com.bory.dataproc.outbound.auth.HmacSha256AuthStrategy;
 import com.bory.dataproc.outbound.config.OutboundProperties;
 import com.bory.dataproc.outbound.domain.ApiOutboundAttempt;
 import com.bory.dataproc.outbound.domain.ApiOutboundOutbox;
@@ -83,7 +88,7 @@ class OutboundClosedLoopTest
     /** stub 行为开关 */
     private enum Mode
     {
-        OK, SERVER_ERROR, SLOW, BIG, REDIRECT_PRIVATE
+        OK, SERVER_ERROR, SLOW, BIG, REDIRECT_PRIVATE, TOO_MANY
     }
 
     private static volatile Mode mode = Mode.OK;
@@ -140,6 +145,14 @@ class OutboundClosedLoopTest
                     exchange.getResponseHeaders().add("Location", "http://192.168.1.25/internal");
                     exchange.sendResponseHeaders(302, -1);
                     return;
+                }
+                case TOO_MANY ->
+                {
+                    body = "{\"error\":\"slow down\"}".getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().add("Content-Type", "application/json");
+                    // 刻意用响应头常见的大小写，验证解析对 header 名大小写不敏感
+                    exchange.getResponseHeaders().add("Retry-After", "3");
+                    exchange.sendResponseHeaders(429, body.length);
                 }
                 default ->
                 {
@@ -204,17 +217,26 @@ class OutboundClosedLoopTest
     @AfterEach
     void tearDown()
     {
+        if (scheduler != null)
+        {
+            scheduler.shutdownOnDestroy();
+        }
         db.close();
     }
 
     private OutboundSubmission submission(String idempotencyKey)
+    {
+        return submission(idempotencyKey, 3);
+    }
+
+    private OutboundSubmission submission(String idempotencyKey, Integer maxAttempts)
     {
         return new OutboundSubmission("T_LOOP", "MANUAL", "TRACE-1", idempotencyKey,
                 new OutboundRequest("http://127.0.0.1:" + port + "/hook", "POST",
                         // 自定义头只认 x-outbound- 前缀；authorization 是「必须被丢掉」的反例
                         Map.of("X-Outbound-Tenant", "T_LOOP", "X-Plain", "quiet",
                                 "Authorization", "Bearer smuggled-secret"), Map.of("a", "1"),
-                        Map.of("orderNo", "SO-001"), Duration.ofSeconds(3), null, null), 3);
+                        Map.of("orderNo", "SO-001"), Duration.ofSeconds(3), null, null), maxAttempts);
     }
 
     // ==========================================================================
@@ -352,7 +374,8 @@ class OutboundClosedLoopTest
     {
         mode = Mode.SERVER_ERROR;
         props.getRetry().setMaxAttempts(2);
-        ApiOutboundTask task = facade.submit(submission("KEY-3"));
+        // maxAttempts 传 null 走配置默认值；显式值按 DDL 1~20 夹取、不被默认值截断
+        ApiOutboundTask task = facade.submit(submission("KEY-3", null));
         Long id = task.getTaskId();
 
         ApiOutboundFacade.ClaimedTask first = facade.claim(id);
@@ -507,9 +530,270 @@ class OutboundClosedLoopTest
         assertEquals(0, db.outboxMapper.claimOne(eventId, now), "同一事件被两个实例同时抢走");
     }
 
+    @Test
+    @DisplayName("租户并发配置被消费：单租户同步并发为 1 时第二个同步调用快速失败，首个结束后释放")
+    void tenantConcurrencyIsEnforcedOnSyncEntry()
+    {
+        props.getQuota().setConcurrencyPerTenant(1);
+        OutboundApiExecutor blocking = org.mockito.Mockito.mock(OutboundApiExecutor.class);
+        java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean blockFirst = new java.util.concurrent.atomic.AtomicBoolean(true);
+        org.mockito.Mockito.when(blocking.execute(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
+            if (blockFirst.compareAndSet(true, false))
+            {
+                entered.countDown();
+                assertTrue(release.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            }
+            return OutboundResult.ok(200, Map.of(), "{}", 2, false, 1L);
+        });
+        OutboundSubmissionService submissionService = new OutboundSubmissionService(props,
+                new AllowlistTargetPolicy(props, validator), quota, db.taskMapper, db.outboxMapper, json);
+        ApiOutboundFacade syncFacade = new ApiOutboundFacade(props, db.taskMapper, db.attemptMapper,
+                submissionService, blocking, new OutboundBulkhead(props.getBulkhead()), json, alerter,
+                new ApiAuthRouter(List.of()));
+
+        java.util.concurrent.ExecutorService firstPool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try
+        {
+            java.util.concurrent.Future<OutboundResult> first = firstPool
+                    .submit(() -> syncFacade.submitAndExecute(submission("KEY-CONC-1")));
+            assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS), "首个同步请求未进入执行器");
+            ServiceException rejected = assertThrows(ServiceException.class,
+                    () -> syncFacade.submitAndExecute(submission("KEY-CONC-2")));
+            assertTrue(rejected.getMessage().contains("同步外呼并发已达上限 1"), rejected.getMessage());
+            assertEquals(1L, db.taskMapper.selectCount(
+                    com.baomidou.mybatisplus.core.toolkit.Wrappers.<ApiOutboundTask>lambdaQuery()
+                            .eq(ApiOutboundTask::getTenantId, "T_LOOP")),
+                    "被并发闸拒绝的同步请求不得先落库再执行");
+            release.countDown();
+            assertTrue(first.get(5, java.util.concurrent.TimeUnit.SECONDS).success());
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError(e);
+        }
+        finally
+        {
+            release.countDown();
+            firstPool.shutdownNow();
+        }
+        assertEquals(1, quota.availableOf("T_LOOP"), "同步请求结束后并发许可必须释放");
+        assertTrue(syncFacade.submitAndExecute(submission("KEY-CONC-3")).success());
+        assertEquals(2L, db.taskMapper.selectCount(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<ApiOutboundTask>lambdaQuery()
+                        .eq(ApiOutboundTask::getTenantId, "T_LOOP")));
+    }
+
+    @Test
+    @DisplayName("未完成配额以 DB countUnfinished 为准，不依赖已释放的本地突发计数")
+    void pendingQuotaCountsUnfinishedDatabaseRows()
+    {
+        props.getQuota().setPendingPerTenant(2);
+        ApiOutboundTask first = facade.submit(submission("KEY-Q-1"));
+        facade.submit(submission("KEY-Q-2"));
+        assertEquals(0, quota.pendingOf("T_LOOP"), "本地提交突发名额应在落库后释放");
+
+        ServiceException rejected = assertThrows(ServiceException.class,
+                () -> facade.submit(submission("KEY-Q-3")));
+        assertTrue(rejected.getMessage().contains("未完成外呼任务已达上限 2"), rejected.getMessage());
+
+        try (Connection c = db.newConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE api_outbound_task SET status = 'SUCCESS' WHERE task_id = ?"))
+        {
+            ps.setLong(1, first.getTaskId());
+            assertEquals(1, ps.executeUpdate());
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError(e);
+        }
+        assertNotNull(facade.submit(submission("KEY-Q-3")).getTaskId(), "未完成数回落后应允许继续投递");
+    }
+
+    @Test
+    @DisplayName("幂等窗口用 DB 时钟：窗口内命中，窗口外释放旧键并允许重新投递")
+    void idempotencyWindowExpiresAndReleasesOldKey()
+    {
+        props.getQuota().setIdempotencyWindow(Duration.ofMinutes(5));
+        ApiOutboundTask first = facade.submit(submission("KEY-WIN"));
+        assertNotNull(facade.findExisting("T_LOOP", "KEY-WIN"));
+        try (Connection c = db.newConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE api_outbound_task SET create_time = DATEADD('MINUTE', -10, CURRENT_TIMESTAMP(3))"
+                             + " WHERE task_id = ?"))
+        {
+            ps.setLong(1, first.getTaskId());
+            assertEquals(1, ps.executeUpdate());
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError(e);
+        }
+
+        assertNull(facade.findExisting("T_LOOP", "KEY-WIN"), "窗口外旧任务不得再被幂等预读命中");
+        ApiOutboundTask second = facade.submit(submission("KEY-WIN"));
+        assertFalse(first.getTaskId().equals(second.getTaskId()), "窗口外应允许新建任务");
+        assertNull(db.taskMapper.selectById(first.getTaskId()).getIdempotencyKey(),
+                "窗口外旧行必须释放幂等键，否则唯一索引会永久拦住复用");
+        assertEquals("KEY-WIN", db.taskMapper.selectById(second.getTaskId()).getIdempotencyKey());
+        assertEquals(second.getTaskId(), facade.submit(submission("KEY-WIN")).getTaskId(),
+                "新窗口内仍应幂等命中");
+    }
+
+    @Test
+    @DisplayName("maxAttempts 按 DDL 1~20 夹取，不被 retry.max-attempts 默认值截断")
+    void maxAttemptsClampedToDdlRange()
+    {
+        props.getRetry().setMaxAttempts(5);
+        assertEquals(12, facade.submit(submission("KEY-ATT-12", 12)).getMaxAttempts(),
+                "显式传入的 12 次不能被默认配置 5 截断");
+        assertEquals(20, facade.submit(submission("KEY-ATT-25", 25)).getMaxAttempts());
+        assertEquals(1, facade.submit(submission("KEY-ATT-0", 0)).getMaxAttempts());
+        props.getRetry().setMaxAttempts(18);
+        assertEquals(18, facade.submit(submission("KEY-ATT-DEFAULT", null)).getMaxAttempts());
+    }
+
+    @Test
+    @DisplayName("429 Retry-After 大小写不敏感解析：驱动退避并写入 attempt.retry_after_ms")
+    void retryAfterHeaderIsCaseInsensitiveAndRecorded()
+    {
+        mode = Mode.TOO_MANY;
+        props.getRetry().setRetryAfterCeiling(Duration.ofSeconds(60));
+        ApiOutboundTask task = facade.submit(submission("KEY-429"));
+        ApiOutboundFacade.ClaimedTask claimed = facade.claim(task.getTaskId());
+        OutboundResult r = facade.runClaimed(claimed);
+        assertEquals(OutboundOutcome.HTTP_429, r.outcome());
+        ApiOutboundTask after = db.taskMapper.selectById(task.getTaskId());
+        assertEquals("RETRY_WAIT", after.getStatus());
+        assertEquals(3000L, after.getNextRetryTime().getTime() - claimed.claimedAt().getTime(),
+                "Retry-After: 3 应驱动下轮退避 3000ms");
+        List<ApiOutboundAttempt> attempts = db.attemptMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<ApiOutboundAttempt>lambdaQuery()
+                        .eq(ApiOutboundAttempt::getTaskId, task.getTaskId()));
+        assertEquals(1, attempts.size());
+        assertEquals(3000, attempts.get(0).getRetryAfterMs() == null ? -1 : attempts.get(0).getRetryAfterMs());
+    }
+
+    @Test
+    @DisplayName("鉴权 tenantId 从任务行透传到执行器与 HMAC CredentialResolver")
+    void tenantIdFlowsThroughTaskToHmacCredentialResolver()
+    {
+        List<String> resolved = new ArrayList<>();
+        CredentialResolver resolver = (tenant, key) -> {
+            resolved.add(tenant + ":" + key);
+            return "s3cret";
+        };
+        ApiAuthRouter router = new ApiAuthRouter(List.of(new HmacSha256AuthStrategy(resolver)));
+        try (OutboundApiExecutor signedExecutor = new OutboundApiExecutor(props, validator, json,
+                List.<OutboundApiExecutor.RequestDecorator>of(router),
+                List.<OutboundApiExecutor.RequestPreparer>of(router)))
+        {
+            OutboundSubmissionService submissionService = new OutboundSubmissionService(props,
+                    new AllowlistTargetPolicy(props, validator), quota, db.taskMapper, db.outboxMapper, json);
+            ApiOutboundFacade signedFacade = new ApiOutboundFacade(props, db.taskMapper, db.attemptMapper,
+                    submissionService, signedExecutor, bulkhead, json, alerter, router);
+            OutboundSubmission request = new OutboundSubmission("T_LOOP", "MANUAL", "TRACE-HMAC", "KEY-HMAC",
+                    new OutboundRequest("http://127.0.0.1:" + port + "/hook", "POST", Map.of(), Map.of(),
+                            Map.of("orderNo", "SO-HMAC"), Duration.ofSeconds(3), HmacSha256AuthStrategy.TYPE,
+                            "cred-1"), 3);
+
+            OutboundResult result = signedFacade.submitAndExecute(request);
+
+            assertTrue(result.success(), "签名请求应闭环成功，实际=" + result.summarize());
+            assertEquals(List.of("T_LOOP:cred-1"), resolved, "CredentialResolver 必须收到任务行 tenantId");
+            assertEquals("cred-1", lastHeaders.get("x-outbound-credential"));
+            assertNotNull(lastHeaders.get("x-outbound-signature"), "HMAC 签名头必须已注入");
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test
+    @DisplayName("清理同批归档任务与尝试行：attempt 不再删除即永久丢失")
+    void retentionArchivesTaskAndAttemptRows()
+    {
+        ApiOutboundTask task = facade.submit(submission("KEY-RET"));
+        Long id = task.getTaskId();
+        ApiOutboundFacade.ClaimedTask claimed = facade.claim(id);
+        assertNotNull(claimed);
+        assertTrue(facade.runClaimed(claimed).success());
+        try (Connection c = db.newConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE api_outbound_task SET create_time = DATEADD('DAY', -40, CURRENT_TIMESTAMP(3))"
+                             + " WHERE task_id = ?"))
+        {
+            ps.setLong(1, id);
+            assertEquals(1, ps.executeUpdate());
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError(e);
+        }
+
+        RetentionCleaner cleaner = new RetentionCleaner(db.taskMapper, db.attemptMapper, db.outboxMapper, props);
+        RetentionCleaner.CleanResult result = cleaner.cleanNow(0);
+
+        assertEquals(1L, result.archived());
+        assertEquals(1L, result.deleted());
+        assertNull(db.taskMapper.selectById(id), "SUCCESS 任务主表行应被清理");
+        assertEquals(0L, db.attemptMapper.selectCount(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<ApiOutboundAttempt>lambdaQuery()
+                        .eq(ApiOutboundAttempt::getTaskId, id)), "attempt 主表行应被清理");
+        assertEquals(1, countRows("api_outbound_task_history", id), "任务行应归档到历史表");
+        assertEquals(1, countRows("api_outbound_attempt_history", id), "attempt 行必须同批归档，不能直接丢弃");
+    }
+
+    @Test
+    @DisplayName("死信告警汇总：窗口内静默量由 flushDigest 在窗口到期后补发，不重复发送")
+    void deadLetterDigestFlushesSilencedFailuresAfterWindow()
+    {
+        props.getAlert().setWindow(Duration.ofMinutes(5));
+        alerter.onDeadLetter("T_LOOP", "task-1", "127.0.0.1", "HTTP_5XX", "E1");
+        assertEquals(1, alerter.count(), "窗口内首条死信应立即发送");
+
+        // 窗口内第二条静默：只累加计数，不发送
+        alerter.onDeadLetter("T_LOOP", "task-2", "127.0.0.1", "HTTP_5XX", "E1");
+        assertEquals(1, alerter.count(), "窗口内静默失效，产生了告警风暴");
+        alerter.flushDigest();
+        assertEquals(1, alerter.count(), "窗口未到期时 flushDigest 不得绕过聚合窗口");
+
+        // 窗口到期：汇总补发被静默的那一条
+        props.getAlert().setWindow(Duration.ZERO);
+        alerter.flushDigest();
+        assertEquals(2, alerter.count(), "窗口到期后 flushDigest 未补发汇总");
+        assertTrue(alerter.titles().get(1).startsWith("外呼失败累计："), alerter.titles().get(1));
+
+        // 已补发数量要扣减，重复 flush 不得再发
+        alerter.flushDigest();
+        assertEquals(2, alerter.count(), "flushDigest 未扣减已发送计数，造成重复汇总");
+        assertEquals(2, alerter.sentTotal());
+    }
+
     // ==========================================================================
     // 辅助
     // ==========================================================================
+    private int countRows(String table, Long taskId)
+    {
+        try (Connection c = db.newConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(1) FROM " + table + " WHERE task_id = ?"))
+        {
+            ps.setLong(1, taskId);
+            try (ResultSet rs = ps.executeQuery())
+            {
+                assertTrue(rs.next());
+                return rs.getInt(1);
+            }
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError(e);
+        }
+    }
+
     private void forceDue(Long id)
     {
         try (Connection c = db.newConnection();
@@ -571,6 +855,11 @@ class OutboundClosedLoopTest
         int count()
         {
             return titles.size();
+        }
+
+        List<String> titles()
+        {
+            return titles;
         }
     }
 }

@@ -13,16 +13,15 @@ import type {
   VendorContractPage,
   VendorCreateRequest,
   VendorDetail,
-  VendorHistoryItem,
   VendorHistoryPage,
+  VendorHistoryRecord,
   VendorPage,
   VendorQuery,
   VendorStatusHistoryPage,
   VendorUpdateRequest
 } from '@/types/gad/vendor/vendor'
 import {
-  isVendorStatusBackendFiltered,
-  pickVendorStatusChanges,
+  toVendorHistoryItem,
   toVendorStatusHistoryItem
 } from '@/utils/gad/vendor/vendor-history'
 
@@ -98,16 +97,27 @@ export async function updateVendor(
  * 两套路径并存会让后端实现与权限审计出现两套口径。
  */
 
+/**
+ * 操作历史。
+ *
+ * 后端 `GET /gad/base/provider/{id}/operation-history` 返回
+ * `VendorHistoryPageVO<VendorHistoryVO>`（`{ records, total, pageNum, pageSize, nextCursor }`），
+ * 这里统一归一化为 `{ rows, total }` 并把行映射为 `VendorHistoryItem`。
+ */
 export async function listVendorHistory(
   id: Id,
-  params: { pageNum: number; pageSize: number }
+  params: { pageNum: number; pageSize: number; cursor?: string }
 ): Promise<VendorHistoryPage> {
   const response = await request({
-    url: `${BASE_URL}/${idPath(id)}/histories`,
+    url: `${BASE_URL}/${idPath(id)}/operation-history`,
     method: 'get',
-    params: { ...params}
+    params: { ...params }
   })
-  return normalizePage(unwrapResponse<unknown>(response))
+  const page = normalizePage<VendorHistoryRecord>(unwrapResponse<unknown>(response))
+  return {
+    rows: page.rows.map(toVendorHistoryItem),
+    total: page.total
+  }
 }
 
 /**
@@ -131,40 +141,23 @@ export async function listVendorContracts(
 /**
  * 状态变更历史。
  *
- * 规格要求 `/status-history` 独立端点，但后端目前只有 `/histories`。
- * 这里不虚构端点：请求 `/histories` 附 `historyType=STATUS` 作为过滤约定，
- * 后端支持即为服务端过滤；未支持时前端兜底过滤，并把 `backendFiltered=false`
- * 交给页面标注「按当前页过滤统计」，避免翻页出现越翻越空。
+ * 后端 `GET /gad/base/provider/{id}/status-history` 已按状态历史表分页过滤，
+ * 不再需要前端从全量历史里按前后状态派生，`backendFiltered` 恒为 true。
  */
 export async function listVendorStatusHistory(
   id: Id,
-  params: { pageNum: number; pageSize: number }
+  params: { pageNum: number; pageSize: number; cursor?: string }
 ): Promise<VendorStatusHistoryPage> {
   const response = await request({
-    url: `${BASE_URL}/${idPath(id)}/histories`,
+    url: `${BASE_URL}/${idPath(id)}/status-history`,
     method: 'get',
-    params: {
-      pageNum: params.pageNum,
-      pageSize: params.pageSize,
-      historyType: 'STATUS'
-    }
+    params: { ...params }
   })
-  const page = normalizePage<VendorHistoryItem>(unwrapResponse<unknown>(response))
-  const backendFiltered = isVendorStatusBackendFiltered(page.rows)
-
-  if (backendFiltered) {
-    return {
-      rows: page.rows.map(toVendorStatusHistoryItem),
-      total: page.total,
-      backendFiltered
-    }
-  }
-
-  const rows = pickVendorStatusChanges(page.rows).map(toVendorStatusHistoryItem)
+  const page = normalizePage<VendorHistoryRecord>(unwrapResponse<unknown>(response))
   return {
-    rows,
-    total: rows.length,
-    backendFiltered
+    rows: page.rows.map(toVendorStatusHistoryItem),
+    total: page.total,
+    backendFiltered: true
   }
 }
 

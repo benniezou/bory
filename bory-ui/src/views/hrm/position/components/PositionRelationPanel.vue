@@ -29,6 +29,7 @@ const { proxy } = getCurrentInstance() as any
 const relations = ref<PositionRelation[]>([])
 const positionOptions = ref<Position[]>([])
 const loading = ref(false)
+const loadError = ref(false)
 const submitting = ref(false)
 const formRef = ref<FormInstance>()
 
@@ -123,12 +124,18 @@ function loadPositions() {
 function loadRelations() {
   if (!props.positionId) {
     relations.value = []
+    loadError.value = false
     return
   }
   loading.value = true
+  loadError.value = false
   listPositionRelationByPosition(props.positionId)
     .then((res) => {
       relations.value = res.data || []
+    })
+    .catch(() => {
+      relations.value = []
+      loadError.value = true
     })
     .finally(() => {
       loading.value = false
@@ -208,6 +215,7 @@ watch(
       loadRelations()
     } else {
       relations.value = []
+      loadError.value = false
     }
   },
   { immediate: true }
@@ -223,6 +231,7 @@ watch(
           {{ positionLabel(r.parentPositionId) }}
         </el-tag>
       </template>
+      <span v-else-if="loadError" class="summary-empty summary-error">加载失败</span>
       <span v-else class="summary-empty">无</span>
       <span class="summary-label summary-label-gap">当前下级岗位：</span>
       <template v-if="currentChildRelations.length">
@@ -230,6 +239,7 @@ watch(
           {{ positionLabel(r.childPositionId) }}
         </el-tag>
       </template>
+      <span v-else-if="loadError" class="summary-empty summary-error">加载失败</span>
       <span v-else class="summary-empty">无</span>
     </div>
 
@@ -282,6 +292,14 @@ watch(
       </el-form-item>
     </el-form>
     <div class="panel-tip">岗位上下级关系仅描述岗位结构，不代表员工上下级；解除关系会保留历史记录。</div>
+    <el-alert
+      v-if="loadError"
+      title="岗位上下级关系加载失败，请稍后重试"
+      type="error"
+      :closable="false"
+      show-icon
+      class="relation-alert"
+    />
 
     <el-table v-loading="loading" :data="relations" border size="small">
       <el-table-column label="方向" width="70" align="center">
@@ -338,9 +356,15 @@ watch(
   color: var(--el-text-color-secondary);
   font-size: 12px;
 }
+.summary-error {
+  color: var(--el-color-danger);
+}
 .panel-tip {
   margin: 4px 0 12px;
   color: var(--el-text-color-secondary);
   font-size: 12px;
+}
+.relation-alert {
+  margin-bottom: 8px;
 }
 </style>

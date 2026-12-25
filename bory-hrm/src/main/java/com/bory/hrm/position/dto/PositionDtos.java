@@ -8,6 +8,7 @@ import com.bory.hrm.position.domain.JobGrade;
 import com.bory.hrm.position.domain.JobLevel;
 import com.bory.hrm.position.domain.OrgPosition;
 import com.bory.hrm.position.domain.Position;
+import com.bory.hrm.position.domain.PositionRelation;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -459,5 +460,70 @@ public final class PositionDtos
             g.setRemark(remark);
             return g;
         }
+    }
+
+    /** 岗位上下级关系新增/修改入参 */
+    public static class PositionRelationSaveDTO
+    {
+        /** 关系ID（修改时必填，新增时忽略） */
+        private Long id;
+
+        /** 上级岗位ID（必填；update 时服务端沿用库中原值，禁改） */
+        @NotNull(message = "上级岗位不能为空")
+        private Long parentPositionId;
+
+        /** 下级岗位ID（必填；update 时服务端沿用库中原值，禁改） */
+        @NotNull(message = "下级岗位不能为空")
+        private Long childPositionId;
+
+        /** 关系类型（列宽 VARCHAR(30)；新增默认 REPORT_TO；update 时禁改） */
+        @Size(max = 30, message = "关系类型长度不能超过30个字符")
+        private String relationType;
+
+        /** 生效日期（含；必填；update 时服务端沿用库中原值，禁改） */
+        @NotNull(message = "生效日期不能为空")
+        private LocalDate effectiveStartDate;
+
+        /** 失效日期（不含，NULL = 长期有效） */
+        private LocalDate effectiveEndDate;
+
+        /** 状态：ACTIVE/INACTIVE（新增默认 ACTIVE） */
+        @Pattern(regexp = "ACTIVE|INACTIVE", message = "状态只能是ACTIVE或INACTIVE")
+        private String status;
+
+        /** 备注 */
+        @Size(max = 500, message = "备注长度不能超过500个字符")
+        private String remark;
+
+        public PositionRelation toEntity()
+        {
+            PositionRelation relation = new PositionRelation();
+            relation.setId(id);
+            relation.setParentPositionId(parentPositionId);
+            relation.setChildPositionId(childPositionId);
+            relation.setRelationType(relationType);
+            relation.setEffectiveStartDate(effectiveStartDate);
+            relation.setEffectiveEndDate(effectiveEndDate);
+            relation.setStatus(status);
+            relation.setRemark(remark);
+            return relation;
+        }
+
+        public Long getId() { return id; }
+        public void setId(Long id) { this.id = id; }
+        public Long getParentPositionId() { return parentPositionId; }
+        public void setParentPositionId(Long parentPositionId) { this.parentPositionId = parentPositionId; }
+        public Long getChildPositionId() { return childPositionId; }
+        public void setChildPositionId(Long childPositionId) { this.childPositionId = childPositionId; }
+        public String getRelationType() { return relationType; }
+        public void setRelationType(String relationType) { this.relationType = relationType; }
+        public LocalDate getEffectiveStartDate() { return effectiveStartDate; }
+        public void setEffectiveStartDate(LocalDate effectiveStartDate) { this.effectiveStartDate = effectiveStartDate; }
+        public LocalDate getEffectiveEndDate() { return effectiveEndDate; }
+        public void setEffectiveEndDate(LocalDate effectiveEndDate) { this.effectiveEndDate = effectiveEndDate; }
+        public String getStatus() { return status; }
+        public void setStatus(String status) { this.status = status; }
+        public String getRemark() { return remark; }
+        public void setRemark(String remark) { this.remark = remark; }
     }
 }

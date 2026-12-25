@@ -29,7 +29,7 @@ public class AllowlistTargetPolicy implements TargetPolicy
     private final UrlSecurityValidator validator;
     private final TenantAllowlistSource dynamicSource;
 
-    private volatile String lastRejectCode = "ALLOWED";
+    private final ThreadLocal<String> lastRejectCode = ThreadLocal.withInitial(() -> "ALLOWED");
 
     public AllowlistTargetPolicy(OutboundProperties props, UrlSecurityValidator validator)
     {
@@ -47,12 +47,14 @@ public class AllowlistTargetPolicy implements TargetPolicy
     @Override
     public String lastRejectCode()
     {
-        return lastRejectCode;
+        return lastRejectCode.get();
     }
 
     @Override
     public boolean isAllowed(String tenantId, String url, String method)
     {
+        // 拒绝码是「本次调用」的返回值，按线程隔离，避免并发线程互相串码
+        lastRejectCode.set("ALLOWED");
         if (isBlank(tenantId))
         {
             return reject("TENANT_MISSING", "租户标识为空");
@@ -98,7 +100,7 @@ public class AllowlistTargetPolicy implements TargetPolicy
         {
             return reject("TARGET_" + e.code(), "目标地址校验失败: " + e.getMessage());
         }
-        lastRejectCode = "ALLOWED";
+        lastRejectCode.set("ALLOWED");
         return true;
     }
 
@@ -127,7 +129,7 @@ public class AllowlistTargetPolicy implements TargetPolicy
 
     private boolean reject(String code, String message)
     {
-        lastRejectCode = code;
+        lastRejectCode.set(code);
         log.debug("外呼目标被策略拒绝: code={} msg={}", code, message);
         return false;
     }

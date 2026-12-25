@@ -250,6 +250,35 @@ export interface VendorBlocker {
  * `check` 返回可执行性与 blockers/warnings，`execute` 返回 from/to 状态与幂等结果。
  */
 
+/**
+ * 后端历史记录原始行（`VendorHistoryVO`）。
+ *
+ * `/gad/base/provider/{id}/operation-history` 与 `/status-history` 共用该结构，
+ * 由 `recordType` 区分两类记录：
+ * - `STATUS`：`fromStatus/toStatus/beforeVersion/afterVersion/reason` 有值；
+ * - `OPERATION`：`beforeData/afterData` 是 JSON 快照，`reason` 恒为 null。
+ *
+ * JSON 中字段可能为 `null`，这里按可选可空声明，由映射函数统一归一化。
+ */
+export interface VendorHistoryRecord {
+  id?: Id | null
+  /** STATUS / OPERATION */
+  recordType?: string | null
+  actionCode?: string | null
+  actionName?: string | null
+  description?: string | null
+  fromStatus?: string | null
+  toStatus?: string | null
+  beforeVersion?: number | null
+  afterVersion?: number | null
+  reason?: string | null
+  beforeData?: string | null
+  afterData?: string | null
+  operatorId?: Id | null
+  operatorName?: string | null
+  operatedAt?: string | null
+}
+
 export interface VendorHistoryItem {
   id: Id
   actionType: string
@@ -258,8 +287,9 @@ export interface VendorHistoryItem {
   operatorName?: string
   operatedAt: string
   reason?: string
-  beforeStatus?: VendorStatus
-  afterStatus?: VendorStatus
+  /** 后端状态码（通常为 VendorStatus 取值）；空值归一化为 undefined */
+  beforeStatus?: string
+  afterStatus?: string
   remark?: string
 }
 
@@ -313,8 +343,8 @@ export interface VendorContactInfo {
 /**
  * 状态变更历史展示模型。
  *
- * 后端没有独立 `/status-history` 端点，这份数据来自 `/histories` 中
- * `beforeStatus/afterStatus` 的派生；见 `api/gad/vendor/vendor.ts`。
+ * 数据来自后端独立端点 `GET /gad/base/provider/{id}/status-history`，
+ * 原始行类型为 `VendorHistoryRecord`，由 `toVendorStatusHistoryItem` 映射。
  */
 export interface VendorStatusHistoryItem {
   id: Id
@@ -331,7 +361,7 @@ export interface VendorStatusHistoryItem {
 export interface VendorStatusHistoryPage {
   rows: VendorStatusHistoryItem[]
   total: number
-  /** 后端是否按 historyType=STATUS 生效过滤；false 表示前端兜底过滤 */
+  /** 后端是否已按状态历史端点分页过滤；独立 `/status-history` 接口恒为 true，字段保留供页面兼容 */
   backendFiltered: boolean
 }
 

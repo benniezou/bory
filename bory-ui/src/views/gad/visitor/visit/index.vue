@@ -490,6 +490,10 @@ function fillFormFromRow(row: VisitorAppointmentVO): void {
 }
 
 function openCreate(): void {
+  if (!checkPermi([PERM.add])) {
+    ElMessage.warning('当前用户没有来访单新增权限')
+    return
+  }
   formMode.value = 'create'
   Object.assign(form, createDefaultForm())
   formFormRef.value?.clearValidate()
@@ -497,6 +501,14 @@ function openCreate(): void {
 }
 
 async function openWithDetail(mode: 'edit' | 'change', row: VisitorAppointmentVO): Promise<void> {
+  if (mode === 'edit' && !checkPermi([PERM.edit])) {
+    ElMessage.warning('当前用户没有来访单编辑权限')
+    return
+  }
+  if (mode === 'change' && !checkPermi([PERM.change])) {
+    ElMessage.warning('当前用户没有来访单变更权限')
+    return
+  }
   if (formLoading.value) return
   formLoading.value = true
   try {
@@ -541,6 +553,18 @@ function setPrimaryGuest(index: number): void {
 }
 
 async function handleFormSubmit(): Promise<void> {
+  if (formMode.value === 'create' && !checkPermi([PERM.add])) {
+    ElMessage.warning('当前用户没有来访单新增权限')
+    return
+  }
+  if (formMode.value === 'edit' && !checkPermi([PERM.edit])) {
+    ElMessage.warning('当前用户没有来访单编辑权限')
+    return
+  }
+  if (formMode.value === 'change' && !checkPermi([PERM.change])) {
+    ElMessage.warning('当前用户没有来访单变更权限')
+    return
+  }
   if (formSaving.value) return
   const formEl = formFormRef.value
   if (!formEl) return
@@ -647,6 +671,10 @@ const quickForm = reactive({
 })
 
 function openQuickCreate(index: number): void {
+  if (!checkPermi([PERM.visitorAdd])) {
+    ElMessage.warning('当前用户没有访客档案快速新增权限')
+    return
+  }
   quickTargetIndex.value = index
   Object.assign(quickForm, {
     visitorName: '',
@@ -661,6 +689,10 @@ function openQuickCreate(index: number): void {
 }
 
 async function submitQuickCreate(): Promise<void> {
+  if (!checkPermi([PERM.visitorAdd])) {
+    ElMessage.warning('当前用户没有访客档案快速新增权限')
+    return
+  }
   if (quickSaving.value) return
   const visitorName = quickForm.visitorName.trim()
   if (visitorName === '') {
@@ -718,6 +750,10 @@ async function loadDetail(id: Id): Promise<void> {
 }
 
 async function openDetail(row: VisitorAppointmentVO, tab = 'basic'): Promise<void> {
+  if (!checkPermi([PERM.query])) {
+    ElMessage.warning('当前用户没有来访管理详情查看权限')
+    return
+  }
   detailVisible.value = true
   detailTab.value = tab
   detail.value = null
@@ -734,6 +770,10 @@ const decisionForm = reactive({
 })
 
 function openDecision(row: VisitorAppointmentVO): void {
+  if (!checkPermi([PERM.confirm])) {
+    ElMessage.warning('当前用户没有来访单审核权限')
+    return
+  }
   decisionTarget.value = row
   decisionForm.decision = 'APPROVED'
   decisionForm.comment = ''
@@ -741,6 +781,10 @@ function openDecision(row: VisitorAppointmentVO): void {
 }
 
 async function submitDecision(): Promise<void> {
+  if (!checkPermi([PERM.confirm])) {
+    ElMessage.warning('当前用户没有来访单审核权限')
+    return
+  }
   const target = decisionTarget.value
   if (!target) return
   if (decisionForm.decision !== 'APPROVED' && decisionForm.comment.trim() === '') {
@@ -773,6 +817,10 @@ const checkinForm = reactive({
 })
 
 function openCheckin(row: VisitorAppointmentVO): void {
+  if (!checkPermi([PERM.checkin])) {
+    ElMessage.warning('当前用户没有入访登记权限')
+    return
+  }
   checkinTarget.value = row
   checkinForm.checkinMethod = 'MANUAL'
   checkinForm.identityVerified = false
@@ -789,6 +837,10 @@ function openCheckin(row: VisitorAppointmentVO): void {
 }
 
 async function submitCheckin(): Promise<void> {
+  if (!checkPermi([PERM.checkin])) {
+    ElMessage.warning('当前用户没有入访登记权限')
+    return
+  }
   const target = checkinTarget.value
   if (!target) return
   if (
@@ -838,6 +890,15 @@ const reasonTitle = computed<string>(() => {
 })
 
 function openReason(mode: ReasonMode, target: VisitorAppointmentVO): void {
+  if (mode === 'reject' || mode === 'abnormal') {
+    if (!checkPermi([PERM.checkin])) {
+      ElMessage.warning('当前用户没有入访登记权限')
+      return
+    }
+  } else if (!checkPermi([PERM.pass])) {
+    ElMessage.warning('当前用户没有通行证管理权限')
+    return
+  }
   reasonDialog.mode = mode
   reasonDialog.target = target
   reasonDialog.reason = ''
@@ -845,6 +906,15 @@ function openReason(mode: ReasonMode, target: VisitorAppointmentVO): void {
 }
 
 async function submitReason(): Promise<void> {
+  if (reasonDialog.mode === 'reject' || reasonDialog.mode === 'abnormal') {
+    if (!checkPermi([PERM.checkin])) {
+      ElMessage.warning('当前用户没有入访登记权限')
+      return
+    }
+  } else if (!checkPermi([PERM.pass])) {
+    ElMessage.warning('当前用户没有通行证管理权限')
+    return
+  }
   const target = reasonDialog.target
   if (!target) return
   const reason = reasonDialog.reason.trim()
@@ -888,6 +958,10 @@ const checkoutForm = reactive({
 })
 
 function openCheckout(row: VisitorAppointmentVO): void {
+  if (!checkPermi([PERM.checkout])) {
+    ElMessage.warning('当前用户没有离访登记权限')
+    return
+  }
   checkoutTarget.value = row
   checkoutForm.checkoutGateLocationId = row.checkoutGateLocationId ?? row.entryGateLocationId ?? ''
   checkoutForm.checkoutMethod = 'MANUAL'
@@ -901,6 +975,10 @@ function openCheckout(row: VisitorAppointmentVO): void {
 }
 
 async function submitCheckout(): Promise<void> {
+  if (!checkPermi([PERM.checkout])) {
+    ElMessage.warning('当前用户没有离访登记权限')
+    return
+  }
   const target = checkoutTarget.value
   if (!target) return
   if (
@@ -931,6 +1009,10 @@ async function submitCheckout(): Promise<void> {
 }
 
 async function handleSubmitVisit(row: VisitorAppointmentVO): Promise<void> {
+  if (!checkPermi([PERM.submit])) {
+    ElMessage.warning('当前用户没有来访单提交权限')
+    return
+  }
   await runConfirmed(
     `确认提交来访单 ${row.appointmentNo}？`,
     () => submitVisit(row.id, { version: versionOf(row) }),
@@ -939,6 +1021,10 @@ async function handleSubmitVisit(row: VisitorAppointmentVO): Promise<void> {
 }
 
 async function handleEnter(row: VisitorAppointmentVO): Promise<void> {
+  if (!checkPermi([PERM.checkin])) {
+    ElMessage.warning('当前用户没有入访登记权限')
+    return
+  }
   await runConfirmed(
     `确认访客已进入厂区（单号 ${row.appointmentNo}）？`,
     () => enterVisit(row.id, { version: versionOf(row) }),
@@ -947,6 +1033,10 @@ async function handleEnter(row: VisitorAppointmentVO): Promise<void> {
 }
 
 async function handleCancel(row: VisitorAppointmentVO): Promise<void> {
+  if (!checkPermi([PERM.cancel])) {
+    ElMessage.warning('当前用户没有来访单取消权限')
+    return
+  }
   if (busy.value) return
   let reason = ''
   try {
@@ -967,6 +1057,10 @@ async function handleCancel(row: VisitorAppointmentVO): Promise<void> {
 }
 
 async function handleReturnPass(row: VisitorAppointmentVO): Promise<void> {
+  if (!checkPermi([PERM.pass])) {
+    ElMessage.warning('当前用户没有通行证管理权限')
+    return
+  }
   await runConfirmed(
     `确认归还来访单 ${row.appointmentNo} 的通行证？`,
     () => returnVisitPass(row.id, { version: versionOf(row) }),
@@ -986,6 +1080,10 @@ const passIssueForm = reactive({
 })
 
 function openPassIssue(row: VisitorAppointmentVO): void {
+  if (!checkPermi([PERM.pass])) {
+    ElMessage.warning('当前用户没有通行证管理权限')
+    return
+  }
   passIssueTarget.value = row
   passIssueForm.passType = 'TEMPORARY'
   passIssueForm.passCardNo = ''
@@ -995,6 +1093,10 @@ function openPassIssue(row: VisitorAppointmentVO): void {
 }
 
 async function submitPassIssue(): Promise<void> {
+  if (!checkPermi([PERM.pass])) {
+    ElMessage.warning('当前用户没有通行证管理权限')
+    return
+  }
   const target = passIssueTarget.value
   if (!target) return
   if (
@@ -1029,12 +1131,20 @@ const passExtendForm = reactive({
 })
 
 function openPassExtend(row: VisitorAppointmentVO): void {
+  if (!checkPermi([PERM.pass])) {
+    ElMessage.warning('当前用户没有通行证管理权限')
+    return
+  }
   passExtendTarget.value = row
   passExtendForm.validTo = ''
   passExtendVisible.value = true
 }
 
 async function submitPassExtend(): Promise<void> {
+  if (!checkPermi([PERM.pass])) {
+    ElMessage.warning('当前用户没有通行证管理权限')
+    return
+  }
   const target = passExtendTarget.value
   if (!target) return
   if (passExtendForm.validTo === '') {
@@ -1072,6 +1182,10 @@ const belongingForm = reactive({
 })
 
 function openBelongingDialog(): void {
+  if (!checkPermi([PERM.belonging])) {
+    ElMessage.warning('当前用户没有物品登记/核对权限')
+    return
+  }
   if (!detail.value) return
   Object.assign(belongingForm, {
     belongingType: 'EQUIPMENT',
@@ -1090,6 +1204,10 @@ function isValidDecimal(value: string): boolean {
 }
 
 async function submitBelonging(): Promise<void> {
+  if (!checkPermi([PERM.belonging])) {
+    ElMessage.warning('当前用户没有物品登记/核对权限')
+    return
+  }
   const target = detail.value
   if (!target) return
   if (belongingForm.belongingName.trim() === '') {
@@ -1120,6 +1238,10 @@ async function submitBelonging(): Promise<void> {
 }
 
 function handleApproveBelonging(row: BelongingVO, result: 'APPROVED' | 'REJECTED'): void {
+  if (!checkPermi([PERM.belonging])) {
+    ElMessage.warning('当前用户没有物品登记/核对权限')
+    return
+  }
   const target = detail.value
   if (!target) return
   const label = result === 'APPROVED' ? '批准' : '驳回'
@@ -1144,6 +1266,10 @@ const belongingCheckForm = reactive({
 })
 
 function openBelongingCheck(row: BelongingVO): void {
+  if (!checkPermi([PERM.belonging])) {
+    ElMessage.warning('当前用户没有物品登记/核对权限')
+    return
+  }
   belongingCheckTarget.value = row
   belongingCheckForm.eventType = 'ENTRY'
   belongingCheckForm.quantity = row.quantity ?? '1'
@@ -1153,6 +1279,10 @@ function openBelongingCheck(row: BelongingVO): void {
 }
 
 async function submitBelongingCheck(): Promise<void> {
+  if (!checkPermi([PERM.belonging])) {
+    ElMessage.warning('当前用户没有物品登记/核对权限')
+    return
+  }
   const target = detail.value
   const belonging = belongingCheckTarget.value
   if (!target || !belonging) return
@@ -1201,6 +1331,10 @@ const vehicleForm = reactive({
 })
 
 function openVehicleDialog(): void {
+  if (!checkPermi([PERM.vehicle])) {
+    ElMessage.warning('当前用户没有车辆登记/核对权限')
+    return
+  }
   if (!detail.value) return
   Object.assign(vehicleForm, {
     vehiclePlate: '',
@@ -1219,6 +1353,10 @@ function openVehicleDialog(): void {
 }
 
 async function submitVehicle(): Promise<void> {
+  if (!checkPermi([PERM.vehicle])) {
+    ElMessage.warning('当前用户没有车辆登记/核对权限')
+    return
+  }
   const target = detail.value
   if (!target) return
   if (vehicleForm.vehiclePlate.trim() === '') {
@@ -1249,6 +1387,10 @@ async function submitVehicle(): Promise<void> {
 }
 
 function handleVehicleEntry(row: VehicleVO): void {
+  if (!checkPermi([PERM.vehicle])) {
+    ElMessage.warning('当前用户没有车辆登记/核对权限')
+    return
+  }
   const target = detail.value
   if (!target) return
   void runConfirmed(
@@ -1262,6 +1404,10 @@ function handleVehicleEntry(row: VehicleVO): void {
 }
 
 function handleVehicleExit(row: VehicleVO): void {
+  if (!checkPermi([PERM.vehicle])) {
+    ElMessage.warning('当前用户没有车辆登记/核对权限')
+    return
+  }
   const target = detail.value
   if (!target) return
   void runConfirmed(
@@ -1282,6 +1428,10 @@ const vehicleParkingForm = reactive({
 })
 
 function openVehicleParking(row: VehicleVO): void {
+  if (!checkPermi([PERM.vehicle])) {
+    ElMessage.warning('当前用户没有车辆登记/核对权限')
+    return
+  }
   vehicleParkingTarget.value = row
   vehicleParkingForm.parkingLocationId = row.parkingLocationId ?? ''
   vehicleParkingForm.parkingSpace = row.parkingSpace ?? ''
@@ -1289,6 +1439,10 @@ function openVehicleParking(row: VehicleVO): void {
 }
 
 async function submitVehicleParking(): Promise<void> {
+  if (!checkPermi([PERM.vehicle])) {
+    ElMessage.warning('当前用户没有车辆登记/核对权限')
+    return
+  }
   const target = detail.value
   const vehicle = vehicleParkingTarget.value
   if (!target || !vehicle) return

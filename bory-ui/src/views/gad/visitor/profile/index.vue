@@ -90,6 +90,8 @@ const props = defineProps<{  }>()
 const PERM = {
   list: 'gad:visitor:profile:list',
   query: 'gad:visitor:profile:query',
+  visitList: 'gad:visitor:visit:list',
+  visitQuery: 'gad:visitor:visit:query',
   edit: 'gad:visitor:profile:edit',
   merge: 'gad:visitor:profile:merge',
   remove: 'gad:visitor:profile:remove',
@@ -245,6 +247,10 @@ const editRules = reactive<FormRules>({
 })
 
 function openEdit(row: VisitorProfileVO): void {
+  if (!checkPermi([PERM.edit])) {
+    ElMessage.warning('当前用户没有访客档案编辑权限')
+    return
+  }
   editTarget.value = row
   Object.assign(editForm, {
     visitorName: row.visitorName ?? '',
@@ -256,6 +262,10 @@ function openEdit(row: VisitorProfileVO): void {
 }
 
 async function handleEditSave(): Promise<void> {
+  if (!checkPermi([PERM.edit])) {
+    ElMessage.warning('当前用户没有访客档案编辑权限')
+    return
+  }
   if (editSaving.value) return
   const target = editTarget.value
   if (!target) return
@@ -312,6 +322,10 @@ const mergeRules = reactive<FormRules>({
 })
 
 function openMerge(row: VisitorProfileVO): void {
+  if (!checkPermi([PERM.merge])) {
+    ElMessage.warning('当前用户没有访客档案合并权限')
+    return
+  }
   mergeTarget.value = row
   mergeForm.targetVisitorId = ''
   mergeForm.mergeReason = ''
@@ -319,6 +333,10 @@ function openMerge(row: VisitorProfileVO): void {
 }
 
 async function handleMerge(): Promise<void> {
+  if (!checkPermi([PERM.merge])) {
+    ElMessage.warning('当前用户没有访客档案合并权限')
+    return
+  }
   if (mergeSaving.value) return
   const target = mergeTarget.value
   if (!target) return
@@ -358,6 +376,10 @@ async function handleMerge(): Promise<void> {
 // ---------------------------------------------------------------- 删除档案
 
 async function handleRemove(row: VisitorProfileVO): Promise<void> {
+  if (!checkPermi([PERM.remove])) {
+    ElMessage.warning('当前用户没有访客档案删除权限')
+    return
+  }
   if (busy.value) return
   if (row.version === undefined || row.version === null) {
     ElMessage.warning('缺少版本号，请刷新后重试')
@@ -412,7 +434,18 @@ async function loadDetail(id: Id): Promise<void> {
   }
 }
 
+const canViewDetail = computed<boolean>(
+  () =>
+    checkPermi([PERM.query]) ||
+    checkPermi([PERM.visitList]) ||
+    checkPermi([PERM.visitQuery])
+)
+
 function openDetail(id: Id): void {
+  if (!canViewDetail.value) {
+    ElMessage.warning('当前用户没有访客档案详情查看权限')
+    return
+  }
   detail.value = null
   mobilePlain.value = ''
   identityPlainMap.value = {}
@@ -442,6 +475,10 @@ async function promptRevealReason(title: string): Promise<string | null> {
 }
 
 async function handleRevealMobile(): Promise<void> {
+  if (!checkPermi([PERM.identityReveal])) {
+    ElMessage.warning('当前用户没有查看明文身份信息权限')
+    return
+  }
   const current = detail.value
   if (!current) return
   try {
@@ -459,6 +496,10 @@ async function handleRevealMobile(): Promise<void> {
 }
 
 async function handleRevealIdentity(identity: VisitorIdentityVO): Promise<void> {
+  if (!checkPermi([PERM.identityReveal])) {
+    ElMessage.warning('当前用户没有查看明文身份信息权限')
+    return
+  }
   const current = detail.value
   if (!current) return
   try {
@@ -500,6 +541,10 @@ const contactRules = reactive<FormRules>({
 })
 
 function openContactCreate(): void {
+  if (!checkPermi([PERM.contactManage])) {
+    ElMessage.warning('当前用户没有单位联系人管理权限')
+    return
+  }
   contactMode.value = 'create'
   contactEditingId.value = ''
   contactVersion.value = undefined
@@ -515,6 +560,10 @@ function openContactCreate(): void {
 }
 
 function openContactEdit(contact: VisitorOrganizationContactVO): void {
+  if (!checkPermi([PERM.contactManage])) {
+    ElMessage.warning('当前用户没有单位联系人管理权限')
+    return
+  }
   contactMode.value = 'edit'
   contactEditingId.value = contact.id
   contactVersion.value = contact.version
@@ -530,6 +579,10 @@ function openContactEdit(contact: VisitorOrganizationContactVO): void {
 }
 
 async function handleContactSave(): Promise<void> {
+  if (!checkPermi([PERM.contactManage])) {
+    ElMessage.warning('当前用户没有单位联系人管理权限')
+    return
+  }
   if (contactSaving.value) return
   const current = detail.value
   if (!current) return
@@ -577,6 +630,10 @@ async function handleContactSave(): Promise<void> {
 }
 
 async function handleContactRemove(contact: VisitorOrganizationContactVO): Promise<void> {
+  if (!checkPermi([PERM.contactManage])) {
+    ElMessage.warning('当前用户没有单位联系人管理权限')
+    return
+  }
   const current = detail.value
   if (!current) return
   if (contact.version === undefined || contact.version === null) {
@@ -632,6 +689,10 @@ const qualRules = reactive<FormRules>({
 })
 
 function openQualCreate(): void {
+  if (!checkPermi([PERM.qualificationManage])) {
+    ElMessage.warning('当前用户没有访客资质管理权限')
+    return
+  }
   qualMode.value = 'create'
   qualEditingId.value = ''
   qualVersion.value = undefined
@@ -649,6 +710,10 @@ function openQualCreate(): void {
 }
 
 function openQualEdit(qual: VisitorQualificationVO): void {
+  if (!checkPermi([PERM.qualificationManage])) {
+    ElMessage.warning('当前用户没有访客资质管理权限')
+    return
+  }
   qualMode.value = 'edit'
   qualEditingId.value = qual.id
   qualVersion.value = qual.version
@@ -666,6 +731,10 @@ function openQualEdit(qual: VisitorQualificationVO): void {
 }
 
 async function handleQualSave(): Promise<void> {
+  if (!checkPermi([PERM.qualificationManage])) {
+    ElMessage.warning('当前用户没有访客资质管理权限')
+    return
+  }
   if (qualSaving.value) return
   const current = detail.value
   if (!current) return
@@ -719,6 +788,10 @@ async function handleQualSave(): Promise<void> {
 }
 
 async function handleQualRemove(qual: VisitorQualificationVO): Promise<void> {
+  if (!checkPermi([PERM.qualificationManage])) {
+    ElMessage.warning('当前用户没有访客资质管理权限')
+    return
+  }
   const current = detail.value
   if (!current) return
   if (qual.version === undefined || qual.version === null) {
@@ -783,6 +856,10 @@ const categoryParentOptions = computed<VisitorCategoryVO[]>(() =>
 )
 
 async function loadCategories(): Promise<void> {
+  if (!checkPermi([PERM.list])) {
+    ElMessage.warning('当前用户没有访客档案查询权限')
+    return
+  }
   categoryLoading.value = true
   try {
     categoryRows.value = await listVisitorCategories({  })
@@ -801,12 +878,20 @@ function categoryParentName(row: VisitorCategoryVO): string {
 }
 
 function openCategoryDialog(): void {
+  if (!checkPermi([PERM.categoryManage]) && !checkPermi([PERM.list])) {
+    ElMessage.warning('当前用户没有分类管理或访客档案查询权限')
+    return
+  }
   categoryFormVisible.value = false
   categoryVisible.value = true
   void loadCategories()
 }
 
 function openCategoryCreate(): void {
+  if (!checkPermi([PERM.categoryManage])) {
+    ElMessage.warning('当前用户没有访客分类管理权限')
+    return
+  }
   categoryMode.value = 'create'
   categoryEditingId.value = ''
   categoryVersion.value = undefined
@@ -822,6 +907,10 @@ function openCategoryCreate(): void {
 }
 
 function openCategoryEdit(row: VisitorCategoryVO): void {
+  if (!checkPermi([PERM.categoryManage])) {
+    ElMessage.warning('当前用户没有访客分类管理权限')
+    return
+  }
   categoryMode.value = 'edit'
   categoryEditingId.value = row.id
   categoryVersion.value = row.version
@@ -837,6 +926,10 @@ function openCategoryEdit(row: VisitorCategoryVO): void {
 }
 
 async function handleCategorySave(): Promise<void> {
+  if (!checkPermi([PERM.categoryManage])) {
+    ElMessage.warning('当前用户没有访客分类管理权限')
+    return
+  }
   if (categorySaving.value) return
   const formEl = categoryFormRef.value
   if (!formEl) return
@@ -904,6 +997,10 @@ interface ImportRowForm {
 const importFormRows = ref<ImportRowForm[]>([])
 
 async function loadImportBatches(): Promise<void> {
+  if (!checkPermi([PERM.importManage])) {
+    ElMessage.warning('当前用户没有访客导入管理权限')
+    return
+  }
   importLoading.value = true
   try {
     const result = await listImportBatches({
@@ -923,6 +1020,10 @@ async function loadImportBatches(): Promise<void> {
 }
 
 function openImportDialog(): void {
+  if (!checkPermi([PERM.importManage])) {
+    ElMessage.warning('当前用户没有访客导入管理权限')
+    return
+  }
   importQuery.pageNum = 1
   importQuery.pageSize = 10
   importVisible.value = true
@@ -930,6 +1031,10 @@ function openImportDialog(): void {
 }
 
 async function loadImportDetail(id: Id): Promise<void> {
+  if (!checkPermi([PERM.importManage])) {
+    ElMessage.warning('当前用户没有访客导入管理权限')
+    return
+  }
   importDetailLoading.value = true
   try {
     importDetail.value = await getImportBatch(id)
@@ -941,6 +1046,10 @@ async function loadImportDetail(id: Id): Promise<void> {
 }
 
 function openImportDetail(id: Id): void {
+  if (!checkPermi([PERM.importManage])) {
+    ElMessage.warning('当前用户没有访客导入管理权限')
+    return
+  }
   importDetail.value = null
   importDetailVisible.value = true
   void loadImportDetail(id)
@@ -971,6 +1080,10 @@ function importLineVisitorName(line: VisitorImportLineVO): string {
 }
 
 async function handleConfirmImport(batch: VisitorImportBatchVO): Promise<void> {
+  if (!checkPermi([PERM.importManage])) {
+    ElMessage.warning('当前用户没有访客导入管理权限')
+    return
+  }
   if (busy.value) return
   if (batch.version === undefined || batch.version === null) {
     ElMessage.warning('缺少版本号，请刷新后重试')
@@ -1003,6 +1116,10 @@ async function handleConfirmImport(batch: VisitorImportBatchVO): Promise<void> {
 }
 
 async function handleCancelImport(batch: VisitorImportBatchVO): Promise<void> {
+  if (!checkPermi([PERM.importManage])) {
+    ElMessage.warning('当前用户没有访客导入管理权限')
+    return
+  }
   if (busy.value) return
   if (batch.version === undefined || batch.version === null) {
     ElMessage.warning('缺少版本号，请刷新后重试')
@@ -1035,6 +1152,10 @@ async function handleCancelImport(batch: VisitorImportBatchVO): Promise<void> {
 }
 
 function openImportCreate(): void {
+  if (!checkPermi([PERM.importManage])) {
+    ElMessage.warning('当前用户没有访客导入管理权限')
+    return
+  }
   importFormRows.value = [{ visitorName: '', unitName: '', mobile: '', visitorCategory: '' }]
   importCreateVisible.value = true
 }
@@ -1048,6 +1169,10 @@ function removeImportRow(index: number): void {
 }
 
 async function handleImportCreate(): Promise<void> {
+  if (!checkPermi([PERM.importManage])) {
+    ElMessage.warning('当前用户没有访客导入管理权限')
+    return
+  }
   if (importCreateSaving.value) return
   if (importFormRows.value.length === 0) {
     ElMessage.warning('请至少添加一行导入数据')
@@ -1111,6 +1236,10 @@ const exportForm = reactive({
 })
 
 async function loadExportTasks(): Promise<void> {
+  if (!checkPermi([PERM.exportManage])) {
+    ElMessage.warning('当前用户没有访客导出管理权限')
+    return
+  }
   exportLoading.value = true
   try {
     const result = await listExportTasks({
@@ -1130,6 +1259,10 @@ async function loadExportTasks(): Promise<void> {
 }
 
 function openExportDialog(): void {
+  if (!checkPermi([PERM.exportManage])) {
+    ElMessage.warning('当前用户没有访客导出管理权限')
+    return
+  }
   exportQuery.pageNum = 1
   exportQuery.pageSize = 10
   exportVisible.value = true
@@ -1137,6 +1270,10 @@ function openExportDialog(): void {
 }
 
 function openExportCreate(): void {
+  if (!checkPermi([PERM.exportManage])) {
+    ElMessage.warning('当前用户没有访客导出管理权限')
+    return
+  }
   Object.assign(exportForm, {
     fields: allExportFields(),
     keyword: '',
@@ -1148,6 +1285,10 @@ function openExportCreate(): void {
 }
 
 async function handleExportCreate(): Promise<void> {
+  if (!checkPermi([PERM.exportManage])) {
+    ElMessage.warning('当前用户没有访客导出管理权限')
+    return
+  }
   if (exportCreateSaving.value) return
   if (exportForm.fields.length === 0) {
     ElMessage.warning('请至少选择一个导出字段')
@@ -1219,6 +1360,10 @@ function parseExportResult(snapshot?: string): void {
 }
 
 async function handleOpenExportResult(row: VisitorExportTaskVO): Promise<void> {
+  if (!checkPermi([PERM.exportManage])) {
+    ElMessage.warning('当前用户没有访客导出管理权限')
+    return
+  }
   exportResultTask.value = row
   exportResultRows.value = []
   exportResultColumns.value = []
@@ -1270,6 +1415,10 @@ const accessQuery = reactive({
 let accessRequestSeq = 0
 
 async function loadAccessLogs(): Promise<void> {
+  if (!checkPermi([PERM.dataAccessList])) {
+    ElMessage.warning('当前用户没有敏感数据访问日志查看权限')
+    return
+  }
   const seq = accessRequestSeq + 1
   accessRequestSeq = seq
   accessLoading.value = true
@@ -1296,6 +1445,10 @@ async function loadAccessLogs(): Promise<void> {
 }
 
 function openAccessDialog(): void {
+  if (!checkPermi([PERM.dataAccessList])) {
+    ElMessage.warning('当前用户没有敏感数据访问日志查看权限')
+    return
+  }
   accessQuery.pageNum = 1
   accessQuery.pageSize = 10
   accessVisible.value = true
@@ -1439,7 +1592,7 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="操作" width="210" fixed="right">
           <template #default="scope">
-            <el-button link type="primary" @click="openDetail(scope.row.id)">详情</el-button>
+            <el-button v-if="canViewDetail" link type="primary" @click="openDetail(scope.row.id)">详情</el-button>
             <el-button
               v-if="checkPermi([PERM.edit]) && scope.row.visitorStatus !== 'MERGED'"
               link
@@ -1895,8 +2048,12 @@ onMounted(() => {
     <!-- 导入批次对话框 -->
     <el-dialog v-model="importVisible" title="导入批次" width="960px">
       <div class="vp__sub-toolbar">
-        <el-button type="primary" plain icon="Plus" @click="openImportCreate">新建导入批次</el-button>
-        <el-button icon="Refresh" @click="loadImportBatches">刷新</el-button>
+        <el-button v-if="checkPermi([PERM.importManage])" type="primary" plain icon="Plus" @click="openImportCreate">
+          新建导入批次
+        </el-button>
+        <el-button v-if="checkPermi([PERM.importManage])" icon="Refresh" @click="loadImportBatches">
+          刷新
+        </el-button>
       </div>
       <el-table v-loading="importLoading" :data="importRows" border size="small">
         <el-table-column prop="batchNo" label="批次号" min-width="150" show-overflow-tooltip />
@@ -1921,9 +2078,16 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="scope">
-            <el-button link type="primary" @click="openImportDetail(scope.row.id)">详情</el-button>
             <el-button
-              v-if="scope.row.batchStatus === 'PRECHECKED'"
+              v-if="checkPermi([PERM.importManage])"
+              link
+              type="primary"
+              @click="openImportDetail(scope.row.id)"
+            >
+              详情
+            </el-button>
+            <el-button
+              v-if="checkPermi([PERM.importManage]) && scope.row.batchStatus === 'PRECHECKED'"
               link
               type="success"
               :disabled="busy"
@@ -1932,7 +2096,7 @@ onMounted(() => {
               确认导入
             </el-button>
             <el-button
-              v-if="scope.row.batchStatus === 'PRECHECKED' || scope.row.batchStatus === 'UPLOADED'"
+              v-if="checkPermi([PERM.importManage]) && (scope.row.batchStatus === 'PRECHECKED' || scope.row.batchStatus === 'UPLOADED')"
               link
               type="danger"
               :disabled="busy"
@@ -2071,8 +2235,12 @@ onMounted(() => {
     <!-- 导出任务对话框 -->
     <el-dialog v-model="exportVisible" title="导出任务" width="960px">
       <div class="vp__sub-toolbar">
-        <el-button type="primary" plain icon="Plus" @click="openExportCreate">新建导出</el-button>
-        <el-button icon="Refresh" @click="loadExportTasks">刷新</el-button>
+        <el-button v-if="checkPermi([PERM.exportManage])" type="primary" plain icon="Plus" @click="openExportCreate">
+          新建导出
+        </el-button>
+        <el-button v-if="checkPermi([PERM.exportManage])" icon="Refresh" @click="loadExportTasks">
+          刷新
+        </el-button>
       </div>
       <el-table v-loading="exportLoading" :data="exportRows" border size="small">
         <el-table-column prop="exportNo" label="导出单号" min-width="150" show-overflow-tooltip />
@@ -2095,7 +2263,7 @@ onMounted(() => {
         <el-table-column label="操作" width="110" fixed="right">
           <template #default="scope">
             <el-button
-              v-if="scope.row.exportStatus === 'COMPLETED'"
+              v-if="checkPermi([PERM.exportManage]) && scope.row.exportStatus === 'COMPLETED'"
               link
               type="primary"
               @click="handleOpenExportResult(scope.row as VisitorExportTaskVO)"

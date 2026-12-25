@@ -41,7 +41,8 @@ class RetentionCleanerTransactionTest
         assertEquals(2L, result.archived());
         assertEquals(2L, result.deleted());
         assertEquals(1, result.batches());
-        assertEquals(List.of("begin", "select", "archive", "deleteAttempts", "deleteOutbox", "deleteTasks", "commit"),
+        assertEquals(List.of("begin", "select", "archive", "archiveAttempts", "deleteAttempts", "deleteOutbox",
+                        "deleteTasks", "commit"),
                 fixture.tx.events);
     }
 
@@ -59,8 +60,27 @@ class RetentionCleanerTransactionTest
                 () -> fixture.cleaner.cleanNow(0));
 
         assertEquals("delete failed", ex.getMessage());
-        assertEquals(List.of("begin", "select", "archive", "deleteAttempts", "deleteOutbox", "deleteTasks",
-                "rollback"), fixture.tx.events);
+        assertEquals(List.of("begin", "select", "archive", "archiveAttempts", "deleteAttempts", "deleteOutbox",
+                "deleteTasks", "rollback"), fixture.tx.events);
+    }
+
+    @Test
+    void stateChangedBetweenSelectAndDeleteRollsBackWholeBatch()
+    {
+        Fixture fixture = new Fixture();
+        doAnswer(inv -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive(), "删主表必须在批次事务内");
+            fixture.tx.events.add("deleteTasks");
+            return 1;
+        }).when(fixture.taskMapper).delete(any());
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> fixture.cleaner.cleanNow(0));
+
+        assertTrue(ex.getMessage().contains("selected=2") && ex.getMessage().contains("deleted=1"),
+                "必须明确暴露选中/删除行数不一致: " + ex.getMessage());
+        assertEquals(List.of("begin", "select", "archive", "archiveAttempts", "deleteAttempts", "deleteOutbox",
+                "deleteTasks", "rollback"), fixture.tx.events);
     }
 
     private static final class Fixture
@@ -88,6 +108,12 @@ class RetentionCleanerTransactionTest
             when(attemptMapper.archiveTasks(anyList())).thenAnswer(inv -> {
                 assertTrue(TransactionSynchronizationManager.isActualTransactionActive(), "归档必须在批次事务内");
                 tx.events.add("archive");
+                return 2;
+            });
+            when(attemptMapper.archiveAttempts(anyList())).thenAnswer(inv -> {
+                assertTrue(TransactionSynchronizationManager.isActualTransactionActive(),
+                        "尝试归档必须在批次事务内");
+                tx.events.add("archiveAttempts");
                 return 2;
             });
             when(attemptMapper.delete(any())).thenAnswer(inv -> {

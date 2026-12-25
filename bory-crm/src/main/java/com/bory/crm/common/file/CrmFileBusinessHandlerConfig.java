@@ -61,7 +61,7 @@ public class CrmFileBusinessHandlerConfig
     private static final String[] QUOTE_VIEW_PERMISSIONS = { "crm:quote:list" };
     private static final String[] QUOTE_MANAGE_PERMISSIONS = { "crm:quote:submit" };
     private static final String[] CONTRACT_VIEW_PERMISSIONS = { "crm:contract:list" };
-    private static final String[] CONTRACT_MANAGE_PERMISSIONS = { "crm:contract:list" };
+    private static final String[] CONTRACT_MANAGE_PERMISSIONS = { "crm:contract:add", "crm:contract:edit" };
     private static final String[] CONTRACT_CHANGE_MANAGE_PERMISSIONS = { "crm:contract:change" };
     private static final String[] RECEIVABLE_VIEW_PERMISSIONS = { "crm:receivable:list" };
     private static final String[] RECEIVABLE_MANAGE_PERMISSIONS = { "crm:receivable:adjust" };

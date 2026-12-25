@@ -12,7 +12,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>两类配额分开算，因为出错方式不同：
  * <ul>
  *   <li><b>在途并发</b>：同步端点用，许可必须在 finally 里释放；</li>
- *   <li><b>待执行任务数</b>：异步投递用，任务落到终态才减，建单完成就减等于没配额。</li>
+ *   <li><b>提交突发闸</b>：本地挡住同一 JVM 的并发投递突发；累计未完成任务数由 DB
+ *       {@code countUnfinished} 统计（多节点同口径），落库后即释放本地名额，不双计。</li>
  * </ul>
  * 两个容器都有界（见 {@link BoundedTtlCache}）：租户键可枚举时 Map 会慢慢撑爆。
  *
@@ -55,7 +56,7 @@ public class TenantQuotaGuard
         return s == null ? props.getQuota().getConcurrencyPerTenant() : s.availablePermits();
     }
 
-    /** 异步投递：占用一个待执行名额 */
+    /** 异步投递：占用一个本地提交突发名额（累计未完成量由 DB countUnfinished 把关） */
     public boolean tryAcquireSubmit(String tenantId)
     {
         AtomicInteger c = pending.get(tenantId, k -> new AtomicInteger());
@@ -74,7 +75,7 @@ public class TenantQuotaGuard
         }
     }
 
-    /** 任务落到终态时调用 */
+    /** 本次投递落库/失败后立即释放本地提交突发名额（与任务终态无关） */
     public void releaseSubmit(String tenantId)
     {
         AtomicInteger c = pending.getIfPresent(tenantId);
@@ -96,6 +97,7 @@ public class TenantQuotaGuard
         }
     }
 
+    /** 当前本机在途提交突发数（测试自证释放；不是租户累计未完成量） */
     public int pendingOf(String tenantId)
     {
         AtomicInteger c = pending.getIfPresent(tenantId);

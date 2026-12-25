@@ -2,6 +2,7 @@ package com.bory.scm.supplier.portal.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.bory.common.constant.HttpStatus;
 import com.bory.common.exception.ServiceException;
 import com.bory.scm.supplier.master.domain.ScmSupplier;
 import com.bory.scm.supplier.master.mapper.ScmSupplierMapper;
@@ -126,6 +128,8 @@ class ScmSupplierPortalServiceImplTest
         ServiceException duplicate = assertThrows(ServiceException.class,
                 () -> service.bindIdentity(bind));
         assertEquals("门户身份已绑定", duplicate.getMessage());
+        assertEquals(HttpStatus.CONFLICT, duplicate.getCode().intValue());
+        verify(identityMapper, never()).updateById(any(ScmSupplierPortalIdentity.class));
 
         when(identityMapper.selectByIdForUpdate(101L)).thenReturn(active);
         IdentityVO disabled = service.changeIdentityStatus(101L, "DISABLED", "联系人离职",
@@ -143,6 +147,91 @@ class ScmSupplierPortalServiceImplTest
         assertNull(active.getDisabledBy());
         assertNull(active.getDisabledAt());
         assertNull(active.getDisabledReason());
+    }
+
+    @Test
+    void bindIdentityReusesDisabledIdentityForSameSupplier()
+    {
+        ScmSupplierPortalIdentity disabled = identity(102L, 10L, "DISABLED", 3L);
+        disabled.setExternalUsername("old-name");
+        disabled.setSupplierContactId(800L);
+        disabled.setDisabledBy(2L);
+        disabled.setDisabledAt(LocalDateTime.of(2026, 12, 2, 9, 0));
+        disabled.setDisabledReason("联系人离职");
+        disabled.setExpireAt(LocalDateTime.of(2026, 12, 20, 0, 0));
+        when(identityMapper.selectByPortalUser("SUPPLIER_PORTAL", "ext-user-1"))
+                .thenReturn(disabled);
+        LocalDateTime effectiveAt = LocalDateTime.of(2026, 12, 10, 0, 0);
+        LocalDateTime expireAt = LocalDateTime.of(2027, 1, 1, 0, 0);
+
+        IdentityVO rebound = service.bindIdentity(new IdentityBindRequest("SUPPLIER_PORTAL",
+                "ext-user-1", "new-name", 10L, 810L, 9L, effectiveAt, expireAt));
+
+        assertEquals(102L, rebound.id());
+        assertEquals("ACTIVE", rebound.identityStatus());
+        assertEquals(4L, rebound.permissionVersion());
+        assertEquals(10L, rebound.supplierId());
+        assertEquals(810L, rebound.supplierContactId());
+        assertEquals("new-name", rebound.externalUsername());
+        assertEquals(9L, rebound.boundBy());
+        assertEquals(effectiveAt, rebound.effectiveAt());
+        assertEquals(expireAt, rebound.expireAt());
+        assertNull(rebound.disabledBy());
+        assertNull(rebound.disabledAt());
+        assertNull(rebound.disabledReason());
+        assertNotNull(rebound.boundAt());
+        assertNotNull(rebound.updatedAt());
+        verify(identityMapper, never()).insert(any(ScmSupplierPortalIdentity.class));
+        verify(identityMapper).updateById(disabled);
+    }
+
+    @Test
+    void bindIdentityRejectsCrossSupplierRebindForActiveAndDisabledIdentity()
+    {
+        ScmSupplierPortalIdentity active = identity(101L, 10L, "ACTIVE", 1L);
+        active.setSupplierContactId(800L);
+        when(identityMapper.selectByPortalUser("SUPPLIER_PORTAL", "ext-user-1"))
+                .thenReturn(active);
+        IdentityBindRequest crossSupplier = new IdentityBindRequest("SUPPLIER_PORTAL",
+                "ext-user-1", "other-user", 20L, 900L, 9L,
+                LocalDateTime.of(2026, 12, 10, 0, 0), null);
+
+        ServiceException activeConflict = assertThrows(ServiceException.class,
+                () -> service.bindIdentity(crossSupplier));
+        assertEquals("门户身份已绑定其他供应商，不可跨供应商改绑", activeConflict.getMessage());
+        assertEquals(HttpStatus.CONFLICT, activeConflict.getCode().intValue());
+        assertEquals(10L, active.getSupplierId());
+        assertEquals(800L, active.getSupplierContactId());
+        assertEquals("ACTIVE", active.getIdentityStatus());
+        assertEquals(1L, active.getPermissionVersion());
+        assertEquals("supplier-user", active.getExternalUsername());
+        verify(identityMapper, never()).updateById(any(ScmSupplierPortalIdentity.class));
+        verify(identityMapper, never()).insert(any(ScmSupplierPortalIdentity.class));
+
+        ScmSupplierPortalIdentity disabled = identity(102L, 10L, "DISABLED", 3L);
+        disabled.setExternalUsername("old-name");
+        disabled.setSupplierContactId(800L);
+        disabled.setDisabledBy(2L);
+        LocalDateTime disabledAt = LocalDateTime.of(2026, 12, 2, 9, 0);
+        disabled.setDisabledAt(disabledAt);
+        disabled.setDisabledReason("联系人离职");
+        when(identityMapper.selectByPortalUser("SUPPLIER_PORTAL", "ext-user-1"))
+                .thenReturn(disabled);
+
+        ServiceException disabledConflict = assertThrows(ServiceException.class,
+                () -> service.bindIdentity(crossSupplier));
+        assertEquals("门户身份已绑定其他供应商，不可跨供应商改绑", disabledConflict.getMessage());
+        assertEquals(HttpStatus.CONFLICT, disabledConflict.getCode().intValue());
+        assertEquals(10L, disabled.getSupplierId());
+        assertEquals(800L, disabled.getSupplierContactId());
+        assertEquals("DISABLED", disabled.getIdentityStatus());
+        assertEquals(3L, disabled.getPermissionVersion());
+        assertEquals("old-name", disabled.getExternalUsername());
+        assertEquals(2L, disabled.getDisabledBy());
+        assertEquals(disabledAt, disabled.getDisabledAt());
+        assertEquals("联系人离职", disabled.getDisabledReason());
+        verify(identityMapper, never()).updateById(any(ScmSupplierPortalIdentity.class));
+        verify(identityMapper, never()).insert(any(ScmSupplierPortalIdentity.class));
     }
 
     @Test

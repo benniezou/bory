@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -245,6 +246,25 @@ class OutboundDnsPinningTest
             ok = executor.execute(get("http://" + PIN_HOST + ":" + port + "/hook"));
         }
         assertTrue(ok.success(), "带地址的正常路径被误伤: " + ok.summarize());
+    }
+
+    @Test
+    @DisplayName("IPv6 字面量 host 必须补方括号：buildUri 生成的 URI 可解析且端口正确")
+    void buildUriBracketsIpv6Host()
+    {
+        UrlSecurityValidator.ValidatedTarget target = new UrlSecurityValidator.ValidatedTarget(
+                URI.create("http://[2001:db8::1]:8080/hook"), "2001:db8::1", 8080, List.of());
+        URI uri = OutboundApiExecutor.buildUri(target, Map.of("q", "1"));
+
+        assertEquals("http://[2001:db8::1]:8080/hook?q=1", uri.toString());
+        assertEquals("[2001:db8::1]", uri.getHost(), "IPv6 host 必须带方括号，否则 URI 解析失败或端口错位");
+        assertEquals(8080, uri.getPort());
+
+        UrlSecurityValidator.ValidatedTarget defaultPort = new UrlSecurityValidator.ValidatedTarget(
+                URI.create("https://[2001:db8::1]/hook"), "2001:db8::1", 443, List.of());
+        URI https = OutboundApiExecutor.buildUri(defaultPort, Map.of());
+        assertEquals("https://[2001:db8::1]/hook", https.toString(), "默认端口不应在 URI 中显式出现");
+        assertEquals("[2001:db8::1]", https.getHost());
     }
 
     @Test

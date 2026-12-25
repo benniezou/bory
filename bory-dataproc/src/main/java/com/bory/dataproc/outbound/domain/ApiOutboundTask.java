@@ -88,7 +88,7 @@ public class ApiOutboundTask extends BaseEntity
     /** 单次超时，夹在 200~30000 */
     private Integer timeoutMs = 10000;
 
-    /** 最大尝试次数，夹在 1~10 */
+    /** 最大尝试次数，夹在 1~20（与 DDL ck_outb_attempts 一致） */
     private Integer maxAttempts = 5;
 
     /** 状态机取值，见 OutboundStatus */

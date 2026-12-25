@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,8 +53,11 @@ public class OutboundRetryScheduler
 {
     private static final Logger log = LoggerFactory.getLogger(OutboundRetryScheduler.class);
 
-    /** 虚拟线程执行器不需要池，但必须是同一个实例，才能统一取消与观测 */
-    private static final ExecutorService WORKERS = Executors.newVirtualThreadPerTaskExecutor();
+    /** 关停等待窗口：不等待在途请求（它们靠租约过期自愈），只给一个短暂窗口 */
+    private static final Duration SHUTDOWN_GRACE = Duration.ofSeconds(5);
+
+    /** 虚拟线程执行器不需要池，但必须是同一个实例，才能统一取消与观测（实例级避免测试上下文互相关闭） */
+    private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
 
     private final ApiOutboundFacade facade;
     private final OutboundProperties props;
@@ -126,7 +130,7 @@ public class OutboundRetryScheduler
                     continue;
                 }
                 // 派发不阻塞：HTTP 最长可达 read-ceiling，串行跑一批 = 整轮吞吐被最慢的对端决定
-                WORKERS.submit(() -> {
+                workers.submit(() -> {
                     try
                     {
                         OutboundResult r = facade.runClaimed(claimed);
@@ -167,6 +171,15 @@ public class OutboundRetryScheduler
         catch (Exception e)
         {
             log.warn("Outbox 投递轮次失败: {}", e.getMessage());
+        }
+        try
+        {
+            // 每分钟顺带补发窗口内累计的死信汇总；和 Outbox 互不阻塞
+            facade.flushDeadLetterDigest();
+        }
+        catch (Exception e)
+        {
+            log.warn("死信告警汇总失败: {}", e.getMessage());
         }
     }
 
@@ -220,7 +233,7 @@ public class OutboundRetryScheduler
             return OutboundResult.fail(OutboundOutcome.REJECTED_BULKHEAD, 0, "CLAIM_LOST",
                     "任务已被其他实例领取或未到执行时间", 0L);
         }
-        java.util.concurrent.Future<OutboundResult> f = WORKERS.submit(() -> facade.runClaimed(claimed));
+        java.util.concurrent.Future<OutboundResult> f = workers.submit(() -> facade.runClaimed(claimed));
         try
         {
             return f.get(Math.max(1L, awaitMillis), TimeUnit.MILLISECONDS);
@@ -246,18 +259,25 @@ public class OutboundRetryScheduler
     /** 关停时调用：不等待在途请求（它们靠租约过期自愈），只给一个短暂窗口 */
     public void shutdownGracefully(Duration grace)
     {
-        WORKERS.shutdown();
+        workers.shutdown();
         try
         {
-            if (!WORKERS.awaitTermination(Math.max(0L, grace.toMillis()), TimeUnit.MILLISECONDS))
+            if (!workers.awaitTermination(Math.max(0L, grace.toMillis()), TimeUnit.MILLISECONDS))
             {
-                WORKERS.shutdownNow();
+                workers.shutdownNow();
             }
         }
         catch (InterruptedException e)
         {
-            WORKERS.shutdownNow();
+            workers.shutdownNow();
             Thread.currentThread().interrupt();
         }
+    }
+
+    /** 容器销毁钩子：把执行器关停真正接到生命周期上，避免优雅停机时丢在途线程 */
+    @PreDestroy
+    public void shutdownOnDestroy()
+    {
+        shutdownGracefully(SHUTDOWN_GRACE);
     }
 }

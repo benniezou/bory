@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bory.common.exception.ServiceException;
 import com.bory.dataproc.outbound.auth.ApiAuthRouter;
 import com.bory.dataproc.outbound.config.OutboundProperties;
 import com.bory.dataproc.outbound.domain.ApiOutboundAttempt;
@@ -28,6 +29,7 @@ import com.bory.dataproc.outbound.exec.OutboundBulkhead;
 import com.bory.dataproc.outbound.exec.OutcomeClassifier;
 import com.bory.dataproc.outbound.mapper.ApiOutboundAttemptMapper;
 import com.bory.dataproc.outbound.mapper.ApiOutboundTaskMapper;
+import com.bory.dataproc.outbound.policy.TenantQuotaGuard;
 
 /**
  * 编排门面（P-05 缺失件之一）：投递 → 领取 → 执行 → 落终态，闭环只有这一条路径。
@@ -63,6 +65,8 @@ public class ApiOutboundFacade
     private final DeadLetterAlerter alerter;
     private final ApiAuthRouter authRouter;
     private final List<OutcomeClassifier> classifiers;
+    /** 同步入口的租户并发闸；Spring 注入，测试/旧构造可回退到 submissionService 内的同一实例 */
+    private TenantQuotaGuard quotaGuard;
 
     /** 本机工作标识：只用于排障归因，不参与并发正确性（正确性靠 lease_token） */
     private final String workerId = "gw-" + UUID.randomUUID().toString().substring(0, 8);
@@ -101,6 +105,26 @@ public class ApiOutboundFacade
         return workerId;
     }
 
+    @Autowired(required = false)
+    public void setQuotaGuard(TenantQuotaGuard quotaGuard)
+    {
+        this.quotaGuard = quotaGuard;
+    }
+
+    private TenantQuotaGuard quotaGuard()
+    {
+        if (quotaGuard != null)
+        {
+            return quotaGuard;
+        }
+        return submissionService == null ? null : submissionService.quotaGuard();
+    }
+
+    private static String guardTenant(String tenantId)
+    {
+        return tenantId == null || tenantId.isBlank() ? null : tenantId.trim();
+    }
+
     // ==========================================================================
     // 投递
     // ==========================================================================
@@ -123,7 +147,13 @@ public class ApiOutboundFacade
         {
             return null;
         }
-        return taskMapper.selectByIdempotencyKey(tenantId.trim(), idempotencyKey.trim());
+        Date now = taskMapper.selectDbNow();
+        if (now == null)
+        {
+            return null;
+        }
+        return taskMapper.selectByIdempotencyKey(tenantId.trim(), idempotencyKey.trim(),
+                OutboundSubmissionService.idempotencyCutoff(props, now));
     }
 
     /**
@@ -134,14 +164,36 @@ public class ApiOutboundFacade
      */
     public OutboundResult submitAndExecute(OutboundSubmission submission)
     {
-        ApiOutboundTask task = submissionService.submit(submission);
-        ClaimedTask claimed = claim(task.getTaskId());
-        if (claimed == null)
+        String tenantId = guardTenant(submission == null ? null : submission.tenantId());
+        TenantQuotaGuard guard = quotaGuard();
+        boolean acquired = false;
+        if (guard != null && tenantId != null)
         {
-            return OutboundResult.fail(OutboundOutcome.REJECTED_BULKHEAD, 0, "CLAIM_LOST",
-                    "任务已被其他实例领取", 0L);
+            if (!guard.tryAcquire(tenantId))
+            {
+                throw new ServiceException("该租户同步外呼并发已达上限 "
+                        + props.getQuota().getConcurrencyPerTenant() + "，请稍后重试");
+            }
+            acquired = true;
         }
-        return runClaimed(claimed);
+        try
+        {
+            ApiOutboundTask task = submissionService.submit(submission);
+            ClaimedTask claimed = claim(task.getTaskId());
+            if (claimed == null)
+            {
+                return OutboundResult.fail(OutboundOutcome.REJECTED_BULKHEAD, 0, "CLAIM_LOST",
+                        "任务已被其他实例领取", 0L);
+            }
+            return runClaimed(claimed);
+        }
+        finally
+        {
+            if (acquired)
+            {
+                guard.release(tenantId);
+            }
+        }
     }
 
     // ==========================================================================
@@ -201,23 +253,46 @@ public class ApiOutboundFacade
         {
             return OutboundResult.fail(OutboundOutcome.UNKNOWN, 0, "TASK_NOT_FOUND", "任务不存在", 0L);
         }
-        // 终态行没有「到期」概念，先按状态机重推（attempt 归零、next_retry_time=now）再抢；
-        // 非终态但没到期的，不去动它的 next_retry_time —— 那等于绕过退避策略猛戳对端。
-        if (isTerminal(row.getStatus()))
+        String tenantId = guardTenant(row.getTenantId());
+        TenantQuotaGuard guard = quotaGuard();
+        boolean acquired = false;
+        if (guard != null && tenantId != null)
         {
-            if (taskMapper.requeueForReplay(taskId, taskMapper.selectDbNow(), workerId) != 1)
+            if (!guard.tryAcquire(tenantId))
             {
-                return OutboundResult.fail(OutboundOutcome.REJECTED_BULKHEAD, 0, "STATE_CHANGED",
-                        "任务状态刚被其他实例改变，请刷新后重试", 0L);
+                return OutboundResult.fail(OutboundOutcome.REJECTED_BULKHEAD, 0, "TENANT_CONCURRENCY_FULL",
+                        "该租户同步外呼并发已达上限 " + props.getQuota().getConcurrencyPerTenant()
+                                + "，请稍后重试", 0L);
+            }
+            acquired = true;
+        }
+        try
+        {
+            // 终态行没有「到期」概念，先按状态机重推（attempt 归零、next_retry_time=now）再抢；
+            // 非终态但没到期的，不去动它的 next_retry_time —— 那等于绕过退避策略猛戳对端。
+            if (isTerminal(row.getStatus()))
+            {
+                if (taskMapper.requeueForReplay(taskId, taskMapper.selectDbNow(), workerId) != 1)
+                {
+                    return OutboundResult.fail(OutboundOutcome.REJECTED_BULKHEAD, 0, "STATE_CHANGED",
+                            "任务状态刚被其他实例改变，请刷新后重试", 0L);
+                }
+            }
+            ClaimedTask claimed = claim(taskId);
+            if (claimed == null)
+            {
+                return OutboundResult.fail(OutboundOutcome.REJECTED_BULKHEAD, 0, "CLAIM_LOST",
+                        "未到执行时间或已被其他实例领取", 0L);
+            }
+            return runClaimed(claimed);
+        }
+        finally
+        {
+            if (acquired)
+            {
+                guard.release(tenantId);
             }
         }
-        ClaimedTask claimed = claim(taskId);
-        if (claimed == null)
-        {
-            return OutboundResult.fail(OutboundOutcome.REJECTED_BULKHEAD, 0, "CLAIM_LOST",
-                    "未到执行时间或已被其他实例领取", 0L);
-        }
-        return runClaimed(claimed);
     }
 
     private static boolean isTerminal(String status)
@@ -418,7 +493,21 @@ public class ApiOutboundFacade
 
     private Integer retryAfterMillis(OutboundResult r)
     {
-        String raw = r.headers() == null ? null : r.headers().get("retry-after");
+        if (r.headers() == null || r.headers().isEmpty())
+        {
+            return null;
+        }
+        String raw = null;
+        for (Map.Entry<String, String> e : r.headers().entrySet())
+        {
+            if (e.getKey() != null && e.getKey().equalsIgnoreCase("retry-after")
+                    && e.getValue() != null && !e.getValue().isBlank())
+            {
+                // HTTP header 名称大小写不敏感；OutboundResult 保留了原始大小写
+                raw = e.getValue();
+                break;
+            }
+        }
         if (raw == null || raw.isBlank())
         {
             return null;
@@ -426,9 +515,10 @@ public class ApiOutboundFacade
         try
         {
             long sec = Long.parseLong(raw.trim());
-            long ceiling = props.getRetry().getRetryAfterCeiling().toSeconds();
+            long ceiling = Math.max(0L, props.getRetry().getRetryAfterCeiling().toSeconds());
             // 对端回 86400 时必须夹住，否则任务挂一天，租约也早过期了
-            return (int) (Math.min(Math.max(sec, 0L), ceiling) * 1000L);
+            long ms = Math.min(Math.max(sec, 0L), ceiling) * 1000L;
+            return (int) Math.min(Integer.MAX_VALUE, ms);
         }
         catch (NumberFormatException e)
         {
@@ -487,7 +577,8 @@ public class ApiOutboundFacade
             // 静默返回空 Map 等于发一个没有签名、没有参数的请求 —— 必须失败
             throw new PayloadCorruptException("任务报文无法解析: " + e.getClass().getSimpleName(), e);
         }
-        StringBuilder url = new StringBuilder(t.getTargetScheme()).append("://").append(t.getTargetHost());
+        StringBuilder url = new StringBuilder(t.getTargetScheme()).append("://")
+                .append(bracketedHost(t.getTargetHost()));
         if (t.getTargetPort() != null && !isDefaultPort(t))
         {
             url.append(':').append(t.getTargetPort());
@@ -496,7 +587,16 @@ public class ApiOutboundFacade
         return new OutboundRequest(url.toString(), t.getHttpMethod(), headers, query,
                 body == null ? Map.of() : body,
                 Duration.ofMillis(t.getTimeoutMs() == null ? 10_000 : t.getTimeoutMs()),
-                t.getAuthType(), t.getCredentialKey());
+                t.getAuthType(), t.getCredentialKey(), t.getTenantId());
+    }
+
+    private static String bracketedHost(String host)
+    {
+        if (host != null && host.indexOf(':') >= 0 && !(host.startsWith("[") && host.endsWith("]")))
+        {
+            return "[" + host + "]";
+        }
+        return host;
     }
 
     private static boolean isDefaultPort(ApiOutboundTask t)
@@ -530,6 +630,7 @@ public class ApiOutboundFacade
             a.setStatusCode(r.statusCode());
             a.setOutcome(r.outcome().name());
             a.setErrorCode(errorCode == null ? r.outcome().name() : errorCode);
+            a.setRetryAfterMs(retryAfterMillis(r));
             a.setDurationMs((int) Math.min(Integer.MAX_VALUE, Math.max(0L, r.costMillis())));
             a.setResponseBytes(r.responseBytes());
             a.setTruncated(r.truncated() ? 1 : 0);
@@ -593,6 +694,15 @@ public class ApiOutboundFacade
     public byte[] canonicalBytes(Object body)
     {
         return json.toBytes(body);
+    }
+
+    /** 周期补发被窗口静默的死信汇总；由调度器维护入口触发 */
+    public void flushDeadLetterDigest()
+    {
+        if (alerter != null)
+        {
+            alerter.flushDigest();
+        }
     }
 
     /** 与 canonicalBytes 同源的文本形态，避免两处 toString 漂移 */

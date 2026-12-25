@@ -110,7 +110,7 @@ final class OutboundTestHarness implements AutoCloseable
         if (statements.size() < 10)
         {
             throw new IllegalStateException("DDL 采集范围异常：语句数=" + statements.size()
-                    + "，预期至少 10（5 张表 + 索引）");
+                    + "，预期至少 10（6 张表 + 索引）");
         }
         try (Connection c = DriverManager.getConnection(url, "sa", ""); Statement st = c.createStatement())
         {
@@ -222,6 +222,8 @@ final class OutboundTestHarness implements AutoCloseable
     // ==========================================================================
     private static final Pattern CREATE_LIKE = Pattern.compile(
             "(?i)CREATE\\s+TABLE\\s+IF\\s+NOT\\s+EXISTS\\s+(\\w+)\\s+LIKE\\s+(\\w+)\\s*;");
+    private static final Pattern DROP_HISTORY_UNIQUE = Pattern.compile(
+            "(?i)ALTER\\s+TABLE\\s+api_outbound_task_history\\s+DROP\\s+INDEX\\s+uk_outb_idempotency\\s*;");
 
     static String toH2(String raw)
     {
@@ -230,6 +232,8 @@ final class OutboundTestHarness implements AutoCloseable
         s = s.replaceAll("(?s)/\\*.*?\\*/", "");
         // H2 没有 CREATE TABLE ... LIKE；归档表只要求「列与主表一致」，CTAS 零行即等价
         s = CREATE_LIKE.matcher(s).replaceAll("CREATE TABLE $1 AS SELECT * FROM $2 WHERE 1 = 0;");
+        // CTAS 不会复制主表索引（含唯一索引），H2 夹具无需也不支持该 ALTER
+        s = DROP_HISTORY_UNIQUE.matcher(s).replaceAll("");
         s = s.replaceAll("(?i)\\)\\s*ENGINE\\s*=\\s*[^;]*;", ") ;");
         s = s.replaceAll("(?i)\\bCOMMENT\\s+'(?:[^']|'')*'\\s*", "");
         return s;

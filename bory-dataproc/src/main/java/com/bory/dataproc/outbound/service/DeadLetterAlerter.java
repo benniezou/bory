@@ -135,6 +135,7 @@ public class DeadLetterAlerter
     /** 周期补发：把窗口内被静默掉的量再汇总一条，避免低频但持续的失败被吞掉 */
     public void flushDigest()
     {
+        long now = System.currentTimeMillis();
         for (Map.Entry<String, Window> e : windows.entrySet())
         {
             Window w = e.getValue();
@@ -142,6 +143,15 @@ public class DeadLetterAlerter
             if (pending <= 0L)
             {
                 continue;
+            }
+            synchronized (w)
+            {
+                // 汇总仍遵守聚合窗口，避免 30s/1min 的调度入口把 5min 窗口拆成告警风暴
+                if (now - w.lastSentAt < windowMillis())
+                {
+                    continue;
+                }
+                w.lastSentAt = now;
             }
             if (!allowSend() || !inFlight.tryAcquire())
             {
@@ -153,7 +163,8 @@ public class DeadLetterAlerter
                 channel.send("外呼失败累计：" + e.getKey(),
                         "- 窗口内累计 **" + pending + "** 条（已按窗口合并）\n- 样本 taskId：`" + w.sample + "`");
                 sentTotal.incrementAndGet();
-                w.count.set(0L);
+                // 发送期间可能又累加了新失败，按本次已发数量扣减而不是直接清零
+                w.count.addAndGet(-pending);
             }
             catch (Exception ex)
             {

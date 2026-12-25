@@ -69,7 +69,7 @@ public class CrmContractController extends BaseController
         return success(contractService.getQuoteVersionAvailability(versionId));
     }
 
-    @PreAuthorize("@ss.hasPermi('crm:contract:list')")
+    @PreAuthorize("@ss.hasPermi('crm:contract:add')")
     @RepeatSubmit
     @Log(title = "销售合同", businessType = BusinessType.INSERT)
     @PostMapping
@@ -78,7 +78,7 @@ public class CrmContractController extends BaseController
         return success(contractService.create(request, getUserId()));
     }
 
-    @PreAuthorize("@ss.hasPermi('crm:contract:list')")
+    @PreAuthorize("@ss.hasPermi('crm:contract:add')")
     @RepeatSubmit
     @Log(title = "销售合同-报价转合同", businessType = BusinessType.INSERT)
     @PostMapping("/from-quote-version")
@@ -87,7 +87,7 @@ public class CrmContractController extends BaseController
         return success(contractService.createFromQuoteVersion(request, getUserId()));
     }
 
-    @PreAuthorize("@ss.hasPermi('crm:contract:list')")
+    @PreAuthorize("@ss.hasPermi('crm:contract:edit')")
     @RepeatSubmit
     @Log(title = "销售合同", businessType = BusinessType.UPDATE)
     @PutMapping("/{id}")
@@ -96,7 +96,7 @@ public class CrmContractController extends BaseController
         return success(contractService.update(id, request, getUserId()));
     }
 
-    @PreAuthorize("@ss.hasPermi('crm:contract:list')")
+    @PreAuthorize("@ss.hasPermi('crm:contract:edit')")
     @RepeatSubmit
     @Log(title = "销售合同-提交审批", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/submit")

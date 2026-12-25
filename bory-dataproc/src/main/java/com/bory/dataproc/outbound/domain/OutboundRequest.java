@@ -20,14 +20,23 @@ import java.util.Set;
  * @param timeout       单次超时预算，执行前会被夹到 [200ms, http.read-ceiling]
  * @param authType      鉴权策略类型（如 HMAC_SHA256）；null 表示无鉴权
  * @param credentialKey 凭据引用键（不是凭据本身）
+ * @param tenantId      租户标识；由任务行回填，用于凭据解析与多租户隔离
  * @author bory
  */
 public record OutboundRequest(String url, String method, Map<String, String> headers,
                               Map<String, Object> queryParams, Object body, Duration timeout,
-                              String authType, String credentialKey)
+                              String authType, String credentialKey, String tenantId)
 {
     /** 允许的方法集合（与 policy.allowed-methods 默认值一致） */
     public static final Set<String> SUPPORTED_METHODS = Set.of("GET", "POST", "PUT", "PATCH", "DELETE");
+
+    /** 兼容旧构造入口：未携带租户（仅用于无鉴权/测试场景） */
+    public OutboundRequest(String url, String method, Map<String, String> headers,
+                           Map<String, Object> queryParams, Object body, Duration timeout,
+                           String authType, String credentialKey)
+    {
+        this(url, method, headers, queryParams, body, timeout, authType, credentialKey, null);
+    }
 
     public OutboundRequest
     {
@@ -47,6 +56,7 @@ public record OutboundRequest(String url, String method, Map<String, String> hea
         method = method.trim().toUpperCase();
         headers = headers == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(headers));
         queryParams = queryParams == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(queryParams));
+        tenantId = tenantId == null || tenantId.isBlank() ? null : tenantId.trim();
     }
 
     public boolean hasBody()
@@ -54,15 +64,15 @@ public record OutboundRequest(String url, String method, Map<String, String> hea
         return body != null;
     }
 
-    /** 换预算但不丢鉴权：401 恰是重试最常见的原因，只换超时把策略丢掉是坑 */
+    /** 换预算但不丢鉴权/租户：401 恰是重试最常见的原因，只换超时把策略丢掉是坑 */
     public OutboundRequest withTimeout(Duration newTimeout)
     {
-        return new OutboundRequest(url, method, headers, queryParams, body, newTimeout, authType, credentialKey);
+        return new OutboundRequest(url, method, headers, queryParams, body, newTimeout, authType, credentialKey, tenantId);
     }
 
     /** 只覆盖幂等/链路字段用的构造入口（落库时补齐） */
     public OutboundRequest withAuth(String newAuthType, String newCredentialKey)
     {
-        return new OutboundRequest(url, method, headers, queryParams, body, timeout, newAuthType, newCredentialKey);
+        return new OutboundRequest(url, method, headers, queryParams, body, timeout, newAuthType, newCredentialKey, tenantId);
     }
 }

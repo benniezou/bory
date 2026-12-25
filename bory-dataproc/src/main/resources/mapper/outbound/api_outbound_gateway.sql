@@ -107,6 +107,10 @@ CREATE UNIQUE INDEX uk_outb_idempotency ON api_outbound_task (tenant_id, idempot
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS api_outbound_task_history LIKE api_outbound_task;
 
+-- CREATE TABLE ... LIKE 会原样复制主表的幂等唯一索引；归档表跨时间可复用同一幂等键，
+-- 继承该唯一索引会让归档 INSERT 撞键失败，因此建表后显式移除（普通查询索引保留）。
+ALTER TABLE api_outbound_task_history DROP INDEX uk_outb_idempotency;
+
 -- ---------------------------------------------------------------------------
 -- 3. 尝试历史（只追加）：重试轨迹、签名对账、SLI 的唯一数据源
 -- ---------------------------------------------------------------------------
@@ -137,6 +141,12 @@ CREATE TABLE IF NOT EXISTS api_outbound_attempt
 
 CREATE INDEX idx_attempt_task ON api_outbound_attempt (task_id, attempt_no);
 CREATE INDEX idx_attempt_time ON api_outbound_attempt (create_time);
+
+-- ---------------------------------------------------------------------------
+-- 3.1 尝试历史归档表：列定义与 api_outbound_attempt 逐列一致（CREATE TABLE ... LIKE）
+--     清理任务行时必须在同一事务内先归档 attempt 行，否则 attempt 删除即永久丢失。
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS api_outbound_attempt_history LIKE api_outbound_attempt;
 
 -- ---------------------------------------------------------------------------
 -- 4. 事务性 Outbox：替代「写表 + 发 MQ」双写
