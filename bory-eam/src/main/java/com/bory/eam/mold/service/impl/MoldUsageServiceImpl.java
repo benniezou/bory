@@ -83,6 +83,9 @@ public class MoldUsageServiceImpl implements IMoldUsageService
     /** 字典 erp_mold_life_method：产量计量 */
     private static final String LIFE_OUTPUT_QTY = "OUTPUT_QTY";
 
+    /** 使用类型：生产（工单终态自动下模只按 PRODUCTION 结算，试模/调机不受工单联动） */
+    private static final String USAGE_TYPE_PRODUCTION = "PRODUCTION";
+
     /** 可上模的模具状态 */
     private static final String MOLD_AVAILABLE = "AVAILABLE";
 
@@ -211,6 +214,19 @@ public class MoldUsageServiceImpl implements IMoldUsageService
                 .eq(MoldUsage::getStatus, UsageStatusEnum.USING.name())
                 .orderByDesc(MoldUsage::getId)
                 .last("limit 1"));
+    }
+
+    @Override
+    public List<MoldUsage> selectOpenProductionsByOrder(Long productionOrderId)
+    {
+        if (productionOrderId == null)
+        {
+            return List.of();
+        }
+        return moldUsageMapper.selectList(new LambdaQueryWrapper<MoldUsage>()
+                .eq(MoldUsage::getProductionOrderId, productionOrderId)
+                .eq(MoldUsage::getUsageType, USAGE_TYPE_PRODUCTION)
+                .eq(MoldUsage::getStatus, UsageStatusEnum.USING.name()));
     }
 
     /** 使用记录转 VO：行内补模具/物料/工单快照，前端不渲染雪花 ID */

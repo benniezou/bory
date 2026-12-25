@@ -1,5 +1,7 @@
 package com.bory.eam.mold.service;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.eam.mold.domain.MoldUsage;
@@ -43,6 +45,16 @@ public interface IMoldUsageService
      * </p>
      */
     MoldUsage selectOpenUsageByMold(Long moldId);
+
+    /**
+     * 查询某生产工单当前全部进行中（USING）的 PRODUCTION 使用记录，无则返回空列表（EAM-B3b 工单终态自动下模只读入口）。
+     * <p>
+     * 同一工单可在多副模具上模；本方法只读不锁，结算串行化仍由 {@link #finishUsage} 的
+     * 「mold → usage」锁序负责。
+     * </p>
+     */
+    List<MoldUsage> selectOpenProductionsByOrder(Long productionOrderId);
+
 
     /**
      * 上模登记。事务内固定顺序（design §5.1）：

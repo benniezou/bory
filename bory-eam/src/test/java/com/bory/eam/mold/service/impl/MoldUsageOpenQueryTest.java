@@ -75,4 +75,34 @@ class MoldUsageOpenQueryTest
         when(moldUsageMapper.selectOne(any())).thenReturn(null);
         assertNull(service.selectOpenUsageByMold(500L));
     }
+
+    @Test
+    void nullOrderReturnsEmptyWithoutQuery()
+    {
+        assertEquals(java.util.List.of(), service.selectOpenProductionsByOrder(null));
+        verifyNoInteractions(moldUsageMapper);
+    }
+
+    /** EAM-B3b 工单终态自动下模谓词：production_order_id + usage_type=PRODUCTION + status=USING */
+    @Test
+    void openProductionsByOrderQueryPinsWrapper()
+    {
+        com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<MoldUsage>[] captured =
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper[1];
+        when(moldUsageMapper.selectList(any())).thenAnswer(inv -> {
+            captured[0] = inv.getArgument(0);
+            return java.util.List.of();
+        });
+
+        service.selectOpenProductionsByOrder(800L);
+
+        String sql = captured[0].getSqlSegment();
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("production_order_id"), sql);
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("usage_type"), sql);
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("status"), sql);
+        java.util.Collection<Object> params = captured[0].getParamNameValuePairs().values();
+        org.junit.jupiter.api.Assertions.assertTrue(params.contains(800L), params.toString());
+        org.junit.jupiter.api.Assertions.assertTrue(params.contains("PRODUCTION"), params.toString());
+        org.junit.jupiter.api.Assertions.assertTrue(params.contains("USING"), params.toString());
+    }
 }
