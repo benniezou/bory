@@ -5,8 +5,8 @@
  * - 顶部统计卡（总数/在用/维修中/净值合计）与列表并行刷新
  * - 资产分类筛选支持选中非末级节点（后端按分类路径包含全部下级），也支持筛选已停用的历史分类
  * - 建档/编辑走抽屉（扩展信息仅建档可维护），详情抽屉带业务时间线
- * - 报修/报废提供轻量 prompt 入口；完整报废表单见报废页
- * - 已报废资产仍可编辑（抽屉内仅备注可改），报修/报废入口置灰
+ * - 报废提供轻量 prompt 入口；完整报废表单见报废页
+ * - 已报废资产仍可编辑（抽屉内仅备注可改），报废入口置灰
  * - 删除仅对闲置、无折旧、无业务记录的资产开放（服务端二次守卫）
  * - 导入按资产编号匹配：留空自动发号，勾选覆盖可更新已有资产
  */
@@ -17,7 +17,6 @@ import { delAsset, getAssetStats, listAsset } from '@/api/gad/asset/base/info'
 import { getCategoryTree } from '@/api/gad/asset/base/category'
 import type { AssetCategoryNode } from '@/types/api/gad/asset/base/category'
 import { querySelectableSites } from '@/api/gad/site'
-import { addRepair } from '@/api/gad/eam/maintenance/repair'
 import { addScrap } from '@/api/gad/asset/base/scrap'
 import ExcelImportDialog from '@/components/ExcelImportDialog/index.vue'
 import AssetFormDrawer from './components/AssetFormDrawer.vue'
@@ -136,21 +135,6 @@ function handleEdit(row: AssetInfo) {
 
 function handleDetail(row: AssetInfo) {
   detailDrawerRef.value.open(row.id)
-}
-
-function handleRepair(row: AssetInfo) {
-  ElMessageBox.prompt('请输入故障描述', `报修 - ${row.assetName || row.assetCode}`, {
-    inputType: 'textarea',
-    inputPlaceholder: '如：主轴异响、无法启动',
-    inputValidator: (value: string) => (value && value.trim() ? true : '故障描述不能为空'),
-  })
-    .then(({ value }: { value: string }) =>
-      addRepair({ assetId: row.id!, faultDesc: value.trim() }).then(() => {
-        proxy?.$modal.msgSuccess('报修成功，资产已进入维修中')
-        refreshAll()
-      }),
-    )
-    .catch(() => {})
 }
 
 function handleScrap(row: AssetInfo) {
@@ -324,16 +308,6 @@ loadCategoryOptions()
             v-hasPermi="['asset:info:edit']"
           >
             编辑
-          </el-button>
-          <el-button
-            link
-            type="warning"
-            icon="Tools"
-            :disabled="!canOperate(scope.row)"
-            @click="handleRepair(scope.row)"
-            v-hasPermi="['eam:repair:add']"
-          >
-            报修
           </el-button>
           <el-button
             link

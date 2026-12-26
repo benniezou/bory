@@ -55,8 +55,8 @@ export const constantRoutes = [
   },
   {
     // 扫码点检独立页：全屏无侧边栏，由二维码 URL 直接打开
-    path: '/gad/insp/scan',
-    component: () => import('@/views/gad/insp/scan/index.vue'),
+    path: '/eam/insp/scan',
+    component: () => import('@/views/eam/insp/scan/index.vue'),
     hidden: true,
     meta: { title: '扫码点检', noCache: true }
   },
