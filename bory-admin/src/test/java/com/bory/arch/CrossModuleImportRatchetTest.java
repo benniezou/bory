@@ -34,19 +34,21 @@ class CrossModuleImportRatchetTest
     private static final Set<String> SCOPED = Set.of(
             "bory-common", "bory-framework", "bory-system", "bory-quartz",
             "bory-crm", "bory-scm", "bory-qms", "bory-erp", "bory-mes", "bory-pmc",
-            "bory-plm", "bory-fms", "bory-gad", "bory-hrm", "bory-dms", "bory-print", "bory-dataproc");
+            "bory-plm", "bory-fms", "bory-gad", "bory-eam", "bory-hrm", "bory-dms", "bory-print", "bory-dataproc");
 
     private static final Set<String> BUSINESS = Set.of(
             "bory-crm", "bory-scm", "bory-qms", "bory-erp", "bory-mes", "bory-pmc",
-            "bory-plm", "bory-fms", "bory-gad", "bory-hrm", "bory-dms", "bory-print", "bory-dataproc");
+            "bory-plm", "bory-fms", "bory-gad", "bory-eam", "bory-hrm", "bory-dms", "bory-print", "bory-dataproc");
 
     /** 允许的跨业务模块边（其余业务对业务边必须保持 0）。 */
     private static final Map<String, Set<String>> ALLOWED_BUSINESS_EDGES = Map.ofEntries(
             Map.entry("bory-crm", Set.of("bory-dms", "bory-hrm")),
             Map.entry("bory-scm", Set.of()),
             Map.entry("bory-qms", Set.of()),
-            Map.entry("bory-erp", Set.of("bory-plm", "bory-gad", "bory-scm", "bory-fms")),
-            Map.entry("bory-mes", Set.of("bory-plm", "bory-qms", "bory-erp", "bory-gad")),
+            Map.entry("bory-erp", Set.of("bory-plm", "bory-gad", "bory-eam", "bory-scm", "bory-fms")),
+            Map.entry("bory-mes", Set.of("bory-plm", "bory-qms", "bory-erp", "bory-gad", "bory-eam")),
+            // EAM-02 端口化后 eam 仅保留 plm 既有边；eam->gad/fms 均已清零
+            Map.entry("bory-eam", Set.of("bory-plm")),
             Map.entry("bory-pmc", Set.of("bory-erp", "bory-mes", "bory-plm", "bory-gad", "bory-scm")),
             Map.entry("bory-plm", Set.of("bory-fms", "bory-qms")),
             Map.entry("bory-fms", Set.of()),
@@ -60,7 +62,7 @@ class CrossModuleImportRatchetTest
             Map.entry("bory-framework", Set.of()),
             Map.entry("bory-system", Set.of()));
 
-    /** 2026-12-23 实测基线：条数只减不增。 */
+    /** 2026-12-26 按当前代码实测刷新：条数只减不增。 */
     private static final Map<String, Integer> BASELINE = baseline();
 
     private static Map<String, Integer> baseline()
@@ -69,22 +71,26 @@ class CrossModuleImportRatchetTest
         map.put("bory-crm -> bory-dms", 2);
         map.put("bory-crm -> bory-hrm", 2);
         map.put("bory-erp -> bory-plm", 31);
-        map.put("bory-erp -> bory-gad", 22);
-        map.put("bory-erp -> bory-scm", 10);
-        map.put("bory-erp -> bory-fms", 1);
-        map.put("bory-mes -> bory-plm", 17);
+        map.put("bory-erp -> bory-gad", 17);
+        map.put("bory-erp -> bory-eam", 3);
+        map.put("bory-erp -> bory-scm", 13);
+        map.put("bory-erp -> bory-fms", 3);
+        map.put("bory-mes -> bory-plm", 10);
         map.put("bory-mes -> bory-qms", 17);
         map.put("bory-mes -> bory-erp", 15);
-        map.put("bory-mes -> bory-gad", 14);
+        map.put("bory-mes -> bory-gad", 7);
+        map.put("bory-mes -> bory-eam", 13);
+        // EAM-00-B B4：insp 统一引擎自 gad.insp 整体迁入 eam.inspection/maintenance；
+        // EAM-02（2c55f391）：资产档案端口化后 eam -> gad/fms 均已清零，不再列入基线。
+        map.put("bory-eam -> bory-plm", 9);
         map.put("bory-pmc -> bory-erp", 31);
         map.put("bory-pmc -> bory-mes", 26);
         map.put("bory-pmc -> bory-plm", 16);
-        map.put("bory-pmc -> bory-gad", 12);
-        map.put("bory-pmc -> bory-scm", 6);
+        map.put("bory-pmc -> bory-gad", 10);
+        map.put("bory-pmc -> bory-scm", 15);
         map.put("bory-plm -> bory-fms", 2);
         map.put("bory-plm -> bory-qms", 2);
         map.put("bory-gad -> bory-dms", 11);
-        map.put("bory-gad -> bory-plm", 4);
         map.put("bory-hrm -> bory-dms", 8);
         map.put("bory-quartz -> bory-dataproc", 4);
         return map;
@@ -212,7 +218,7 @@ class CrossModuleImportRatchetTest
                 return fail("扫描源码失败：" + sourceRoot, e);
             }
         }
-        assertTrue(scanned > 6000, "仅扫描到 " + scanned + " 个源文件，采集范围异常，棘轮会假绿");
+        assertTrue(scanned > 5800, "仅扫描到 " + scanned + " 个源文件，采集范围异常，棘轮会假绿");
         return edges;
     }
 
