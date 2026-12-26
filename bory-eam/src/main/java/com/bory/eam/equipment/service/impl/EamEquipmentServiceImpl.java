@@ -322,7 +322,7 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
                         .orderByDesc(AssetRepairRecord::getGmtCreate)
                         .last("LIMIT 5"))
                 : Collections.emptyList());
-        vo.setRecentMaintenances(SecurityUtils.hasPermi("eam:maintenance:query")
+        vo.setRecentMaintenances(SecurityUtils.hasPermi("eam:maint:query")
                 ? maintenanceTaskMapper.selectList(new LambdaQueryWrapper<EamMaintTask>()
                         .eq(EamMaintTask::getEquipmentId, eq.getId())
                         .orderByDesc(EamMaintTask::getCreateTime)

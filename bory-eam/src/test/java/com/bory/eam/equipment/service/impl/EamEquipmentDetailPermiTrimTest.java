@@ -109,7 +109,7 @@ class EamEquipmentDetailPermiTrimTest
     void detailIncludesSubResourcesWithPermissions()
     {
         loginAs(Set.of("eam:equipment:query", "asset:info:query", "eam:repair:query",
-                "eam:maintenance:query", "eam:calibration:query"));
+                "eam:maint:query", "eam:calibration:query"));
         EamEquipment eq = new EamEquipment();
         eq.setId(9L);
         eq.setAssetId(77L);

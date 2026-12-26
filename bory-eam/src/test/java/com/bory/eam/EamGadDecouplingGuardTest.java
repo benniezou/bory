@@ -63,6 +63,50 @@ class EamGadDecouplingGuardTest
                 "bory-eam/pom.xml 不得再声明 bory-fms 依赖（资产档案已端口化）");
     }
 
+    @Test
+    void eamFrontendStaysInEamNamespace() throws IOException
+    {
+        Path repo = repoRoot();
+        Path ui = repo.resolve("bory-ui/src");
+        List<String> legacyDirs = List.of(
+                "views/gad/eam", "api/gad/eam", "types/gad/eam", "types/api/gad/eam");
+        for (String legacyDir : legacyDirs)
+        {
+            assertFalse(Files.exists(ui.resolve(legacyDir)),
+                    "EAM 前端旧命名域目录应已迁至 eam：" + legacyDir);
+        }
+        List<String> requiredDirs = List.of(
+                "views/eam/equipment", "views/eam/insp", "views/eam/maint", "views/eam/overview",
+                "api/eam/equipment", "api/eam/insp", "api/eam/overview", "types/eam/insp");
+        for (String requiredDir : requiredDirs)
+        {
+            assertTrue(Files.isDirectory(ui.resolve(requiredDir)),
+                    "缺少 EAM 前端目录：" + requiredDir);
+        }
+        List<String> violations = new ArrayList<>();
+        try (Stream<Path> stream = Files.walk(ui))
+        {
+            for (Path file : stream.filter(Files::isRegularFile)
+                    .filter(p -> p.toString().endsWith(".ts")
+                            || p.toString().endsWith(".vue")
+                            || p.toString().endsWith(".js"))
+                    .sorted().toList())
+            {
+                String content = Files.readString(file);
+                if (content.contains("gad/eam")
+                        || content.contains("gad/insp")
+                        || content.contains("gad:insp:")
+                        || content.contains("gad:eam:maint:"))
+                {
+                    violations.add(repo.relativize(file).toString());
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(),
+                "EAM 前端不得残留 gad/eam、gad/insp 或 gad:insp:/gad:eam:maint: 权限串：\n"
+                        + String.join("\n", violations));
+    }
+
     private Path repoRoot()
     {
         Path dir = Path.of(System.getProperty("user.dir")).toAbsolutePath();
