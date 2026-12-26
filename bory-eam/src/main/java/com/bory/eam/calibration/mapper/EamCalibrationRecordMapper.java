@@ -1,7 +1,7 @@
-package com.bory.eam.mapper;
+package com.bory.eam.calibration.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.bory.eam.domain.EamCalibrationRecord;
+import com.bory.eam.calibration.domain.EamCalibrationRecord;
 import org.apache.ibatis.annotations.Mapper;
 
 /**

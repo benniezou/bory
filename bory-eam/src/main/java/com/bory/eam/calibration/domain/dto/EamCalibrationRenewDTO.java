@@ -1,4 +1,4 @@
-package com.bory.eam.domain.dto;
+package com.bory.eam.calibration.domain.dto;
 
 import java.time.LocalDate;
 

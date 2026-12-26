@@ -1,4 +1,4 @@
-package com.bory.eam.domain;
+package com.bory.eam.calibration.domain;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
