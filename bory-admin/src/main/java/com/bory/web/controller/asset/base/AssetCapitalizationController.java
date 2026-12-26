@@ -1,9 +1,9 @@
 package com.bory.web.controller.asset.base;
 
-import com.bory.gad.asset.domain.dto.AssetCapitalizationConfirmDTO;
-import com.bory.gad.asset.domain.dto.AssetCapitalizationDiscardDTO;
-import com.bory.gad.asset.domain.dto.AssetCapitalizationQuery;
-import com.bory.gad.asset.service.IAssetCapitalizationService;
+import com.bory.fms.asset.domain.dto.AssetCapitalizationConfirmDTO;
+import com.bory.fms.asset.domain.dto.AssetCapitalizationDiscardDTO;
+import com.bory.fms.asset.domain.dto.AssetCapitalizationQuery;
+import com.bory.fms.asset.service.IAssetCapitalizationService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

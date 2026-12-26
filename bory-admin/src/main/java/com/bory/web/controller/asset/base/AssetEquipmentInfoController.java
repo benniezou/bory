@@ -2,11 +2,11 @@ package com.bory.web.controller.asset.base;
 
 import jakarta.validation.Valid;
 
-import com.bory.gad.asset.domain.dto.AssetEquipmentBundleDTO;
-import com.bory.gad.asset.domain.AssetEquipmentInfo;
-import com.bory.gad.asset.domain.AssetEquipmentInspectionBinding;
-import com.bory.gad.asset.domain.AssetEquipmentProductRelation;
-import com.bory.gad.asset.service.IAssetEquipmentInfoService;
+import com.bory.fms.asset.domain.dto.AssetEquipmentBundleDTO;
+import com.bory.fms.asset.domain.AssetEquipmentInfo;
+import com.bory.fms.asset.domain.AssetEquipmentInspectionBinding;
+import com.bory.fms.asset.domain.AssetEquipmentProductRelation;
+import com.bory.fms.asset.service.IAssetEquipmentInfoService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

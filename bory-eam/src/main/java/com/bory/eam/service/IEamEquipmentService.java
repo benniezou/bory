@@ -2,9 +2,9 @@ package com.bory.eam.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.gad.asset.domain.AssetCategory;
-import com.bory.gad.asset.domain.AssetEquipmentInfo;
-import com.bory.gad.asset.domain.AssetInfo;
+import com.bory.fms.asset.domain.AssetCategory;
+import com.bory.fms.asset.domain.AssetEquipmentInfo;
+import com.bory.fms.asset.domain.AssetInfo;
 import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.domain.dto.AssetImportQuery;
 import com.bory.eam.domain.vo.AssetImportCandidateVO;

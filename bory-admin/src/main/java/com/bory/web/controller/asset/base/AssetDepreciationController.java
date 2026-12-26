@@ -1,10 +1,10 @@
 package com.bory.web.controller.asset.base;
 
-import com.bory.gad.asset.domain.AssetDepreciation;
-import com.bory.gad.asset.domain.dto.AssetDepreciationPreviewDTO;
-import com.bory.gad.asset.domain.dto.AssetDepreciationReverseDTO;
-import com.bory.gad.asset.domain.dto.AssetDepreciationRunDTO;
-import com.bory.gad.asset.service.IAssetDepreciationService;
+import com.bory.fms.asset.domain.AssetDepreciation;
+import com.bory.fms.asset.domain.dto.AssetDepreciationPreviewDTO;
+import com.bory.fms.asset.domain.dto.AssetDepreciationReverseDTO;
+import com.bory.fms.asset.domain.dto.AssetDepreciationRunDTO;
+import com.bory.fms.asset.service.IAssetDepreciationService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

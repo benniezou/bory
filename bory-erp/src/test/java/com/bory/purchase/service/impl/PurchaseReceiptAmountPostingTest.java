@@ -8,7 +8,7 @@ import java.util.Set;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.gad.asset.service.IAssetCapitalizationService;
+import com.bory.fms.asset.service.IAssetCapitalizationService;
 import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.common.exception.ServiceException;

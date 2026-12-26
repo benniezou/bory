@@ -24,11 +24,11 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.mapper.EamEquipmentMapper;
-import com.bory.gad.asset.domain.AssetCategory;
-import com.bory.gad.asset.domain.AssetInfo;
-import com.bory.gad.asset.mapper.AssetCategoryMapper;
-import com.bory.gad.asset.mapper.AssetEquipmentInfoMapper;
-import com.bory.gad.asset.mapper.AssetInfoMapper;
+import com.bory.fms.asset.domain.AssetCategory;
+import com.bory.fms.asset.domain.AssetInfo;
+import com.bory.fms.asset.mapper.AssetCategoryMapper;
+import com.bory.fms.asset.mapper.AssetEquipmentInfoMapper;
+import com.bory.fms.asset.mapper.AssetInfoMapper;
 import com.bory.system.number.service.BusinessNumberService;
 
 import ch.qos.logback.classic.Level;

@@ -7,8 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-import com.bory.gad.asset.event.AssetChangeEvent;
-import com.bory.gad.asset.service.impl.AssetAuditSupport;
+import com.bory.fms.asset.event.AssetChangeEvent;
+import com.bory.fms.asset.service.impl.AssetAuditSupport;
 import com.bory.eam.domain.EamEquipment;
 import com.bory.eam.mapper.EamEquipmentMapper;
 

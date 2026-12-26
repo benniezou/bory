@@ -8,9 +8,9 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.bory.gad.asset.domain.AssetConstants;
-import com.bory.gad.asset.service.impl.AssetAuditSupport;
-import com.bory.gad.asset.service.impl.AssetSiteSupport;
+import com.bory.fms.asset.domain.AssetConstants;
+import com.bory.fms.asset.service.impl.AssetAuditSupport;
+import com.bory.fms.asset.service.impl.AssetSiteSupport;
 import com.bory.eam.domain.AssetRepairPart;
 import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.eam.domain.dto.AssetRepairPartSaveDTO;
@@ -24,7 +24,7 @@ import com.bory.eam.domain.vo.RepairPartIssueDraftView;
 import com.bory.eam.service.IRepairPartIssuePort;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
-import com.bory.gad.site.domain.Site;
+import com.bory.common.port.SiteRefQueryPort.SiteRef;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -108,7 +108,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
                 throw new ServiceException("一次登记只能选择同一个出库仓库，请分批提交");
             }
         }
-        Site warehouse = siteSupport.requireUsage(warehouseSiteId, AssetSiteSupport.USAGE_WAREHOUSE);
+        SiteRef warehouse = siteSupport.requireUsage(warehouseSiteId, AssetSiteSupport.USAGE_WAREHOUSE);
 
         // 3) 既有草稿必须同仓：跨仓追加会在库存 updateIssue 阶段整单回滚，提前给明确提示
         RepairPartIssueDraftView draft = repairPartIssuePort.selectDraft(ISSUE_TYPE, SOURCE_DOC_TYPE, repairId);
@@ -149,7 +149,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
             {
                 throw new ServiceException("备件计划领用量必须大于 0：" + material.getMaterialCode());
             }
-            Site zone = requireSubSite(item.getZoneSiteId(), warehouse, "库区");
+            SiteRef zone = requireSubSite(item.getZoneSiteId(), warehouse, "库区");
             requireSubSite(item.getLocationSiteId(), zone, "库位");
 
             lineNo += LINE_STEP;
@@ -215,13 +215,13 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
     }
 
     /** 库区/库位必填，且必须落在父节点子树内（库存出库明细锁定到库位，无法留空后补） */
-    private Site requireSubSite(Long siteId, Site parent, String label)
+    private SiteRef requireSubSite(Long siteId, SiteRef parent, String label)
     {
         if (siteId == null)
         {
             throw new ServiceException(label + "不能为空");
         }
-        Site node = siteSupport.requireEnabledSite(siteId);
+        SiteRef node = siteSupport.requireEnabledSite(siteId);
         if (!AssetSiteSupport.isWithin(node, parent))
         {
             throw new ServiceException(String.format("%s【%s】不属于【%s】", label,

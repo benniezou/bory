@@ -14,10 +14,10 @@ import java.util.Set;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.gad.asset.domain.AssetInfo;
-import com.bory.gad.asset.mapper.AssetCategoryMapper;
-import com.bory.gad.asset.mapper.AssetEquipmentInfoMapper;
-import com.bory.gad.asset.mapper.AssetInfoMapper;
+import com.bory.fms.asset.domain.AssetInfo;
+import com.bory.fms.asset.mapper.AssetCategoryMapper;
+import com.bory.fms.asset.mapper.AssetEquipmentInfoMapper;
+import com.bory.fms.asset.mapper.AssetInfoMapper;
 import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.eam.domain.AssetRepairRecord;

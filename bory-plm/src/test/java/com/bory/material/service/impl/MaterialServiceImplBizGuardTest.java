@@ -136,7 +136,7 @@ class MaterialServiceImplBizGuardTest
     {
         zeroBomReferences();
         inject("materialReferenceGuards", List.of());
-        when(materialMapper.selectBatchIds(any())).thenReturn(List.of());
+        when(materialMapper.selectByIds(any())).thenReturn(List.of());
         when(materialMapper.deleteByIds(any())).thenReturn(1);
 
         assertEquals(1, service.deleteMaterialByIds(new Long[]{1L}));

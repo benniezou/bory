@@ -1,8 +1,8 @@
 package com.bory.web.controller.asset.base;
 
-import com.bory.gad.asset.domain.AssetChangeRecord;
-import com.bory.gad.asset.domain.dto.AssetChangeDTO;
-import com.bory.gad.asset.service.IAssetChangeService;
+import com.bory.fms.asset.domain.AssetChangeRecord;
+import com.bory.fms.asset.domain.dto.AssetChangeDTO;
+import com.bory.fms.asset.service.IAssetChangeService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
