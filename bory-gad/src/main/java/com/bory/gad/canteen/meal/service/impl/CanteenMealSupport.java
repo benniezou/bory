@@ -9,7 +9,7 @@ import com.bory.gad.canteen.meal.domain.CanteenMealRecord;
 import com.bory.gad.canteen.meal.domain.CanteenMealRecordLine;
 import com.bory.gad.canteen.meal.domain.CanteenMealReversal;
 import com.bory.gad.canteen.meal.domain.CanteenSubsidyRule;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import org.springframework.util.StringUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;

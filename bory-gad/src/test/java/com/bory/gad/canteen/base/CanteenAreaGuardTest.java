@@ -11,7 +11,7 @@ import com.bory.gad.canteen.base.mapper.CanteenAreaMapper;
 import com.bory.gad.canteen.base.mapper.CanteenMapper;
 import com.bory.gad.canteen.base.service.impl.CanteenAreaServiceImpl;
 import com.bory.gad.canteen.base.service.impl.CanteenAreaTxService;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

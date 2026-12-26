@@ -2,6 +2,7 @@ package com.bory.system.number.service;
 
 import java.util.List;
 import java.util.Map;
+import com.bory.common.port.BusinessNumberPort;
 import com.bory.system.number.domain.NumberRule;
 import com.bory.system.number.domain.NumberRuleSegment;
 
@@ -16,7 +17,7 @@ import com.bory.system.number.domain.NumberRuleSegment;
  *
  * @author bory
  */
-public interface BusinessNumberService
+public interface BusinessNumberService extends BusinessNumberPort
 {
     /**
      * 正式生成业务编码（匹配规则、消耗流水、写生成日志）

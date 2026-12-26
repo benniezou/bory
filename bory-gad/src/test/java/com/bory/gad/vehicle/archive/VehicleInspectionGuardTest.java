@@ -1,7 +1,7 @@
 package com.bory.gad.vehicle.archive;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.vehicle.archive.constants.VehicleInspectionConstants;
 import com.bory.gad.vehicle.archive.domain.VehicleInspection;
 import com.bory.gad.vehicle.archive.dto.VehicleInspectionCreateRequest;

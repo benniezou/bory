@@ -1,6 +1,6 @@
 package com.bory.eam.base;
 
-import com.bory.gad.common.support.OperatorContext;
+import com.bory.common.support.OperatorContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.MockedStatic;

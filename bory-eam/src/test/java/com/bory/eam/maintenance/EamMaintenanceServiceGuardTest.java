@@ -2,7 +2,7 @@ package com.bory.eam.maintenance;
 
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.base.EamInspGuardTestBase;
-import com.bory.gad.common.support.BusinessNumberGenerator;
+import com.bory.common.support.BusinessNumberGenerator;
 import com.bory.eam.inspection.InspTestSupport;
 import com.bory.eam.inspection.constants.InspConstants;
 import com.bory.eam.maintenance.domain.EamMaintenanceHistory;

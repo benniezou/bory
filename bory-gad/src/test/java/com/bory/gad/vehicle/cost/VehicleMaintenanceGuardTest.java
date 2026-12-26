@@ -1,8 +1,8 @@
 package com.bory.gad.vehicle.cost;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.BusinessNumberGenerator;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.BusinessNumberGenerator;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.vehicle.cost.constants.VehicleMaintenanceConstants;
 import com.bory.gad.vehicle.cost.domain.VehicleMaintenance;
 import com.bory.gad.vehicle.cost.domain.VehicleMaintenanceLine;

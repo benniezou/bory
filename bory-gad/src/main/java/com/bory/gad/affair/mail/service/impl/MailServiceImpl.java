@@ -16,11 +16,11 @@ import com.bory.gad.affair.mail.service.IMailService;
 import com.bory.gad.affair.mail.vo.MailDetailVO;
 import com.bory.gad.affair.mail.vo.MailHandoverVO;
 import com.bory.gad.affair.mail.vo.MailRegisterVO;
-import com.bory.gad.common.support.BusinessNumberGenerator;
-import com.bory.gad.common.support.IdempotencyGuard;
-import com.bory.gad.common.support.OperatorContext;
-import com.bory.gad.common.support.RequestFingerprint;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.BusinessNumberGenerator;
+import com.bory.common.support.IdempotencyGuard;
+import com.bory.common.support.OperatorContext;
+import com.bory.common.support.RequestFingerprint;
+import com.bory.common.support.ValueFormats;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 

@@ -87,16 +87,15 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-system</artifactId>
         </dependency>
-        <!-- EAM-B2 设备链自 gad 析出：过渡期依赖资产主档/巡检保养引擎（AssetInfo、EamMaintTask），
-             资产析出 FMS（B5）后反转 -->
-        <dependency>
-            <groupId>com.bory</groupId>
-            <artifactId>bory-gad</artifactId>
-        </dependency>
         <!-- 维修备件领用快照物料编码/名称（material 已并入 bory-plm） -->
         <dependency>
             <groupId>com.bory</groupId>
             <artifactId>bory-plm</artifactId>
+        </dependency>
+        <!-- 过渡期资产档案读取（AssetInfo/AssetEquipmentInfo/AssetCategory），待 EAM-02 端口化 -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-fms</artifactId>
         </dependency>
 
         <dependency>

@@ -1,9 +1,9 @@
 package com.bory.gad.purchase.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.domain.StatusLog;
-import com.bory.gad.common.support.AuditTrail;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.domain.StatusLog;
+import com.bory.common.support.AuditTrail;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.purchase.PurchaseGuardTestBase;
 import com.bory.gad.purchase.PurchaseTestSupport;
 import com.bory.gad.purchase.domain.PurchaseOrderLink;

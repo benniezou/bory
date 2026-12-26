@@ -2,8 +2,8 @@ package com.bory.gad.meeting.room;
 
 import com.bory.common.constant.HttpStatus;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.AuditTrail;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.AuditTrail;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.meeting.room.constants.MeetingRoomConstants;
 import com.bory.gad.meeting.room.domain.MeetingRoom;
 import com.bory.gad.meeting.room.domain.MeetingRoomStatusHistory;

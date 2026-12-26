@@ -1,9 +1,9 @@
-package com.bory.gad.common.support;
+package com.bory.common.support;
 
-import com.bory.gad.common.domain.ReviewRecord;
-import com.bory.gad.common.domain.StatusLog;
-import com.bory.gad.common.mapper.ReviewRecordMapper;
-import com.bory.gad.common.mapper.StatusLogMapper;
+import com.bory.common.support.domain.ReviewRecord;
+import com.bory.common.support.domain.StatusLog;
+import com.bory.common.support.mapper.ReviewRecordMapper;
+import com.bory.common.support.mapper.StatusLogMapper;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;

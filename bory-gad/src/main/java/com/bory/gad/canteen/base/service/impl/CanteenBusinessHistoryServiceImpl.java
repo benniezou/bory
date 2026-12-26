@@ -10,7 +10,7 @@ import com.bory.gad.canteen.base.dto.CanteenBusinessHistoryQuery;
 import com.bory.gad.canteen.base.mapper.CanteenBusinessHistoryMapper;
 import com.bory.gad.canteen.base.service.ICanteenBusinessHistoryService;
 import com.bory.gad.canteen.base.vo.CanteenBusinessHistoryVO;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 

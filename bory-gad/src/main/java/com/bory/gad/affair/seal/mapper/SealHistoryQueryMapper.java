@@ -1,6 +1,6 @@
 package com.bory.gad.affair.seal.mapper;
 
-import com.bory.gad.common.domain.StatusLog;
+import com.bory.common.support.domain.StatusLog;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;

@@ -1,6 +1,6 @@
 package com.bory.gad.visitor.support;
 
-import com.bory.gad.common.support.OperatorContext;
+import com.bory.common.support.OperatorContext;
 import com.bory.gad.visitor.domain.VisitorBusinessHistory;
 import com.bory.gad.visitor.domain.VisitorDataAccessLog;
 import com.bory.gad.visitor.mapper.VisitorBusinessHistoryMapper;

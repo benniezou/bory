@@ -1,7 +1,7 @@
 package com.bory.gad.meeting.room.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.meeting.room.constants.MeetingRoomConstants;
 import com.bory.gad.meeting.room.domain.MeetingRoom;
 import org.springframework.util.StringUtils;

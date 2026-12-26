@@ -1,8 +1,8 @@
 package com.bory.gad.vehicle.safety;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.BusinessNumberGenerator;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.BusinessNumberGenerator;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.vehicle.archive.domain.VehicleDriver;
 import com.bory.gad.vehicle.archive.mapper.DriverQualificationMapper;
 import com.bory.gad.vehicle.archive.mapper.VehicleDriverMapper;

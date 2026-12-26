@@ -11,7 +11,7 @@ import com.bory.gad.base.config.mapper.ServiceConfigHistoryMapper;
 import com.bory.gad.base.config.mapper.ServiceConfigMapper;
 import com.bory.gad.base.config.service.impl.ServiceConfigServiceImpl;
 import com.bory.gad.base.config.service.impl.ServiceConfigTxService;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

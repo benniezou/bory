@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.vehicle.history.constants.VehicleHistoryConstants;
 import com.bory.gad.vehicle.history.domain.VehicleBusinessHistory;
 import com.bory.gad.vehicle.history.dto.VehicleHistoryQuery;

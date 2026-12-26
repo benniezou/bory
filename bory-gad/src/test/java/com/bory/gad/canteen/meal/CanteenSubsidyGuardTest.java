@@ -21,7 +21,7 @@ import com.bory.gad.canteen.meal.service.impl.CanteenSubsidyRuleServiceImpl;
 import com.bory.gad.canteen.meal.service.impl.CanteenSubsidyRuleTxService;
 import com.bory.gad.canteen.meal.vo.CanteenEmployeeSubsidyVO;
 import com.bory.gad.canteen.meal.vo.CanteenSubsidyRuleVO;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

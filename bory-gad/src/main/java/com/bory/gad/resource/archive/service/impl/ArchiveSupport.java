@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.resource.archive.constants.ResourceArchiveConstants;
 import com.bory.gad.resource.archive.domain.ResourceArchive;
 import com.bory.gad.resource.archive.domain.ResourceAttributeValue;

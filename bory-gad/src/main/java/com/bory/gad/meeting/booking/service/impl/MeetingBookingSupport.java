@@ -1,7 +1,7 @@
 package com.bory.gad.meeting.booking.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.meeting.booking.constants.MeetingBookingConstants;
 import org.springframework.util.StringUtils;
 import tools.jackson.core.JacksonException;

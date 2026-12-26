@@ -9,7 +9,7 @@ import com.bory.gad.affair.catalog.mapper.ServiceCategoryMapper;
 import com.bory.gad.affair.catalog.service.impl.ServiceCategoryServiceImpl;
 import com.bory.gad.affair.catalog.service.impl.ServiceCategoryTxService;
 import com.bory.gad.base.BaseGuardTestBase;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

@@ -2,10 +2,10 @@ package com.bory.gad.vehicle.archive.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.utils.OptimisticLockUtils;
-import com.bory.gad.common.domain.StatusLog;
-import com.bory.gad.common.support.AuditTrail;
-import com.bory.gad.common.support.IdempotencyGuard;
-import com.bory.gad.common.support.OperatorContext;
+import com.bory.common.support.domain.StatusLog;
+import com.bory.common.support.AuditTrail;
+import com.bory.common.support.IdempotencyGuard;
+import com.bory.common.support.OperatorContext;
 import com.bory.gad.vehicle.archive.constants.VehicleDocumentConstants;
 import com.bory.gad.vehicle.archive.domain.VehicleDocument;
 import com.bory.gad.vehicle.archive.mapper.VehicleDocumentMapper;

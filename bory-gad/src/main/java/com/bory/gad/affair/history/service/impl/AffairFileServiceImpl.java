@@ -9,10 +9,10 @@ import com.bory.gad.affair.history.dto.AffairFileUnbindRequest;
 import com.bory.gad.affair.history.mapper.AffairFileMapper;
 import com.bory.gad.affair.history.service.IAffairFileService;
 import com.bory.gad.affair.history.vo.AffairFileVO;
-import com.bory.gad.common.support.IdempotencyGuard;
-import com.bory.gad.common.support.OperatorContext;
-import com.bory.gad.common.support.RequestFingerprint;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.IdempotencyGuard;
+import com.bory.common.support.OperatorContext;
+import com.bory.common.support.RequestFingerprint;
+import com.bory.common.support.ValueFormats;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 

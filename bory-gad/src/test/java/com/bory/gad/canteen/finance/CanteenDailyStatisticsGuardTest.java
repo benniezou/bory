@@ -22,8 +22,8 @@ import com.bory.gad.canteen.finance.service.impl.CanteenDailyStatisticsTxService
 import com.bory.gad.canteen.finance.vo.CanteenDailyStatisticsVO;
 import com.bory.gad.canteen.meal.domain.CanteenMealRecord;
 import com.bory.gad.canteen.meal.mapper.CanteenMealRecordMapper;
-import com.bory.gad.common.domain.StatusLog;
-import com.bory.gad.common.support.AuditTrail;
+import com.bory.common.support.domain.StatusLog;
+import com.bory.common.support.AuditTrail;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

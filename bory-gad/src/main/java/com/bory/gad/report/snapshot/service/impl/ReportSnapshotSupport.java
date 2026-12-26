@@ -1,7 +1,7 @@
 package com.bory.gad.report.snapshot.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.report.snapshot.constants.ReportSnapshotConstants;
 import org.springframework.util.StringUtils;
 import tools.jackson.core.JacksonException;

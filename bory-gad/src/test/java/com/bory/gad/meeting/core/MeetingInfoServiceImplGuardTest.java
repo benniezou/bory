@@ -1,8 +1,8 @@
 package com.bory.gad.meeting.core;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.BusinessNumberGenerator;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.BusinessNumberGenerator;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.meeting.booking.domain.MeetingApplication;
 import com.bory.gad.meeting.booking.domain.MeetingArrangement;
 import com.bory.gad.meeting.booking.domain.MeetingBooking;

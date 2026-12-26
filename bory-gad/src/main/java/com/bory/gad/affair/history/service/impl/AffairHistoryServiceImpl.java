@@ -10,7 +10,7 @@ import com.bory.gad.affair.history.dto.AffairHistoryQuery;
 import com.bory.gad.affair.history.mapper.AffairHistoryMapper;
 import com.bory.gad.affair.history.service.IAffairHistoryService;
 import com.bory.gad.affair.history.vo.AffairHistoryVO;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 

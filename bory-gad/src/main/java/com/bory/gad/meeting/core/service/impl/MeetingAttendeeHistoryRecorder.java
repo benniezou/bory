@@ -1,7 +1,7 @@
 package com.bory.gad.meeting.core.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.OperatorContext;
+import com.bory.common.support.OperatorContext;
 import com.bory.gad.meeting.core.constants.MeetingCoreConstants;
 import com.bory.gad.meeting.core.domain.MeetingAttendee;
 import com.bory.gad.meeting.core.domain.MeetingAttendeeHistory;

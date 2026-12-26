@@ -1,8 +1,8 @@
 package com.bory.eam.inspection.support;
 
-import com.bory.gad.common.support.IdempotencyGuard;
-import com.bory.gad.common.support.OperatorContext;
-import com.bory.gad.common.support.RequestFingerprint;
+import com.bory.common.support.IdempotencyGuard;
+import com.bory.common.support.OperatorContext;
+import com.bory.common.support.RequestFingerprint;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

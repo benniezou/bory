@@ -2,8 +2,8 @@ package com.bory.eam.mold.service.impl;
 
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
-import com.bory.gad.site.domain.Site;
-import com.bory.gad.site.mapper.SiteMapper;
+import com.bory.common.port.SiteRefQueryPort;
+import com.bory.common.port.SiteRefQueryPort.SiteRef;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -29,14 +29,14 @@ public class MoldSiteSupport
     private static final int FULL_PATH_MAX_LENGTH = 255;
 
     @Autowired
-    private SiteMapper siteMapper;
+    private SiteRefQueryPort siteRefQueryPort;
 
     /**
      * 校验并返回启用中的地点；不存在或已停用均拒绝。
      */
-    public Site requireEnabledSite(Long siteId)
+    public SiteRef requireEnabledSite(Long siteId)
     {
-        Site site = siteId == null ? null : siteMapper.selectById(siteId);
+        SiteRef site = siteId == null ? null : siteRefQueryPort.findById(siteId);
         if (site == null)
         {
             throw new ServiceException("存放地点不存在：" + siteId);
@@ -51,7 +51,7 @@ public class MoldSiteSupport
     /**
      * 按物化路径逐级拼接地点名称；node_path 缺失时退回自身名称。
      */
-    public String buildFullPathName(Site site)
+    public String buildFullPathName(SiteRef site)
     {
         StringBuilder builder = new StringBuilder();
         String nodePath = site.getNodePath();
@@ -63,7 +63,7 @@ public class MoldSiteSupport
                 {
                     continue;
                 }
-                Site node = siteMapper.selectById(Long.parseLong(segment));
+                SiteRef node = siteRefQueryPort.findById(Long.parseLong(segment));
                 if (node == null)
                 {
                     continue;

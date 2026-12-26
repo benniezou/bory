@@ -16,10 +16,10 @@ import com.bory.gad.canteen.meal.mapper.CanteenMealRecordLineMapper;
 import com.bory.gad.canteen.meal.mapper.CanteenMealRecordMapper;
 import com.bory.gad.canteen.meal.service.ICanteenMealRecordLineService;
 import com.bory.gad.canteen.meal.vo.CanteenMealRecordLineVO;
-import com.bory.gad.common.support.IdempotencyGuard;
-import com.bory.gad.common.support.OperatorContext;
-import com.bory.gad.common.support.RequestFingerprint;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.IdempotencyGuard;
+import com.bory.common.support.OperatorContext;
+import com.bory.common.support.RequestFingerprint;
+import com.bory.common.support.ValueFormats;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 

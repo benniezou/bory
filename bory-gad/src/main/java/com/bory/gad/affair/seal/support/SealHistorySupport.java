@@ -1,8 +1,8 @@
 package com.bory.gad.affair.seal.support;
 
 import com.bory.gad.affair.seal.vo.SealHistoryVO;
-import com.bory.gad.common.domain.StatusLog;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.domain.StatusLog;
+import com.bory.common.support.ValueFormats;
 
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;

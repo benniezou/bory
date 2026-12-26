@@ -15,7 +15,7 @@ import com.bory.gad.affair.seal.mapper.SealUsageRecordMapper;
 import com.bory.gad.affair.seal.service.impl.SealUsageServiceImpl;
 import com.bory.gad.affair.seal.service.impl.SealUsageTxService;
 import com.bory.gad.affair.seal.support.SealFileSupport;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

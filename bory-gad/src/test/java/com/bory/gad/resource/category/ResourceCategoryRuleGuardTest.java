@@ -1,7 +1,7 @@
 package com.bory.gad.resource.category;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.resource.category.constants.ResourceRuleConstants;
 import com.bory.gad.resource.category.domain.ResourceCategory;
 import com.bory.gad.resource.category.domain.ResourceCategoryRule;

@@ -1,7 +1,7 @@
 package com.bory.gad.dorm.inspection.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.dorm.inspection.constants.DormInspectionConstants;
 import com.bory.gad.dorm.inspection.domain.DormInspection;
 import com.bory.gad.dorm.inspection.domain.DormInspectionItem;

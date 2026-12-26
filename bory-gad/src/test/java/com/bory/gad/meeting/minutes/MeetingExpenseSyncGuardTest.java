@@ -2,7 +2,7 @@ package com.bory.gad.meeting.minutes;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.meeting.minutes.constants.MeetingMinutesConstants;
 import com.bory.gad.meeting.minutes.domain.MeetingExpense;
 import com.bory.gad.meeting.minutes.domain.MeetingExpenseLine;

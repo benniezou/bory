@@ -1,7 +1,7 @@
 package com.bory.gad.purchase.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.OperatorContext;
+import com.bory.common.support.OperatorContext;
 import com.bory.gad.purchase.constants.ItemRules;
 import com.bory.gad.purchase.mapper.SupplyDictMapper;
 import com.bory.gad.purchase.service.SupplyDictService;

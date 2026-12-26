@@ -16,7 +16,7 @@ import com.bory.gad.base.role.mapper.GadRoleMapper;
 import com.bory.gad.base.role.mapper.GadRolePermissionMapper;
 import com.bory.gad.base.role.service.impl.GadRoleServiceImpl;
 import com.bory.gad.base.role.service.impl.RoleTxService;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

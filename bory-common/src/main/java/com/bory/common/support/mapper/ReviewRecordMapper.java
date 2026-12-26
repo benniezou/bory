@@ -1,7 +1,7 @@
-package com.bory.gad.common.mapper;
+package com.bory.common.support.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.bory.gad.common.domain.ReviewRecord;
+import com.bory.common.support.domain.ReviewRecord;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;

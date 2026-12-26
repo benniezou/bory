@@ -2,8 +2,8 @@ package com.bory.gad.purchase.service.impl;
 
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
-import com.bory.gad.common.support.BusinessNumberGenerator;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.BusinessNumberGenerator;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.purchase.PurchaseGuardTestBase;
 import com.bory.gad.purchase.PurchaseTestSupport;
 import com.bory.gad.purchase.constants.SupplyActions;

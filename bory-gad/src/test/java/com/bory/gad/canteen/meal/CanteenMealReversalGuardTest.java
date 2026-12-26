@@ -12,7 +12,7 @@ import com.bory.gad.canteen.meal.mapper.CanteenMealReversalMapper;
 import com.bory.gad.canteen.meal.service.impl.CanteenMealReversalServiceImpl;
 import com.bory.gad.canteen.meal.service.impl.CanteenMealReversalTxService;
 import com.bory.gad.canteen.meal.vo.CanteenMealReversalVO;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

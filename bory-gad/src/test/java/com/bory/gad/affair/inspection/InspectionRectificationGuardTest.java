@@ -16,7 +16,7 @@ import com.bory.gad.affair.inspection.mapper.InspectionRectificationMapper;
 import com.bory.gad.affair.inspection.service.impl.InspectionRectificationServiceImpl;
 import com.bory.gad.affair.inspection.service.impl.InspectionTxService;
 import com.bory.gad.affair.inspection.vo.InspectionRectificationVO;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

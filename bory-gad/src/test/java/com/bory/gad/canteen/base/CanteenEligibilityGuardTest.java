@@ -20,7 +20,7 @@ import com.bory.gad.canteen.base.service.impl.CanteenEligibilityRuleServiceImpl;
 import com.bory.gad.canteen.base.service.impl.CanteenEligibilityRuleTxService;
 import com.bory.gad.canteen.base.service.impl.CanteenEmployeeEligibilityServiceImpl;
 import com.bory.gad.canteen.base.service.impl.CanteenEmployeeEligibilityTxService;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

@@ -12,7 +12,7 @@ import com.bory.gad.canteen.base.domain.CanteenMealPeriod;
 import com.bory.gad.canteen.base.domain.CanteenMenu;
 import com.bory.gad.canteen.base.domain.CanteenMenuLine;
 import com.bory.gad.canteen.base.domain.CanteenServicePlan;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import org.springframework.util.StringUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;

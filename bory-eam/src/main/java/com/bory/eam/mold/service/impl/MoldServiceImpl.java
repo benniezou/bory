@@ -17,7 +17,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
-import com.bory.gad.site.domain.Site;
+import com.bory.common.port.SiteRefQueryPort.SiteRef;
 import com.bory.eam.mold.domain.Mold;
 import com.bory.eam.mold.domain.MoldComponent;
 import com.bory.eam.mold.domain.MoldFile;
@@ -352,7 +352,7 @@ public class MoldServiceImpl implements IMoldService
         mold.setEnabled(1);
         if (dto.getSiteId() != null)
         {
-            Site site = moldSiteSupport.requireEnabledSite(dto.getSiteId());
+            SiteRef site = moldSiteSupport.requireEnabledSite(dto.getSiteId());
             mold.setSiteId(site.getId());
             mold.setSiteName(moldSiteSupport.buildFullPathName(site));
         }
@@ -603,7 +603,7 @@ public class MoldServiceImpl implements IMoldService
     public void changeSite(Long id, MoldSiteChangeDTO dto, String operator)
     {
         Mold existing = requireMoldForUpdate(id);
-        Site site = moldSiteSupport.requireEnabledSite(dto.getSiteId());
+        SiteRef site = moldSiteSupport.requireEnabledSite(dto.getSiteId());
         if (Objects.equals(existing.getSiteId(), site.getId()))
         {
             // 目标地点与当前一致：幂等返回，不写位置日志

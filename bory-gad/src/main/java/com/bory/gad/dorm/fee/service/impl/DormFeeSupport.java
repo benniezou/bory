@@ -1,7 +1,7 @@
 package com.bory.gad.dorm.fee.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.dorm.fee.constants.DormFeeConstants;
 import com.bory.gad.dorm.fee.domain.DormBill;
 import com.bory.gad.dorm.fee.domain.DormBillLine;

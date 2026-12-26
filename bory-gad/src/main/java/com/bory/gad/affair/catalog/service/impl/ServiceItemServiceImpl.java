@@ -17,10 +17,10 @@ import com.bory.gad.affair.catalog.mapper.ServiceItemRequirementMapper;
 import com.bory.gad.affair.catalog.service.IServiceItemService;
 import com.bory.gad.affair.catalog.vo.ServiceItemRequirementVO;
 import com.bory.gad.affair.catalog.vo.ServiceItemVO;
-import com.bory.gad.common.support.IdempotencyGuard;
-import com.bory.gad.common.support.OperatorContext;
-import com.bory.gad.common.support.RequestFingerprint;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.IdempotencyGuard;
+import com.bory.common.support.OperatorContext;
+import com.bory.common.support.RequestFingerprint;
+import com.bory.common.support.ValueFormats;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 

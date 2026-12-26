@@ -1,9 +1,9 @@
 package com.bory.gad.resource.usage;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.domain.StatusLog;
-import com.bory.gad.common.support.AuditTrail;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.domain.StatusLog;
+import com.bory.common.support.AuditTrail;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.resource.usage.constants.UsageConstants;
 import com.bory.gad.resource.usage.domain.ResourceBooking;
 import com.bory.gad.resource.usage.mapper.ResourceBookingMapper;

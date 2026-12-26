@@ -7,10 +7,10 @@ import com.bory.gad.base.config.domain.ServiceConfig;
 import com.bory.gad.base.config.domain.ServiceConfigHistory;
 import com.bory.gad.base.config.mapper.ServiceConfigHistoryMapper;
 import com.bory.gad.base.config.mapper.ServiceConfigMapper;
-import com.bory.gad.common.domain.StatusLog;
-import com.bory.gad.common.support.AuditTrail;
-import com.bory.gad.common.support.IdempotencyGuard;
-import com.bory.gad.common.support.OperatorContext;
+import com.bory.common.support.domain.StatusLog;
+import com.bory.common.support.AuditTrail;
+import com.bory.common.support.IdempotencyGuard;
+import com.bory.common.support.OperatorContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

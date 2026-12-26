@@ -12,7 +12,7 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
 /**
  * 质量业务状态变更审计日志，对应数据库表 qm_status_log
  *
- * 命名以 Qms 前缀区分，避免与 com.bory.gad.common.domain.StatusLog 的 MyBatis 类型别名冲突
+ * 命名以 Qms 前缀区分，避免与 com.bory.common.support.domain.StatusLog 的 MyBatis 类型别名冲突
  *
  * @author bory
  * @date 2026-12-09

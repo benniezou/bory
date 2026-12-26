@@ -9,7 +9,7 @@ import com.bory.gad.affair.seal.vo.SealApplicationDetailRowVO;
 import com.bory.gad.affair.seal.vo.SealApplicationVO;
 import com.bory.gad.affair.seal.vo.SealFileVO;
 import com.bory.gad.affair.seal.vo.SealUsageRecordVO;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

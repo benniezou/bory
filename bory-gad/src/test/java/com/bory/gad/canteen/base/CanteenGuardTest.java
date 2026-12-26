@@ -9,7 +9,7 @@ import com.bory.gad.canteen.base.dto.CanteenUpsertRequest;
 import com.bory.gad.canteen.base.mapper.CanteenMapper;
 import com.bory.gad.canteen.base.service.impl.CanteenServiceImpl;
 import com.bory.gad.canteen.base.service.impl.CanteenTxService;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

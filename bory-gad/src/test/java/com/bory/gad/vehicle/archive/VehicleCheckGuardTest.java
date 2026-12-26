@@ -1,8 +1,8 @@
 package com.bory.gad.vehicle.archive;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.BusinessNumberGenerator;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.BusinessNumberGenerator;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.vehicle.archive.constants.VehicleCheckConstants;
 import com.bory.gad.vehicle.archive.domain.VehicleCheckRecord;
 import com.bory.gad.vehicle.archive.dto.VehicleCheckCreateRequest;

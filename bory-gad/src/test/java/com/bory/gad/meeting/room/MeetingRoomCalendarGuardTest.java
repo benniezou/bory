@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.meeting.room.constants.MeetingRoomConstants;
 import com.bory.gad.meeting.room.domain.MeetingRoom;
 import com.bory.gad.meeting.room.domain.MeetingRoomCalendar;

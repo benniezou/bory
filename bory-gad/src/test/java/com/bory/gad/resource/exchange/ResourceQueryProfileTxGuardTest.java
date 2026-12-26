@@ -3,7 +3,7 @@ package com.bory.gad.resource.exchange;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.resource.exchange.constants.ExchangeConstants;
 import com.bory.gad.resource.exchange.domain.ResourceQueryProfile;
 import com.bory.gad.resource.exchange.mapper.ResourceQueryProfileMapper;

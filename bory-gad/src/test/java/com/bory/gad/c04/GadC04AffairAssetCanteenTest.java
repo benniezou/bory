@@ -2,7 +2,7 @@ package com.bory.gad.c04;
 
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
-import com.bory.gad.common.support.OperatorContext;
+import com.bory.common.support.OperatorContext;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -89,7 +89,7 @@ class GadC04AffairAssetCanteenTest {
         installMock(svc, "applicationMapper", inv ->
                 "selectOne".equals(inv.getMethod().getName()) ? app : defaultValue(inv));
 
-        Object row = newDomain("com.bory.gad.common.domain.StatusLog");
+        Object row = newDomain("com.bory.common.support.domain.StatusLog");
         setProperty(row, "id", 7L);
         setProperty(row, "businessType", "GAD_SEAL_APPLICATION");
         setProperty(row, "businessId", 44L);

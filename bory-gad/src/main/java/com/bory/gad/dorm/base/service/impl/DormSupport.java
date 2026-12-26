@@ -1,7 +1,7 @@
 package com.bory.gad.dorm.base.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.dorm.base.constants.DormBaseConstants;
 import com.bory.gad.dorm.base.domain.DormBed;
 import com.bory.gad.dorm.base.domain.DormBuilding;

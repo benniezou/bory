@@ -1,8 +1,8 @@
 package com.bory.gad.visitor.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.OperatorContext;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.OperatorContext;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.visitor.mapper.VisitorStatsMapper;
 import com.bory.gad.visitor.service.VisitorStatsService;
 import com.bory.gad.visitor.support.VisitorDateTimes;

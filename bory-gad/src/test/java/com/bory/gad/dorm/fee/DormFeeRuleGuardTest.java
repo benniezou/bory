@@ -2,9 +2,9 @@ package com.bory.gad.dorm.fee;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.domain.StatusLog;
-import com.bory.gad.common.support.AuditTrail;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.domain.StatusLog;
+import com.bory.common.support.AuditTrail;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.dorm.base.domain.DormBuilding;
 import com.bory.gad.dorm.base.domain.DormRoom;
 import com.bory.gad.dorm.base.domain.DormType;

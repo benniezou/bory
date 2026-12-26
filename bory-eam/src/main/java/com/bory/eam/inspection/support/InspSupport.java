@@ -1,7 +1,7 @@
 package com.bory.eam.inspection.support;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.eam.inspection.constants.InspConstants;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;

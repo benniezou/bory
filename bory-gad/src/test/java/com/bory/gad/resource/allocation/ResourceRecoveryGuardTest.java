@@ -2,8 +2,8 @@ package com.bory.gad.resource.allocation;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.BusinessNumberGenerator;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.BusinessNumberGenerator;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.resource.allocation.constants.AllocationConstants;
 import com.bory.gad.resource.allocation.domain.ResourceAllocation;
 import com.bory.gad.resource.allocation.domain.ResourceRecovery;

@@ -1,4 +1,4 @@
-package com.bory.gad.common.domain;
+package com.bory.common.support.domain;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;

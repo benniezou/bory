@@ -14,7 +14,7 @@ import com.bory.gad.affair.catalog.mapper.ServiceItemRequirementMapper;
 import com.bory.gad.affair.catalog.service.impl.ServiceItemServiceImpl;
 import com.bory.gad.affair.catalog.service.impl.ServiceItemTxService;
 import com.bory.gad.base.BaseGuardTestBase;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

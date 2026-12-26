@@ -1,4 +1,4 @@
-package com.bory.gad.common.support;
+package com.bory.common.support;
 
 import com.bory.common.exception.ServiceException;
 

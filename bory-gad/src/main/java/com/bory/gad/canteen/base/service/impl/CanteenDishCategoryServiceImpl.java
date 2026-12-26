@@ -12,10 +12,10 @@ import com.bory.gad.canteen.base.dto.CanteenStatusRequest;
 import com.bory.gad.canteen.base.mapper.CanteenDishCategoryMapper;
 import com.bory.gad.canteen.base.service.ICanteenDishCategoryService;
 import com.bory.gad.canteen.base.vo.CanteenDishCategoryVO;
-import com.bory.gad.common.support.IdempotencyGuard;
-import com.bory.gad.common.support.OperatorContext;
-import com.bory.gad.common.support.RequestFingerprint;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.IdempotencyGuard;
+import com.bory.common.support.OperatorContext;
+import com.bory.common.support.RequestFingerprint;
+import com.bory.common.support.ValueFormats;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 

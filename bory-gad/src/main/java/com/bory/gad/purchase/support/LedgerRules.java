@@ -1,7 +1,7 @@
 package com.bory.gad.purchase.support;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.domain.StatusLog;
+import com.bory.common.support.domain.StatusLog;
 
 import java.util.Arrays;
 import java.util.Collections;

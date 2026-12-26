@@ -3,7 +3,7 @@ package com.bory.gad.meeting.core;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.meeting.core.constants.MeetingCoreConstants;
 import com.bory.gad.meeting.core.domain.MeetingAttendee;
 import com.bory.gad.meeting.core.domain.MeetingInfo;

@@ -359,10 +359,10 @@ public class SealReportServiceImpl implements ISealReportService {
             throw new ServiceException("统计起始日期不能晚于结束日期");
         }
         if (q.getSealId() != null) {
-            com.bory.gad.common.support.ValueFormats.requireId(q.getSealId(), "印章档案ID");
+            com.bory.common.support.ValueFormats.requireId(q.getSealId(), "印章档案ID");
         }
         if (q.getDepartmentId() != null) {
-            com.bory.gad.common.support.ValueFormats.requireId(q.getDepartmentId(), "部门ID");
+            com.bory.common.support.ValueFormats.requireId(q.getDepartmentId(), "部门ID");
         }
         if (StringUtils.hasText(q.getCurrencyCode())) {
             String code = q.getCurrencyCode().trim().toUpperCase();

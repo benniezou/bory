@@ -1,7 +1,7 @@
-package com.bory.gad.common.support;
+package com.bory.common.support;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.system.number.service.BusinessNumberService;
+import com.bory.common.port.BusinessNumberPort;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
@@ -17,14 +17,14 @@ import java.util.Map;
 @Component
 public class BusinessNumberGenerator {
 
-    private final ObjectProvider<BusinessNumberService> numberServiceProvider;
+    private final ObjectProvider<BusinessNumberPort> numberServiceProvider;
 
-    public BusinessNumberGenerator(ObjectProvider<BusinessNumberService> numberServiceProvider) {
+    public BusinessNumberGenerator(ObjectProvider<BusinessNumberPort> numberServiceProvider) {
         this.numberServiceProvider = numberServiceProvider;
     }
 
     public String next(String businessType, Long businessId) {
-        BusinessNumberService service = numberServiceProvider.getIfAvailable();
+        BusinessNumberPort service = numberServiceProvider.getIfAvailable();
         if (service == null) {
             throw new ServiceException("统一编码服务未接入，无法生成" + businessType + "编号");
         }

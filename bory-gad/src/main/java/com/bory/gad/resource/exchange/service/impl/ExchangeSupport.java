@@ -1,7 +1,7 @@
 package com.bory.gad.resource.exchange.service.impl;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.resource.archive.constants.ResourceArchiveConstants;
 import com.bory.gad.resource.archive.domain.ResourceArchive;
 import com.bory.gad.resource.archive.domain.ResourceBatch;

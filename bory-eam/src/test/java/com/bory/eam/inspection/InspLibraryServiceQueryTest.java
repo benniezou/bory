@@ -3,7 +3,7 @@ package com.bory.eam.inspection;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.bory.gad.common.support.BusinessNumberGenerator;
+import com.bory.common.support.BusinessNumberGenerator;
 import com.bory.eam.inspection.domain.InspTemplate;
 import com.bory.eam.inspection.mapper.*;
 import com.bory.eam.inspection.service.InspLibraryService;

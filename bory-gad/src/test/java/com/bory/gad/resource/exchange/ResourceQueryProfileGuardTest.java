@@ -2,7 +2,7 @@ package com.bory.gad.resource.exchange;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.resource.exchange.domain.ResourceQueryProfile;
 import com.bory.gad.resource.exchange.dto.ResourceQueryProfileQuery;
 import com.bory.gad.resource.exchange.dto.ResourceQueryProfileUpsertRequest;

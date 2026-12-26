@@ -3,7 +3,7 @@ package com.bory.eam.inspection;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.base.EamInspGuardTestBase;
-import com.bory.gad.common.support.AuditTrail;
+import com.bory.common.support.AuditTrail;
 import com.bory.eam.inspection.constants.InspConstants;
 import com.bory.eam.inspection.domain.InspResult;
 import com.bory.eam.inspection.domain.InspResultFile;

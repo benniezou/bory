@@ -9,8 +9,8 @@ import com.bory.dms.domain.vo.FileRelationResult;
 import com.bory.dms.exception.FileException;
 import com.bory.dms.service.DmsService;
 import com.bory.gad.affair.seal.vo.SealFileVO;
-import com.bory.gad.common.support.OperatorContext;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.OperatorContext;
+import com.bory.common.support.ValueFormats;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 

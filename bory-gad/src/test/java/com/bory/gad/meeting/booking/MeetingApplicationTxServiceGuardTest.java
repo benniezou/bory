@@ -1,8 +1,8 @@
 package com.bory.gad.meeting.booking;
 
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.AuditTrail;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.AuditTrail;
+import com.bory.common.support.IdempotencyGuard;
 import com.bory.gad.meeting.booking.constants.MeetingBookingConstants;
 import com.bory.gad.meeting.booking.domain.MeetingApplication;
 import com.bory.gad.meeting.booking.domain.MeetingApplicationRoom;

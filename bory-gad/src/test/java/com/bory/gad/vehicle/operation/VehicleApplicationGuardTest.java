@@ -14,8 +14,8 @@ import com.bory.gad.vehicle.operation.service.impl.VehicleApplicationServiceImpl
 import com.bory.gad.vehicle.operation.service.impl.VehicleApplicationTxService;
 import com.bory.gad.vehicle.operation.vo.VehicleApplicationDetailVO;
 import com.bory.gad.vehicle.operation.vo.VehicleApplicationVO;
-import com.bory.gad.common.support.BusinessNumberGenerator;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.BusinessNumberGenerator;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

@@ -17,7 +17,7 @@ import com.bory.gad.affair.history.service.impl.AffairHistoryServiceImpl;
 import com.bory.gad.affair.history.service.impl.AffairHistoryTxService;
 import com.bory.gad.affair.history.vo.AffairFileVO;
 import com.bory.gad.affair.history.vo.AffairHistoryVO;
-import com.bory.gad.common.support.IdempotencyGuard;
+import com.bory.common.support.IdempotencyGuard;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

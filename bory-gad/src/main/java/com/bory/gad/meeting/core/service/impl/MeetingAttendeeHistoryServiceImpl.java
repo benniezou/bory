@@ -2,7 +2,7 @@ package com.bory.gad.meeting.core.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.meeting.core.constants.MeetingCoreConstants;
 import com.bory.gad.meeting.core.domain.MeetingAttendee;
 import com.bory.gad.meeting.core.domain.MeetingAttendeeHistory;

@@ -2,7 +2,7 @@ package com.bory.gad.meeting.booking.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.bory.common.exception.ServiceException;
-import com.bory.gad.common.support.ValueFormats;
+import com.bory.common.support.ValueFormats;
 import com.bory.gad.meeting.booking.constants.MeetingBookingConstants;
 import com.bory.gad.meeting.booking.domain.MeetingBookingRoom;
 import com.bory.gad.meeting.booking.mapper.MeetingArrangementRoomMapper;
