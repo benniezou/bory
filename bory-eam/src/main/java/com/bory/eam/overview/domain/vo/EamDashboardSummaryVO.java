@@ -1,4 +1,4 @@
-package com.bory.eam.domain.vo;
+package com.bory.eam.overview.domain.vo;
 
 import com.bory.eam.repair.domain.AssetRepairRecord;
 import com.bory.eam.maintenance.domain.EamMaintTask;

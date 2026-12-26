@@ -1,18 +1,18 @@
-package com.bory.eam.service.impl;
+package com.bory.eam.overview.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.repair.domain.AssetRepairRecord;
 import com.bory.eam.calibration.domain.EamCalibrationRecord;
-import com.bory.eam.domain.vo.EamDashboardSummaryVO;
-import com.bory.eam.domain.vo.EamStatisticsSummaryVO;
-import com.bory.eam.domain.vo.EamTrendPointVO;
+import com.bory.eam.overview.domain.vo.EamDashboardSummaryVO;
+import com.bory.eam.overview.domain.vo.EamStatisticsSummaryVO;
+import com.bory.eam.overview.domain.vo.EamTrendPointVO;
 import com.bory.eam.repair.mapper.AssetRepairRecordMapper;
 import com.bory.eam.calibration.mapper.EamCalibrationRecordMapper;
-import com.bory.eam.mapper.EamStatisticsMapper;
+import com.bory.eam.overview.mapper.EamStatisticsMapper;
 import com.bory.eam.calibration.service.IEamCalibrationRecordService;
-import com.bory.eam.service.IEamStatisticsService;
+import com.bory.eam.overview.service.IEamStatisticsService;
 import com.bory.eam.maintenance.domain.EamMaintTask;
 import com.bory.eam.maintenance.mapper.EamMaintTaskMapper;
 import java.math.BigDecimal;

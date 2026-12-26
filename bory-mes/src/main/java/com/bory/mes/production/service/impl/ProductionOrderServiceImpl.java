@@ -35,11 +35,11 @@ import com.bory.inventory.service.IInventoryIssueService;
 import com.bory.inventory.service.IInventoryReservationService;
 import com.bory.inventory.service.IStockReceiptService;
 import com.bory.eam.equipment.domain.EamEquipment;
-import com.bory.eam.equipment.mapper.EamEquipmentMapper;
+import com.bory.eam.equipment.service.IEamEquipmentService;
 import com.bory.eam.mold.domain.Mold;
 import com.bory.eam.mold.domain.MoldUsage;
 import com.bory.eam.mold.domain.dto.StartUsageDTO;
-import com.bory.eam.mold.mapper.MoldMapper;
+import com.bory.eam.mold.service.IMoldService;
 import com.bory.eam.mold.service.IMoldUsageService;
 import com.bory.material.domain.Material;
 import com.bory.material.domain.MaterialBom;
@@ -220,11 +220,11 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
 
     /** 设备台账只读校验（Q091：报工 equipment_code 接 md_equipment） */
     @Autowired
-    private EamEquipmentMapper eamEquipmentMapper;
+    private IEamEquipmentService eamEquipmentService;
 
     /** 模具主档只读校验（Q091：报工接 AMS 模具使用记录） */
     @Autowired
-    private MoldMapper moldMapper;
+    private IMoldService moldService;
 
     /** 模具使用服务（Q091：报工接续 USING 记录 / 自动上模走 AMS 唯一入口） */
     @Autowired
@@ -903,9 +903,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         // Q091 设备台账接线：传 equipment_code 即要求存在于 md_equipment 且可用，名称落主档快照
         if (StringUtils.hasText(report.getEquipmentCode()))
         {
-            EamEquipment equipment = eamEquipmentMapper.selectOne(new LambdaQueryWrapper<EamEquipment>()
-                    .eq(EamEquipment::getEquipCode, report.getEquipmentCode().trim())
-                    .last("limit 1"));
+            EamEquipment equipment = eamEquipmentService.selectEamEquipmentByCode(report.getEquipmentCode());
             if (equipment == null)
             {
                 throw new ServiceException("设备【" + report.getEquipmentCode().trim()
@@ -924,7 +922,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         // 则走 AMS 唯一上模入口自动登记 PRODUCTION 使用；异工单占用/停用/报废/非可用状态拒报
         if (report.getMoldId() != null)
         {
-            Mold mold = moldMapper.selectById(report.getMoldId());
+            Mold mold = moldService.selectMoldById(report.getMoldId());
             if (mold == null)
             {
                 throw new ServiceException("模具不存在或已删除：" + report.getMoldId());

@@ -12,9 +12,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.StringUtils;
 import com.bory.eam.equipment.domain.EamEquipment;
-import com.bory.eam.equipment.mapper.EamEquipmentMapper;
+import com.bory.eam.equipment.service.IEamEquipmentService;
 import com.bory.eam.mold.domain.Mold;
-import com.bory.eam.mold.mapper.MoldMapper;
+import com.bory.eam.mold.service.IMoldService;
 import com.bory.mes.production.domain.OperationResource;
 import com.bory.mes.production.mapper.OperationResourceMapper;
 import com.bory.mes.production.service.IOperationResourceService;
@@ -49,10 +49,10 @@ public class OperationResourceServiceImpl implements IOperationResourceService
     private OperationResourceMapper operationResourceMapper;
 
     @Autowired
-    private EamEquipmentMapper eamEquipmentMapper;
+    private IEamEquipmentService eamEquipmentService;
 
     @Autowired
-    private MoldMapper moldMapper;
+    private IMoldService moldService;
 
     @Override
     public IPage<OperationResource> selectOperationResourcePage(Page<OperationResource> page,
@@ -217,7 +217,7 @@ public class OperationResourceServiceImpl implements IOperationResourceService
     {
         if (OperationResource.TYPE_EQUIPMENT.equals(resource.getResourceType()))
         {
-            EamEquipment equipment = eamEquipmentMapper.selectById(resource.getResourceId());
+            EamEquipment equipment = eamEquipmentService.selectEamEquipmentById(resource.getResourceId());
             if (equipment == null)
             {
                 throw new ServiceException("设备不存在于设备台账（md_equipment）");
@@ -231,7 +231,7 @@ public class OperationResourceServiceImpl implements IOperationResourceService
         }
         else
         {
-            Mold mold = moldMapper.selectById(resource.getResourceId());
+            Mold mold = moldService.selectMoldById(resource.getResourceId());
             if (mold == null)
             {
                 throw new ServiceException("模具不存在或已删除");

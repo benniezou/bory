@@ -206,6 +206,12 @@ public class MoldServiceImpl implements IMoldService
     }
 
     @Override
+    public Mold selectMoldById(Long id)
+    {
+        return id == null ? null : moldMapper.selectById(id);
+    }
+
+    @Override
     public List<Mold> selectAvailableMolds(MoldAvailableQuery query)
     {
         LambdaQueryWrapper<Mold> wrapper = new LambdaQueryWrapper<Mold>()

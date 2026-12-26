@@ -8,11 +8,11 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.equipment.domain.EamEquipment;
-import com.bory.eam.equipment.mapper.EamEquipmentMapper;
+import com.bory.eam.equipment.service.IEamEquipmentService;
 import com.bory.eam.mold.domain.Mold;
 import com.bory.eam.mold.domain.MoldUsage;
 import com.bory.eam.mold.domain.dto.StartUsageDTO;
-import com.bory.eam.mold.mapper.MoldMapper;
+import com.bory.eam.mold.service.IMoldService;
 import com.bory.eam.mold.service.IMoldUsageService;
 import com.bory.mes.production.domain.ProductionOrder;
 import com.bory.mes.production.domain.ProductionWorkReport;
@@ -50,9 +50,9 @@ import static org.mockito.Mockito.when;
  */
 class ProdEquipmentMoldReportGuardTest
 {
-    private EamEquipmentMapper eamEquipmentMapper;
+    private IEamEquipmentService eamEquipmentService;
 
-    private MoldMapper moldMapper;
+    private IMoldService moldService;
 
     private IMoldUsageService moldUsageService;
 
@@ -66,8 +66,8 @@ class ProdEquipmentMoldReportGuardTest
         TableInfoHelper.initTableInfo(assistant, EamEquipment.class);
         TableInfoHelper.initTableInfo(assistant, Mold.class);
         TableInfoHelper.initTableInfo(assistant, MoldUsage.class);
-        eamEquipmentMapper = mock(EamEquipmentMapper.class);
-        moldMapper = mock(MoldMapper.class);
+        eamEquipmentService = mock(IEamEquipmentService.class);
+        moldService = mock(IMoldService.class);
         moldUsageService = mock(IMoldUsageService.class);
         ProductionOrderMapper moMapper = mock(ProductionOrderMapper.class);
         ProductionWorkReportMapper reportMapper = mock(ProductionWorkReportMapper.class);
@@ -81,8 +81,8 @@ class ProdEquipmentMoldReportGuardTest
         inject(service, "workCenterMapper", mock(WorkCenterMapper.class));
         inject(service, "sysUserMapper", mock(UserMapper.class));
         inject(service, "prodEmployeeMapper", mock(ProdEmployeeMapper.class));
-        inject(service, "eamEquipmentMapper", eamEquipmentMapper);
-        inject(service, "moldMapper", moldMapper);
+        inject(service, "eamEquipmentService", eamEquipmentService);
+        inject(service, "moldService", moldService);
         inject(service, "moldUsageService", moldUsageService);
 
         ProductionOrder mo = new ProductionOrder();
@@ -158,7 +158,7 @@ class ProdEquipmentMoldReportGuardTest
     @Test
     void reportSnapshotsEquipmentNameFromLedger()
     {
-        when(eamEquipmentMapper.selectOne(any())).thenReturn(equipment("EQ-001", "贴片机A", "RUNNING"));
+        when(eamEquipmentService.selectEamEquipmentByCode(any())).thenReturn(equipment("EQ-001", "贴片机A", "RUNNING"));
 
         ProductionWorkReport saved = service.reportWork(reportWithEquipment(" EQ-001 "), "tester");
 
@@ -169,7 +169,7 @@ class ProdEquipmentMoldReportGuardTest
     @Test
     void reportRejectsEquipmentMissingFromLedger()
     {
-        when(eamEquipmentMapper.selectOne(any())).thenReturn(null);
+        when(eamEquipmentService.selectEamEquipmentByCode(any())).thenReturn(null);
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.reportWork(reportWithEquipment("EQ-NONE"), "tester"));
@@ -179,7 +179,7 @@ class ProdEquipmentMoldReportGuardTest
     @Test
     void reportRejectsEquipmentInBlockedStatus()
     {
-        when(eamEquipmentMapper.selectOne(any())).thenReturn(equipment("EQ-001", "贴片机A", "REPAIRING"));
+        when(eamEquipmentService.selectEamEquipmentByCode(any())).thenReturn(equipment("EQ-001", "贴片机A", "REPAIRING"));
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.reportWork(reportWithEquipment("EQ-001"), "tester"));
@@ -193,7 +193,7 @@ class ProdEquipmentMoldReportGuardTest
 
         assertNull(saved.getEquipmentCode());
         assertNull(saved.getEquipmentName());
-        verify(eamEquipmentMapper, never()).selectOne(any());
+        verify(eamEquipmentService, never()).selectEamEquipmentByCode(any());
     }
 
     private static ProductionWorkReport reportWithEquipment(String code)
@@ -208,7 +208,7 @@ class ProdEquipmentMoldReportGuardTest
     @Test
     void reportLinksOpenUsageOfSameOrderWithoutStart()
     {
-        when(moldMapper.selectById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "IN_USE", 1));
+        when(moldService.selectMoldById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "IN_USE", 1));
         when(moldUsageService.selectOpenUsageByMold(500L)).thenReturn(using(600L, 500L, 1L));
 
         ProductionWorkReport saved = service.reportWork(reportWithMold(500L), "tester");
@@ -222,7 +222,7 @@ class ProdEquipmentMoldReportGuardTest
     @Test
     void reportRejectsMoldOccupiedByOtherOrder()
     {
-        when(moldMapper.selectById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "IN_USE", 1));
+        when(moldService.selectMoldById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "IN_USE", 1));
         when(moldUsageService.selectOpenUsageByMold(500L)).thenReturn(using(600L, 500L, 2L));
 
         ServiceException ex = assertThrows(ServiceException.class,
@@ -233,7 +233,7 @@ class ProdEquipmentMoldReportGuardTest
     @Test
     void reportAutoStartsUsageForAvailableMold()
     {
-        when(moldMapper.selectById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "AVAILABLE", 1));
+        when(moldService.selectMoldById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "AVAILABLE", 1));
         when(moldUsageService.selectOpenUsageByMold(500L)).thenReturn(null);
         when(moldUsageService.startUsage(any(StartUsageDTO.class), anyString())).thenReturn(700L);
 
@@ -253,7 +253,7 @@ class ProdEquipmentMoldReportGuardTest
     @Test
     void reportRejectsMoldWithoutOpenUsageAndNotAvailable()
     {
-        when(moldMapper.selectById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "REPAIRING", 1));
+        when(moldService.selectMoldById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "REPAIRING", 1));
         when(moldUsageService.selectOpenUsageByMold(500L)).thenReturn(null);
 
         ServiceException ex = assertThrows(ServiceException.class,
@@ -264,12 +264,12 @@ class ProdEquipmentMoldReportGuardTest
     @Test
     void reportRejectsDisabledOrUnknownMold()
     {
-        when(moldMapper.selectById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "AVAILABLE", 0));
+        when(moldService.selectMoldById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "AVAILABLE", 0));
         ServiceException disabled = assertThrows(ServiceException.class,
                 () -> service.reportWork(reportWithMold(500L), "tester"));
         assertTrue(disabled.getMessage().contains("已停用"), disabled.getMessage());
 
-        when(moldMapper.selectById(501L)).thenReturn(null);
+        when(moldService.selectMoldById(501L)).thenReturn(null);
         ServiceException missing = assertThrows(ServiceException.class,
                 () -> service.reportWork(reportWithMold(501L), "tester"));
         assertTrue(missing.getMessage().contains("不存在"), missing.getMessage());
@@ -282,7 +282,7 @@ class ProdEquipmentMoldReportGuardTest
 
         assertNull(saved.getMoldId());
         assertNull(saved.getMoldUsageId());
-        verify(moldMapper, never()).selectById(any());
+        verify(moldService, never()).selectMoldById(any());
         verify(moldUsageService, never()).selectOpenUsageByMold(any());
     }
 
@@ -298,8 +298,8 @@ class ProdEquipmentMoldReportGuardTest
     @Test
     void reportPassesEquipmentSnapshotIntoAutoStartUsage()
     {
-        when(eamEquipmentMapper.selectOne(any())).thenReturn(equipment("EQ-001", "贴片机A", "STANDBY"));
-        when(moldMapper.selectById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "AVAILABLE", 1));
+        when(eamEquipmentService.selectEamEquipmentByCode(any())).thenReturn(equipment("EQ-001", "贴片机A", "STANDBY"));
+        when(moldService.selectMoldById(500L)).thenReturn(mold(500L, "MD-001", "注塑模1", "AVAILABLE", 1));
         when(moldUsageService.selectOpenUsageByMold(500L)).thenReturn(null);
         when(moldUsageService.startUsage(any(StartUsageDTO.class), anyString())).thenReturn(700L);
 

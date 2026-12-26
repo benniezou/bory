@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.eam.mapper.EamStatisticsMapper">
+<mapper namespace="com.bory.eam.overview.mapper.EamStatisticsMapper">
 
     <!-- 设备统计口径 2026-12-09 起统一到 md_equipment（eam_equipment 已停写） -->
     <select id="countEquipmentByStatus" resultType="java.lang.Integer">
@@ -13,7 +13,7 @@
     </select>
 
     <!-- 近 N 月故障次数（维修单按报修时间 create_time 归月） -->
-    <select id="selectMonthlyFaultTrend" resultType="com.bory.eam.domain.vo.EamTrendPointVO">
+    <select id="selectMonthlyFaultTrend" resultType="com.bory.eam.overview.domain.vo.EamTrendPointVO">
         SELECT DATE_FORMAT(create_time, '%Y-%m') AS month, COUNT(*) AS faultCount
         FROM md_equipment_repair
         WHERE create_time &gt;= STR_TO_DATE(CONCAT(#{beginMonth}, '-01'), '%Y-%m-%d')

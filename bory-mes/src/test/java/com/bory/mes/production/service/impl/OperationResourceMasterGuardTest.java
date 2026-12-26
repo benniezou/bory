@@ -8,9 +8,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.exception.ServiceException;
 import com.bory.eam.equipment.domain.EamEquipment;
-import com.bory.eam.equipment.mapper.EamEquipmentMapper;
+import com.bory.eam.equipment.service.IEamEquipmentService;
 import com.bory.eam.mold.domain.Mold;
-import com.bory.eam.mold.mapper.MoldMapper;
+import com.bory.eam.mold.service.IMoldService;
 import com.bory.mes.production.domain.OperationResource;
 import com.bory.mes.production.mapper.OperationResourceMapper;
 import com.bory.mes.production.service.impl.OperationResourceServiceImpl;
@@ -38,9 +38,9 @@ class OperationResourceMasterGuardTest
 {
     private OperationResourceMapper operationResourceMapper;
 
-    private EamEquipmentMapper eamEquipmentMapper;
+    private IEamEquipmentService eamEquipmentService;
 
-    private MoldMapper moldMapper;
+    private IMoldService moldService;
 
     private OperationResourceServiceImpl service;
 
@@ -52,12 +52,12 @@ class OperationResourceMasterGuardTest
         TableInfoHelper.initTableInfo(assistant, EamEquipment.class);
         TableInfoHelper.initTableInfo(assistant, Mold.class);
         operationResourceMapper = mock(OperationResourceMapper.class);
-        eamEquipmentMapper = mock(EamEquipmentMapper.class);
-        moldMapper = mock(MoldMapper.class);
+        eamEquipmentService = mock(IEamEquipmentService.class);
+        moldService = mock(IMoldService.class);
         service = new OperationResourceServiceImpl();
         inject(service, "operationResourceMapper", operationResourceMapper);
-        inject(service, "eamEquipmentMapper", eamEquipmentMapper);
-        inject(service, "moldMapper", moldMapper);
+        inject(service, "eamEquipmentService", eamEquipmentService);
+        inject(service, "moldService", moldService);
 
         when(operationResourceMapper.countRoutingOperation(anyLong())).thenReturn(1L);
         when(operationResourceMapper.selectCount(any())).thenReturn(0L);
@@ -105,7 +105,7 @@ class OperationResourceMasterGuardTest
         equipment.setEquipCode("EQ-001");
         equipment.setAssetName("贴片机A");
         equipment.setStatus("RUNNING");
-        when(eamEquipmentMapper.selectById(7001L)).thenReturn(equipment);
+        when(eamEquipmentService.selectEamEquipmentById(7001L)).thenReturn(equipment);
 
         OperationResource saved = service.createOperationResource(equipmentResource(200L, 7001L), "tester");
 
@@ -126,7 +126,7 @@ class OperationResourceMasterGuardTest
         mold.setMoldName("注塑模1");
         mold.setStatus("AVAILABLE");
         mold.setEnabled(1);
-        when(moldMapper.selectById(500L)).thenReturn(mold);
+        when(moldService.selectMoldById(500L)).thenReturn(mold);
 
         OperationResource saved = service.createOperationResource(moldResource(500L), "tester");
 
@@ -159,7 +159,7 @@ class OperationResourceMasterGuardTest
     @Test
     void createRejectsUnknownEquipmentMaster()
     {
-        when(eamEquipmentMapper.selectById(7001L)).thenReturn(null);
+        when(eamEquipmentService.selectEamEquipmentById(7001L)).thenReturn(null);
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.createOperationResource(equipmentResource(200L, 7001L), "t"));
@@ -174,7 +174,7 @@ class OperationResourceMasterGuardTest
         equipment.setEquipCode("EQ-001");
         equipment.setAssetName("贴片机A");
         equipment.setStatus("SCRAPPED");
-        when(eamEquipmentMapper.selectById(7001L)).thenReturn(equipment);
+        when(eamEquipmentService.selectEamEquipmentById(7001L)).thenReturn(equipment);
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.createOperationResource(equipmentResource(200L, 7001L), "t"));
@@ -191,7 +191,7 @@ class OperationResourceMasterGuardTest
         mold.setMoldName("注塑模1");
         mold.setStatus("AVAILABLE");
         mold.setEnabled(0);
-        when(moldMapper.selectById(500L)).thenReturn(mold);
+        when(moldService.selectMoldById(500L)).thenReturn(mold);
 
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> service.createOperationResource(moldResource(500L), "t"));
@@ -241,7 +241,7 @@ class OperationResourceMasterGuardTest
         equipment.setEquipCode("EQ-001");
         equipment.setAssetName("贴片机A改");
         equipment.setStatus("STANDBY");
-        when(eamEquipmentMapper.selectById(7001L)).thenReturn(equipment);
+        when(eamEquipmentService.selectEamEquipmentById(7001L)).thenReturn(equipment);
 
         OperationResource patch = equipmentResource(200L, 7001L);
         patch.setId(1L);

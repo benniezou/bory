@@ -1,7 +1,7 @@
-package com.bory.eam.service;
+package com.bory.eam.overview.service;
 
-import com.bory.eam.domain.vo.EamDashboardSummaryVO;
-import com.bory.eam.domain.vo.EamStatisticsSummaryVO;
+import com.bory.eam.overview.domain.vo.EamDashboardSummaryVO;
+import com.bory.eam.overview.domain.vo.EamStatisticsSummaryVO;
 import java.time.LocalDate;
 
 /**

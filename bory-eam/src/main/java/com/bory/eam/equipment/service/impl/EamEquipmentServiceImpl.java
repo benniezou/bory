@@ -332,6 +332,24 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
     }
 
     @Override
+    public EamEquipment selectEamEquipmentById(Long id)
+    {
+        return id == null ? null : equipmentMapper.selectById(id);
+    }
+
+    @Override
+    public EamEquipment selectEamEquipmentByCode(String equipCode)
+    {
+        if (equipCode == null || equipCode.trim().isEmpty())
+        {
+            return null;
+        }
+        return equipmentMapper.selectOne(new LambdaQueryWrapper<EamEquipment>()
+                .eq(EamEquipment::getEquipCode, equipCode.trim())
+                .last("limit 1"));
+    }
+
+    @Override
     public int updateEamEquipment(EamEquipment equipment)
     {
         OptimisticLockUtils.requireVersion(equipment.getVersion(), "设备档案");

@@ -72,6 +72,22 @@ public interface IEamEquipmentService
     EamEquipmentDetailVO selectEamEquipmentDetail(Long id);
 
     /**
+     * 按主键查询设备档案（跨模块只读端口）。
+     *
+     * @param id 设备ID
+     * @return 设备档案，入参为空或不存在返回 null
+     */
+    EamEquipment selectEamEquipmentById(Long id);
+
+    /**
+     * 按设备编号查询设备档案（跨模块只读端口，入参去首尾空白后精确匹配）。
+     *
+     * @param equipCode 设备编号
+     * @return 设备档案，入参为空或不存在返回 null
+     */
+    EamEquipment selectEamEquipmentByCode(String equipCode);
+
+    /**
      * 编辑设备档案（资产来源字段只读，仅运营字段与备注可改；需提交 version）。
      *
      * @param equipment 编辑入参

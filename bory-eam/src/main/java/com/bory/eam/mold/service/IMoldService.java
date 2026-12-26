@@ -36,6 +36,14 @@ public interface IMoldService
     MoldDetailVO selectMoldDetail(Long id);
 
     /**
+     * 按主键查询模具主档（跨模块只读端口）。
+     *
+     * @param id 模具ID
+     * @return 模具主档，入参为空或不存在返回 null
+     */
+    Mold selectMoldById(Long id);
+
+    /**
      * 可用模具（design §7.1 / §5.1 第 4 步同一口径）：enabled=1、AVAILABLE、无 USING；
      * 给定物料/BOM 时，有启用适用产品配置的模具须命中且当天在有效期内，无配置放行。
      */

@@ -1,6 +1,6 @@
-package com.bory.eam.mapper;
+package com.bory.eam.overview.mapper;
 
-import com.bory.eam.domain.vo.EamTrendPointVO;
+import com.bory.eam.overview.domain.vo.EamTrendPointVO;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
