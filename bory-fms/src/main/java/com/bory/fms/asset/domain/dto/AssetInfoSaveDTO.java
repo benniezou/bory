@@ -3,11 +3,10 @@ package com.bory.fms.asset.domain.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import com.bory.fms.asset.domain.AssetCameraInfo;
 import com.bory.fms.asset.domain.AssetComputerInfo;
-import com.bory.fms.asset.domain.AssetEquipmentInfo;
-import com.bory.fms.asset.domain.AssetEquipmentProductRelation;
 import com.bory.fms.asset.domain.AssetPurchaseRelation;
 import com.bory.fms.asset.domain.AssetServerInfo;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -25,7 +24,8 @@ import jakarta.validation.constraints.Size;
  * <p>
  * id 为空走建档，非空走编辑。编辑时 assetCode/assetCategory 必须回传且与库内一致（不可变），
  * 服务端还会按财务锁/归属锁/SCRAPPED 规则二次校验。
- * 扩展对象只在对应大类下允许填写，分类与扩展不匹配由服务端拒绝（design §4.1 第 6 条）。
+ * 分类扩展对象（电脑/服务器/监控）只在对应大类下允许填写，分类与扩展不匹配由服务端拒绝（design §4.1 第 6 条）。
+ * 设备技术档案归 EAM 设备档案统一维护，旧的设备扩展/可生产产品字段仅用于识别并拒绝旧版请求。
  * </p>
  *
  * @author bory
@@ -173,8 +173,8 @@ public class AssetInfoSaveDTO
     @Size(max = 64, message = "责任者长度不能超过64个字符")
     private String responsiblePerson;
 
-    /** 设备扩展（仅 EQUIPMENT） */
-    private AssetEquipmentInfo equipment;
+    /** 旧版设备扩展载荷：仅用于识别并拒绝，设备技术档案归 EAM 设备档案 */
+    private Map<String, Object> equipment;
 
     /** 电脑扩展（仅 COMPUTER） */
     private AssetComputerInfo computer;
@@ -188,8 +188,8 @@ public class AssetInfoSaveDTO
     /** 采购关联（资产唯一） */
     private AssetPurchaseRelation purchaseRelation;
 
-    /** 设备可生产产品（仅 EQUIPMENT，服务端回填物料快照） */
-    private List<AssetEquipmentProductRelation> products;
+    /** 旧版可生产产品载荷：仅用于识别并拒绝，设备技术档案归 EAM 设备档案 */
+    private List<Map<String, Object>> products;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -287,8 +287,8 @@ public class AssetInfoSaveDTO
     public String getResponsiblePerson() { return responsiblePerson; }
     public void setResponsiblePerson(String responsiblePerson) { this.responsiblePerson = responsiblePerson; }
 
-    public AssetEquipmentInfo getEquipment() { return equipment; }
-    public void setEquipment(AssetEquipmentInfo equipment) { this.equipment = equipment; }
+    public Map<String, Object> getEquipment() { return equipment; }
+    public void setEquipment(Map<String, Object> equipment) { this.equipment = equipment; }
 
     public AssetComputerInfo getComputer() { return computer; }
     public void setComputer(AssetComputerInfo computer) { this.computer = computer; }
@@ -302,6 +302,6 @@ public class AssetInfoSaveDTO
     public AssetPurchaseRelation getPurchaseRelation() { return purchaseRelation; }
     public void setPurchaseRelation(AssetPurchaseRelation purchaseRelation) { this.purchaseRelation = purchaseRelation; }
 
-    public List<AssetEquipmentProductRelation> getProducts() { return products; }
-    public void setProducts(List<AssetEquipmentProductRelation> products) { this.products = products; }
+    public List<Map<String, Object>> getProducts() { return products; }
+    public void setProducts(List<Map<String, Object>> products) { this.products = products; }
 }

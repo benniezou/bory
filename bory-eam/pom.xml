@@ -92,7 +92,7 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-plm</artifactId>
         </dependency>
-        <!-- 过渡期资产档案读取（AssetInfo/AssetEquipmentInfo/AssetCategory），待 EAM-02 端口化 -->
+        <!-- 过渡期资产档案读取（AssetInfo/AssetCategory），待 EAM-02 端口化 -->
         <dependency>
             <groupId>com.bory</groupId>
             <artifactId>bory-fms</artifactId>

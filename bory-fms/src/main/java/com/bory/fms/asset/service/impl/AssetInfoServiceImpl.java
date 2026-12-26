@@ -10,18 +10,15 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.stream.Collectors;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -35,8 +32,6 @@ import com.bory.fms.asset.domain.AssetChangeRecord;
 import com.bory.fms.asset.domain.AssetComputerInfo;
 import com.bory.fms.asset.domain.AssetConstants;
 import com.bory.fms.asset.domain.AssetDepreciationDetail;
-import com.bory.fms.asset.domain.AssetEquipmentInfo;
-import com.bory.fms.asset.domain.AssetEquipmentProductRelation;
 import com.bory.fms.asset.domain.AssetInfo;
 import com.bory.fms.asset.domain.AssetItComputer;
 import com.bory.fms.asset.domain.AssetItInfoDevice;
@@ -59,8 +54,6 @@ import com.bory.fms.asset.mapper.AssetCategoryMapper;
 import com.bory.fms.asset.mapper.AssetChangeRecordMapper;
 import com.bory.fms.asset.mapper.AssetComputerInfoMapper;
 import com.bory.fms.asset.mapper.AssetDepreciationDetailMapper;
-import com.bory.fms.asset.mapper.AssetEquipmentInfoMapper;
-import com.bory.fms.asset.mapper.AssetEquipmentProductRelationMapper;
 import com.bory.fms.asset.mapper.AssetInfoMapper;
 import com.bory.fms.asset.mapper.AssetItComputerMapper;
 import com.bory.fms.asset.mapper.AssetItInfoDeviceMapper;
@@ -78,8 +71,6 @@ import com.bory.common.core.domain.entity.User;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
-import com.bory.common.port.MaterialRefQueryPort;
-import com.bory.common.port.MaterialRefQueryPort.MaterialRef;
 import com.bory.common.port.SiteRefQueryPort;
 import com.bory.common.port.SiteRefQueryPort.SiteRef;
 import com.bory.system.mapper.UserMapper;
@@ -97,9 +88,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * 资产主档Service业务层处理（design §4.1/§4.2/§4.9）
  * <p>
- * 建档：编码中心发号 + 净残值/净值计算 + 归属快照回填 + 分类扩展与可生产产品（物料快照服务端回填），
- * 主档/扩展/产品/采购关联同一事务。编辑：编号与大类不可变；已计提折旧锁财务字段；
- * 归属/位置必须走变更单；SCRAPPED 仅允许改备注。删除：仅 IDLE、累计折旧为 0 且无业务台账记录时允许。
+ * 建档：编码中心发号 + 净残值/净值计算 + 归属快照回填 + 分类扩展（电脑/服务器/监控）与采购关联，
+ * 主档/扩展/采购关联同一事务；设备技术档案归 EAM 设备档案维护，资产建档不接收设备扩展与可生产产品。
+ * 编辑：编号与大类不可变；已计提折旧锁财务字段；归属/位置必须走变更单；SCRAPPED 仅允许改备注。
+ * 删除：仅 IDLE、累计折旧为 0 且无业务台账记录时允许。
  * </p>
  *
  * @author bory
@@ -160,12 +152,6 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     private AssetDeviceCodeSupport deviceCodeSupport;
 
     @Autowired
-    private AssetEquipmentInfoMapper equipmentMapper;
-
-    @Autowired
-    private AssetEquipmentProductRelationMapper productMapper;
-
-    @Autowired
     private AssetPurchaseRelationMapper purchaseMapper;
 
     @Autowired
@@ -205,9 +191,6 @@ public class AssetInfoServiceImpl implements IAssetInfoService
 
     @Autowired
     private AssetTransferLogMapper itTransferLogMapper;
-
-    @Autowired
-    private MaterialRefQueryPort materialRefQueryPort;
 
     /** 统一编码引擎：资产编号 ASSET_INFO 走分段规则（分类段-年月-流水），规则在编码设计器维护 */
     @Autowired
@@ -300,7 +283,6 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         }
 
         saveExtension(asset, dto);
-        saveProducts(asset, dto.getProducts());
         savePurchaseRelation(asset, dto.getPurchaseRelation());
         return asset.getId();
     }
@@ -328,7 +310,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         // 主档编辑不维护扩展/产品/采购关联（design §4.2 只列主数据）：显式拒绝，避免「保存成功但未生效」
         if (hasExtensionPayload(dto))
         {
-            throw new ServiceException("主档编辑不支持维护扩展/产品/采购关联，请在建档时提交");
+            throw new ServiceException("主档编辑不支持维护扩展/产品/采购关联；设备技术档案请在 EAM 设备档案维护");
         }
         boolean financeLocked = isFinanceLocked(existing);
         // 已报废只允许改备注：财务/归属/业务字段任一变更都拒绝，且优先于其它锁报错
@@ -418,16 +400,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         {
             throw new ServiceException("已存在变更/点检/维修/折旧/报废/流转/设备档案等业务记录，请走报废流程");
         }
-        // 同事务清理扩展与关联，避免孤儿行；产品关联挂在设备扩展行（equipment_id）上
-        AssetEquipmentInfo equipment = equipmentMapper.selectOne(new LambdaQueryWrapper<AssetEquipmentInfo>()
-                .eq(AssetEquipmentInfo::getAssetId, id).last("LIMIT 1"));
-        if (equipment != null)
-        {
-            productMapper.delete(new LambdaQueryWrapper<AssetEquipmentProductRelation>()
-                    .eq(AssetEquipmentProductRelation::getEquipmentId, equipment.getId()));
-        }
-        equipmentMapper.delete(new LambdaQueryWrapper<AssetEquipmentInfo>()
-                .eq(AssetEquipmentInfo::getAssetId, id));
+        // 同事务清理扩展与关联，避免孤儿行
         purchaseMapper.delete(new LambdaQueryWrapper<AssetPurchaseRelation>()
                 .eq(AssetPurchaseRelation::getAssetId, id));
         computerMapper.delete(new LambdaQueryWrapper<AssetComputerInfo>()
@@ -1027,14 +1000,7 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         AssetInfoDetailVO vo = new AssetInfoDetailVO();
         vo.setAsset(asset);
         String category = asset.getAssetCategory();
-        AssetEquipmentInfo equipment = null;
-        if (CATEGORY_EQUIPMENT.equals(category))
-        {
-            equipment = equipmentMapper.selectOne(new LambdaQueryWrapper<AssetEquipmentInfo>()
-                    .eq(AssetEquipmentInfo::getAssetId, id).last("LIMIT 1"));
-            vo.setEquipment(equipment);
-        }
-        else if (CATEGORY_COMPUTER.equals(category))
+        if (CATEGORY_COMPUTER.equals(category))
         {
             vo.setComputer(computerMapper.selectOne(new LambdaQueryWrapper<AssetComputerInfo>()
                     .eq(AssetComputerInfo::getAssetId, id).last("LIMIT 1")));
@@ -1051,10 +1017,6 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         }
         vo.setPurchaseRelation(purchaseMapper.selectOne(new LambdaQueryWrapper<AssetPurchaseRelation>()
                 .eq(AssetPurchaseRelation::getAssetId, id).last("LIMIT 1")));
-        vo.setProducts(equipment == null ? Collections.emptyList()
-                : productMapper.selectList(new LambdaQueryWrapper<AssetEquipmentProductRelation>()
-                        .eq(AssetEquipmentProductRelation::getEquipmentId, equipment.getId())
-                        .orderByAsc(AssetEquipmentProductRelation::getId)));
         return vo;
     }
 
@@ -1388,12 +1350,16 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         return null;
     }
 
-    /** 分类与扩展匹配校验（design §4.1 第 6 条） */
+    /** 分类与扩展匹配校验（design §4.1 第 6 条）；设备技术档案统一归 EAM，旧载荷直接拒绝 */
     private void validateExtensionMatches(String category, AssetInfoSaveDTO dto)
     {
-        if (!CATEGORY_EQUIPMENT.equals(category) && dto.getEquipment() != null)
+        if (dto.getEquipment() != null)
         {
-            throw new ServiceException("仅设备类资产可填写设备扩展信息");
+            throw new ServiceException("设备技术档案由 EAM 设备档案统一维护，资产建档不接收设备扩展信息");
+        }
+        if (dto.getProducts() != null && !dto.getProducts().isEmpty())
+        {
+            throw new ServiceException("可生产产品由 EAM 设备档案统一维护，资产建档不接收");
         }
         if (!CATEGORY_COMPUTER.equals(category) && dto.getComputer() != null)
         {
@@ -1406,10 +1372,6 @@ public class AssetInfoServiceImpl implements IAssetInfoService
         if (!CATEGORY_CAMERA.equals(category) && dto.getCamera() != null)
         {
             throw new ServiceException("仅监控类资产可填写监控扩展信息");
-        }
-        if (!CATEGORY_EQUIPMENT.equals(category) && dto.getProducts() != null && !dto.getProducts().isEmpty())
-        {
-            throw new ServiceException("仅设备类资产可维护可生产产品");
         }
     }
 
@@ -1443,21 +1405,11 @@ public class AssetInfoServiceImpl implements IAssetInfoService
     }
 
     /**
-     * 扩展落库：只写与资产大类匹配的那个对象。
+     * 扩展落库：只写电脑/服务器/监控扩展，设备技术档案由 EAM 统一下写 md_equipment。
      * 分类扩展全部可选填，核心字段为空视为未填写扩展，跳过落库避免空行。
      */
     private void saveExtension(AssetInfo asset, AssetInfoSaveDTO dto)
     {
-        AssetEquipmentInfo equipment = dto.getEquipment();
-        if (equipment != null && StringUtils.isNotEmpty(equipment.getEquipmentType()))
-        {
-            equipment.setId(null);
-            equipment.setAssetId(asset.getId());
-            if (StringUtils.isEmpty(equipment.getEquipmentCode())) equipment.setEquipmentCode(asset.getAssetCode());
-            if (StringUtils.isEmpty(equipment.getEquipmentName())) equipment.setEquipmentName(asset.getAssetName());
-            if (StringUtils.isEmpty(equipment.getEquipmentStatus())) equipment.setEquipmentStatus("RUNNING");
-            equipmentMapper.insert(equipment);
-        }
         AssetComputerInfo computer = dto.getComputer();
         if (computer != null && StringUtils.isNotEmpty(computer.getComputerType()))
         {
@@ -1489,48 +1441,6 @@ public class AssetInfoServiceImpl implements IAssetInfoService
             if (StringUtils.isEmpty(camera.getCameraName())) camera.setCameraName(asset.getAssetName());
             if (StringUtils.isEmpty(camera.getCameraStatus())) camera.setCameraStatus("ONLINE");
             cameraMapper.insert(camera);
-        }
-    }
-
-    /** 可生产产品落库：挂在设备扩展行（equipment_id）上，物料快照由服务端回填（design §4.1 第 7 条） */
-    private void saveProducts(AssetInfo asset, List<AssetEquipmentProductRelation> products)
-    {
-        if (products == null || products.isEmpty())
-        {
-            return;
-        }
-        AssetEquipmentInfo equipment = equipmentMapper.selectOne(new LambdaQueryWrapper<AssetEquipmentInfo>()
-                .eq(AssetEquipmentInfo::getAssetId, asset.getId()).last("LIMIT 1"));
-        if (equipment == null)
-        {
-            throw new ServiceException("可生产产品需先填写设备扩展信息（设备类型不能为空）");
-        }
-        List<Long> ids = products.stream().map(AssetEquipmentProductRelation::getProductId)
-                .filter(Objects::nonNull).distinct().collect(Collectors.toList());
-        Map<Long, MaterialRef> materials = materialRefQueryPort.findByIds(ids);
-        Set<Long> seen = new HashSet<>();
-        for (AssetEquipmentProductRelation row : products)
-        {
-            if (row.getProductId() == null || !seen.add(row.getProductId()))
-            {
-                // 重复物料会撞设备产品唯一索引；提前拒绝，不把 SQL 原文泄给前端
-                throw new ServiceException("可生产产品的物料为空或重复：" + row.getProductId());
-            }
-            MaterialRef material = materials.get(row.getProductId());
-            if (material == null)
-            {
-                throw new ServiceException("物料不存在：" + row.getProductId());
-            }
-            row.setId(null);
-            row.setFactoryId(equipment.getFactoryId());
-            row.setPlantCode(equipment.getPlantCode());
-            row.setEquipmentId(equipment.getId());
-            row.setProductCode(material.getMaterialCode());
-            row.setProductName(material.getMaterialName());
-            if (row.getPriorityLevel() == null) row.setPriorityLevel(10);
-            if (row.getStatus() == null) row.setStatus(1);
-            if (row.getVersion() == null) row.setVersion(0);
-            productMapper.insert(row);
         }
     }
 

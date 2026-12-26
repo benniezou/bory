@@ -11,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -29,10 +30,8 @@ import com.baomidou.mybatisplus.core.metadata.TableFieldInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.fms.asset.domain.AssetCategory;
-import com.bory.fms.asset.domain.AssetEquipmentInfo;
 import com.bory.fms.asset.domain.AssetInfo;
 import com.bory.fms.asset.mapper.AssetCategoryMapper;
-import com.bory.fms.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.fms.asset.mapper.AssetInfoMapper;
 import com.bory.eam.equipment.domain.EamEquipment;
 import com.bory.eam.equipment.mapper.EamEquipmentMapper;
@@ -63,9 +62,6 @@ class EamEquipmentCodeTest {
     private AssetCategoryMapper assetCategoryMapper;
 
     @Mock
-    private AssetEquipmentInfoMapper assetEquipmentInfoMapper;
-
-    @Mock
     private BusinessNumberService businessNumberService;
 
     @InjectMocks
@@ -78,11 +74,9 @@ class EamEquipmentCodeTest {
     static void initTableInfo() {
         MybatisConfiguration configuration = new MybatisConfiguration();
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(configuration, "");
-        for (Class<?> clazz : Arrays.asList(EamEquipment.class, AssetEquipmentInfo.class)) {
-            if (TableInfoHelper.getTableInfo(clazz) == null) {
-                assistant.setCurrentNamespace(EamEquipmentMapper.class.getName());
-                TableInfoHelper.initTableInfo(assistant, clazz);
-            }
+        if (TableInfoHelper.getTableInfo(EamEquipment.class) == null) {
+            assistant.setCurrentNamespace(EamEquipmentMapper.class.getName());
+            TableInfoHelper.initTableInfo(assistant, EamEquipment.class);
         }
     }
 
@@ -148,8 +142,25 @@ class EamEquipmentCodeTest {
     }
 
     @Test
+    void buildSnapshotDerivesFieldsFromAssetWithoutLegacyExtension()
+    {
+        AssetInfo asset = asset(1001L, "ZC-0001", "贴片机");
+        asset.setSpecModel("X100");
+        asset.setBrand("BORY");
+        asset.setSerialNo("SN-001");
+        asset.setPurchaseDate(LocalDate.of(2025, 1, 2));
+        EamEquipment snapshot = service.buildSnapshot(asset, categoryB());
+        assertEquals("X100", snapshot.getModelSpec());
+        assertEquals("BORY", snapshot.getManufacturer());
+        assertEquals("SN-001", snapshot.getSerialNo());
+        assertEquals(LocalDate.of(2025, 1, 2), snapshot.getEnableDate());
+        assertEquals(0L, snapshot.getFactoryId());
+        assertEquals("", snapshot.getPlantCode());
+    }
+
+    @Test
     void buildSnapshotCarriesNoEquipCode() {
-        EamEquipment snapshot = service.buildSnapshot(asset(1001L, "ZC-0001", "贴片机"), categoryB(), null);
+        EamEquipment snapshot = service.buildSnapshot(asset(1001L, "ZC-0001", "贴片机"), categoryB());
         assertNull(snapshot.getEquipCode());
         assertEquals("贴片机", snapshot.getAssetName());
         assertEquals("B040208", snapshot.getCategoryCode());
@@ -176,7 +187,7 @@ class EamEquipmentCodeTest {
     private String typeOf(String categoryCode) {
         AssetCategory category = categoryB();
         category.setCategoryCode(categoryCode);
-        return service.buildSnapshot(asset(1001L, "ZC-0001", "贴片机"), category, null).getEquipmentType();
+        return service.buildSnapshot(asset(1001L, "ZC-0001", "贴片机"), category).getEquipmentType();
     }
 
     /**

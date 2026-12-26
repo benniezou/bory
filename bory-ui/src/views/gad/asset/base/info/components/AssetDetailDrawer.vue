@@ -2,7 +2,7 @@
 /**
  * 资产详情抽屉
  *
- * - 主档 + 分类扩展 + 采购关联 + 可生产产品 + 业务时间线一次加载
+ * - 主档 + 分类扩展 + 采购关联 + 业务时间线一次加载
  * - 金额统一保留两位；分类扩展按 assetCategory 只渲染对应区块
  */
 import type { AssetDetail, AssetTimeline } from '@/types/api/gad/asset/base/info'
@@ -14,7 +14,6 @@ const {
   erp_asset_status,
   erp_asset_depreciation_method,
   erp_asset_depreciation_start_rule,
-  erp_asset_running_status,
   erp_asset_online_status,
   erp_asset_source_type,
   erp_asset_tax_type,
@@ -23,7 +22,6 @@ const {
   'erp_asset_status',
   'erp_asset_depreciation_method',
   'erp_asset_depreciation_start_rule',
-  'erp_asset_running_status',
   'erp_asset_online_status',
   'erp_asset_source_type',
   'erp_asset_tax_type',
@@ -169,22 +167,6 @@ defineExpose({ open })
         <el-descriptions-item label="备注">{{ detail.asset.remark || '-' }}</el-descriptions-item>
       </el-descriptions>
 
-      <template v-if="detail.equipment">
-        <el-descriptions title="设备扩展" :column="2" border size="small" style="margin-top: 16px">
-          <el-descriptions-item label="设备类型">{{ detail.equipment.equipmentType || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="所属车间">{{ detail.equipment.workshopName || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="产线编码">{{ detail.equipment.prodLineCode || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="额定功率(kW)">{{ money(detail.equipment.ratedPowerKw) }}</el-descriptions-item>
-          <el-descriptions-item label="电压规格">{{ detail.equipment.voltageSpec || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="保养周期(天)">{{ detail.equipment.maintenanceCycleDays ?? '-' }}</el-descriptions-item>
-          <el-descriptions-item label="上次保养">{{ detail.equipment.lastMaintainDate || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="下次保养">{{ detail.equipment.nextMaintainDate || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="运行状态">
-            {{ dictLabel(erp_asset_running_status, detail.equipment.runningStatus) }}
-          </el-descriptions-item>
-        </el-descriptions>
-      </template>
-
       <template v-if="detail.computer">
         <el-descriptions title="电脑扩展" :column="2" border size="small" style="margin-top: 16px">
           <el-descriptions-item label="电脑类型">{{ detail.computer.computerType || '-' }}</el-descriptions-item>
@@ -231,18 +213,6 @@ defineExpose({ open })
             {{ detail.purchaseRelation.warrantyExpireDate || '-' }}
           </el-descriptions-item>
         </el-descriptions>
-      </template>
-
-      <template v-if="detail.products && detail.products.length > 0">
-        <div class="section-title">可生产产品</div>
-        <el-table :data="detail.products" border size="small">
-          <el-table-column label="物料编码" prop="materialCode" width="150" />
-          <el-table-column label="物料名称" prop="materialName" min-width="160" show-overflow-tooltip />
-          <el-table-column label="工序" prop="processName" width="120" show-overflow-tooltip />
-          <el-table-column label="标准产能(件/小时)" width="150" align="right">
-            <template #default="scope">{{ money(scope.row.standardCapacityPerHour) }}</template>
-          </el-table-column>
-        </el-table>
       </template>
 
       <div class="section-title">业务时间线</div>

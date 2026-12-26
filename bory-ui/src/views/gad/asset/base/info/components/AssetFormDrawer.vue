@@ -2,8 +2,8 @@
 /**
  * 资产建档 / 主档编辑抽屉
  *
- * - 建档：基础信息 + 分类扩展（按大类动态渲染，全部可选填）+ 采购关联 + 可生产产品（仅设备）整单提交
- * - 编辑：后端只允许维护基础信息（扩展/产品/采购关联显式拒绝），部门/保管人/地点走变更单
+ * - 建档：基础信息 + 分类扩展（电脑/服务器/监控，按大类动态渲染，全部可选填）+ 采购关联整单提交；设备技术档案由 EAM 设备档案维护
+ * - 编辑：后端只允许维护基础信息（扩展/采购关联显式拒绝，设备技术档案请在 EAM 维护），部门/保管人/地点走变更单
  * - 编号留空由编码中心发号；编辑时编号与大类不可变
  * - 资产分类只能选择启用中的末级分类，建档必填；已归类资产不允许直接改分类
  * - 分类默认折旧参数在选中分类时带出，允许按资产实际情况修改；带出值不落库不缓存
@@ -18,12 +18,10 @@ import { getCategoryDepreciation, listLeafCategories } from '@/api/gad/asset/bas
 import type { AssetCategoryNode } from '@/types/api/gad/asset/base/category'
 import { querySelectableSites } from '@/api/gad/site'
 import { deptTreeSelect, listUser } from '@/api/system/access/user'
-import EquipmentForm from './EquipmentForm.vue'
 import ComputerForm from './ComputerForm.vue'
 import ServerForm from './ServerForm.vue'
 import CameraForm from './CameraForm.vue'
 import PurchaseRelationForm from './PurchaseRelationForm.vue'
-import ProductEditor from './ProductEditor.vue'
 
 const emit = defineEmits<{ success: [] }>()
 
@@ -116,12 +114,10 @@ function resetForm() {
     custodianId: undefined,
     siteId: undefined,
     remark: '',
-    equipment: { equipmentType: '', maintenanceCycleDays: 30, runningStatus: 'NORMAL' },
     computer: { computerType: '' },
     server: { hostname: '' },
     camera: { cameraType: '', onlineStatus: 'ONLINE' },
     purchaseRelation: {},
-    products: [],
   })
   financeLocked.value = false
   scrappedLocked.value = false
@@ -281,28 +277,6 @@ function validateDepreciation(): boolean {
   return true
 }
 
-/**
- * 提交前校验：分类扩展全部可选填（不是所有固定资产都是设备），
- * 仅在已添加「可生产产品」行时要求行内完整。
- */
-function validateExtension(): boolean {
-  const products = form.products || []
-  const materials = new Set<string>()
-  for (let i = 0; i < products.length; i++) {
-    const row = products[i]
-    if (!row.materialId) {
-      proxy?.$modal.msgError(`第 ${i + 1} 个可生产产品未选择物料`)
-      return false
-    }
-    if (materials.has(row.materialId)) {
-      proxy?.$modal.msgError(`可生产产品存在重复物料（第 ${i + 1} 行）`)
-      return false
-    }
-    materials.add(row.materialId)
-  }
-  return true
-}
-
 function hasPurchasePayload(): boolean {
   const relation = form.purchaseRelation || {}
   return !!(relation.purchaseOrderNo || relation.receiptNo || relation.supplierName || relation.warrantyExpireDate)
@@ -340,18 +314,14 @@ function buildCreatePayload(): AssetInfoForm {
     siteId: form.siteId || undefined,
     remark: form.remark,
   }
-  if (category === 'EQUIPMENT') payload.equipment = form.equipment
   if (category === 'COMPUTER') payload.computer = form.computer
   if (category === 'SERVER') payload.server = form.server
   if (category === 'CAMERA') payload.camera = form.camera
   if (hasPurchasePayload()) payload.purchaseRelation = form.purchaseRelation
-  if (category === 'EQUIPMENT' && form.products && form.products.length > 0) {
-    payload.products = form.products
-  }
   return payload
 }
 
-/** 编辑只回传基础信息：归属字段置空表示不变，扩展/产品/采购关联后端显式拒绝 */
+/** 编辑只回传基础信息：归属字段置空表示不变，扩展/采购关联后端显式拒绝 */
 function buildUpdatePayload(): AssetInfoForm {
   return {
     id: form.id,
@@ -387,7 +357,6 @@ function submitForm() {
     .catch(() => false)
     .then((valid: boolean) => {
       if (!valid) return
-      if (!isEdit.value && !validateExtension()) return
       if (!validateDepreciation()) return
       submitting.value = true
       const action = isEdit.value
@@ -725,12 +694,18 @@ defineExpose({ open })
             type="warning"
             :closable="false"
             show-icon
-            :title="assetCategoryLabel
-              ? `当前大类为「${assetCategoryLabel}」，扩展信息全部可选填；切换大类后自动切换表单。`
-              : '请先在基础信息中选择资产大类；扩展信息全部可选填。'"
+            :title="form.assetCategory === 'EQUIPMENT'
+              ? '设备技术档案由 EAM 设备档案集中维护，资产建档仅登记资产主档。'
+              : assetCategoryLabel
+                ? `当前大类为「${assetCategoryLabel}」，扩展信息全部可选填；切换大类后自动切换表单。`
+                : '请先在基础信息中选择资产大类；扩展信息全部可选填。'"
             style="margin-bottom: 12px"
           />
-          <EquipmentForm v-if="form.assetCategory === 'EQUIPMENT' && form.equipment" v-model="form.equipment" />
+          <el-empty
+            v-if="form.assetCategory === 'EQUIPMENT'"
+            description="设备技术档案请在 EAM 设备档案维护"
+            :image-size="80"
+          />
           <ComputerForm v-else-if="form.assetCategory === 'COMPUTER' && form.computer" v-model="form.computer" />
           <ServerForm v-else-if="form.assetCategory === 'SERVER' && form.server" v-model="form.server" />
           <CameraForm v-else-if="form.assetCategory === 'CAMERA' && form.camera" v-model="form.camera" />
@@ -739,10 +714,6 @@ defineExpose({ open })
 
         <el-tab-pane v-if="!isEdit" label="采购关联" name="purchase">
           <PurchaseRelationForm v-if="form.purchaseRelation" v-model="form.purchaseRelation" />
-        </el-tab-pane>
-
-        <el-tab-pane v-if="!isEdit && form.assetCategory === 'EQUIPMENT'" label="可生产产品" name="products">
-          <ProductEditor v-if="form.products" v-model="form.products" />
         </el-tab-pane>
       </el-tabs>
     </el-form>

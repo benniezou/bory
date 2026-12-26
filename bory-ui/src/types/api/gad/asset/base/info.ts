@@ -86,30 +86,6 @@ export interface AssetInfo extends BaseEntity {
   delFlag?: string
 }
 
-/** 设备扩展（表 asset_equipment_info，仅 EQUIPMENT） */
-export interface AssetEquipmentInfo {
-  id?: string
-  assetId?: string
-  /** 设备类型：字典 erp_asset_equipment_type */
-  equipmentType?: string
-  /** 所属车间 */
-  workshopName?: string
-  /** 产线编码 */
-  prodLineCode?: string
-  /** 额定功率(kW) */
-  ratedPowerKw?: number
-  /** 电压规格 */
-  voltageSpec?: string
-  /** 保养周期(天) */
-  maintenanceCycleDays?: number
-  /** 上次保养日期 */
-  lastMaintainDate?: string
-  /** 下次保养日期 */
-  nextMaintainDate?: string
-  /** 运行状态：字典 erp_asset_running_status */
-  runningStatus?: string
-}
-
 /** 电脑扩展（表 asset_computer_info，仅 COMPUTER） */
 export interface AssetComputerInfo {
   id?: string
@@ -188,41 +164,21 @@ export interface AssetPurchaseRelation {
   warrantyExpireDate?: string
 }
 
-/** 设备可生产产品（表 asset_equipment_product_relation，仅 EQUIPMENT） */
-export interface AssetEquipmentProductRelation {
-  id?: string
-  assetId?: string
-  /** 可生产物料ID */
-  materialId?: string
-  /** 物料编码快照（服务端回填） */
-  materialCode?: string
-  /** 物料名称快照（服务端回填） */
-  materialName?: string
-  /** 工序名称 */
-  processName?: string
-  /** 标准产能(件/小时) */
-  standardCapacityPerHour?: number
-}
-
-/** 资产详情（主档 + 分类扩展 + 采购关联 + 可生产产品） */
+/** 资产详情（主档 + 分类扩展 + 采购关联）；设备技术档案由 EAM 设备档案维护 */
 export interface AssetDetail {
   asset: AssetInfo
-  equipment?: AssetEquipmentInfo
   computer?: AssetComputerInfo
   server?: AssetServerInfo
   camera?: AssetCameraInfo
   purchaseRelation?: AssetPurchaseRelation
-  products?: AssetEquipmentProductRelation[]
 }
 
-/** 资产建档/编辑入参（编辑仅基础信息，扩展仅建档时提交） */
+/** 资产建档/编辑入参（编辑仅基础信息，扩展仅建档时提交）；设备技术档案由 EAM 设备档案维护 */
 export interface AssetInfoForm extends Partial<AssetInfo> {
-  equipment?: AssetEquipmentInfo
   computer?: AssetComputerInfo
   server?: AssetServerInfo
   camera?: AssetCameraInfo
   purchaseRelation?: AssetPurchaseRelation
-  products?: AssetEquipmentProductRelation[]
 }
 
 /** 资产台账查询参数 */

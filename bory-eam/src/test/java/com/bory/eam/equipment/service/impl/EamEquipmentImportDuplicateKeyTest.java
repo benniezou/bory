@@ -27,7 +27,6 @@ import com.bory.eam.equipment.mapper.EamEquipmentMapper;
 import com.bory.fms.asset.domain.AssetCategory;
 import com.bory.fms.asset.domain.AssetInfo;
 import com.bory.fms.asset.mapper.AssetCategoryMapper;
-import com.bory.fms.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.fms.asset.mapper.AssetInfoMapper;
 import com.bory.system.number.service.BusinessNumberService;
 
@@ -51,9 +50,6 @@ class EamEquipmentImportDuplicateKeyTest
 
     @Mock
     private AssetCategoryMapper assetCategoryMapper;
-
-    @Mock
-    private AssetEquipmentInfoMapper assetEquipmentInfoMapper;
 
     @Mock
     private BusinessNumberService businessNumberService;

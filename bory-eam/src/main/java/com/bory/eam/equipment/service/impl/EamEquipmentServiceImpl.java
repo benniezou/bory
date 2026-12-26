@@ -7,11 +7,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.fms.asset.domain.AssetCategory;
-import com.bory.fms.asset.domain.AssetEquipmentInfo;
 import com.bory.fms.asset.domain.AssetInfo;
 import com.bory.eam.repair.domain.AssetRepairRecord;
 import com.bory.fms.asset.mapper.AssetCategoryMapper;
-import com.bory.fms.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.fms.asset.mapper.AssetInfoMapper;
 import com.bory.eam.calibration.domain.EamCalibrationRecord;
 import com.bory.eam.maintenance.domain.EamMaintTask;
@@ -76,9 +74,6 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
 
     @Autowired
     private AssetCategoryMapper assetCategoryMapper;
-
-    @Autowired
-    private AssetEquipmentInfoMapper assetEquipmentInfoMapper;
 
     @Autowired
     private AssetRepairRecordMapper assetRepairRecordMapper;
@@ -149,12 +144,9 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
                 skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "已引入设备"));
                 continue;
             }
-            AssetEquipmentInfo extension = assetEquipmentInfoMapper.selectOne(
-                    new LambdaQueryWrapper<AssetEquipmentInfo>()
-                            .eq(AssetEquipmentInfo::getAssetId, assetId).last("LIMIT 1"));
             try
             {
-                EamEquipment equipment = buildSnapshot(asset, category, extension);
+                EamEquipment equipment = buildSnapshot(asset, category);
                 // 设备编号独立于固定资产编号，只在建档时取号；取号与插入同事务，整批回滚则不占号
                 equipment.setEquipCode(businessNumberService.generate(RULE_CODE_EQUIPMENT, Collections.emptyMap()));
                 equipmentMapper.insert(equipment);
@@ -180,12 +172,12 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
     }
 
     @Override
-    public EamEquipment buildSnapshot(AssetInfo asset, AssetCategory category, AssetEquipmentInfo extension)
+    public EamEquipment buildSnapshot(AssetInfo asset, AssetCategory category)
     {
         EamEquipment eq = new EamEquipment();
-        // 工厂/工厂编码仅资产设备扩展表持有，扩展缺失时取默认值
-        eq.setFactoryId(extension != null && extension.getFactoryId() != null ? extension.getFactoryId() : 0L);
-        eq.setPlantCode(extension != null && extension.getPlantCode() != null ? extension.getPlantCode() : "");
+        // 旧设备扩展表已退役，工厂/工厂编码按默认值写入
+        eq.setFactoryId(0L);
+        eq.setPlantCode("");
         eq.setAssetId(asset.getId());
         eq.setAssetName(asset.getAssetName());
         // 设备类型与建档来源是 md_equipment 的 NOT NULL 列，建档必须显式给值（缺值在严格模式下 1048）
@@ -195,16 +187,11 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         eq.setCategoryCode(category.getCategoryCode());
         eq.setCategoryName(category.getCategoryName());
         eq.setAssetCode(asset.getAssetCode());
-        eq.setModelSpec(extension != null && extension.getEquipmentModel() != null
-                ? extension.getEquipmentModel() : asset.getSpecModel());
-        eq.setManufacturer(extension != null && extension.getManufacturer() != null
-                ? extension.getManufacturer() : asset.getBrand());
-        eq.setSerialNo(extension != null && extension.getSerialNumber() != null
-                ? extension.getSerialNumber() : asset.getSerialNo());
+        eq.setModelSpec(asset.getSpecModel());
+        eq.setManufacturer(asset.getBrand());
+        eq.setSerialNo(asset.getSerialNo());
         eq.setUnit(asset.getUnit());
-        eq.setEnableDate(extension != null && extension.getCommissionDate() != null
-                ? extension.getCommissionDate()
-                : (asset.getEnableDate() != null ? asset.getEnableDate() : asset.getPurchaseDate()));
+        eq.setEnableDate(asset.getEnableDate() != null ? asset.getEnableDate() : asset.getPurchaseDate());
         eq.setAssetValue(asset.getOriginalValue());
         eq.setResponsiblePerson(asset.getCustodianName());
         eq.setStatus(mapStatus(asset.getAssetStatus()));
@@ -442,10 +429,7 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
             throw new ServiceException("关联资产不存在");
         }
         AssetCategory category = assetCategoryMapper.selectById(asset.getCategoryId());
-        AssetEquipmentInfo extension = assetEquipmentInfoMapper.selectOne(
-                new LambdaQueryWrapper<AssetEquipmentInfo>()
-                        .eq(AssetEquipmentInfo::getAssetId, asset.getId()).last("LIMIT 1"));
-        EamEquipment snapshot = buildSnapshot(asset, category, extension);
+        EamEquipment snapshot = buildSnapshot(asset, category);
         // 只刷新资产来源字段，运营字段（设备编号/车间/产线/责任人/状态/备注）保留。
         // 分类名称、计量单位、资产原值、分类ID 不再回写：md_equipment 没有这些列，
         // 台账读取时现取 asset_info，所以资产侧改单位/改原值不需要"同步"就生效。
