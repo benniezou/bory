@@ -1,6 +1,7 @@
 package com.bory.fms.asset.mapper;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.bory.fms.asset.domain.AssetInfo;
@@ -36,4 +37,12 @@ public interface AssetInfoMapper extends BaseMapper<AssetInfo>
      * 无数据时 SUM 返回 NULL，由调用方兜底为 0。</p>
      */
     BigDecimal sumNetValueExcludingScrapped();
+
+    /**
+     * 可引入设备的资产候选（EAM-02 端口查询）。
+     * <p>资产与分类均存活、分类属 B 设备门类、资产未报废且未关联有效设备档案；
+     * keyword 由调用方完成转义，categoryId 按自身或 category_path 子树过滤。</p>
+     */
+    List<AssetInfo> selectEquipmentImportCandidates(@Param("keyword") String keyword,
+            @Param("categoryId") Long categoryId);
 }

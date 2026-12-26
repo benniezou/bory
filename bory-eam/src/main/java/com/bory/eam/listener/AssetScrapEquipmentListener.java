@@ -7,8 +7,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-import com.bory.fms.asset.event.AssetChangeEvent;
-import com.bory.fms.asset.service.impl.AssetAuditSupport;
+import com.bory.common.event.AssetChangeEvent;
+import com.bory.common.support.AuditActorSupport;
 import com.bory.eam.equipment.domain.EamEquipment;
 import com.bory.eam.equipment.mapper.EamEquipmentMapper;
 
@@ -52,8 +52,8 @@ public class AssetScrapEquipmentListener
                 .eq(EamEquipment::getAssetId, event.getAssetId())
                 .ne(EamEquipment::getStatus, EQUIP_SCRAPPED)
                 .set(EamEquipment::getStatus, EQUIP_SCRAPPED)
-                .set(EamEquipment::getUpdateBy, AssetAuditSupport.currentOperator())
-                .set(EamEquipment::getUpdateByName, AssetAuditSupport.currentOperatorName())
+                .set(EamEquipment::getUpdateBy, AuditActorSupport.currentOperator())
+                .set(EamEquipment::getUpdateByName, AuditActorSupport.currentOperatorName())
                 .set(EamEquipment::getGmtModified, new Date())
                 // wrapper 更新不走 @Version 拦截器，手工递增，避免在制品表单带着旧版本号回来覆盖
                 .setSql("version = version + 1"));

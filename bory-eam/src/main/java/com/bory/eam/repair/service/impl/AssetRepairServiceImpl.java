@@ -14,14 +14,12 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.fms.asset.domain.AssetConstants;
-import com.bory.fms.asset.domain.AssetInfo;
-import com.bory.fms.asset.service.impl.AssetAuditSupport;
+import com.bory.common.port.AssetArchivePort;
+import com.bory.common.support.AuditActorSupport;
 import com.bory.eam.repair.domain.AssetRepairRecord;
 import com.bory.eam.repair.domain.dto.AssetRepairCompleteDTO;
 import com.bory.eam.repair.domain.dto.AssetRepairCreateDTO;
 import com.bory.eam.repair.domain.vo.AssetRepairCostVO;
-import com.bory.fms.asset.mapper.AssetInfoMapper;
 import com.bory.eam.repair.mapper.AssetRepairPartMapper;
 import com.bory.eam.repair.mapper.AssetRepairRecordMapper;
 import com.bory.eam.repair.service.IAssetRepairService;
@@ -65,7 +63,7 @@ public class AssetRepairServiceImpl implements IAssetRepairService
     private static final String RULE_CODE_REPAIR = "ASSET_REPAIR";
 
     @Autowired
-    private AssetInfoMapper assetInfoMapper;
+    private AssetArchivePort assetArchivePort;
 
     @Autowired
     private AssetRepairRecordMapper repairMapper;
@@ -87,7 +85,7 @@ public class AssetRepairServiceImpl implements IAssetRepairService
         // 入参校验前置：编码生成在 REQUIRES_NEW 独立事务中提交，主事务回滚不退号，非法入参不应耗号
         String faultDesc = requireText(dto.getFaultDesc(), "故障描述不能为空");
         // 行锁：同资产并发报修时，未完结工单守卫与资产状态迁移必须串行
-        AssetInfo asset = assetInfoMapper.selectByIdForUpdate(dto.getAssetId());
+        AssetArchivePort.AssetSnapshot asset = assetArchivePort.lockAssetById(dto.getAssetId());
         if (asset == null || DEL_FLAG_DELETED.equals(asset.getDelFlag()))
         {
             throw new ServiceException("资产不存在或已删除：" + dto.getAssetId());
@@ -132,8 +130,8 @@ public class AssetRepairServiceImpl implements IAssetRepairService
                 .eq(AssetRepairRecord::getRepairStatus, REPAIR_PENDING)
                 .set(AssetRepairRecord::getRepairStatus, REPAIR_IN_PROGRESS)
                 .set(AssetRepairRecord::getStartTime, startTime)
-                .set(AssetRepairRecord::getUpdateBy, AssetAuditSupport.currentOperator())
-                .set(AssetRepairRecord::getUpdateByName, AssetAuditSupport.currentOperatorName())
+                .set(AssetRepairRecord::getUpdateBy, AuditActorSupport.currentOperator())
+                .set(AssetRepairRecord::getUpdateByName, AuditActorSupport.currentOperatorName())
                 .set(AssetRepairRecord::getGmtModified, new Date()));
         if (rows <= 0)
         {
@@ -172,8 +170,8 @@ public class AssetRepairServiceImpl implements IAssetRepairService
                 .set(AssetRepairRecord::getSolutionDesc, dto.getSolutionDesc())
                 .set(AssetRepairRecord::getCompletedTime, completedTime)
                 .set(downtimeMinutes != null, AssetRepairRecord::getDowntimeMinutes, downtimeMinutes)
-                .set(AssetRepairRecord::getUpdateBy, AssetAuditSupport.currentOperator())
-                .set(AssetRepairRecord::getUpdateByName, AssetAuditSupport.currentOperatorName())
+                .set(AssetRepairRecord::getUpdateBy, AuditActorSupport.currentOperator())
+                .set(AssetRepairRecord::getUpdateByName, AuditActorSupport.currentOperatorName())
                 .set(AssetRepairRecord::getGmtModified, new Date()));
         if (rows <= 0)
         {
@@ -191,19 +189,15 @@ public class AssetRepairServiceImpl implements IAssetRepairService
         }
 
         // 资产恢复：锁行后按保管人回到在用/闲置；已报废或已删除则不动
-        AssetInfo asset = assetInfoMapper.selectByIdForUpdate(repair.getAssetId());
+        AssetArchivePort.AssetSnapshot asset = assetArchivePort.lockAssetById(repair.getAssetId());
         if (asset == null || DEL_FLAG_DELETED.equals(asset.getDelFlag())
                 || STATUS_SCRAPPED.equals(asset.getAssetStatus()))
         {
             return;
         }
         String targetStatus = asset.getCustodianId() != null ? STATUS_IN_USE : STATUS_IDLE;
-        int assetRows = assetInfoMapper.update(null, new LambdaUpdateWrapper<AssetInfo>()
-                .eq(AssetInfo::getId, asset.getId())
-                .set(AssetInfo::getAssetStatus, targetStatus)
-                .set(AssetInfo::getUpdateBy, AssetAuditSupport.currentOperator())
-                .set(AssetInfo::getUpdateByName, AssetAuditSupport.currentOperatorName())
-                .set(AssetInfo::getGmtModified, new Date()));
+        int assetRows = assetArchivePort.updateAssetStatus(asset.getId(), targetStatus,
+                AuditActorSupport.currentOperator(), AuditActorSupport.currentOperatorName(), new Date());
         if (assetRows <= 0)
         {
             throw new ServiceException("资产不存在或已删除：" + asset.getId());
@@ -228,8 +222,8 @@ public class AssetRepairServiceImpl implements IAssetRepairService
                 .set(AssetRepairRecord::getSolutionDesc, solutionDesc)
                 .set(AssetRepairRecord::getCompletedTime, completedTime)
                 .set(downtimeMinutes != null, AssetRepairRecord::getDowntimeMinutes, downtimeMinutes)
-                .set(AssetRepairRecord::getUpdateBy, AssetAuditSupport.currentOperator())
-                .set(AssetRepairRecord::getUpdateByName, AssetAuditSupport.currentOperatorName())
+                .set(AssetRepairRecord::getUpdateBy, AuditActorSupport.currentOperator())
+                .set(AssetRepairRecord::getUpdateByName, AuditActorSupport.currentOperatorName())
                 .set(AssetRepairRecord::getGmtModified, new Date()));
         if (rows <= 0)
         {
@@ -391,14 +385,10 @@ public class AssetRepairServiceImpl implements IAssetRepairService
     }
 
     /** 幂等把资产置 REPAIRING（稀疏 update：只写状态与审计列） */
-    private void markAssetRepairing(AssetInfo asset)
+    private void markAssetRepairing(AssetArchivePort.AssetSnapshot asset)
     {
-        int updated = assetInfoMapper.update(null, new LambdaUpdateWrapper<AssetInfo>()
-                .eq(AssetInfo::getId, asset.getId())
-                .set(AssetInfo::getAssetStatus, STATUS_REPAIRING)
-                .set(AssetInfo::getUpdateBy, AssetAuditSupport.currentOperator())
-                .set(AssetInfo::getUpdateByName, AssetAuditSupport.currentOperatorName())
-                .set(AssetInfo::getGmtModified, new Date()));
+        int updated = assetArchivePort.updateAssetStatus(asset.getId(), STATUS_REPAIRING,
+                AuditActorSupport.currentOperator(), AuditActorSupport.currentOperatorName(), new Date());
         if (updated <= 0)
         {
             throw new ServiceException("资产不存在或已删除：" + asset.getId());

@@ -14,9 +14,7 @@ import java.util.Set;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.fms.asset.domain.AssetInfo;
-import com.bory.fms.asset.mapper.AssetCategoryMapper;
-import com.bory.fms.asset.mapper.AssetInfoMapper;
+import com.bory.common.port.AssetArchivePort;
 import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.eam.repair.domain.AssetRepairRecord;
@@ -52,10 +50,7 @@ class EamEquipmentDetailPermiTrimTest
     private EamEquipmentMapper equipmentMapper;
 
     @Mock
-    private AssetInfoMapper assetInfoMapper;
-
-    @Mock
-    private AssetCategoryMapper assetCategoryMapper;
+    private AssetArchivePort assetArchivePort;
 
     @Mock
     private AssetRepairRecordMapper assetRepairRecordMapper;
@@ -103,7 +98,8 @@ class EamEquipmentDetailPermiTrimTest
         assertTrue(vo.getRecentRepairs().isEmpty());
         assertTrue(vo.getRecentMaintenances().isEmpty());
         assertTrue(vo.getRecentCalibrations().isEmpty());
-        verify(assetInfoMapper, never()).selectById(any());
+        verify(assetArchivePort).findAssetDerivedByIds(List.of(77L));
+        verify(assetArchivePort, never()).findAssetById(any());
         verify(assetRepairRecordMapper, never()).selectList(any());
         verify(maintenanceTaskMapper, never()).selectList(any());
         verify(calibrationRecordMapper, never()).selectList(any());
@@ -118,8 +114,8 @@ class EamEquipmentDetailPermiTrimTest
         eq.setId(9L);
         eq.setAssetId(77L);
         when(equipmentMapper.selectEquipmentLedgerById(9L)).thenReturn(eq);
-        AssetInfo asset = new AssetInfo();
-        when(assetInfoMapper.selectById(77L)).thenReturn(asset);
+        AssetArchivePort.AssetSnapshot asset = new AssetArchivePort.AssetSnapshot();
+        when(assetArchivePort.findAssetById(77L)).thenReturn(asset);
         AssetRepairRecord repair = new AssetRepairRecord();
         EamMaintTask maintenance = new EamMaintTask();
         EamCalibrationRecord calibration = new EamCalibrationRecord();

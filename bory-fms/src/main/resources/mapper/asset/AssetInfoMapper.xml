@@ -21,4 +21,29 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         ]]>
     </select>
 
+    <!-- 可引入设备的资产候选（EAM-02 端口查询）：资产/分类存活、B 设备门类、未报废、未关联有效设备 -->
+    <select id="selectEquipmentImportCandidates" resultType="AssetInfo">
+        SELECT a.*, a.create_time AS gmt_create, a.update_time AS gmt_modified
+        FROM asset_info a
+        JOIN asset_category c ON c.id = a.category_id AND c.del_flag = '0'
+        WHERE a.del_flag = '0'
+          AND c.category_code LIKE 'B%'
+          AND a.asset_status &lt;&gt; 'SCRAPPED'
+          AND NOT EXISTS (SELECT 1 FROM md_equipment q WHERE q.asset_id = a.id AND q.is_deleted = 0)
+        <if test="keyword != null and keyword != ''">
+            AND (a.asset_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR a.asset_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
+        </if>
+        <if test="categoryId != null">
+            AND a.category_id IN (
+                SELECT rc.id FROM asset_category rc
+                WHERE rc.del_flag = '0'
+                  AND (rc.id = #{categoryId}
+                       OR rc.category_path LIKE CONCAT(
+                            (SELECT p.category_path FROM asset_category p WHERE p.id = #{categoryId}), '%'))
+            )
+        </if>
+        ORDER BY a.asset_code
+    </select>
+
 </mapper>

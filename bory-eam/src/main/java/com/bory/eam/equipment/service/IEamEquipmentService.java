@@ -2,8 +2,7 @@ package com.bory.eam.equipment.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.fms.asset.domain.AssetCategory;
-import com.bory.fms.asset.domain.AssetInfo;
+import com.bory.common.port.AssetArchivePort;
 import com.bory.eam.equipment.domain.EamEquipment;
 import com.bory.eam.equipment.domain.dto.AssetImportQuery;
 import com.bory.eam.equipment.domain.vo.AssetImportCandidateVO;
@@ -38,11 +37,11 @@ public interface IEamEquipmentService
      * 构建设备档案快照（引入与单测共用；不含设备编号，编号由建档取号写入；
      * 设备类型按分类编码前缀推导，建档来源固定 ASSET_IMPORT，技术属性只取资产主档字段）。
      *
-     * @param asset    资产主表
+     * @param asset    资产主档快照
      * @param category 资产分类（B 门类）
      * @return 未落库的设备档案
      */
-    EamEquipment buildSnapshot(AssetInfo asset, AssetCategory category);
+    EamEquipment buildSnapshot(AssetArchivePort.AssetSnapshot asset, AssetArchivePort.AssetCategoryRef category);
 
     /**
      * 固定资产状态 → 设备状态映射（词表为字典 erp_eam_equipment_status）。

@@ -6,11 +6,8 @@ import org.slf4j.LoggerFactory;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.fms.asset.domain.AssetCategory;
-import com.bory.fms.asset.domain.AssetInfo;
+import com.bory.common.port.AssetArchivePort;
 import com.bory.eam.repair.domain.AssetRepairRecord;
-import com.bory.fms.asset.mapper.AssetCategoryMapper;
-import com.bory.fms.asset.mapper.AssetInfoMapper;
 import com.bory.eam.calibration.domain.EamCalibrationRecord;
 import com.bory.eam.maintenance.domain.EamMaintTask;
 import com.bory.eam.repair.mapper.AssetRepairRecordMapper;
@@ -70,10 +67,7 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
     private EamEquipmentMapper equipmentMapper;
 
     @Autowired
-    private AssetInfoMapper assetInfoMapper;
-
-    @Autowired
-    private AssetCategoryMapper assetCategoryMapper;
+    private AssetArchivePort assetArchivePort;
 
     @Autowired
     private AssetRepairRecordMapper assetRepairRecordMapper;
@@ -90,20 +84,44 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
     @Override
     public List<AssetImportCandidateVO> selectImportCandidates(AssetImportQuery query)
     {
-        // 用副本承载条件，不改入参（避免重复调用时转义结果被二次转义）
-        AssetImportQuery cond = new AssetImportQuery();
-        cond.setCategoryId(query == null ? null : query.getCategoryId());
-        cond.setKeyword(escapeLike(query == null ? null : query.getKeyword()));
-        if (cond.getCategoryId() != null)
+        Long categoryId = query == null ? null : query.getCategoryId();
+        String keyword = query == null ? null : query.getKeyword();
+        if (categoryId != null)
         {
             // 前置校验：分类不存在或不在 B 子树时明确报错，避免静默空列表
-            AssetCategory category = assetCategoryMapper.selectById(cond.getCategoryId());
+            AssetArchivePort.AssetCategoryRef category = assetArchivePort.findCategoryById(categoryId);
             if (category == null || !isEquipmentCategory(category))
             {
                 throw new ServiceException("分类不存在或不属于设备门类(B)");
             }
         }
-        return equipmentMapper.selectImportCandidates(cond);
+        List<AssetArchivePort.AssetSnapshot> candidates =
+                assetArchivePort.findEquipmentImportCandidates(keyword, categoryId);
+        List<AssetImportCandidateVO> result = new ArrayList<>();
+        if (candidates == null)
+        {
+            return result;
+        }
+        for (AssetArchivePort.AssetSnapshot asset : candidates)
+        {
+            if (asset == null)
+            {
+                continue;
+            }
+            AssetImportCandidateVO vo = new AssetImportCandidateVO();
+            vo.setAssetId(asset.getId());
+            vo.setAssetCode(asset.getAssetCode());
+            vo.setAssetName(asset.getAssetName());
+            vo.setCategoryId(asset.getCategoryId());
+            vo.setCategoryName(asset.getCategoryName());
+            vo.setSpecModel(asset.getSpecModel());
+            vo.setOriginalValue(asset.getOriginalValue());
+            vo.setCustodianName(asset.getCustodianName());
+            vo.setDeptName(asset.getDeptName());
+            vo.setAssetStatus(asset.getAssetStatus());
+            result.add(vo);
+        }
+        return result;
     }
 
     @Override
@@ -119,14 +137,14 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         int success = 0;
         for (Long assetId : assetIds)
         {
-            AssetInfo asset = assetId == null ? null : assetInfoMapper.selectById(assetId);
+            AssetArchivePort.AssetSnapshot asset = assetId == null ? null : assetArchivePort.findAssetById(assetId);
             if (asset == null)
             {
                 skipped.add(skip(assetId, null, null, "资产不存在"));
                 continue;
             }
-            AssetCategory category = asset.getCategoryId() == null ? null
-                    : assetCategoryMapper.selectById(asset.getCategoryId());
+            AssetArchivePort.AssetCategoryRef category = asset.getCategoryId() == null ? null
+                    : assetArchivePort.findCategoryById(asset.getCategoryId());
             if (category == null || !isEquipmentCategory(category))
             {
                 skipped.add(skip(assetId, asset.getAssetCode(), asset.getAssetName(), "分类不在设备门类(B)"));
@@ -172,7 +190,7 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
     }
 
     @Override
-    public EamEquipment buildSnapshot(AssetInfo asset, AssetCategory category)
+    public EamEquipment buildSnapshot(AssetArchivePort.AssetSnapshot asset, AssetArchivePort.AssetCategoryRef category)
     {
         EamEquipment eq = new EamEquipment();
         // 旧设备扩展表已退役，工厂/工厂编码按默认值写入
@@ -275,28 +293,29 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         cond.setAssetCode(escapeLike(query.getAssetCode()));
         cond.setStatus(query.getStatus());
         cond.setWorkshop(query.getWorkshop());
-        // 分类树筛选：非末级节点按 category_path 展开整棵子树。
-        // 分类维度落在 asset_info.category_id（设备表只存分类编码快照），所以筛选在 JOIN 侧。
-        List<Long> categoryScope = query.getCategoryId() == null ? null
-                : resolveCategoryScopeIds(query.getCategoryId());
-        return equipmentMapper.selectEquipmentLedgerPage(page, cond);
+        // 分类树筛选：由资产档案端口解析成资产ID范围，设备台账只查 md_equipment
+        List<Long> assetScope = query.getCategoryId() == null ? null
+                : assetArchivePort.findAssetIdsByCategoryTree(query.getCategoryId());
+        IPage<EamEquipment> result = equipmentMapper.selectEquipmentLedgerPage(page, cond, assetScope);
+        enrichDerivedFields(result == null ? null : result.getRecords());
+        return result;
     }
 
     @Override
     public EamEquipmentDetailVO selectEamEquipmentDetail(Long id)
     {
-        // 走 XML 而不是 selectById：categoryId/categoryName/unit/assetValue 由 asset_info 现取
         EamEquipment eq = equipmentMapper.selectEquipmentLedgerById(id);
         if (eq == null)
         {
             return null;
         }
+        enrichDerivedFields(List.of(eq));
         EamEquipmentDetailVO vo = new EamEquipmentDetailVO();
         vo.setEquipment(eq);
         // 聚合块按子资源权限裁剪：仅有 eam:equipment:query 的账号不得顺带读到
         // 来源资产、维修、保养、校准；无权限时连子查询也不发起
-        vo.setAsset(SecurityUtils.hasPermi("asset:info:query")
-                ? assetInfoMapper.selectById(eq.getAssetId()) : null);
+        vo.setAsset(SecurityUtils.hasPermi("asset:info:query") && eq.getAssetId() != null
+                ? assetArchivePort.findAssetById(eq.getAssetId()) : null);
         vo.setRecentRepairs(SecurityUtils.hasPermi("eam:repair:query")
                 ? assetRepairRecordMapper.selectList(new LambdaQueryWrapper<AssetRepairRecord>()
                         .eq(AssetRepairRecord::getAssetId, eq.getAssetId())
@@ -357,7 +376,7 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
             {
                 throw new ServiceException("设备状态由维修/保养/点检业务联动，不支持手工修改");
             }
-            AssetInfo asset = assetInfoMapper.selectById(existing.getAssetId());
+            AssetArchivePort.AssetSnapshot asset = assetArchivePort.findAssetById(existing.getAssetId());
             if (asset == null || !STATUS_SCRAPPED.equals(asset.getAssetStatus()))
             {
                 throw new ServiceException("资产未报废，不能将设备置为已报废");
@@ -423,12 +442,17 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         {
             throw new ServiceException("设备不存在");
         }
-        AssetInfo asset = assetInfoMapper.selectById(eq.getAssetId());
+        AssetArchivePort.AssetSnapshot asset = assetArchivePort.findAssetById(eq.getAssetId());
         if (asset == null)
         {
             throw new ServiceException("关联资产不存在");
         }
-        AssetCategory category = assetCategoryMapper.selectById(asset.getCategoryId());
+        AssetArchivePort.AssetCategoryRef category = asset.getCategoryId() == null ? null
+                : assetArchivePort.findCategoryById(asset.getCategoryId());
+        if (category == null)
+        {
+            throw new ServiceException("关联资产分类不存在");
+        }
         EamEquipment snapshot = buildSnapshot(asset, category);
         // 只刷新资产来源字段，运营字段（设备编号/车间/产线/责任人/状态/备注）保留。
         // 分类名称、计量单位、资产原值、分类ID 不再回写：md_equipment 没有这些列，
@@ -450,30 +474,44 @@ public class EamEquipmentServiceImpl implements IEamEquipmentService
         return null;
     }
 
-    /** 分类过滤范围：末级直接匹配；非末级按路径前缀包含整棵子树 */
-    private List<Long> resolveCategoryScopeIds(Long categoryId)
+    /** 台账派生列（分类/单位/原值）由资产档案端口按来源资产批量回填 */
+    private void enrichDerivedFields(List<EamEquipment> records)
     {
-        AssetCategory category = assetCategoryMapper.selectById(categoryId);
-        if (category == null || Integer.valueOf(1).equals(category.getIsLeaf()))
+        if (records == null || records.isEmpty())
         {
-            return List.of(categoryId);
+            return;
         }
-        List<AssetCategory> subtree = assetCategoryMapper.selectList(new LambdaQueryWrapper<AssetCategory>()
-                .likeRight(AssetCategory::getCategoryPath, category.getCategoryPath()));
-        if (subtree.isEmpty())
+        List<Long> assetIds = records.stream().map(EamEquipment::getAssetId)
+                .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (assetIds.isEmpty())
         {
-            return List.of(categoryId);
+            return;
         }
-        List<Long> ids = new ArrayList<>();
-        for (AssetCategory row : subtree)
+        Map<Long, AssetArchivePort.AssetDerived> derivedById = assetArchivePort.findAssetDerivedByIds(assetIds);
+        if (derivedById == null || derivedById.isEmpty())
         {
-            ids.add(row.getId());
+            return;
         }
-        return ids;
+        for (EamEquipment record : records)
+        {
+            if (record == null || record.getAssetId() == null)
+            {
+                continue;
+            }
+            AssetArchivePort.AssetDerived derived = derivedById.get(record.getAssetId());
+            if (derived == null)
+            {
+                continue;
+            }
+            record.setCategoryId(derived.getCategoryId());
+            record.setCategoryName(derived.getCategoryName());
+            record.setUnit(derived.getUnit());
+            record.setAssetValue(derived.getOriginalValue());
+        }
     }
 
     /** 分类是否属于 B 设备门类（层级编码口径 category_code，而非国标码 national_code） */
-    private boolean isEquipmentCategory(AssetCategory category)
+    private boolean isEquipmentCategory(AssetArchivePort.AssetCategoryRef category)
     {
         return category.getCategoryCode() != null && category.getCategoryCode().startsWith(CATEGORY_PREFIX_B);
     }

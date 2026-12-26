@@ -25,7 +25,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.fms.asset.event.AssetChangeEvent;
+import com.bory.common.event.AssetChangeEvent;
 import com.bory.eam.equipment.domain.EamEquipment;
 import com.bory.eam.equipment.mapper.EamEquipmentMapper;
 

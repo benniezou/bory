@@ -23,8 +23,8 @@ import java.time.LocalDate;
  * 列词表对照见 sql/equipment_v11/00_README.md 第七轮。</p>
  *
  * <p><code>categoryId / categoryName / unit / assetValue</code> 是 {@code exist = false}
- * 的派生字段：md_equipment 不存这四列，由 {@code asset_id} 现取 {@code asset_info}
- * （台账分页与详情走 EamEquipmentMapper.xml 的 JOIN，非 MP 生成语句）。
+ * 的派生字段：md_equipment 不存这四列，由服务层经资产档案端口（AssetArchivePort）
+ * 按 {@code asset_id} 批量回填，非 MP 生成语句。
  * 因此它们<b>不能</b>出现在 LambdaQueryWrapper / LambdaUpdateWrapper 的列位置里。</p>
  *
  * @author bory
@@ -64,7 +64,7 @@ public class EamEquipment extends BaseEntity
     @TableField("equipment_name")
     private String assetName;
 
-    /** 资产分类ID：md_equipment 不存，由 asset_info 现取 */
+    /** 资产分类ID：md_equipment 不存，由资产档案端口回填 */
     @TableField(exist = false)
     @JsonSerialize(using = ToStringSerializer.class)
     private Long categoryId;
@@ -73,7 +73,7 @@ public class EamEquipment extends BaseEntity
     @TableField("equipment_category")
     private String categoryCode;
 
-    /** 分类名称：md_equipment 不存，由 asset_info 现取 */
+    /** 分类名称：md_equipment 不存，由资产档案端口回填 */
     @Excel(name = "资产分类")
     @TableField(exist = false)
     private String categoryName;
@@ -98,7 +98,7 @@ public class EamEquipment extends BaseEntity
     @TableField("serial_number")
     private String serialNo;
 
-    /** 计量单位：md_equipment 不存，由 asset_info 现取 */
+    /** 计量单位：md_equipment 不存，由资产档案端口回填 */
     @TableField(exist = false)
     private String unit;
 
@@ -107,7 +107,7 @@ public class EamEquipment extends BaseEntity
     @TableField("commission_date")
     private LocalDate enableDate;
 
-    /** 资产原值：md_equipment 不存，由 asset_info.original_value 现取 */
+    /** 资产原值：md_equipment 不存，由资产档案端口回填 */
     @TableField(exist = false)
     private BigDecimal assetValue;
 

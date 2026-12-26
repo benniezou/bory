@@ -22,12 +22,9 @@ import org.springframework.dao.DuplicateKeyException;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.bory.common.port.AssetArchivePort;
 import com.bory.eam.equipment.domain.EamEquipment;
 import com.bory.eam.equipment.mapper.EamEquipmentMapper;
-import com.bory.fms.asset.domain.AssetCategory;
-import com.bory.fms.asset.domain.AssetInfo;
-import com.bory.fms.asset.mapper.AssetCategoryMapper;
-import com.bory.fms.asset.mapper.AssetInfoMapper;
 import com.bory.system.number.service.BusinessNumberService;
 
 import ch.qos.logback.classic.Level;
@@ -46,10 +43,7 @@ class EamEquipmentImportDuplicateKeyTest
     private EamEquipmentMapper equipmentMapper;
 
     @Mock
-    private AssetInfoMapper assetInfoMapper;
-
-    @Mock
-    private AssetCategoryMapper assetCategoryMapper;
+    private AssetArchivePort assetArchivePort;
 
     @Mock
     private BusinessNumberService businessNumberService;
@@ -68,19 +62,19 @@ class EamEquipmentImportDuplicateKeyTest
     @Test
     void duplicateKeyDegradestoSkipAndLogsCause()
     {
-        AssetInfo asset = new AssetInfo();
+        AssetArchivePort.AssetSnapshot asset = new AssetArchivePort.AssetSnapshot();
         asset.setId(2L);
         asset.setAssetCode("AST002");
         asset.setAssetName("设备A");
         asset.setCategoryId(4L);
         asset.setAssetStatus("IDLE");
-        AssetCategory category = new AssetCategory();
+        AssetArchivePort.AssetCategoryRef category = new AssetArchivePort.AssetCategoryRef();
         category.setId(4L);
         category.setCategoryCode("B01");
         category.setCategoryName("设备类");
 
-        when(assetInfoMapper.selectById(2L)).thenReturn(asset);
-        when(assetCategoryMapper.selectById(4L)).thenReturn(category);
+        when(assetArchivePort.findAssetById(2L)).thenReturn(asset);
+        when(assetArchivePort.findCategoryById(4L)).thenReturn(category);
         when(equipmentMapper.selectCount(any())).thenReturn(0L);
         when(businessNumberService.generate(anyString(), any(Map.class))).thenReturn("EQ-001");
         when(equipmentMapper.insert(any(EamEquipment.class)))

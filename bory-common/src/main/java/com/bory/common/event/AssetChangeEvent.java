@@ -1,4 +1,4 @@
-package com.bory.fms.asset.event;
+package com.bory.common.event;
 
 /**
  * 资产变更领域事件。

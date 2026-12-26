@@ -1,6 +1,6 @@
 package com.bory.eam.equipment.domain.vo;
 
-import com.bory.fms.asset.domain.AssetInfo;
+import com.bory.common.port.AssetArchivePort;
 import com.bory.eam.repair.domain.AssetRepairRecord;
 import com.bory.eam.calibration.domain.EamCalibrationRecord;
 import com.bory.eam.equipment.domain.EamEquipment;
@@ -18,7 +18,7 @@ public class EamEquipmentDetailVO
     private EamEquipment equipment;
 
     /** 来源资产（只读） */
-    private AssetInfo asset;
+    private AssetArchivePort.AssetSnapshot asset;
 
     /** 最近维修记录（按来源资产关联，最多 5 条） */
     private List<AssetRepairRecord> recentRepairs;
@@ -32,8 +32,8 @@ public class EamEquipmentDetailVO
     public EamEquipment getEquipment() { return equipment; }
     public void setEquipment(EamEquipment equipment) { this.equipment = equipment; }
 
-    public AssetInfo getAsset() { return asset; }
-    public void setAsset(AssetInfo asset) { this.asset = asset; }
+    public AssetArchivePort.AssetSnapshot getAsset() { return asset; }
+    public void setAsset(AssetArchivePort.AssetSnapshot asset) { this.asset = asset; }
 
     public List<AssetRepairRecord> getRecentRepairs() { return recentRepairs; }
     public void setRecentRepairs(List<AssetRepairRecord> recentRepairs) { this.recentRepairs = recentRepairs; }

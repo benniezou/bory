@@ -29,10 +29,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableFieldInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.fms.asset.domain.AssetCategory;
-import com.bory.fms.asset.domain.AssetInfo;
-import com.bory.fms.asset.mapper.AssetCategoryMapper;
-import com.bory.fms.asset.mapper.AssetInfoMapper;
+import com.bory.common.port.AssetArchivePort;
 import com.bory.eam.equipment.domain.EamEquipment;
 import com.bory.eam.equipment.mapper.EamEquipmentMapper;
 import com.bory.system.number.service.BusinessNumberService;
@@ -56,10 +53,7 @@ class EamEquipmentCodeTest {
     private EamEquipmentMapper equipmentMapper;
 
     @Mock
-    private AssetInfoMapper assetInfoMapper;
-
-    @Mock
-    private AssetCategoryMapper assetCategoryMapper;
+    private AssetArchivePort assetArchivePort;
 
     @Mock
     private BusinessNumberService businessNumberService;
@@ -80,8 +74,8 @@ class EamEquipmentCodeTest {
         }
     }
 
-    private AssetInfo asset(Long id, String code, String name) {
-        AssetInfo asset = new AssetInfo();
+    private AssetArchivePort.AssetSnapshot asset(Long id, String code, String name) {
+        AssetArchivePort.AssetSnapshot asset = new AssetArchivePort.AssetSnapshot();
         asset.setId(id);
         asset.setAssetCode(code);
         asset.setAssetName(name);
@@ -90,8 +84,8 @@ class EamEquipmentCodeTest {
         return asset;
     }
 
-    private AssetCategory categoryB() {
-        AssetCategory category = new AssetCategory();
+    private AssetArchivePort.AssetCategoryRef categoryB() {
+        AssetArchivePort.AssetCategoryRef category = new AssetArchivePort.AssetCategoryRef();
         category.setId(500L);
         category.setCategoryCode("B040208");
         category.setCategoryName("生产设备");
@@ -102,8 +96,8 @@ class EamEquipmentCodeTest {
     @SuppressWarnings({ "unchecked", "rawtypes" })
     @Test
     void importTakesEquipCodeFromRuleNotFromAssetCode() {
-        when(assetInfoMapper.selectById(1001L)).thenReturn(asset(1001L, "ZC-0001", "贴片机"));
-        when(assetCategoryMapper.selectById(500L)).thenReturn(categoryB());
+        when(assetArchivePort.findAssetById(1001L)).thenReturn(asset(1001L, "ZC-0001", "贴片机"));
+        when(assetArchivePort.findCategoryById(500L)).thenReturn(categoryB());
         when(equipmentMapper.selectCount(any())).thenReturn(0L);
         when(businessNumberService.generate(anyString(), any(Map.class))).thenReturn(GENERATED_CODE);
         assertEquals(1, service.importEquipments(List.of(1001L)).getSuccessCount());
@@ -118,9 +112,9 @@ class EamEquipmentCodeTest {
 
     @Test
     void importTakesOneNumberPerInsertedAsset() {
-        when(assetInfoMapper.selectById(1001L)).thenReturn(asset(1001L, "ZC-0001", "贴片机"));
-        when(assetInfoMapper.selectById(1002L)).thenReturn(asset(1002L, "ZC-0002", "回流焊"));
-        when(assetCategoryMapper.selectById(500L)).thenReturn(categoryB());
+        when(assetArchivePort.findAssetById(1001L)).thenReturn(asset(1001L, "ZC-0001", "贴片机"));
+        when(assetArchivePort.findAssetById(1002L)).thenReturn(asset(1002L, "ZC-0002", "回流焊"));
+        when(assetArchivePort.findCategoryById(500L)).thenReturn(categoryB());
         when(equipmentMapper.selectCount(any())).thenReturn(0L);
         when(businessNumberService.generate(anyString(), any(Map.class))).thenReturn("EQP-202612-00001", "EQP-202612-00002");
         assertEquals(2, service.importEquipments(Arrays.asList(1001L, 1002L)).getSuccessCount());
@@ -131,8 +125,8 @@ class EamEquipmentCodeTest {
 
     @Test
     void skippedAssetBurnsNoNumber() {
-        when(assetInfoMapper.selectById(1001L)).thenReturn(asset(1001L, "ZC-0001", "贴片机"));
-        when(assetCategoryMapper.selectById(500L)).thenReturn(categoryB());
+        when(assetArchivePort.findAssetById(1001L)).thenReturn(asset(1001L, "ZC-0001", "贴片机"));
+        when(assetArchivePort.findCategoryById(500L)).thenReturn(categoryB());
         when(equipmentMapper.selectCount(any())).thenReturn(1L);
         var result = service.importEquipments(List.of(1001L));
         assertEquals(0, result.getSuccessCount());
@@ -144,7 +138,7 @@ class EamEquipmentCodeTest {
     @Test
     void buildSnapshotDerivesFieldsFromAssetWithoutLegacyExtension()
     {
-        AssetInfo asset = asset(1001L, "ZC-0001", "贴片机");
+        AssetArchivePort.AssetSnapshot asset = asset(1001L, "ZC-0001", "贴片机");
         asset.setSpecModel("X100");
         asset.setBrand("BORY");
         asset.setSerialNo("SN-001");
@@ -185,7 +179,7 @@ class EamEquipmentCodeTest {
     }
 
     private String typeOf(String categoryCode) {
-        AssetCategory category = categoryB();
+        AssetArchivePort.AssetCategoryRef category = categoryB();
         category.setCategoryCode(categoryCode);
         return service.buildSnapshot(asset(1001L, "ZC-0001", "贴片机"), category).getEquipmentType();
     }
@@ -246,8 +240,8 @@ class EamEquipmentCodeTest {
         existing.setAssetName("旧名称");
         existing.setStatus("RUNNING");
         when(equipmentMapper.selectById(9001L)).thenReturn(existing);
-        when(assetInfoMapper.selectById(1001L)).thenReturn(asset(1001L, "ZC-9999", "新名称"));
-        when(assetCategoryMapper.selectById(500L)).thenReturn(categoryB());
+        when(assetArchivePort.findAssetById(1001L)).thenReturn(asset(1001L, "ZC-9999", "新名称"));
+        when(assetArchivePort.findCategoryById(500L)).thenReturn(categoryB());
         assertNull(service.syncAssetSnapshot(9001L));
         ArgumentCaptor<EamEquipment> captor = ArgumentCaptor.forClass(EamEquipment.class);
         verify(equipmentMapper).updateById(captor.capture());
@@ -258,10 +252,10 @@ class EamEquipmentCodeTest {
 
     @Test
     void importRejectsNonEquipmentCategoryWithoutTakingNumber() {
-        AssetCategory categoryA = categoryB();
+        AssetArchivePort.AssetCategoryRef categoryA = categoryB();
         categoryA.setCategoryCode("A010101");
-        when(assetInfoMapper.selectById(1001L)).thenReturn(asset(1001L, "ZC-0001", "办公桌"));
-        when(assetCategoryMapper.selectById(500L)).thenReturn(categoryA);
+        when(assetArchivePort.findAssetById(1001L)).thenReturn(asset(1001L, "ZC-0001", "办公桌"));
+        when(assetArchivePort.findCategoryById(500L)).thenReturn(categoryA);
         var result = service.importEquipments(List.of(1001L));
         assertEquals(1, result.getSkipCount());
         verify(equipmentMapper, never()).insert(any(EamEquipment.class));

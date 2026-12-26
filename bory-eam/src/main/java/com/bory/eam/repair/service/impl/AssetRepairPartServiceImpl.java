@@ -8,9 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.bory.fms.asset.domain.AssetConstants;
-import com.bory.fms.asset.service.impl.AssetAuditSupport;
-import com.bory.fms.asset.service.impl.AssetSiteSupport;
+import com.bory.common.support.AuditActorSupport;
 import com.bory.eam.repair.domain.AssetRepairPart;
 import com.bory.eam.repair.domain.AssetRepairRecord;
 import com.bory.eam.repair.domain.dto.AssetRepairPartSaveDTO;
@@ -61,7 +59,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
     private MaterialInfoFiller materialInfoFiller;
 
     @Autowired
-    private AssetSiteSupport siteSupport;
+    private RepairSiteSupport siteSupport;
 
     @Autowired
     private IRepairPartIssuePort repairPartIssuePort;
@@ -108,7 +106,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
                 throw new ServiceException("一次登记只能选择同一个出库仓库，请分批提交");
             }
         }
-        SiteRef warehouse = siteSupport.requireUsage(warehouseSiteId, AssetSiteSupport.USAGE_WAREHOUSE);
+        SiteRef warehouse = siteSupport.requireUsage(warehouseSiteId, RepairSiteSupport.USAGE_WAREHOUSE);
 
         // 3) 既有草稿必须同仓：跨仓追加会在库存 updateIssue 阶段整单回滚，提前给明确提示
         RepairPartIssueDraftView draft = repairPartIssuePort.selectDraft(ISSUE_TYPE, SOURCE_DOC_TYPE, repairId);
@@ -190,12 +188,12 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
             command.setHandlerName(repair.getRepairPersonName());
             command.setReceivingDept(repair.getRepairPersonName());
             command.setItems(issueItems);
-            issueId = repairPartIssuePort.createIssue(command, AssetAuditSupport.currentOperator());
+            issueId = repairPartIssuePort.createIssue(command, AuditActorSupport.currentOperator());
         }
         else
         {
             // 草稿追加：库存服务锁内读最新明细再追加，不整单替换，不覆盖仓管的并发修改
-            repairPartIssuePort.appendItems(draft.getId(), issueItems, AssetAuditSupport.currentOperator());
+            repairPartIssuePort.appendItems(draft.getId(), issueItems, AuditActorSupport.currentOperator());
             issueId = draft.getId();
         }
 
@@ -203,7 +201,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
         List<Long> partIds = newParts.stream().map(AssetRepairPart::getId).toList();
         AssetRepairPart patch = new AssetRepairPart();
         patch.setIssueId(issueId);
-        patch.setUpdateBy(AssetAuditSupport.currentOperator());
+        patch.setUpdateBy(AuditActorSupport.currentOperator());
         patch.setGmtModified(new Date());
         partMapper.update(patch, new LambdaUpdateWrapper<AssetRepairPart>()
                 .in(AssetRepairPart::getId, partIds));
@@ -222,7 +220,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
             throw new ServiceException(label + "不能为空");
         }
         SiteRef node = siteSupport.requireEnabledSite(siteId);
-        if (!AssetSiteSupport.isWithin(node, parent))
+        if (!RepairSiteSupport.isWithin(node, parent))
         {
             throw new ServiceException(String.format("%s【%s】不属于【%s】", label,
                     siteSupport.buildFullPathName(node), siteSupport.buildFullPathName(parent)));

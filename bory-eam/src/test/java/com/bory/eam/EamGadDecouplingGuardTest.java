@@ -13,13 +13,13 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * EAM-00-B B7 依赖切断守护：EAM 不得再源码引用或编译依赖 bory-gad，
- * 公共支持能力统一走 bory-common。
+ * EAM 公共依赖切断守护：EAM 不得再源码引用或编译依赖 bory-gad / bory-fms，
+ * 公共支持能力与跨模块资产档案统一走 bory-common 端口/支持类。
  */
 class EamGadDecouplingGuardTest
 {
     @Test
-    void eamSourcesDoNotReferenceGad() throws IOException
+    void eamSourcesDoNotReferenceLegacyModules() throws IOException
     {
         Path repo = repoRoot();
         List<String> violations = new ArrayList<>();
@@ -40,7 +40,7 @@ class EamGadDecouplingGuardTest
                         continue;
                     }
                     String content = Files.readString(file);
-                    if (content.contains("com.bory.gad"))
+                    if (content.contains("com.bory.gad") || content.contains("com.bory.fms"))
                     {
                         violations.add(repo.relativize(file).toString());
                     }
@@ -48,19 +48,19 @@ class EamGadDecouplingGuardTest
             }
         }
         assertTrue(violations.isEmpty(),
-                "EAM 源码不得再引用 com.bory.gad（应使用 bory-common 端口/支持类）：\n"
+                "EAM 源码不得再引用 com.bory.gad / com.bory.fms（应使用 bory-common 端口/支持类）：\n"
                         + String.join("\n", violations));
     }
 
     @Test
-    void eamPomDoesNotDependOnGad() throws IOException
+    void eamPomDoesNotDependOnLegacyModules() throws IOException
     {
         Path pom = repoRoot().resolve("bory-eam/pom.xml");
         String content = Files.readString(pom);
         assertFalse(content.contains("<artifactId>bory-gad</artifactId>"),
                 "bory-eam/pom.xml 不得再声明 bory-gad 依赖");
-        assertTrue(content.contains("<artifactId>bory-fms</artifactId>"),
-                "EAM 过渡期资产档案读取应显式声明 bory-fms 依赖");
+        assertFalse(content.contains("<artifactId>bory-fms</artifactId>"),
+                "bory-eam/pom.xml 不得再声明 bory-fms 依赖（资产档案已端口化）");
     }
 
     private Path repoRoot()
