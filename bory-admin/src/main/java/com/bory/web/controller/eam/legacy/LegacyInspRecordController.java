@@ -1,0 +1,22 @@
+package com.bory.web.controller.eam.legacy;
+
+import com.bory.eam.inspection.service.InspTaskService;
+import com.bory.web.controller.eam.inspection.InspRecordController;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * EAM-06 C4 旧路由兼容别名，一个版本后随 /gad/insp/* 一并移除。
+ *
+ * @deprecated 使用 {@link InspRecordController}（/eam/insp/records）
+ */
+@Deprecated
+@RestController
+@RequestMapping("/gad/insp/records")
+public class LegacyInspRecordController extends InspRecordController
+{
+    public LegacyInspRecordController(InspTaskService taskService)
+    {
+        super(taskService);
+    }
+}
