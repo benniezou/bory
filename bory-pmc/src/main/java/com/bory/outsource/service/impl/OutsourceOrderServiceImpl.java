@@ -3,9 +3,9 @@ package com.bory.outsource.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.fms.asset.domain.AssetInfo;
-import com.bory.fms.asset.mapper.AssetInfoMapper;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.port.AssetRefQueryPort;
+import com.bory.common.port.AssetRefQueryPort.AssetRef;
 import com.bory.common.utils.DateUtils;
 import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
@@ -163,7 +163,7 @@ public class OutsourceOrderServiceImpl implements IOutsourceOrderService
     private SiteMapper siteMapper;
 
     @Autowired
-    private AssetInfoMapper assetInfoMapper;
+    private AssetRefQueryPort assetRefQueryPort;
 
     @Autowired
     private ProductionOrderMapper productionOrderMapper;
@@ -849,7 +849,7 @@ public class OutsourceOrderServiceImpl implements IOutsourceOrderService
             {
                 throw new ServiceException("OS_ORDER_MOLD_ASSET_REQUIRED: 模具行必须选择资产");
             }
-            AssetInfo asset = assetInfoMapper.selectById(dto.getAssetId());
+            AssetRef asset = assetRefQueryPort.findById(dto.getAssetId());
             if (asset == null)
             {
                 throw new ServiceException("OS_ORDER_MOLD_ASSET_NOT_FOUND: 模具资产不存在或已删除：" + dto.getAssetId());
