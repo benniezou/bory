@@ -1,4 +1,4 @@
-package com.bory.eam.service.impl;
+package com.bory.eam.equipment.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,7 +15,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import com.bory.eam.service.impl.EamEquipmentServiceImpl;
+import com.bory.eam.equipment.service.impl.EamEquipmentServiceImpl;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -34,8 +34,8 @@ import com.bory.fms.asset.domain.AssetInfo;
 import com.bory.fms.asset.mapper.AssetCategoryMapper;
 import com.bory.fms.asset.mapper.AssetEquipmentInfoMapper;
 import com.bory.fms.asset.mapper.AssetInfoMapper;
-import com.bory.eam.domain.EamEquipment;
-import com.bory.eam.mapper.EamEquipmentMapper;
+import com.bory.eam.equipment.domain.EamEquipment;
+import com.bory.eam.equipment.mapper.EamEquipmentMapper;
 import com.bory.system.number.service.BusinessNumberService;
 
 /**

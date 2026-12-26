@@ -1,4 +1,4 @@
-package com.bory.eam.service.impl;
+package com.bory.eam.equipment.service.impl;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,13 +21,13 @@ import com.bory.eam.maintenance.mapper.EamMaintTaskMapper;
 import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.OptimisticLockUtils;
 import com.bory.common.utils.SecurityUtils;
-import com.bory.eam.domain.EamEquipment;
-import com.bory.eam.domain.dto.AssetImportQuery;
-import com.bory.eam.domain.vo.AssetImportCandidateVO;
-import com.bory.eam.domain.vo.AssetImportResultVO;
-import com.bory.eam.domain.vo.EamEquipmentDetailVO;
-import com.bory.eam.mapper.EamEquipmentMapper;
-import com.bory.eam.service.IEamEquipmentService;
+import com.bory.eam.equipment.domain.EamEquipment;
+import com.bory.eam.equipment.domain.dto.AssetImportQuery;
+import com.bory.eam.equipment.domain.vo.AssetImportCandidateVO;
+import com.bory.eam.equipment.domain.vo.AssetImportResultVO;
+import com.bory.eam.equipment.domain.vo.EamEquipmentDetailVO;
+import com.bory.eam.equipment.mapper.EamEquipmentMapper;
+import com.bory.eam.equipment.service.IEamEquipmentService;
 import com.bory.system.number.service.BusinessNumberService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;

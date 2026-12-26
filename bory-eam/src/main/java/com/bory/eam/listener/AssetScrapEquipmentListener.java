@@ -9,8 +9,8 @@ import org.springframework.stereotype.Component;
 
 import com.bory.fms.asset.event.AssetChangeEvent;
 import com.bory.fms.asset.service.impl.AssetAuditSupport;
-import com.bory.eam.domain.EamEquipment;
-import com.bory.eam.mapper.EamEquipmentMapper;
+import com.bory.eam.equipment.domain.EamEquipment;
+import com.bory.eam.equipment.mapper.EamEquipmentMapper;
 
 /**
  * 资产报废 → 设备档案联动监听器。

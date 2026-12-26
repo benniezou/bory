@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.bory.eam.mapper.EamEquipmentMapper">
+<mapper namespace="com.bory.eam.equipment.mapper.EamEquipmentMapper">
 
     <!-- 台账列词表：md_equipment 的列名换回实体属性名（前端 JSON 字段沿用旧口径）。
          别名一律写成驼峰，避免依赖 map-underscore-to-camel-case 的开/关；
@@ -42,7 +42,7 @@
 
     <!-- 设备台账分页/导出：行主表是 md_equipment，asset_info 只补四个派生列。
          关键字已在服务层做过 LIKE 通配符转义，这里统一 ESCAPE '\\'。 -->
-    <select id="selectEquipmentLedgerPage" resultType="com.bory.eam.domain.EamEquipment">
+    <select id="selectEquipmentLedgerPage" resultType="com.bory.eam.equipment.domain.EamEquipment">
         SELECT <include refid="ledgerColumns"/>
         FROM md_equipment m
         LEFT JOIN asset_info a ON a.id = m.asset_id
@@ -70,14 +70,14 @@
     </select>
 
     <!-- 设备详情：同一套列词表，单行 -->
-    <select id="selectEquipmentLedgerById" resultType="com.bory.eam.domain.EamEquipment">
+    <select id="selectEquipmentLedgerById" resultType="com.bory.eam.equipment.domain.EamEquipment">
         SELECT <include refid="ledgerColumns"/>
         FROM md_equipment m
         LEFT JOIN asset_info a ON a.id = m.asset_id
         WHERE m.is_deleted = 0 AND m.id = #{id}
     </select>
 
-    <select id="selectImportCandidates" resultType="com.bory.eam.domain.vo.AssetImportCandidateVO">
+    <select id="selectImportCandidates" resultType="com.bory.eam.equipment.domain.vo.AssetImportCandidateVO">
         SELECT a.id                AS assetId,
                a.asset_code        AS assetCode,
                a.asset_name        AS assetName,

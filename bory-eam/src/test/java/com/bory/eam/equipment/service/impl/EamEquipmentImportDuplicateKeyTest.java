@@ -1,4 +1,4 @@
-package com.bory.eam.service.impl;
+package com.bory.eam.equipment.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -22,8 +22,8 @@ import org.springframework.dao.DuplicateKeyException;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bory.eam.domain.EamEquipment;
-import com.bory.eam.mapper.EamEquipmentMapper;
+import com.bory.eam.equipment.domain.EamEquipment;
+import com.bory.eam.equipment.mapper.EamEquipmentMapper;
 import com.bory.fms.asset.domain.AssetCategory;
 import com.bory.fms.asset.domain.AssetInfo;
 import com.bory.fms.asset.mapper.AssetCategoryMapper;

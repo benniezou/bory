@@ -1,4 +1,4 @@
-package com.bory.eam.service.impl;
+package com.bory.eam.equipment.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -22,14 +22,14 @@ import com.bory.common.core.domain.entity.User;
 import com.bory.common.core.domain.model.LoginUser;
 import com.bory.eam.domain.AssetRepairRecord;
 import com.bory.eam.domain.EamCalibrationRecord;
-import com.bory.eam.domain.EamEquipment;
+import com.bory.eam.equipment.domain.EamEquipment;
 import com.bory.eam.maintenance.domain.EamMaintTask;
-import com.bory.eam.domain.vo.EamEquipmentDetailVO;
+import com.bory.eam.equipment.domain.vo.EamEquipmentDetailVO;
 import com.bory.eam.mapper.AssetRepairRecordMapper;
 import com.bory.eam.mapper.EamCalibrationRecordMapper;
-import com.bory.eam.mapper.EamEquipmentMapper;
+import com.bory.eam.equipment.mapper.EamEquipmentMapper;
 import com.bory.eam.maintenance.mapper.EamMaintTaskMapper;
-import com.bory.eam.service.impl.EamEquipmentServiceImpl;
+import com.bory.eam.equipment.service.impl.EamEquipmentServiceImpl;
 import com.bory.system.number.service.BusinessNumberService;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;

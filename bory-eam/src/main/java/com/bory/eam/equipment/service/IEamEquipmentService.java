@@ -1,15 +1,15 @@
-package com.bory.eam.service;
+package com.bory.eam.equipment.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.fms.asset.domain.AssetCategory;
 import com.bory.fms.asset.domain.AssetEquipmentInfo;
 import com.bory.fms.asset.domain.AssetInfo;
-import com.bory.eam.domain.EamEquipment;
-import com.bory.eam.domain.dto.AssetImportQuery;
-import com.bory.eam.domain.vo.AssetImportCandidateVO;
-import com.bory.eam.domain.vo.AssetImportResultVO;
-import com.bory.eam.domain.vo.EamEquipmentDetailVO;
+import com.bory.eam.equipment.domain.EamEquipment;
+import com.bory.eam.equipment.domain.dto.AssetImportQuery;
+import com.bory.eam.equipment.domain.vo.AssetImportCandidateVO;
+import com.bory.eam.equipment.domain.vo.AssetImportResultVO;
+import com.bory.eam.equipment.domain.vo.EamEquipmentDetailVO;
 import java.util.List;
 
 /**

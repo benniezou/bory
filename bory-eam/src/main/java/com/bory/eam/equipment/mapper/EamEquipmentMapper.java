@@ -1,10 +1,10 @@
-package com.bory.eam.mapper;
+package com.bory.eam.equipment.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.bory.eam.domain.EamEquipment;
-import com.bory.eam.domain.dto.AssetImportQuery;
-import com.bory.eam.domain.vo.AssetImportCandidateVO;
+import com.bory.eam.equipment.domain.EamEquipment;
+import com.bory.eam.equipment.domain.dto.AssetImportQuery;
+import com.bory.eam.equipment.domain.vo.AssetImportCandidateVO;
 import org.apache.ibatis.annotations.Param;
 import java.util.List;
 

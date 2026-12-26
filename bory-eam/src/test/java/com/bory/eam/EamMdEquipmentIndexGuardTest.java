@@ -39,7 +39,7 @@ class EamMdEquipmentIndexGuardTest
 
     /** 引用 md_equipment 唯一索引的代码文件（写路径 + 报废监听） */
     private static final List<String> CODE_FILES = List.of(
-            "bory-eam/src/main/java/com/bory/eam/service/impl/EamEquipmentServiceImpl.java",
+            "bory-eam/src/main/java/com/bory/eam/equipment/service/impl/EamEquipmentServiceImpl.java",
             "bory-eam/src/main/java/com/bory/eam/listener/AssetScrapEquipmentListener.java");
 
     @Test

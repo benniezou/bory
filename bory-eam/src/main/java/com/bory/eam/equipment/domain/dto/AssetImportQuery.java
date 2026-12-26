@@ -1,4 +1,4 @@
-package com.bory.eam.domain.dto;
+package com.bory.eam.equipment.domain.dto;
 
 /**
  * 可引入资产查询条件。
