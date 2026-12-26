@@ -1,7 +1,7 @@
 package com.bory.eam.equipment.domain.vo;
 
 import com.bory.fms.asset.domain.AssetInfo;
-import com.bory.eam.domain.AssetRepairRecord;
+import com.bory.eam.repair.domain.AssetRepairRecord;
 import com.bory.eam.domain.EamCalibrationRecord;
 import com.bory.eam.equipment.domain.EamEquipment;
 import com.bory.eam.maintenance.domain.EamMaintTask;

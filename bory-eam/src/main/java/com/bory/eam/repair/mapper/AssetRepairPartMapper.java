@@ -1,11 +1,11 @@
-package com.bory.eam.mapper;
+package com.bory.eam.repair.mapper;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.bory.eam.domain.AssetRepairPart;
-import com.bory.eam.domain.vo.AssetRepairPartVO;
+import com.bory.eam.repair.domain.AssetRepairPart;
+import com.bory.eam.repair.domain.vo.AssetRepairPartVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 

@@ -1,4 +1,4 @@
-package com.bory.eam.domain;
+package com.bory.eam.repair.domain;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

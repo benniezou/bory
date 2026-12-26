@@ -1,9 +1,9 @@
-package com.bory.eam.service;
+package com.bory.eam.repair.service;
 
 import java.util.List;
 
-import com.bory.eam.domain.dto.AssetRepairPartSaveDTO;
-import com.bory.eam.domain.vo.AssetRepairPartVO;
+import com.bory.eam.repair.domain.dto.AssetRepairPartSaveDTO;
+import com.bory.eam.repair.domain.vo.AssetRepairPartVO;
 
 /**
  * 维修备件服务

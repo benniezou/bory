@@ -11,8 +11,8 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.util.List;
 
-import com.bory.eam.domain.dto.RepairPartIssueCommand;
-import com.bory.eam.domain.vo.RepairPartIssueDraftView;
+import com.bory.eam.repair.domain.dto.RepairPartIssueCommand;
+import com.bory.eam.repair.domain.vo.RepairPartIssueDraftView;
 import com.bory.inventory.domain.InventoryIssue;
 import com.bory.inventory.domain.InventoryIssueItem;
 import com.bory.inventory.service.IInventoryIssueService;

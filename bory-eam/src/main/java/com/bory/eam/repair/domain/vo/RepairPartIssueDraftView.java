@@ -1,4 +1,4 @@
-package com.bory.eam.domain.vo;
+package com.bory.eam.repair.domain.vo;
 
 /**
  * 备件领料草稿只读视图（跨模块端口回传，不含库存模块类型）。

@@ -1,20 +1,31 @@
-package com.bory.eam.domain.vo;
+package com.bory.eam.repair.domain;
 
 import java.math.BigDecimal;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.bory.common.core.domain.BaseEntity;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
 /**
- * 工单备件行展示：备件行 + 领料单 + 出库明细快照（一次左连查出，不做 N+1）
+ * 维修工单备件行，对应数据库表 md_equipment_repair_part
+ * <p>只存「计划领用了什么」，不存「实际领了多少/多少钱」：数量与成本在 inv_issue_item 上，
+ * 查询时按 {@code source_line_id = md_equipment_repair_part.id} join 得出（design §2.5）。</p>
  *
  * @author bory
  * @date 2026-12-04
  */
-public class AssetRepairPartVO
+@TableName("md_equipment_repair_part")
+public class AssetRepairPart extends BaseEntity
 {
+    private static final long serialVersionUID = 1L;
+
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
+
 
     @JsonSerialize(using = ToStringSerializer.class)
     private Long repairId;
@@ -22,6 +33,7 @@ public class AssetRepairPartVO
     @JsonSerialize(using = ToStringSerializer.class)
     private Long assetId;
 
+    /** 工单内备件行号（10/20/30…，不与 inv_issue_item.line_no 对齐） */
     private Integer lineNo;
 
     @JsonSerialize(using = ToStringSerializer.class)
@@ -40,35 +52,13 @@ public class AssetRepairPartVO
 
     private BigDecimal planQty;
 
+    /** 本行归属的出库单ID；重新登记会开新草稿，所以同一工单可对应多张 */
     @JsonSerialize(using = ToStringSerializer.class)
     private Long issueId;
 
-    /** 领料单号（无草稿/已作废时为空） */
-    private String issueNo;
-
-    /** 领料单状态：DRAFT / POSTED / CANCELLED */
-    private String issueStatus;
-
-    /** 实领数量（未过账为空） */
-    private BigDecimal issuedQty;
-
-    /** 过账时点成本单价 */
-    private BigDecimal unitCost;
-
-    private String lotNo;
-
-    /** 本行已领成本；未过账时为 0 */
-    public BigDecimal getPartCost()
-    {
-        if (issuedQty == null || unitCost == null)
-        {
-            return BigDecimal.ZERO;
-        }
-        return issuedQty.multiply(unitCost).setScale(2, java.math.RoundingMode.HALF_UP);
-    }
-
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+
 
     public Long getRepairId() { return repairId; }
     public void setRepairId(Long repairId) { this.repairId = repairId; }
@@ -102,19 +92,4 @@ public class AssetRepairPartVO
 
     public Long getIssueId() { return issueId; }
     public void setIssueId(Long issueId) { this.issueId = issueId; }
-
-    public String getIssueNo() { return issueNo; }
-    public void setIssueNo(String issueNo) { this.issueNo = issueNo; }
-
-    public String getIssueStatus() { return issueStatus; }
-    public void setIssueStatus(String issueStatus) { this.issueStatus = issueStatus; }
-
-    public BigDecimal getIssuedQty() { return issuedQty; }
-    public void setIssuedQty(BigDecimal issuedQty) { this.issuedQty = issuedQty; }
-
-    public BigDecimal getUnitCost() { return unitCost; }
-    public void setUnitCost(BigDecimal unitCost) { this.unitCost = unitCost; }
-
-    public String getLotNo() { return lotNo; }
-    public void setLotNo(String lotNo) { this.lotNo = lotNo; }
 }

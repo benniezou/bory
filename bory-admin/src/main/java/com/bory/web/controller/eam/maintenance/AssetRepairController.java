@@ -1,12 +1,12 @@
 package com.bory.web.controller.eam.maintenance;
 
-import com.bory.eam.domain.AssetRepairRecord;
-import com.bory.eam.domain.dto.AssetRepairCompleteDTO;
-import com.bory.eam.domain.dto.AssetRepairCreateDTO;
-import com.bory.eam.domain.dto.AssetRepairPartSaveDTO;
-import com.bory.eam.domain.dto.AssetRepairUnrepairableDTO;
-import com.bory.eam.service.IAssetRepairPartService;
-import com.bory.eam.service.IAssetRepairService;
+import com.bory.eam.repair.domain.AssetRepairRecord;
+import com.bory.eam.repair.domain.dto.AssetRepairCompleteDTO;
+import com.bory.eam.repair.domain.dto.AssetRepairCreateDTO;
+import com.bory.eam.repair.domain.dto.AssetRepairPartSaveDTO;
+import com.bory.eam.repair.domain.dto.AssetRepairUnrepairableDTO;
+import com.bory.eam.repair.service.IAssetRepairPartService;
+import com.bory.eam.repair.service.IAssetRepairService;
 import com.bory.common.annotation.Log;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;

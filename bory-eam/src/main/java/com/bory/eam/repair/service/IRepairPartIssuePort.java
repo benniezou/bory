@@ -1,9 +1,9 @@
-package com.bory.eam.service;
+package com.bory.eam.repair.service;
 
 import java.util.List;
 
-import com.bory.eam.domain.dto.RepairPartIssueCommand;
-import com.bory.eam.domain.vo.RepairPartIssueDraftView;
+import com.bory.eam.repair.domain.dto.RepairPartIssueCommand;
+import com.bory.eam.repair.domain.vo.RepairPartIssueDraftView;
 
 /**
  * 维修备件领料端口

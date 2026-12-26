@@ -1,13 +1,13 @@
-package com.bory.eam.service;
+package com.bory.eam.repair.service;
 
 import java.math.BigDecimal;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.bory.eam.domain.AssetRepairRecord;
-import com.bory.eam.domain.dto.AssetRepairCompleteDTO;
-import com.bory.eam.domain.dto.AssetRepairCreateDTO;
-import com.bory.eam.domain.vo.AssetRepairCostVO;
+import com.bory.eam.repair.domain.AssetRepairRecord;
+import com.bory.eam.repair.domain.dto.AssetRepairCompleteDTO;
+import com.bory.eam.repair.domain.dto.AssetRepairCreateDTO;
+import com.bory.eam.repair.domain.vo.AssetRepairCostVO;
 
 /**
  * 资产维修工单服务
