@@ -8,8 +8,8 @@ import java.util.Set;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.port.MaterialRefQueryPort;
 import com.bory.common.utils.StringUtils;
-import com.bory.material.mapper.MaterialMapper;
 import com.bory.eam.mold.domain.Mold;
 import com.bory.eam.mold.domain.MoldComponent;
 import com.bory.eam.mold.domain.dto.MoldComponentDTO;
@@ -47,7 +47,7 @@ public class MoldComponentServiceImpl implements IMoldComponentService
     private MoldComponentMapper moldComponentMapper;
 
     @Autowired
-    private MaterialMapper materialMapper;
+    private MaterialRefQueryPort materialRefQueryPort;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -162,7 +162,7 @@ public class MoldComponentServiceImpl implements IMoldComponentService
     /** 备件物料仅记录（不扣库存），填了才校验存在 */
     private void requireMaterialIfPresent(Long materialId)
     {
-        if (materialId != null && materialMapper.selectById(materialId) == null)
+        if (materialId != null && materialRefQueryPort.findById(materialId) == null)
         {
             throw new ServiceException("备件物料不存在或已删除：" + materialId);
         }

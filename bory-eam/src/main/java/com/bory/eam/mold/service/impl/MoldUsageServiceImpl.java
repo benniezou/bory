@@ -16,10 +16,9 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.port.MaterialRefQueryPort;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.common.utils.StringUtils;
-import com.bory.material.domain.Material;
-import com.bory.material.mapper.MaterialMapper;
 import com.bory.system.service.IBusinessCodeService;
 import com.bory.eam.mold.domain.Mold;
 import com.bory.eam.mold.domain.MoldLifeRecord;
@@ -124,7 +123,7 @@ public class MoldUsageServiceImpl implements IMoldUsageService
     private MoldProductMapper moldProductMapper;
 
     @Autowired
-    private MaterialMapper materialMapper;
+    private MaterialRefQueryPort materialRefQueryPort;
 
     /** 生产工单/报工只读查询端口（实现位于 bory-production，避免 asset → production 模块环） */
     @Autowired
@@ -176,7 +175,7 @@ public class MoldUsageServiceImpl implements IMoldUsageService
         wrapper.orderByDesc(MoldUsage::getStartTime).orderByDesc(MoldUsage::getId);
         IPage<MoldUsage> result = moldUsageMapper.selectPage(page, wrapper);
         Map<Long, Mold> molds = loadMoldBrief(result.getRecords());
-        Map<Long, Material> materials = loadMaterialBrief(result.getRecords());
+        Map<Long, MaterialRefQueryPort.MaterialRef> materials = loadMaterialBrief(result.getRecords());
         Map<Long, String> orderNos = loadOrderNos(result.getRecords());
         return result.convert(usage -> toUsageVo(usage, molds, materials, orderNos));
     }
@@ -231,7 +230,7 @@ public class MoldUsageServiceImpl implements IMoldUsageService
 
     /** 使用记录转 VO：行内补模具/物料/工单快照，前端不渲染雪花 ID */
     private static MoldUsageVO toUsageVo(MoldUsage usage, Map<Long, Mold> molds,
-            Map<Long, Material> materials, Map<Long, String> orderNos)
+            Map<Long, MaterialRefQueryPort.MaterialRef> materials, Map<Long, String> orderNos)
     {
         MoldUsageVO vo = new MoldUsageVO();
         BeanUtils.copyProperties(usage, vo);
@@ -241,7 +240,8 @@ public class MoldUsageServiceImpl implements IMoldUsageService
             vo.setMoldCode(mold.getMoldCode());
             vo.setMoldName(mold.getMoldName());
         }
-        Material material = usage.getMaterialId() == null ? null : materials.get(usage.getMaterialId());
+        MaterialRefQueryPort.MaterialRef material = usage.getMaterialId() == null ? null
+                : materials.get(usage.getMaterialId());
         if (material != null)
         {
             vo.setMaterialCode(material.getMaterialCode());
@@ -269,7 +269,7 @@ public class MoldUsageServiceImpl implements IMoldUsageService
     }
 
     /** 批量带出本页产出物料编码/名称，避免前端直接渲染雪花 ID */
-    private Map<Long, Material> loadMaterialBrief(List<MoldUsage> records)
+    private Map<Long, MaterialRefQueryPort.MaterialRef> loadMaterialBrief(List<MoldUsage> records)
     {
         List<Long> materialIds = records.stream()
                 .map(MoldUsage::getMaterialId)
@@ -280,8 +280,7 @@ public class MoldUsageServiceImpl implements IMoldUsageService
         {
             return Map.of();
         }
-        return materialMapper.selectBatchIds(materialIds).stream()
-                .collect(Collectors.toMap(Material::getId, Function.identity(), (left, right) -> left));
+        return materialRefQueryPort.findByIds(materialIds);
     }
 
     /** 批量带出本页工单号，避免前端直接渲染雪花 ID；TRIAL/DEBUG 无工单自然缺失 */

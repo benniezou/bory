@@ -64,6 +64,42 @@ class EamGadDecouplingGuardTest
     }
 
     @Test
+    void eamDoesNotDependOnPlmMaterialDirectly() throws IOException
+    {
+        Path repo = repoRoot();
+        List<String> violations = new ArrayList<>();
+        for (String sourceSet : List.of("src/main/java", "src/test/java"))
+        {
+            Path src = repo.resolve("bory-eam").resolve(sourceSet);
+            if (!Files.isDirectory(src))
+            {
+                continue;
+            }
+            try (Stream<Path> stream = Files.walk(src))
+            {
+                for (Path file : stream.filter(Files::isRegularFile)
+                        .filter(p -> p.toString().endsWith(".java")).sorted().toList())
+                {
+                    if ("EamGadDecouplingGuardTest.java".equals(file.getFileName().toString()))
+                    {
+                        continue;
+                    }
+                    if (Files.readString(file).contains("com.bory.material"))
+                    {
+                        violations.add(repo.relativize(file).toString());
+                    }
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(),
+                "EAM 源码不得直引 com.bory.material（应走 bory-common MaterialRefQueryPort）：\n"
+                        + String.join("\n", violations));
+        String pom = Files.readString(repo.resolve("bory-eam/pom.xml"));
+        assertFalse(pom.contains("<artifactId>bory-plm</artifactId>"),
+                "bory-eam/pom.xml 不得再声明 bory-plm 依赖（物料改走 MaterialRefQueryPort）");
+    }
+
+    @Test
     void eamFrontendStaysInEamNamespace() throws IOException
     {
         Path repo = repoRoot();

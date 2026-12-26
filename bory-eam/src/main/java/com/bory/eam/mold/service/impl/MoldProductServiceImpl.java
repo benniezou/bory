@@ -6,10 +6,7 @@ import java.util.Objects;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bory.common.exception.ServiceException;
-import com.bory.material.domain.Material;
-import com.bory.material.domain.MaterialBom;
-import com.bory.material.mapper.MaterialBomMapper;
-import com.bory.material.mapper.MaterialMapper;
+import com.bory.common.port.MaterialRefQueryPort;
 import com.bory.eam.mold.domain.Mold;
 import com.bory.eam.mold.domain.MoldProduct;
 import com.bory.eam.mold.domain.dto.MoldProductDTO;
@@ -42,10 +39,7 @@ public class MoldProductServiceImpl implements IMoldProductService
     private MoldProductMapper moldProductMapper;
 
     @Autowired
-    private MaterialMapper materialMapper;
-
-    @Autowired
-    private MaterialBomMapper materialBomMapper;
+    private MaterialRefQueryPort materialRefQueryPort;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -182,7 +176,8 @@ public class MoldProductServiceImpl implements IMoldProductService
 
     private void requireMaterial(Long materialId)
     {
-        Material material = materialId == null ? null : materialMapper.selectById(materialId);
+        MaterialRefQueryPort.MaterialRef material = materialId == null ? null
+                : materialRefQueryPort.findById(materialId);
         if (material == null)
         {
             throw new ServiceException("适用物料不存在或已删除：" + materialId);
@@ -196,7 +191,7 @@ public class MoldProductServiceImpl implements IMoldProductService
         {
             return;
         }
-        MaterialBom bom = materialBomMapper.selectById(bomId);
+        MaterialRefQueryPort.BomRef bom = materialRefQueryPort.findBomById(bomId);
         if (bom == null)
         {
             throw new ServiceException("BOM不存在或已删除：" + bomId);

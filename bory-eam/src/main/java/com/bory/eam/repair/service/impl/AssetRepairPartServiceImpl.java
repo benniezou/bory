@@ -20,8 +20,7 @@ import com.bory.common.exception.ServiceException;
 import com.bory.eam.repair.domain.dto.RepairPartIssueCommand;
 import com.bory.eam.repair.domain.vo.RepairPartIssueDraftView;
 import com.bory.eam.repair.service.IRepairPartIssuePort;
-import com.bory.material.domain.Material;
-import com.bory.material.service.MaterialInfoFiller;
+import com.bory.common.port.MaterialRefQueryPort;
 import com.bory.common.port.SiteRefQueryPort.SiteRef;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -56,7 +55,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
     private AssetRepairRecordMapper repairMapper;
 
     @Autowired
-    private MaterialInfoFiller materialInfoFiller;
+    private MaterialRefQueryPort materialRefQueryPort;
 
     @Autowired
     private RepairSiteSupport siteSupport;
@@ -124,9 +123,10 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
         {
             throw new ServiceException("备件物料不能为空");
         }
-        Map<Long, Material> materials = materialInfoFiller.loadMaterials(materialIds);
-        Map<Long, String> unitNames = materialInfoFiller.loadUnitNames(materials.values().stream()
-                .map(Material::getBaseUnitId).filter(Objects::nonNull).distinct().toList());
+        Map<Long, MaterialRefQueryPort.MaterialRef> materials = materialRefQueryPort.findByIds(materialIds);
+        Map<Long, String> unitNames = materialRefQueryPort.findUnitNames(materials.values().stream()
+                .map(MaterialRefQueryPort.MaterialRef::getBaseUnitId)
+                .filter(Objects::nonNull).distinct().toList());
 
         // 5) 先落备件行拿到雪花 ID，再把 ID 写进出库明细的 sourceLineId
         int lineNo = partMapper.maxLineNo(repairId);
@@ -134,7 +134,7 @@ public class AssetRepairPartServiceImpl implements IAssetRepairPartService
         List<RepairPartIssueCommand.Item> issueItems = new ArrayList<>();
         for (AssetRepairPartSaveDTO.Item item : dto.getItems())
         {
-            Material material = materials.get(item.getMaterialId());
+            MaterialRefQueryPort.MaterialRef material = materials.get(item.getMaterialId());
             if (material == null)
             {
                 throw new ServiceException("备件物料不存在或已删除：" + item.getMaterialId());
