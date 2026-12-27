@@ -106,6 +106,18 @@ public class ProdEmployeeController extends BaseController
     }
 
     /**
+     * 员工资格只读查询（FE-04 四表分离中"资格"回显载体）：按人员档案 ID 平铺查询技能/资质行，
+     * 与 /{id}/skills 同服务同权限（production:employee:query），供无档案上下文的页面按 employeeId 直查。
+     */
+    @PreAuthorize("@ss.hasPermi('production:employee:query')")
+    @GetMapping("/skill/list")
+    public AjaxResult skillList(@RequestParam Long employeeId,
+                                @RequestParam(defaultValue = "false") boolean activeOnly)
+    {
+        return success(employeeService.selectSkills(employeeId, activeOnly));
+    }
+
+    /**
      * 新增技能/资质明细（含有效期，valid_until 为空视为长期有效）
      */
     @PreAuthorize("@ss.hasPermi('production:employee:edit')")

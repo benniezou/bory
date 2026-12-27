@@ -443,6 +443,24 @@ public class EsopExecutionServiceImpl implements IEsopExecutionService
     }
 
     @Override
+    public List<MesEsopExecutionStepDetail> listStepSubmits(Long executionId, Long executionStepId)
+    {
+        MesEsopExecutionStep step = executionStepId == null ? null : stepMapper.selectById(executionStepId);
+        if (step == null)
+        {
+            throw new ServiceException("执行步骤不存在: " + executionStepId);
+        }
+        if (executionId == null || !executionId.equals(step.getExecutionId()))
+        {
+            throw new ServiceException("步骤 " + executionStepId + " 不属于执行 " + executionId);
+        }
+        return detailMapper.selectList(new LambdaQueryWrapper<MesEsopExecutionStepDetail>()
+                .eq(MesEsopExecutionStepDetail::getExecutionStepId, executionStepId)
+                .orderByAsc(MesEsopExecutionStepDetail::getSubmittedAt)
+                .orderByAsc(MesEsopExecutionStepDetail::getSubmissionNo));
+    }
+
+    @Override
     public com.baomidou.mybatisplus.core.metadata.IPage<MesEsopExecution> selectPage(
             com.baomidou.mybatisplus.extension.plugins.pagination.Page<MesEsopExecution> page, MesEsopExecution query)
     {

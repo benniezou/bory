@@ -100,6 +100,15 @@ public class MesEsopIssue extends BaseEntity
 
     private Integer reopenCount;
 
+    /**
+     * SOP 责任人（U04 默认处理人来源，非本表列）：详情经
+     * {@code SopContentQueryPort.findMaster(sopId).ownerUserId} 跨域只读回填（FE-G55/HandlerSelect 载体）；
+     * 端口缺席或 sopId 为空时为 null。
+     */
+    @TableField(exist = false)
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long ownerUserId;
+
     @Version
     @TableField("version")
     private Integer version;
@@ -194,6 +203,9 @@ public class MesEsopIssue extends BaseEntity
 
     public Integer getReopenCount() { return reopenCount; }
     public void setReopenCount(Integer reopenCount) { this.reopenCount = reopenCount; }
+
+    public Long getOwnerUserId() { return ownerUserId; }
+    public void setOwnerUserId(Long ownerUserId) { this.ownerUserId = ownerUserId; }
 
     public Integer getVersion() { return version; }
     public void setVersion(Integer version) { this.version = version; }

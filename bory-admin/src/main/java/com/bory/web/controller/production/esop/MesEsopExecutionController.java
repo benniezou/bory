@@ -96,6 +96,17 @@ public class MesEsopExecutionController extends BaseController
         return success(steps);
     }
 
+    /**
+     * 步骤追加式提交明细时间线（FE-07 K01/H04：一步全部提交按时间升序回读，原始值不覆盖；
+     * 步骤不属于该执行即拒绝）。只读，复用 execution:list 权限。
+     */
+    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list')")
+    @GetMapping("/{executionId}/steps/{stepId}/submits")
+    public AjaxResult stepSubmits(@PathVariable Long executionId, @PathVariable Long stepId)
+    {
+        return success(executionService.listStepSubmits(executionId, stepId));
+    }
+
     /** 完成判定（必需步骤全完成 + 安全关键正交否决通过） */
     @PreAuthorize("@ss.hasPermi('mes:esop:execution:submit')")
     @Log(title = "ESOP执行完成", businessType = BusinessType.UPDATE)
