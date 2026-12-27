@@ -52,7 +52,8 @@ class CrossModuleImportRatchetTest
             // EAM-02 端口化与物料端口化后 eam->gad/fms/plm 均已清零，无跨业务模块直接依赖
             Map.entry("bory-eam", Set.of()),
             Map.entry("bory-pmc", Set.of("bory-erp", "bory-mes", "bory-plm", "bory-gad", "bory-scm")),
-            Map.entry("bory-plm", Set.of("bory-fms", "bory-qms")),
+            // A02-004（2026-12-28）：Q118 检验批次引用端口化后 plm -> qms 清零
+            Map.entry("bory-plm", Set.of("bory-fms")),
             Map.entry("bory-fms", Set.of()),
             Map.entry("bory-gad", Set.of("bory-dms", "bory-plm")),
             Map.entry("bory-hrm", Set.of("bory-dms")),
@@ -95,7 +96,7 @@ class CrossModuleImportRatchetTest
         map.put("bory-pmc -> bory-gad", 10);
         map.put("bory-pmc -> bory-scm", 15);
         map.put("bory-plm -> bory-fms", 2);
-        map.put("bory-plm -> bory-qms", 2);
+        // A02-004：bory-plm -> bory-qms 已经 InspectionTaskRefQueryPort 端口化清零，不再列入基线。
         map.put("bory-gad -> bory-dms", 11);
         map.put("bory-hrm -> bory-dms", 8);
         map.put("bory-quartz -> bory-dataproc", 4);

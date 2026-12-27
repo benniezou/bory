@@ -22,8 +22,8 @@ import com.bory.pm.mapper.ProjectPrototypeMapper;
 import com.bory.pm.mapper.ProjectQaLinkMapper;
 import com.bory.pm.mapper.ProjectRdProfileMapper;
 import com.bory.pm.service.IProjectService;
-import com.bory.qms.inspection.domain.InspectionTask;
-import com.bory.qms.inspection.mapper.InspectionTaskMapper;
+import com.bory.common.port.InspectionTaskRefQueryPort;
+import com.bory.common.port.InspectionTaskRefQueryPort.InspectionTaskRef;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,7 +65,7 @@ class CrossModuleRefGuardTest
     private MaterialBomMapper materialBomMapper;
     private ProjectQaLinkMapper qaLinkMapper;
     private ProjectPrototypeMapper prototypeMapper;
-    private InspectionTaskMapper inspectionTaskMapper;
+    private InspectionTaskRefQueryPort inspectionTaskRefQueryPort;
     private IProjectService projectService;
     private RdServiceImpl rdService;
     private QaLinkServiceImpl qaLinkService;
@@ -86,12 +86,12 @@ class CrossModuleRefGuardTest
         materialBomMapper = mock(MaterialBomMapper.class);
         qaLinkMapper = mock(ProjectQaLinkMapper.class);
         prototypeMapper = mock(ProjectPrototypeMapper.class);
-        inspectionTaskMapper = mock(InspectionTaskMapper.class);
+        inspectionTaskRefQueryPort = mock(InspectionTaskRefQueryPort.class);
         projectService = mock(IProjectService.class);
         rdService = new RdServiceImpl(rdProfileMapper, bomLinkMapper, bomHistoryMapper,
                 materialBomMapper, projectService);
         qaLinkService = new QaLinkServiceImpl(qaLinkMapper, prototypeMapper,
-                inspectionTaskMapper, projectService);
+                inspectionTaskRefQueryPort, projectService);
         MDC.put(TraceIdFilter.TRACE_ID_KEY, TRACE_ID);
     }
 
@@ -163,14 +163,9 @@ class CrossModuleRefGuardTest
         return prototype;
     }
 
-    private static InspectionTask inspTask(String taskNo, String status, String inspectionType)
+    private static InspectionTaskRef inspTask(String taskNo, String status, String inspectionType)
     {
-        InspectionTask task = new InspectionTask();
-        task.setId(INSP_LOT_ID);
-        task.setTaskNo(taskNo);
-        task.setTaskStatus(status);
-        task.setInspectionType(inspectionType);
-        return task;
+        return new InspectionTaskRef(INSP_LOT_ID, taskNo, status, inspectionType);
     }
 
     /** QA 关联除检验批次守卫外的其余桩全通过 */
@@ -286,7 +281,7 @@ class CrossModuleRefGuardTest
     void linkQaRejectsMissingInspLot()
     {
         when(prototypeMapper.selectById(PROTOTYPE_ID)).thenReturn(prototype());
-        when(inspectionTaskMapper.selectById(INSP_LOT_ID)).thenReturn(null);
+        when(inspectionTaskRefQueryPort.findById(INSP_LOT_ID)).thenReturn(null);
         try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class))
         {
             mocked.when(SecurityUtils::getUserId).thenReturn(OPERATOR);
@@ -301,7 +296,7 @@ class CrossModuleRefGuardTest
     void linkQaRejectsCancelledInspTask()
     {
         stubQaOtherwisePassing();
-        when(inspectionTaskMapper.selectById(INSP_LOT_ID))
+        when(inspectionTaskRefQueryPort.findById(INSP_LOT_ID))
                 .thenReturn(inspTask("IT-202612-00001", "CANCELLED", "IQC"));
         try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class))
         {
@@ -316,7 +311,7 @@ class CrossModuleRefGuardTest
     void linkQaRejectsTypeMismatch()
     {
         stubQaOtherwisePassing();
-        when(inspectionTaskMapper.selectById(INSP_LOT_ID))
+        when(inspectionTaskRefQueryPort.findById(INSP_LOT_ID))
                 .thenReturn(inspTask("IT-202612-00001", "COMPLETED", "FQC"));
         try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class))
         {
@@ -331,7 +326,7 @@ class CrossModuleRefGuardTest
     void linkQaSnapshotsTaskNoOnValidLink()
     {
         stubQaOtherwisePassing();
-        when(inspectionTaskMapper.selectById(INSP_LOT_ID))
+        when(inspectionTaskRefQueryPort.findById(INSP_LOT_ID))
                 .thenReturn(inspTask("IT-202612-00001", "COMPLETED", "IQC"));
         try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class))
         {

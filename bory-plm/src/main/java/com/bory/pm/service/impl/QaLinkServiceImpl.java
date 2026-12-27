@@ -11,8 +11,8 @@ import com.bory.pm.mapper.ProjectPrototypeMapper;
 import com.bory.pm.mapper.ProjectQaLinkMapper;
 import com.bory.pm.service.IProjectService;
 import com.bory.pm.service.IQaLinkService;
-import com.bory.qms.inspection.domain.InspectionTask;
-import com.bory.qms.inspection.mapper.InspectionTaskMapper;
+import com.bory.common.port.InspectionTaskRefQueryPort;
+import com.bory.common.port.InspectionTaskRefQueryPort.InspectionTaskRef;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -43,17 +43,17 @@ public class QaLinkServiceImpl implements IQaLinkService
 
     private final ProjectQaLinkMapper qaLinkMapper;
     private final ProjectPrototypeMapper prototypeMapper;
-    private final InspectionTaskMapper inspectionTaskMapper;
+    private final InspectionTaskRefQueryPort inspectionTaskRefQueryPort;
     private final IProjectService projectService;
 
     public QaLinkServiceImpl(ProjectQaLinkMapper qaLinkMapper,
                                ProjectPrototypeMapper prototypeMapper,
-                               InspectionTaskMapper inspectionTaskMapper,
+                               InspectionTaskRefQueryPort inspectionTaskRefQueryPort,
                                IProjectService projectService)
     {
         this.qaLinkMapper = qaLinkMapper;
         this.prototypeMapper = prototypeMapper;
-        this.inspectionTaskMapper = inspectionTaskMapper;
+        this.inspectionTaskRefQueryPort = inspectionTaskRefQueryPort;
         this.projectService = projectService;
     }
 
@@ -99,8 +99,8 @@ public class QaLinkServiceImpl implements IQaLinkService
         {
             throw new ServiceException("检验关联类型取值非法：" + linkType);
         }
-        // Q118：跨模块引用守卫——检验批次必须对应 bory-qms 存在且未取消的检验任务，且类型与关联类型一致
-        InspectionTask inspTask = inspectionTaskMapper.selectById(dto.getInspLotId());
+        // Q118：跨模块引用守卫（A02-004 端口化）——检验批次必须对应 bory-qms 存在且未取消的检验任务，且类型与关联类型一致
+        InspectionTaskRef inspTask = inspectionTaskRefQueryPort.findById(dto.getInspLotId());
         if (inspTask == null)
         {
             throw new ServiceException("品质检验批次不存在或已删除：" + dto.getInspLotId());
