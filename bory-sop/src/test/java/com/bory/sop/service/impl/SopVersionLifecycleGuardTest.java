@@ -208,6 +208,45 @@ class SopVersionLifecycleGuardTest
     }
 
     @Test
+    void versionAttrsUpdateRejectedOutsideDraft()
+    {
+        when(versionMapper.selectById(1L)).thenReturn(version(1L, "REVIEWING"));
+        assertThrows(ServiceException.class,
+                () -> service.updateVersionAttrs(1L, new com.bory.sop.domain.dto.SopVersionUpdateRequest(), 9L));
+    }
+
+    @Test
+    void versionAttrsUpdateOverlaysNonNullFields()
+    {
+        SopVersion v = version(1L, "DRAFT");
+        v.setEffectiveTime(new Date(1000L));
+        when(versionMapper.selectById(1L)).thenReturn(v);
+        when(versionMapper.updateById(any(SopVersion.class))).thenReturn(1);
+        com.bory.sop.domain.dto.SopVersionUpdateRequest req = new com.bory.sop.domain.dto.SopVersionUpdateRequest();
+        req.setChangeReason("补生效说明");
+        service.updateVersionAttrs(1L, req, 9L);
+        ArgumentCaptor<SopVersion> patch = ArgumentCaptor.forClass(SopVersion.class);
+        // 属性 patch 一次 + touchVersion 审计刷新一次
+        verify(versionMapper, org.mockito.Mockito.times(2)).updateById(patch.capture());
+        SopVersion attrs = patch.getAllValues().get(0);
+        assertEquals("补生效说明", attrs.getChangeReason());
+        org.junit.jupiter.api.Assertions.assertNull(attrs.getEffectiveTime());
+        org.junit.jupiter.api.Assertions.assertNull(attrs.getExpireTime());
+    }
+
+    @Test
+    void versionAttrsUpdateRejectsExpireNotAfterEffective()
+    {
+        SopVersion v = version(1L, "DRAFT");
+        v.setEffectiveTime(new Date(2000L));
+        when(versionMapper.selectById(1L)).thenReturn(v);
+        com.bory.sop.domain.dto.SopVersionUpdateRequest req = new com.bory.sop.domain.dto.SopVersionUpdateRequest();
+        req.setExpireTime(new Date(1000L));
+        assertThrows(ServiceException.class, () -> service.updateVersionAttrs(1L, req, 9L));
+        verify(versionMapper, never()).updateById(any(SopVersion.class));
+    }
+
+    @Test
     void submitRequiresEffectiveTime()
     {
         SopVersion v = version(1L, "DRAFT");

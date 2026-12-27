@@ -23,6 +23,7 @@ import com.bory.sop.domain.dto.SopNewVersionRequest;
 import com.bory.sop.domain.dto.SopResumeRequest;
 import com.bory.sop.domain.dto.SopRetireRequest;
 import com.bory.sop.domain.dto.SopSuspendRequest;
+import com.bory.sop.domain.dto.SopVersionUpdateRequest;
 import com.bory.sop.domain.enums.SopVersionEvent;
 import com.bory.sop.domain.enums.SopVersionStatus;
 import com.bory.sop.domain.event.SopVersionLifecycleEvent;
@@ -196,7 +197,7 @@ public class SopVersionServiceImpl implements ISopVersionService
             {
                 throw new ServiceException("步骤序号重复: " + step.getStepNo());
             }
-            if ("PARAM".equals(step.getStepType()))
+            if ("PARAMETER".equals(step.getStepType()))
             {
                 if (step.getLowerLimit() != null && step.getUpperLimit() != null
                         && step.getLowerLimit().compareTo(step.getUpperLimit()) > 0)
@@ -244,6 +245,39 @@ public class SopVersionServiceImpl implements ISopVersionService
             media.setUploadedBy(operatorId);
             mediaMapper.insert(media);
         }
+        touchVersion(versionId, operatorId);
+    }
+
+    /**
+     * 仅 DRAFT 可改版本属性（非空字段覆盖）；送审必填的 effective_time 由此入口写入。
+     * 区间校验与 submit 同口径（左闭右开）。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateVersionAttrs(Long versionId, SopVersionUpdateRequest request, Long operatorId)
+    {
+        SopVersion version = get(versionId);
+        if (!SopVersionStatus.DRAFT.name().equals(version.getVersionStatus()))
+        {
+            throw new ServiceException("版本属性修改仅允许在 DRAFT 状态进行，当前状态: " + version.getVersionStatus());
+        }
+        java.util.Date effective = request != null && request.getEffectiveTime() != null
+                ? request.getEffectiveTime() : version.getEffectiveTime();
+        java.util.Date expire = request != null && request.getExpireTime() != null
+                ? request.getExpireTime() : version.getExpireTime();
+        if (expire != null && effective != null && !expire.after(effective))
+        {
+            throw new ServiceException("失效时间必须晚于生效时间（区间左闭右开）");
+        }
+        SopVersion patch = new SopVersion();
+        patch.setId(versionId);
+        if (request != null)
+        {
+            patch.setEffectiveTime(request.getEffectiveTime());
+            patch.setExpireTime(request.getExpireTime());
+            patch.setChangeReason(request.getChangeReason());
+        }
+        versionMapper.updateById(patch);
         touchVersion(versionId, operatorId);
     }
 

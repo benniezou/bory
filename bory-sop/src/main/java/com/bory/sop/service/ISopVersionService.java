@@ -10,6 +10,7 @@ import com.bory.sop.domain.dto.SopNewVersionRequest;
 import com.bory.sop.domain.dto.SopResumeRequest;
 import com.bory.sop.domain.dto.SopRetireRequest;
 import com.bory.sop.domain.dto.SopSuspendRequest;
+import com.bory.sop.domain.dto.SopVersionUpdateRequest;
 import com.bory.sop.domain.vo.SopVersionDetailVO;
 
 /**
@@ -32,6 +33,9 @@ public interface ISopVersionService
 
     /** 仅 DRAFT 可改：资料全量替换；文件本体走 DMS file_id。 */
     void saveMedias(Long versionId, List<SopMedia> medias, Long operatorId);
+
+    /** 仅 DRAFT 可改：版本属性（生效/失效时间、变更说明），非空字段覆盖。 */
+    void updateVersionAttrs(Long versionId, SopVersionUpdateRequest request, Long operatorId);
 
     /** SUBMIT：DRAFT→REVIEWING；canonical 快照+策略快照冻结+effective_time 必填。 */
     void submit(Long versionId, Long operatorId);

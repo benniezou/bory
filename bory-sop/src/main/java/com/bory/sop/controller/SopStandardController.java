@@ -34,6 +34,7 @@ import com.bory.sop.domain.dto.SopResumeRequest;
 import com.bory.sop.domain.dto.SopRetireRequest;
 import com.bory.sop.domain.dto.SopReviewDecision;
 import com.bory.sop.domain.dto.SopSuspendRequest;
+import com.bory.sop.domain.dto.SopVersionUpdateRequest;
 import com.bory.sop.service.ISopMasterService;
 import com.bory.sop.service.ISopReleaseService;
 import com.bory.sop.service.ISopReviewService;
@@ -155,6 +156,17 @@ public class SopStandardController extends BaseController
     public AjaxResult saveMedias(@PathVariable("versionId") Long versionId, @RequestBody List<SopMedia> medias)
     {
         versionService.saveMedias(versionId, medias, SecurityUtils.getUserId());
+        return AjaxResult.success();
+    }
+
+    /** 草稿版本属性（生效/失效时间、变更说明）；送审必填 effective_time 的唯一写入口。 */
+    @PreAuthorize("@ss.hasPermi('sop:standard:edit')")
+    @Log(title = "SOP版本属性", businessType = BusinessType.UPDATE)
+    @PutMapping("/version/{versionId}")
+    public AjaxResult updateVersionAttrs(@PathVariable("versionId") Long versionId,
+            @RequestBody SopVersionUpdateRequest request)
+    {
+        versionService.updateVersionAttrs(versionId, request, SecurityUtils.getUserId());
         return AjaxResult.success();
     }
 
