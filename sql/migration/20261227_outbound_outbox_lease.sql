@@ -61,8 +61,8 @@ PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 -- SELECT COUNT(*) AS col_cnt FROM information_schema.columns
 --  WHERE table_schema = DATABASE() AND table_name = 'api_outbound_outbox'
 --    AND column_name IN ('lease_until', 'lease_owner');
--- 2) 索引存在（期望 idx_cnt = 1）
--- SELECT COUNT(*) AS idx_cnt FROM information_schema.statistics
+-- 2) 索引存在（复合索引含 2 列，期望 idx_cnt = 1、idx_rows = 2）
+-- SELECT COUNT(DISTINCT index_name) AS idx_cnt, COUNT(*) AS idx_rows FROM information_schema.statistics
 --  WHERE table_schema = DATABASE() AND table_name = 'api_outbound_outbox'
 --    AND index_name = 'idx_outbox_lease';
 -- 3) 台账登记行存在（执行 register-migration.sh 后）
