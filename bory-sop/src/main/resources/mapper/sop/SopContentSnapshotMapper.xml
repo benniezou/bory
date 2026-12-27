@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.sop.mapper.SopContentSnapshotMapper">
+
+    <!-- 内容寻址复用：同哈希不重写（规格 §6.1 T1 步骤 5），时间列由应用层显式写入 -->
+    <insert id="insertOnDuplicateKey" parameterType="com.bory.sop.domain.SopContentSnapshot">
+        INSERT INTO sop_content_snapshot
+            (id, content_hash, content, snapshot_schema_version, byte_size, generated_by,
+             create_by, create_time, update_by, update_time, remark, is_deleted, version)
+        VALUES
+            (#{id}, #{contentHash}, #{content}, #{snapshotSchemaVersion}, #{byteSize}, #{generatedBy},
+             #{createBy}, #{gmtCreate}, #{updateBy}, #{gmtModified}, #{remark}, 0, 0)
+        ON DUPLICATE KEY UPDATE id = id
+    </insert>
+
+    <select id="selectIdByHash" resultType="java.lang.Long">
+        SELECT id FROM sop_content_snapshot WHERE content_hash = #{contentHash} AND is_deleted = 0
+    </select>
+</mapper>

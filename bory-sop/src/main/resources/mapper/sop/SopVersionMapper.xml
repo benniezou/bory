@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.sop.mapper.SopVersionMapper">
+
+    <select id="selectMaxVersionSeq" resultType="java.lang.Integer">
+        SELECT MAX(version_seq) FROM sop_version WHERE sop_id = #{sopId}
+    </select>
+
+    <select id="selectForUpdate" resultType="com.bory.sop.domain.SopVersion">
+        SELECT * FROM sop_version WHERE id = #{id} AND is_deleted = 0 FOR UPDATE
+    </select>
+
+    <!-- 不变量 I2 求交（左闭右开 [effective, expire)，expire 空=无上限）：
+         有交即拒，不自动合并、不自动改旧版 expire（规格 §6.1 T1 步骤 3） -->
+    <select id="selectOverlapping" resultType="com.bory.sop.domain.SopVersion">
+        SELECT * FROM sop_version
+        WHERE is_deleted = 0
+          AND sop_id = #{sopId}
+          AND version_status IN ('SCHEDULED', 'EFFECTIVE')
+          AND id != #{excludeVersionId}
+          AND effective_time &lt; IFNULL(#{expire}, '9999-12-31 23:59:59.999')
+          AND IFNULL(expire_time, '9999-12-31 23:59:59.999') &gt; #{effective}
+    </select>
+
+    <!-- T2 到期切换候选（每分钟幂等：翻完状态即不再命中） -->
+    <select id="selectDueScheduled" resultType="com.bory.sop.domain.SopVersion">
+        SELECT * FROM sop_version
+        WHERE is_deleted = 0
+          AND version_status = 'SCHEDULED'
+          AND effective_time &lt;= #{now}
+          AND (expire_time IS NULL OR expire_time &gt; #{now})
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectNaturalExpired" resultType="com.bory.sop.domain.SopVersion">
+        SELECT * FROM sop_version
+        WHERE is_deleted = 0
+          AND version_status = 'EFFECTIVE'
+          AND expire_time IS NOT NULL
+          AND expire_time &lt;= #{now}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!-- T1 步骤 8：EFFECTIVE 顶替（expire 截断 + superseded_by 留痕；仅动 EFFECTIVE） -->
+    <update id="supersedeOnPublish">
+        UPDATE sop_version
+        SET version_status = 'SUPERSEDED',
+            expire_time = #{newEffectiveTime},
+            superseded_by_version_id = #{newVersionId},
+            update_time = NOW(3),
+            version = version + 1
+        WHERE is_deleted = 0
+          AND sop_id = #{sopId}
+          AND version_status = 'EFFECTIVE'
+          AND id != #{newVersionId}
+          AND (expire_time IS NULL OR expire_time &gt; #{newEffectiveTime})
+    </update>
+
+    <update id="promoteScheduled">
+        UPDATE sop_version
+        SET version_status = 'EFFECTIVE',
+            update_time = NOW(3),
+            version = version + 1
+        WHERE is_deleted = 0 AND id = #{id} AND version_status = 'SCHEDULED'
+    </update>
+
+    <update id="markNaturalExpired">
+        UPDATE sop_version
+        SET version_status = 'SUPERSEDED',
+            update_time = NOW(3),
+            version = version + 1
+        WHERE is_deleted = 0 AND id = #{id} AND version_status = 'EFFECTIVE'
+          AND expire_time IS NOT NULL AND expire_time &lt;= #{now}
+    </update>
+</mapper>

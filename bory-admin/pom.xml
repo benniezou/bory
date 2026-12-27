@@ -152,6 +152,12 @@
             <artifactId>bory-dms</artifactId>
         </dependency>
 
+        <!-- SOP标准中心模块（SOP-01：主档/版本状态机/审核/发布/签收培训/受控打印）-->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-sop</artifactId>
+        </dependency>
+
         <!-- 测试依赖（统一业务编码引擎集成测试等使用；不参与打包）-->
         <dependency>
             <groupId>org.springframework.boot</groupId>

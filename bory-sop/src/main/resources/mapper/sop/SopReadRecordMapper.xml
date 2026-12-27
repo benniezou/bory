@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.sop.mapper.SopReadRecordMapper">
+
+    <!-- 日聚合 UPSERT（FE-G35/G09：焦点切换不等于签收、不逐次写明细） -->
+    <insert id="upsertDaily" parameterType="com.bory.sop.domain.SopReadRecord">
+        INSERT INTO sop_read_record
+            (id, employee_id, sop_id, sop_version_id, read_date, first_view_at, last_view_at, view_count,
+             channel, workstation_site_id, mo_id, operation_seq,
+             create_by, create_time, update_by, update_time, is_deleted, version)
+        VALUES
+            (#{id}, #{employeeId}, #{sopId}, #{sopVersionId}, #{readDate}, #{firstViewAt}, #{lastViewAt}, 1,
+             #{channel}, #{workstationSiteId}, #{moId}, #{operationSeq},
+             #{createBy}, #{gmtCreate}, #{updateBy}, #{gmtModified}, 0, 0)
+        ON DUPLICATE KEY UPDATE
+            view_count = view_count + 1,
+            last_view_at = #{lastViewAt},
+            update_time = NOW(3),
+            version = version + 1
+    </insert>
+</mapper>

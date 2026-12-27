@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.sop.mapper.SopReadAckMapper">
+
+    <!-- T3：LIMIT 500 分批置过期（G08 裁定：绝不放进发布事务） -->
+    <update id="expireBatch">
+        UPDATE sop_read_ack
+        SET ack_status = 'EXPIRED',
+            expired_at = #{now},
+            expire_reason = #{reason},
+            update_time = NOW(3),
+            version = version + 1
+        WHERE is_deleted = 0
+          AND sop_version_id = #{versionId}
+          AND ack_status IN ('PENDING', 'ACKED')
+        LIMIT #{limit}
+    </update>
+
+    <!-- 查询口径兜底的写侧对账：版本已失效但仍有未过期签收 -->
+    <select id="selectVersionsNeedingAckExpire" resultType="java.lang.Long">
+        SELECT DISTINCT a.sop_version_id
+        FROM sop_read_ack a
+        JOIN sop_version v ON v.id = a.sop_version_id
+        WHERE a.is_deleted = 0
+          AND a.ack_status IN ('PENDING', 'ACKED')
+          AND v.version_status IN ('SUPERSEDED', 'SUSPENDED', 'RETIRED')
+        ORDER BY a.sop_version_id
+        LIMIT #{limit}
+    </select>
+</mapper>

@@ -34,11 +34,13 @@ class CrossModuleImportRatchetTest
     private static final Set<String> SCOPED = Set.of(
             "bory-common", "bory-framework", "bory-system", "bory-quartz",
             "bory-crm", "bory-scm", "bory-qms", "bory-erp", "bory-mes", "bory-pmc",
-            "bory-plm", "bory-fms", "bory-gad", "bory-eam", "bory-hrm", "bory-dms", "bory-print", "bory-dataproc");
+            "bory-plm", "bory-fms", "bory-gad", "bory-eam", "bory-hrm", "bory-dms", "bory-print", "bory-dataproc",
+            "bory-sop");
 
     private static final Set<String> BUSINESS = Set.of(
             "bory-crm", "bory-scm", "bory-qms", "bory-erp", "bory-mes", "bory-pmc",
-            "bory-plm", "bory-fms", "bory-gad", "bory-eam", "bory-hrm", "bory-dms", "bory-print", "bory-dataproc");
+            "bory-plm", "bory-fms", "bory-gad", "bory-eam", "bory-hrm", "bory-dms", "bory-print", "bory-dataproc",
+            "bory-sop");
 
     /** 允许的跨业务模块边（其余业务对业务边必须保持 0）。 */
     private static final Map<String, Set<String>> ALLOWED_BUSINESS_EDGES = Map.ofEntries(
@@ -57,6 +59,8 @@ class CrossModuleImportRatchetTest
             Map.entry("bory-dms", Set.of()),
             Map.entry("bory-print", Set.of()),
             Map.entry("bory-dataproc", Set.of()),
+            // SOP-01：标准中心仅经 DMS 文件 SPI（FileBusinessHandler/FileProperties）接入
+            Map.entry("bory-sop", Set.of("bory-dms")),
             Map.entry("bory-quartz", Set.of("bory-dataproc")),
             Map.entry("bory-common", Set.of()),
             Map.entry("bory-framework", Set.of()),
@@ -93,6 +97,8 @@ class CrossModuleImportRatchetTest
         map.put("bory-gad -> bory-dms", 11);
         map.put("bory-hrm -> bory-dms", 8);
         map.put("bory-quartz -> bory-dataproc", 4);
+        // SOP-01（2026-12-27）：bory-sop 仅接入 DMS 文件 SPI 两条 import
+        map.put("bory-sop -> bory-dms", 2);
         return map;
     }
 

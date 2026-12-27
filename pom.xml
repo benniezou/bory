@@ -275,6 +275,13 @@
                 <version>${bory.version}</version>
             </dependency>
 
+            <!-- SOP标准中心模块（SOP-01）-->
+            <dependency>
+                <groupId>com.bory</groupId>
+                <artifactId>bory-sop</artifactId>
+                <version>${bory.version}</version>
+            </dependency>
+
             <!-- 架构守护测试（纯 JUnit @Test 用法，不引 archunit-junit5，避免与 JUnit Platform 6 冲突） -->
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>
@@ -306,6 +313,7 @@
         <module>bory-crm</module>
         <module>bory-common</module>
         <module>bory-dms</module>
+        <module>bory-sop</module>
     </modules>
     <packaging>pom</packaging>
 
