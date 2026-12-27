@@ -44,6 +44,8 @@ public class EsopMatchRequestDTO implements Serializable
     private LocalDateTime contextTime;
     /** ORDER_DESIGN/MANUAL（缺省按 reportId 有无推导） */
     private String contextSource;
+    /** 指定规则行链版本重算（仅 TEST 模拟生效：候选集限定为该具体行，含非 ACTIVE 行预演；FORMAL 忽略并提示） */
+    private Long applicabilityRowId;
 
     public String getRequestKey() { return requestKey; }
     public void setRequestKey(String requestKey) { this.requestKey = requestKey; }
@@ -101,4 +103,7 @@ public class EsopMatchRequestDTO implements Serializable
 
     public String getContextSource() { return contextSource; }
     public void setContextSource(String contextSource) { this.contextSource = contextSource; }
+
+    public Long getApplicabilityRowId() { return applicabilityRowId; }
+    public void setApplicabilityRowId(Long applicabilityRowId) { this.applicabilityRowId = applicabilityRowId; }
 }

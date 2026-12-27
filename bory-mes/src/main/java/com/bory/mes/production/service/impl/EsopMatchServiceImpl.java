@@ -3,6 +3,7 @@ package com.bory.mes.production.service.impl;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -138,6 +139,42 @@ public class EsopMatchServiceImpl implements IEsopMatchService
         return replay(matchId);
     }
 
+    /**
+     * 匹配解释（只读）：按已落库快照重渲染逐维度结构化判定——dimensionResults 自
+     * match_item_rule.rule_snapshot 的 evaluation 段回读，绝不重算、零写（Z06 恒等口径）；
+     * 另按候选输出人读逐维行与逐维缺失说明，供解释面板直接消费。
+     */
+    @Override
+    public EsopMatchResultVO explanation(Long matchId)
+    {
+        MesEsopMatch match = requireMatch(matchId);
+        EsopMatchResultVO vo = buildVo(match, true);
+        boolean anyDims = false;
+        for (EsopMatchResultVO.CandidateVO cv : vo.getCandidates())
+        {
+            if (cv.getDimensionResults().isEmpty())
+            {
+                continue;
+            }
+            anyDims = true;
+            StringBuilder sb = new StringBuilder("候选[").append(cv.getSopCode())
+                    .append(cv.getVersionNo() == null ? "" : "#" + cv.getVersionNo())
+                    .append("] 判定态=").append(cv.getCandidateStatus()).append("：");
+            for (EsopMatchResultVO.DimensionResultVO d : cv.getDimensionResults())
+            {
+                sb.append(d.getDimension()).append('=').append(d.getMatchState())
+                        .append('(').append(d.getDescription()).append(") ");
+            }
+            vo.getExplanations().add(sb.toString().trim());
+        }
+        if (!anyDims)
+        {
+            vo.getExplanations().add("该匹配快照未含逐维判定段（早于 dimensionResults 结构透出生成的记录），"
+                    + "请以下方 matchReason 文本口径阅读");
+        }
+        return vo;
+    }
+
     @Override
     public com.baomidou.mybatisplus.core.metadata.IPage<MesEsopMatch> selectPage(
             com.baomidou.mybatisplus.extension.plugins.pagination.Page<MesEsopMatch> page, MesEsopMatch query)
@@ -203,23 +240,53 @@ public class EsopMatchServiceImpl implements IEsopMatchService
 
         List<EsopMatchResolver.Hit> hits = new ArrayList<>();
         List<String> explanations = new ArrayList<>();
+        // 指定规则行链版本重算（仅 TEST 生效）：候选集限定为该具体行，允许预演非 ACTIVE 行；
+        // FORMAL 一律忽略该参数并给出解释（Z05 动作口径不可混）。
+        Long pinnedRowId = EsopConstants.REQUEST_TEST.equals(mode) ? request.getApplicabilityRowId() : null;
+        if (EsopConstants.REQUEST_FORMAL.equals(mode) && request.getApplicabilityRowId() != null)
+        {
+            explanations.add("指定规则版本（applicabilityRowId）仅 TEST 模拟重算生效，正式匹配忽略该参数（Z05/Z06）");
+        }
         // 步骤4-7：硬过滤 C={s|P∧O∧R∧T}（SQL 预过滤 + 引擎逐维判定）
-        List<MesEsopApplicability> candidates = applicabilityMapper.selectMatchCandidates(
-                ctx.getProductId(), ctx.getOperationSeq(), ctx.getContextTime());
+        List<MesEsopApplicability> candidates;
+        if (pinnedRowId != null)
+        {
+            MesEsopApplicability pinned = applicabilityMapper.selectById(pinnedRowId);
+            if (pinned == null)
+            {
+                explanations.add("指定规则行不存在或已删除: " + pinnedRowId + "（TEST 指定版本重算不回退全量候选）");
+                candidates = List.of();
+            }
+            else
+            {
+                explanations.add("指定规则行链版本重算（仅 TEST，Z05）：" + pinned.getApplicabilityCode()
+                        + "#v" + pinned.getVersionSeq() + " 状态=" + pinned.getRuleStatus());
+                candidates = List.of(pinned);
+            }
+        }
+        else
+        {
+            candidates = applicabilityMapper.selectMatchCandidates(
+                    ctx.getProductId(), ctx.getOperationSeq(), ctx.getContextTime());
+        }
         boolean portAvailable = sopPortProvider.getIfAvailable() != null;
         for (MesEsopApplicability rule : candidates)
         {
             EsopRuleEvaluator.RuleEvaluation evaluation = ruleEvaluator.evaluate(rule, ctx);
             if (!evaluation.isHit())
             {
+                if (pinnedRowId != null)
+                {
+                    explanations.add("指定规则未命中：出局维度 " + String.join("、", evaluation.getRejectedDimensions()));
+                }
                 continue;
             }
             ResolvedSopVersion version = resolveVersion(rule, ctx.getContextTime());
             hits.add(new EsopMatchResolver.Hit(rule, evaluation, version, false));
         }
 
-        // G02 首日兜底（情况①/②）：当前无 ACTIVE 命中时按历史配置兜底
-        if (hits.isEmpty())
+        // G02 首日兜底（情况①/②）：当前无 ACTIVE 命中时按历史配置兜底；指定版本重算不回退兜底
+        if (pinnedRowId == null && hits.isEmpty())
         {
             List<Long> configuredSopIds = applicabilityMapper.selectConfiguredSopIds(
                     ctx.getProductId(), ctx.getOperationSeq());
@@ -330,7 +397,8 @@ public class EsopMatchServiceImpl implements IEsopMatchService
                 ref.setIsPrimary(h.getRule() == c.getPrimaryRule() ? 1 : 0);
                 ref.setRulePriority(h.getRule().getPriority());
                 ref.setSpecificityScore(h.getEvaluation().getSpecificityScore());
-                String ruleSnapshot = snapshotService.ruleSnapshot(h.getRule());
+                // rule_snapshot（LONGTEXT 既有列）附带逐维判定段：结构化 dimensionResults 落库、回放只读回算零依赖
+                String ruleSnapshot = snapshotService.ruleSnapshot(h.getRule(), h.getEvaluation());
                 ref.setRuleSnapshot(ruleSnapshot);
                 ref.setSnapshotHash(EsopSnapshotService.sha256Hex(ruleSnapshot));
                 ref.setSnapshotSchemaVersion(EsopConstants.SNAPSHOT_SCHEMA_VERSION);
@@ -492,6 +560,7 @@ public class EsopMatchServiceImpl implements IEsopMatchService
         c.setOperatorId(src.getOperatorId());
         c.setContextTime(src.getContextTime());
         c.setContextSource(src.getContextSource());
+        c.setApplicabilityRowId(src.getApplicabilityRowId());
         return c;
     }
 
@@ -567,10 +636,22 @@ public class EsopMatchServiceImpl implements IEsopMatchService
                 rv.setApplicabilityCode(ref.getApplicabilityCode());
                 rv.setPrimary(intToBool(ref.getIsPrimary()));
                 rv.setRulePriority(ref.getRulePriority());
+                List<EsopMatchResultVO.DimensionResultVO> dims =
+                        toDimensionVos(snapshotService.parseEvaluationDimensions(ref.getRuleSnapshot()));
+                rv.setDimensionResults(dims);
                 cv.getHitRules().add(rv);
                 if (Boolean.TRUE.equals(rv.getPrimary()))
                 {
                     cv.setPrimaryApplicabilityCode(ref.getApplicabilityCode());
+                    if (!dims.isEmpty())
+                    {
+                        cv.setDimensionResults(dims);
+                    }
+                }
+                else if (cv.getDimensionResults().isEmpty() && !dims.isEmpty())
+                {
+                    // 主行缺段（历史行/兜底伪评估）时任一携带判定的命中规则回填候选级口径
+                    cv.setDimensionResults(dims);
                 }
             }
             vo.getCandidates().add(cv);
@@ -589,6 +670,29 @@ public class EsopMatchServiceImpl implements IEsopMatchService
     private static Boolean intToBool(Integer v)
     {
         return v != null && v != 0;
+    }
+
+    /** 快照 evaluation 段 → 结构化 DimensionResultVO 列表（null 值原样透出=缺失） */
+    private static List<EsopMatchResultVO.DimensionResultVO> toDimensionVos(List<Map<String, Object>> dims)
+    {
+        List<EsopMatchResultVO.DimensionResultVO> out = new ArrayList<>();
+        for (Map<String, Object> m : dims)
+        {
+            EsopMatchResultVO.DimensionResultVO d = new EsopMatchResultVO.DimensionResultVO();
+            d.setDimension(strOf(m.get("dimension")));
+            d.setInputValue(strOf(m.get("inputValue")));
+            d.setRuleValue(strOf(m.get("ruleValue")));
+            d.setMatchMode(strOf(m.get("matchMode")));
+            d.setMatchState(strOf(m.get("matchState")));
+            d.setDescription(strOf(m.get("note")));
+            out.add(d);
+        }
+        return out;
+    }
+
+    private static String strOf(Object value)
+    {
+        return value == null ? null : String.valueOf(value);
     }
 
     private static String truncate(String value, int max)

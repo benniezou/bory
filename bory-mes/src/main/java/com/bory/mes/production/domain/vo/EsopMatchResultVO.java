@@ -74,6 +74,8 @@ public class EsopMatchResultVO implements Serializable
         private Long primaryApplicabilityId;
         private String primaryApplicabilityCode;
         private List<RuleRefVO> hitRules = new ArrayList<>();
+        /** 逐维度结构化判定（候选级=主命中规则口径；来源 rule_snapshot evaluation 段，回放恒等） */
+        private List<DimensionResultVO> dimensionResults = new ArrayList<>();
 
         public Long getMatchItemId() { return matchItemId; }
         public void setMatchItemId(Long matchItemId) { this.matchItemId = matchItemId; }
@@ -107,6 +109,40 @@ public class EsopMatchResultVO implements Serializable
         public void setPrimaryApplicabilityCode(String primaryApplicabilityCode) { this.primaryApplicabilityCode = primaryApplicabilityCode; }
         public List<RuleRefVO> getHitRules() { return hitRules; }
         public void setHitRules(List<RuleRefVO> hitRules) { this.hitRules = hitRules; }
+        public List<DimensionResultVO> getDimensionResults() { return dimensionResults; }
+        public void setDimensionResults(List<DimensionResultVO> dimensionResults) { this.dimensionResults = dimensionResults; }
+    }
+
+    /** 单维度结构化判定（§8.5 分维三值；随快照持久化透出，不重算） */
+    public static class DimensionResultVO implements Serializable
+    {
+        private static final long serialVersionUID = 1L;
+
+        /** 维度名（product/operation/bom/equipmentType/equipment/moldType/mold/workstation…） */
+        private String dimension;
+        /** 上下文输入值（快照口径，缺省 null=缺失；雪花 ID 字符串化） */
+        private String inputValue;
+        /** 规则声明值（同口径字符串） */
+        private String ruleValue;
+        /** 匹配方式 EXACT/ANY（mes_esop_match_mode） */
+        private String matchMode;
+        /** 判定三值 MATCH/NO_MATCH/NOT_REQUIRED（§8.5） */
+        private String matchState;
+        /** 判定说明（缺失≠通配、灰显维度防御出局等） */
+        private String description;
+
+        public String getDimension() { return dimension; }
+        public void setDimension(String dimension) { this.dimension = dimension; }
+        public String getInputValue() { return inputValue; }
+        public void setInputValue(String inputValue) { this.inputValue = inputValue; }
+        public String getRuleValue() { return ruleValue; }
+        public void setRuleValue(String ruleValue) { this.ruleValue = ruleValue; }
+        public String getMatchMode() { return matchMode; }
+        public void setMatchMode(String matchMode) { this.matchMode = matchMode; }
+        public String getMatchState() { return matchState; }
+        public void setMatchState(String matchState) { this.matchState = matchState; }
+        public String getDescription() { return description; }
+        public void setDescription(String description) { this.description = description; }
     }
 
     /** 命中规则引用（历史解释不重查当前规则，M12） */
@@ -119,6 +155,8 @@ public class EsopMatchResultVO implements Serializable
         private String applicabilityCode;
         private Boolean primary;
         private Integer rulePriority;
+        /** 该规则行的逐维度结构化判定（自 rule_snapshot evaluation 段回读，历史解释不重查当前规则 M12） */
+        private List<DimensionResultVO> dimensionResults = new ArrayList<>();
 
         public Long getApplicabilityId() { return applicabilityId; }
         public void setApplicabilityId(Long applicabilityId) { this.applicabilityId = applicabilityId; }
@@ -128,6 +166,8 @@ public class EsopMatchResultVO implements Serializable
         public void setPrimary(Boolean primary) { this.primary = primary; }
         public Integer getRulePriority() { return rulePriority; }
         public void setRulePriority(Integer rulePriority) { this.rulePriority = rulePriority; }
+        public List<DimensionResultVO> getDimensionResults() { return dimensionResults; }
+        public void setDimensionResults(List<DimensionResultVO> dimensionResults) { this.dimensionResults = dimensionResults; }
     }
 
     public Long getMatchId() { return matchId; }
