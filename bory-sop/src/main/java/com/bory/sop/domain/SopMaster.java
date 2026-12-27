@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -63,6 +64,50 @@ public class SopMaster extends BaseEntity
     /** 乐观锁版本号 */
     @Version
     private Integer version;
+
+    // ---------- 列表过滤参数（非表列，FE-01 标准列表筛选，仅 selectStandardPage 消费） ----------
+
+    /** 当前最新版本（同 sop 最大 version_seq、未删除）的状态过滤 DRAFT…RETIRED（X10：与主档 status 分列） */
+    @TableField(exist = false)
+    private String versionStatus;
+
+    /** 生效时间区间下界（含）：存在版本的 [effective_time, expire_time) 与 [from, to) 相交（I2 左闭右开） */
+    @TableField(exist = false)
+    private String effectiveFrom;
+
+    /** 生效时间区间上界（不含） */
+    @TableField(exist = false)
+    private String effectiveTo;
+
+    public String getVersionStatus()
+    {
+        return versionStatus;
+    }
+
+    public void setVersionStatus(String versionStatus)
+    {
+        this.versionStatus = versionStatus;
+    }
+
+    public String getEffectiveFrom()
+    {
+        return effectiveFrom;
+    }
+
+    public void setEffectiveFrom(String effectiveFrom)
+    {
+        this.effectiveFrom = effectiveFrom;
+    }
+
+    public String getEffectiveTo()
+    {
+        return effectiveTo;
+    }
+
+    public void setEffectiveTo(String effectiveTo)
+    {
+        this.effectiveTo = effectiveTo;
+    }
 
     public Long getId()
     {

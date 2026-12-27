@@ -27,6 +27,9 @@ public interface IEsopMatchService
     /** 回放：按 matchId 读三快照恒等重建返回，不重算（Z06） */
     EsopMatchResultVO replay(Long matchId);
 
+    /** 匹配解释：按已落库快照重渲染逐维度结构化判定（只读零写，候选级 dimensionResults 透出） */
+    EsopMatchResultVO explanation(Long matchId);
+
     /** 匹配明细（候选 + 命中规则引用） */
     EsopMatchResultVO detail(Long matchId);
 

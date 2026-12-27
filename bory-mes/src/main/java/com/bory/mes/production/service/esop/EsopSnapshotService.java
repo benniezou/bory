@@ -4,12 +4,15 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
 import com.bory.common.json.BoryJson;
+import com.bory.common.json.BoryTypeReference;
 import com.bory.mes.production.domain.MesEsopApplicability;
 
 /**
@@ -65,6 +68,82 @@ public class EsopSnapshotService
     /** 规则快照（四段：条件/模式/优先级/区间，§3.2.4 rule_snapshot 可还原全部条件 M12） */
     public String ruleSnapshot(MesEsopApplicability rule)
     {
+        return toJson(rulePayload(rule));
+    }
+
+    /**
+     * 规则快照 + 逐维判定段（ESOP 匹配结构化透出）：evaluation.dimensions 收录
+     * 维度名/输入值/规则值/匹配方式/matchState/说明，落既有 rule_snapshot LONGTEXT 列，
+     * 不新建列；回读解释只解析该段、不重算（Z06/M12）。evaluation 为 null 或无逐维判定
+     * （首日兜底伪评估）时退化为纯规则条件快照，与旧口径一致。
+     */
+    public String ruleSnapshot(MesEsopApplicability rule, EsopRuleEvaluator.RuleEvaluation evaluation)
+    {
+        Map<String, Object> payload = rulePayload(rule);
+        if (evaluation != null && !evaluation.getDimensionJudges().isEmpty())
+        {
+            Map<String, Object> segment = new LinkedHashMap<>();
+            segment.put("type", "DIMENSION_VERDICTS");
+            segment.put("hit", evaluation.isHit());
+            segment.put("exactMatchCount", evaluation.getExactMatchCount());
+            List<Map<String, Object>> dims = new ArrayList<>();
+            for (EsopRuleEvaluator.DimensionJudge j : evaluation.getDimensionJudges())
+            {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("dimension", j.getDimension());
+                m.put("inputValue", j.getInputValue());
+                m.put("ruleValue", j.getRuleValue());
+                m.put("matchMode", j.getMatchMode());
+                m.put("matchState", j.getMatchState());
+                m.put("note", j.getNote());
+                dims.add(m);
+            }
+            segment.put("dimensions", dims);
+            payload.put("evaluation", segment);
+        }
+        return toJson(payload);
+    }
+
+    /** 从落库 rule_snapshot 回读逐维判定段（无段/脏数据→空表，只读不重算） */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> parseEvaluationDimensions(String ruleSnapshotJson)
+    {
+        if (ruleSnapshotJson == null || ruleSnapshotJson.isBlank())
+        {
+            return List.of();
+        }
+        try
+        {
+            Map<String, Object> root = BoryJson.codec().fromJson(ruleSnapshotJson,
+                    new BoryTypeReference<Map<String, Object>>() { });
+            Object evaluation = root == null ? null : root.get("evaluation");
+            if (!(evaluation instanceof Map))
+            {
+                return List.of();
+            }
+            Object dims = ((Map<String, Object>) evaluation).get("dimensions");
+            if (!(dims instanceof List))
+            {
+                return List.of();
+            }
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (Object item : (List<Object>) dims)
+            {
+                if (item instanceof Map)
+                {
+                    out.add((Map<String, Object>) item);
+                }
+            }
+            return out;
+        }
+        catch (RuntimeException e)
+        {
+            return List.of();
+        }
+    }
+
+    private Map<String, Object> rulePayload(MesEsopApplicability rule)
+    {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("schema", EsopConstants.SNAPSHOT_SCHEMA_VERSION);
         payload.put("type", "RULE");
@@ -96,7 +175,7 @@ public class EsopSnapshotService
         interval.put("expireTime", rule.getExpireTime() == null ? null : rule.getExpireTime().toString());
         interval.put("semantics", "LEFT_CLOSED_RIGHT_OPEN");
         payload.put("interval", interval);
-        return toJson(payload);
+        return payload;
     }
 
     /** 版本轻量摘要快照（F3-3：有 snapshot_id 时瘦身为关键字段摘要；四段之内容/资料段以引用为主） */

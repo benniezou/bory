@@ -60,6 +60,14 @@ public class MesEsopMatchController extends BaseController
         return success(matchService.replay(matchId));
     }
 
+    /** 匹配解释（只读）：按已落库快照重渲染逐维度结构化判定，权限复用 query/replay 码 */
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:match:replay')")
+    @GetMapping("/{matchId}/explanation")
+    public AjaxResult explanation(@PathVariable Long matchId)
+    {
+        return success(matchService.explanation(matchId));
+    }
+
     @PreAuthorize("@ss.hasPermi('mes:esop:match:query')")
     @GetMapping("/{matchId}")
     public AjaxResult detail(@PathVariable Long matchId)
