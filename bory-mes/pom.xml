@@ -114,6 +114,11 @@
             <groupId>com.bory</groupId>
             <artifactId>bory-eam</artifactId>
         </dependency>
+        <!-- ESOP 证据附件：FileBusinessHandler 注册与 file_id 引用依赖 DMS（棘轮边 bory-mes→bory-dms 已登记 ratchet-needs） -->
+        <dependency>
+            <groupId>com.bory</groupId>
+            <artifactId>bory-dms</artifactId>
+        </dependency>
         <!-- 引擎组件单测（JUnit 5，仅 test 范围）：父 POM 引入的 Boot BOM 未提供
              spring-boot-starter-test 工件，这里直接引 Jupiter，版本见上方 dependencyManagement -->
         <dependency>

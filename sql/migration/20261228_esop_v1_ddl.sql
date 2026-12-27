@@ -1,0 +1,412 @@
+-- 20261228_esop_v1_ddl.sql（sql/migration，MES ESOP 首批建表，只写文件不连库；执行前全库备份）
+-- MES-ESOP-01 / BORY-SOP-002：《SOP 标准中心 + MES ESOP 可实施结构规格 V1.0》§3.2（8 张 mes_esop_*）
+--   + §3.3（mes_operation_master）落地，另按 §3.2.6 尾注 + §12 D24 + §13 C17（FE-07 K01 反向硬约束，
+--   「追加式提交/测量明细采纳」）同批定稿第 10 张 mes_esop_execution_step_detail。
+-- 执行库：aerps（主库 mysql 容器，127.0.0.1:3306）。
+--
+-- 原因：ESOP 域是现场执行侧权威账（规则行链/匹配三快照/执行两轴/证据五要素/缺陷专表），
+--   bory-sop 并行建设中，本批不建任何 sop_ 表、不建跨域 FK——sop_id/sop_version_id/file_id 等
+--   一律只留引用列 + 索引（规格 §1「外键」：跨域不建 FK，悬空由应用层 MISSING 语义兜底）。
+-- 惯例（规格 §1）：主键 BIGINT 雪花（应用层 ASSIGN_ID，不用 AUTO_INCREMENT）；审计 6 列
+--   （create_by/create_time/update_by/update_time/is_deleted/version）+ remark；时间一律 DATETIME(3)
+--   且禁 DEFAULT CURRENT_TIMESTAMP(3)（应用层统一时区显式写入）；快照禁 JSON 列，用 LONGTEXT +
+--   snapshot_hash CHAR(64) + snapshot_schema_version + snapshot_time 三件套同构（§8.7）；
+--   状态机核心枚举进 CHECK，业务分类枚举只进字典；utf8mb4 / utf8mb4_0900_ai_ci / InnoDB。
+--   列名/类型以规格 §3.2 为准；与 mes 域既有惯例（del_flag char）冲突处按 §11/§13 裁定取
+--   is_deleted tinyint（D6/G05 六列口径）。不新增 company_id（T-01 单公司冻结）。
+-- 幂等：全部 CREATE TABLE IF NOT EXISTS，重复执行空操作。
+-- 回滚：DROP TABLE IF EXISTS mes_esop_execution_step_detail, mes_esop_evidence,
+--   mes_esop_execution_step, mes_esop_execution, mes_esop_match_item_rule, mes_esop_match_item,
+--   mes_esop_match, mes_esop_applicability, mes_operation_master;（按 FK 逆序）
+-- 执行后：deploy/scripts/register-migration.sh sql/migration/20261228_esop_v1_ddl.sql "MES ESOP v1 建表"
+--
+-- @author bory @date 2026-12-28
+
+SET NAMES utf8mb4;
+
+-- ---------------- mes_esop_applicability（§3.2.1 适用规则，行链版本不可变） ----------------
+-- 同 applicability_code 多行=行链版本（version_seq 递增），ACTIVE 行不改业务字段；
+-- 调整=同一事务「关旧行 expire_time=新行 effective_time + 插新 DRAFT → 审核 → 发布 ACTIVE」；
+-- 同 code 的 ACTIVE 行区间不重叠由应用层检查 + 主档行锁（MySQL 无区间唯一索引）。
+-- 历史表不独立建（D3/Q1 推荐），留痕=行链+审计列+发布事务。
+CREATE TABLE IF NOT EXISTS `mes_esop_applicability` (
+  `id` bigint NOT NULL COMMENT '主键（行链中每一行是一个规则版本）',
+  `applicability_code` varchar(64) NOT NULL COMMENT '规则编号（编码中心 ESOP_RULE 发号）；同 code 多行=行链版本，非唯一',
+  `version_seq` int NOT NULL DEFAULT 1 COMMENT '链内序号；uk(applicability_code, version_seq)',
+  `rule_status` varchar(16) NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT/ACTIVE/INACTIVE/STALE；STALE=SOP暂停/废止事件联动标记（AUDIT-01 5.3）',
+  `rule_name` varchar(200) NOT NULL COMMENT '规则名',
+  `sop_id` bigint NOT NULL COMMENT '引用 sop_master.id；跨模块不建 FK；规则必须指向具体 SOP（Y08）',
+  `sop_version_id` bigint DEFAULT NULL COMMENT 'Q6 采用值：可空=跟随 SOP 当前有效版本（换版无需重配规则）；非空=绑死具体版本',
+  `product_id` bigint DEFAULT NULL COMMENT '维度1 产品；product_match_mode=EXACT 时非空',
+  `product_match_mode` varchar(8) NOT NULL DEFAULT 'EXACT' COMMENT 'EXACT/ANY；未知≠通配（上下文缺值 EXACT 不命中）',
+  `product_series_id` bigint DEFAULT NULL COMMENT '维度2 产品系列——一期不启用，列预留前端灰显',
+  `product_series_match_mode` varchar(8) NOT NULL DEFAULT 'ANY' COMMENT '一期常量 ANY',
+  `product_category_id` bigint DEFAULT NULL COMMENT '维度3 产品类别——一期不启用预留',
+  `product_category_match_mode` varchar(8) NOT NULL DEFAULT 'ANY' COMMENT '一期常量 ANY',
+  `operation_seq` int DEFAULT NULL COMMENT '维度4 工序：一期文本锚点 seq+name（报工单九要素）',
+  `operation_name` varchar(128) DEFAULT NULL COMMENT '工序名（对 mes_operation_master.normalized_name 归一后匹配）',
+  `operation_match_mode` varchar(8) NOT NULL DEFAULT 'EXACT' COMMENT 'EXACT/ANY',
+  `operation_id` bigint DEFAULT NULL COMMENT '二期切主档锚点（F1-4），一期可空不校验',
+  `bom_version` varchar(32) DEFAULT NULL COMMENT '维度5 BOM 版本；上下文缺失按 ANY 处理不判不完整（M03）',
+  `bom_match_mode` varchar(8) NOT NULL DEFAULT 'ANY' COMMENT 'EXACT/ANY',
+  `routing_id` bigint DEFAULT NULL COMMENT '维度6 路线——42 张 routing 表已归档，一期恒 ANY 置灰（Y04），本列恒空',
+  `routing_version_id` bigint DEFAULT NULL COMMENT '维度7 路线版本——一期恒 ANY，本列恒空',
+  `routing_match_mode` varchar(8) NOT NULL DEFAULT 'ANY' COMMENT '一期常量 ANY（缺路线不得判 INCOMPLETE_CONTEXT，M04/C25）',
+  `equipment_type_code` varchar(64) DEFAULT NULL COMMENT '维度8 设备类型（按 code 判定，F1-3）',
+  `equipment_type_match_mode` varchar(8) NOT NULL DEFAULT 'ANY' COMMENT 'EXACT/ANY',
+  `equipment_code` varchar(64) DEFAULT NULL COMMENT '维度9 指定设备（按编码不按 ID，一期落值，G11 缺口修复/Q9）',
+  `equipment_match_mode` varchar(8) NOT NULL DEFAULT 'ANY' COMMENT 'EXACT/ANY',
+  `mold_type_code` varchar(64) DEFAULT NULL COMMENT '维度10 模具类型（G01 降级期按类型不按具体模具，Q9 一期落值）',
+  `mold_type_match_mode` varchar(8) NOT NULL DEFAULT 'ANY' COMMENT 'EXACT/ANY',
+  `mold_id` bigint DEFAULT NULL COMMENT '维度11 指定模具——一期置灰，二期落（Q9 采用值）',
+  `mold_match_mode` varchar(8) NOT NULL DEFAULT 'ANY' COMMENT '二期启用',
+  `workstation_site_id` bigint DEFAULT NULL COMMENT '维度12 工位（M05）',
+  `workstation_match_mode` varchar(8) NOT NULL DEFAULT 'ANY' COMMENT 'EXACT/ANY',
+  `effective_time` datetime(3) NOT NULL COMMENT '生效区间起点（含）',
+  `expire_time` datetime(3) DEFAULT NULL COMMENT '生效区间终点（不含，左闭右开 Y11/M10）；空=无预设结束',
+  `priority` int NOT NULL DEFAULT 0 COMMENT '仅影响同一 SOP 同一版本内多规则的归并排序（M09），不做跨 SOP 筛选',
+  `change_reason` varchar(500) DEFAULT NULL COMMENT '行链换版原因（关旧建新时必填，M11）',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime(3) DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者（行链追加式：恒等于 create_by）',
+  `update_time` datetime(3) DEFAULT NULL COMMENT '更新时间（追加式表恒等于 create_time，列必须存在）',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `is_deleted` tinyint NOT NULL DEFAULT 0 COMMENT '删除标志(0存在 2删除)',
+  `version` int NOT NULL DEFAULT 0 COMMENT '乐观锁版本号（对齐 @Version Integer，不用布尔锁 C7）',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_mes_esop_app_code_seq` (`applicability_code`,`version_seq`),
+  KEY `idx_mes_esop_app_sop` (`sop_id`,`rule_status`),
+  KEY `idx_mes_esop_app_product` (`product_id`,`rule_status`,`effective_time`),
+  KEY `idx_mes_esop_app_operation` (`operation_seq`,`rule_status`),
+  KEY `idx_mes_esop_app_site` (`workstation_site_id`,`rule_status`),
+  CONSTRAINT `ck_mes_esop_app_status` CHECK (`rule_status` IN ('DRAFT','ACTIVE','INACTIVE','STALE')),
+  CONSTRAINT `ck_mes_esop_app_modes` CHECK (`product_match_mode` IN ('EXACT','ANY') AND `product_series_match_mode` IN ('EXACT','ANY') AND `product_category_match_mode` IN ('EXACT','ANY') AND `operation_match_mode` IN ('EXACT','ANY') AND `bom_match_mode` IN ('EXACT','ANY') AND `routing_match_mode` IN ('EXACT','ANY') AND `equipment_type_match_mode` IN ('EXACT','ANY') AND `equipment_match_mode` IN ('EXACT','ANY') AND `mold_type_match_mode` IN ('EXACT','ANY') AND `mold_match_mode` IN ('EXACT','ANY') AND `workstation_match_mode` IN ('EXACT','ANY')),
+  CONSTRAINT `ck_mes_esop_app_product_pair` CHECK ((`product_match_mode`='EXACT' AND `product_id` IS NOT NULL) OR (`product_match_mode`='ANY' AND `product_id` IS NULL)),
+  CONSTRAINT `ck_mes_esop_app_operation_pair` CHECK ((`operation_match_mode`='EXACT' AND (`operation_seq` IS NOT NULL OR `operation_name` IS NOT NULL)) OR (`operation_match_mode`='ANY')),
+  CONSTRAINT `ck_mes_esop_app_routing_empty` CHECK (`routing_id` IS NULL AND `routing_version_id` IS NULL),
+  CONSTRAINT `ck_mes_esop_app_interval` CHECK (`expire_time` IS NULL OR `expire_time` > `effective_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ESOP 适用规则（行链版本不可变，12 维度 EXACT/ANY，左闭右开区间）';
+
+-- ---------------- mes_esop_match（§3.2.2 匹配主记录，request_key 幂等 + 五态 + 三计数） ----------------
+CREATE TABLE IF NOT EXISTS `mes_esop_match` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `request_key` varchar(64) NOT NULL COMMENT '幂等键 uk：调用方生成、重试不变；重新匹配=新 key 新行不覆盖历史（8.8/Z06）',
+  `match_mode` varchar(16) NOT NULL DEFAULT 'FORMAL' COMMENT 'FORMAL/TEST/REPLAY——模拟与正式隔离载体（BI03 排除 TEST 的依赖项）',
+  `match_status` varchar(24) NOT NULL COMMENT '五态：SUCCESS/EMPTY/CONFLICT/INCOMPLETE_CONTEXT/ERROR（8.2/C13；一次请求一次终态）',
+  `match_rule_version` varchar(32) NOT NULL DEFAULT 'ESOP_MATCH_V1' COMMENT '算法版本（与规则快照是两个概念，M14/8.9）',
+  `report_id` bigint DEFAULT NULL COMMENT '挂接键1（正式匹配必填；管理端模拟可空）——一期无工单工序实例表（F2-2）',
+  `operation_seq` int NOT NULL COMMENT '挂接键2 + 工序锚点',
+  `mo_no` varchar(64) DEFAULT NULL COMMENT '工单号仅存快照，不作 FK',
+  `product_id` bigint NOT NULL COMMENT '一期必需；缺失→INCOMPLETE_CONTEXT',
+  `product_code` varchar(64) DEFAULT NULL COMMENT '快照冗余',
+  `workstation_site_id` bigint DEFAULT NULL COMMENT '可空，缺失按 ANY 处理不判不完整（M05）',
+  `equipment_code` varchar(64) DEFAULT NULL COMMENT '上下文（进快照，九要素 B07）',
+  `mold_id` bigint DEFAULT NULL COMMENT '上下文',
+  `mold_usage_id` bigint DEFAULT NULL COMMENT '上下文（九要素之一）',
+  `bom_id` bigint DEFAULT NULL COMMENT '上下文可空；缺失按 ANY 不判不完整（M03）',
+  `bom_version` varchar(32) DEFAULT NULL COMMENT '上下文可空',
+  `routing_id` bigint DEFAULT NULL COMMENT '一期恒空不参与校验（M04/C25）',
+  `routing_version_id` bigint DEFAULT NULL COMMENT '一期恒空不参与校验',
+  `operator_id` bigint DEFAULT NULL COMMENT '报工人（供执行/签收挂人）',
+  `context_time` datetime(3) NOT NULL COMMENT '匹配基准时刻（必需）',
+  `context_source` varchar(32) NOT NULL COMMENT '必需：ORDER_DESIGN（来源=production_order.design_snapshot 只读，不回写 B4）/MANUAL/REPLAY',
+  `context_snapshot` longtext NOT NULL COMMENT '九要素上下文快照（LONGTEXT+哈希，禁 JSON 列，8.7 同构惯例）',
+  `snapshot_hash` char(64) NOT NULL COMMENT '上下文快照 sha256 hex',
+  `snapshot_schema_version` varchar(32) NOT NULL COMMENT '快照结构版本',
+  `snapshot_time` datetime(3) NOT NULL COMMENT '快照生成时间',
+  `candidate_count` int NOT NULL DEFAULT 0 COMMENT '候选计数',
+  `selected_count` int NOT NULL DEFAULT 0 COMMENT '选中计数',
+  `conflict_count` int NOT NULL DEFAULT 0 COMMENT '冲突计数（同 SOP 不同版本同时命中，首期 OBSERVE 不阻断 M13/D13）',
+  `error_code` varchar(32) DEFAULT NULL COMMENT 'ERROR/INCOMPLETE_CONTEXT 留痕',
+  `error_message` varchar(500) DEFAULT NULL COMMENT '错误说明',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime(3) DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者（追加式：恒等于 create_by）',
+  `update_time` datetime(3) DEFAULT NULL COMMENT '更新时间（追加式：恒等于 create_time，列必须存在）',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `is_deleted` tinyint NOT NULL DEFAULT 0 COMMENT '删除标志(0存在 2删除)',
+  `version` int NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_mes_esop_match_request_key` (`request_key`),
+  KEY `idx_mes_esop_match_report` (`report_id`,`operation_seq`),
+  KEY `idx_mes_esop_match_product_time` (`product_id`,`context_time`),
+  KEY `idx_mes_esop_match_status` (`match_status`,`create_time`),
+  CONSTRAINT `ck_mes_esop_match_mode` CHECK (`match_mode` IN ('FORMAL','TEST','REPLAY')),
+  CONSTRAINT `ck_mes_esop_match_status` CHECK (`match_status` IN ('SUCCESS','EMPTY','CONFLICT','INCOMPLETE_CONTEXT','ERROR'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ESOP 匹配主记录（request_key 幂等，五态终态，上下文快照三件套）';
+
+-- ---------------- mes_esop_match_item（§3.2.3 SOP 版本候选行，四态 + 正交标记） ----------------
+-- 已知限制（写入实现说明）：uk 后列 sop_version_id 可空时 MySQL 唯一约束放行多 NULL，
+-- MISSING 行去重靠应用层 (match_id, sop_id) 校验。
+CREATE TABLE IF NOT EXISTS `mes_esop_match_item` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `match_id` bigint NOT NULL COMMENT 'FK→mes_esop_match(id)（域内唯一 FK，被引用列为 PK，满足 S2/1822 纪律）',
+  `sop_id` bigint NOT NULL COMMENT '引用 sop_master.id（无 FK，跨域只留引用列）',
+  `sop_version_id` bigint DEFAULT NULL COMMENT 'MISSING 行为空（声明应命中但无版本可给，PM-68A 5.3）',
+  `sop_code` varchar(64) NOT NULL COMMENT '结果侧快照，回放不依赖现行主档',
+  `sop_name` varchar(200) NOT NULL COMMENT '结果侧快照',
+  `version_no` varchar(32) DEFAULT NULL COMMENT '结果侧快照（MISSING 行可空）',
+  `candidate_status` varchar(24) NOT NULL COMMENT '四态：SELECTED/VERSION_CONFLICT/MISSING/REJECTED（Q10/C12，不合成六值互斥）',
+  `fallback_flag` tinyint NOT NULL DEFAULT 0 COMMENT '兜底命中标记（G02 首日兜底，正交）',
+  `duplicate_merged_flag` tinyint NOT NULL DEFAULT 0 COMMENT '同 SOP 同版本多规则归并标记（DUPLICATE_MERGED 从状态降级为标记，F3-2）',
+  `safety_mandatory_flag` tinyint NOT NULL DEFAULT 0 COMMENT '安全必需标记（正交；现场常驻高亮）',
+  `matched_rule_count` int NOT NULL DEFAULT 0 COMMENT '命中规则条数',
+  `primary_applicability_id` bigint DEFAULT NULL COMMENT '主命中规则行 id（选择顺序见 §7.3，与 match_item_rule.is_primary 事务内一致）',
+  `match_reason` varchar(1000) DEFAULT NULL COMMENT '命中/排除/优先级解释',
+  `specificity_score` decimal(6,2) DEFAULT NULL COMMENT '仅作解释指标，不是跨 SOP 竞争分（M09）',
+  `snapshot_id` bigint DEFAULT NULL COMMENT '引用 sop_content_snapshot（内容寻址，引用替代内联复制整份内容，F3-6/C5）',
+  `content_hash` char(64) DEFAULT NULL COMMENT '版本内容断言',
+  `version_snapshot` longtext COMMENT '轻量摘要快照（文件版本/哈希/显示顺序/当时引用；有 snapshot_id 时允许瘦身为关键字段摘要，F3-3）',
+  `applicability_snapshot` longtext COMMENT '命中规则集摘要（LONGTEXT+哈希，非 JSON NOT NULL 草案写法）',
+  `snapshot_hash` char(64) DEFAULT NULL COMMENT '本行三快照拼接摘要哈希（同构惯例三件套）',
+  `snapshot_schema_version` varchar(32) DEFAULT NULL COMMENT '快照结构版本',
+  `snapshot_time` datetime(3) DEFAULT NULL COMMENT '快照生成时间',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime(3) DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者（追加式：恒等于 create_by）',
+  `update_time` datetime(3) DEFAULT NULL COMMENT '更新时间（追加式：恒等于 create_time，列必须存在）',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `is_deleted` tinyint NOT NULL DEFAULT 0 COMMENT '删除标志(0存在 2删除)',
+  `version` int NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_mes_esop_mi_match_sop_ver` (`match_id`,`sop_id`,`sop_version_id`),
+  KEY `idx_mes_esop_mi_version` (`sop_version_id`),
+  KEY `idx_mes_esop_mi_match_status` (`match_id`,`candidate_status`),
+  CONSTRAINT `fk_mes_esop_mi_match` FOREIGN KEY (`match_id`) REFERENCES `mes_esop_match` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `ck_mes_esop_mi_status` CHECK (`candidate_status` IN ('SELECTED','VERSION_CONFLICT','MISSING','REJECTED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ESOP 匹配候选行（四态裁决 + 兜底/归并/安全必需正交标记 + 版本快照引用）';
+
+-- ---------------- mes_esop_match_item_rule（§3.2.4 命中规则来源，规则快照自洽） ----------------
+CREATE TABLE IF NOT EXISTS `mes_esop_match_item_rule` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `match_item_id` bigint NOT NULL COMMENT 'FK→mes_esop_match_item(id)；子表不冗余 match_id',
+  `applicability_id` bigint NOT NULL COMMENT '命中的行链具体行 id（非 code）；同 MES 域，推荐不建 FK 保留归档弹性',
+  `applicability_code` varchar(64) DEFAULT NULL COMMENT '规则编号快照（追全链）',
+  `is_primary` tinyint NOT NULL DEFAULT 0 COMMENT '每明细最多一条=1；一期事务内校验，二期可生成列+唯一索引',
+  `rule_priority` int DEFAULT NULL COMMENT '命中时点优先级快照',
+  `specificity_score` decimal(6,2) DEFAULT NULL COMMENT '精确度快照（解释用）',
+  `rule_snapshot` longtext NOT NULL COMMENT '可还原当时规则全部条件（产品/BOM/路线/工序/工位/设备/模具/模式/优先级/区间）——历史查询不重查当前规则（M12）',
+  `snapshot_hash` char(64) NOT NULL COMMENT '规则快照三件套（与 context_snapshot、design_snapshot 同构，8.7）',
+  `snapshot_schema_version` varchar(32) NOT NULL COMMENT '快照结构版本',
+  `snapshot_time` datetime(3) NOT NULL COMMENT '快照生成时间',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime(3) DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者（追加式：恒等于 create_by）',
+  `update_time` datetime(3) DEFAULT NULL COMMENT '更新时间（追加式：恒等于 create_time，列必须存在）',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `is_deleted` tinyint NOT NULL DEFAULT 0 COMMENT '删除标志(0存在 2删除)',
+  `version` int NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_mes_esop_mir_item_app` (`match_item_id`,`applicability_id`),
+  KEY `idx_mes_esop_mir_app` (`applicability_id`),
+  KEY `idx_mes_esop_mir_code` (`applicability_code`),
+  CONSTRAINT `fk_mes_esop_mir_item` FOREIGN KEY (`match_item_id`) REFERENCES `mes_esop_match_item` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ESOP 候选行命中规则来源（主规则标记 + 规则快照自洽，M11/M12 回放基础）';
+
+-- ---------------- mes_esop_execution（§3.2.5 执行主记录，挂 report_id+operation_seq，不回写产量） ----------------
+CREATE TABLE IF NOT EXISTS `mes_esop_execution` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `match_item_id` bigint DEFAULT NULL COMMENT 'Q7/D10 采用值：可空留痕（支持无匹配项补录）；补录行（NULL）不参与 uk 幂等，另用请求级幂等（实现说明）',
+  `employee_id` bigint NOT NULL COMMENT '责任员工（工号非凭证，追责须第二因素 FE-G29：接口留 identity_verified 断言位 D14）',
+  `report_id` bigint NOT NULL COMMENT '报工挂接键（与 match 同键口径；只读引用 production_work_report，任何态不回写产量——四铁律）',
+  `operation_seq` int NOT NULL COMMENT '挂接键2',
+  `sop_id` bigint NOT NULL COMMENT '冻结的实际使用版本所属 SOP（引用列，无 FK）',
+  `sop_version_id` bigint NOT NULL COMMENT '冻结的实际使用版本',
+  `workstation_site_id` bigint DEFAULT NULL COMMENT '执行时点上下文',
+  `equipment_code` varchar(64) DEFAULT NULL COMMENT '执行时点上下文',
+  `mold_id` bigint DEFAULT NULL COMMENT '执行时点上下文',
+  `exec_status` varchar(16) NOT NULL DEFAULT 'IN_PROGRESS' COMMENT 'IN_PROGRESS/COMPLETED/ABORTED/SUSPENDED；SUSPENDED=被阻断/挂起，ABORTED=终止',
+  `start_time` datetime(3) NOT NULL COMMENT '开始时间',
+  `complete_time` datetime(3) DEFAULT NULL COMMENT '完成时间',
+  `completion_rate` decimal(5,2) DEFAULT NULL COMMENT '完成率=已完必需步骤/必需步骤；分母取快照锁定版本（V09，换版不改历史分母）',
+  `step_snapshot_hash` char(64) NOT NULL COMMENT '步骤冻结哈希，防步骤被换（8.6 完成率分母断言）',
+  `context_source` varchar(32) DEFAULT NULL COMMENT '来源标识（WORKSTATION/MANUAL_SUPPLEMENT 等）',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime(3) DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
+  `update_time` datetime(3) DEFAULT NULL COMMENT '更新时间',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `is_deleted` tinyint NOT NULL DEFAULT 0 COMMENT '删除标志(0存在 2删除)',
+  `version` int NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_mes_esop_exec_item_emp` (`match_item_id`,`employee_id`),
+  KEY `idx_mes_esop_exec_report` (`report_id`,`operation_seq`),
+  KEY `idx_mes_esop_exec_emp` (`employee_id`,`start_time`),
+  KEY `idx_mes_esop_exec_version` (`sop_version_id`),
+  CONSTRAINT `ck_mes_esop_exec_status` CHECK (`exec_status` IN ('IN_PROGRESS','COMPLETED','ABORTED','SUSPENDED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ESOP 执行主记录（挂报工两键，任何态不回写产量）';
+
+-- ---------------- mes_esop_execution_step（§3.2.6 步骤裁决：一行=一步最终裁决，两轴不合并 V01/C15） ----------------
+CREATE TABLE IF NOT EXISTS `mes_esop_execution_step` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `execution_id` bigint NOT NULL COMMENT 'FK→mes_esop_execution(id) RESTRICT',
+  `sop_step_id` bigint NOT NULL COMMENT '冻结版本的步骤行 id（sop_step.id，无 FK，引用校验）',
+  `step_no` int NOT NULL COMMENT '顺序冗余（排序用 id/step_no，不用时间）',
+  `progress_status` varchar(16) NOT NULL DEFAULT 'PENDING' COMMENT '进度轴：PENDING/IN_PROGRESS/SUBMITTED（与结果轴两轴并存不合并，FE-05 V01）',
+  `result_status` varchar(16) DEFAULT NULL COMMENT '结果轴五值：PASS/PARTIAL/WARN_ACK/FAIL/SKIPPED',
+  `skip_reason` varchar(500) DEFAULT NULL COMMENT 'SKIPPED 必带（授权跳过）；安全关键步骤不得跳（G06/D22）',
+  `warn_ack_by` bigint DEFAULT NULL COMMENT 'WARN_ACK 授权放行留痕：授权人（按专业归口，生产协调无否决覆盖权 D23）',
+  `warn_ack_time` datetime(3) DEFAULT NULL COMMENT 'WARN_ACK 授权时间',
+  `warn_ack_reason` varchar(500) DEFAULT NULL COMMENT 'WARN_ACK 授权原因',
+  `param_code` varchar(64) DEFAULT NULL COMMENT '参数终值结构化列（一期方案 D19/FE-G38）',
+  `measured_value` varchar(64) DEFAULT NULL COMMENT '最终实测值；原始多次值在追加明细，H04 不得覆盖',
+  `unit` varchar(32) DEFAULT NULL COMMENT '原始单位（前端不换算，后端统一）',
+  `param_check_result` varchar(16) DEFAULT NULL COMMENT 'PASS/FAIL（后端终判，判定闭区间 L≤x≤U；与生效区间左闭右开两套语义 FE-G41/D21）',
+  `operator_id` bigint DEFAULT NULL COMMENT '实际执行人（可≠主记录员工）',
+  `start_time` datetime(3) DEFAULT NULL COMMENT '步骤开始',
+  `finish_time` datetime(3) DEFAULT NULL COMMENT '步骤完成',
+  `step_snapshot_hash` char(64) DEFAULT NULL COMMENT '步骤内容断言',
+  `required_flag` tinyint NOT NULL DEFAULT 0 COMMENT '必需步骤标记（完成率分母成员）：由快照冻结 confirm_required/evidence_required/safety_critical 派生（V09 分母取快照锁定版本，换版不改历史分母；采用值注记见交付报告）',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime(3) DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
+  `update_time` datetime(3) DEFAULT NULL COMMENT '更新时间',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `is_deleted` tinyint NOT NULL DEFAULT 0 COMMENT '删除标志(0存在 2删除)',
+  `version` int NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_mes_esop_es_exec_step` (`execution_id`,`sop_step_id`),
+  CONSTRAINT `fk_mes_esop_es_exec` FOREIGN KEY (`execution_id`) REFERENCES `mes_esop_execution` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `ck_mes_esop_es_progress` CHECK (`progress_status` IN ('PENDING','IN_PROGRESS','SUBMITTED')),
+  CONSTRAINT `ck_mes_esop_es_result` CHECK (`result_status` IS NULL OR `result_status` IN ('PASS','PARTIAL','WARN_ACK','FAIL','SKIPPED')),
+  CONSTRAINT `ck_mes_esop_es_param_check` CHECK (`param_check_result` IS NULL OR `param_check_result` IN ('PASS','FAIL'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ESOP 步骤最终裁决（进度轴+结果轴两轴；多次提交走 mes_esop_execution_step_detail 追加明细）';
+
+-- ---------------- mes_esop_execution_step_detail（§3.2.6 尾注 / §12 D24 / §13 C17 追加式提交明细） ----------------
+-- FE-07 K01 反向硬约束：一步一行装不下「首次失败+重提成功」与「重测不覆盖原值」，
+-- 与主表 uk(execution_id, sop_step_id) 一步一行并存——进度轴与结果轴 V01 两轴不合并的落点。
+CREATE TABLE IF NOT EXISTS `mes_esop_execution_step_detail` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `execution_step_id` bigint NOT NULL COMMENT 'FK→mes_esop_execution_step(id) RESTRICT',
+  `submission_no` int NOT NULL COMMENT '提交序号（链内递增；排序用序号不用时间）',
+  `measured_value` varchar(64) DEFAULT NULL COMMENT '本次实测值（原始值永不覆盖，H04）',
+  `unit` varchar(32) DEFAULT NULL COMMENT '原始单位',
+  `param_check_result` varchar(16) DEFAULT NULL COMMENT '本次参数判定 PASS/FAIL（闭区间后端终判）',
+  `result_status` varchar(16) DEFAULT NULL COMMENT '本次提交结果（五值口径）',
+  `operator_id` bigint DEFAULT NULL COMMENT '本次提交人',
+  `submitted_at` datetime(3) NOT NULL COMMENT '本次提交时间',
+  `evidence_id` bigint DEFAULT NULL COMMENT '本次提交挂的证据引用（mes_esop_evidence.id，跨表只留引用）',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime(3) DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者（追加式：恒等于 create_by）',
+  `update_time` datetime(3) DEFAULT NULL COMMENT '更新时间（追加式：恒等于 create_time，列必须存在）',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `is_deleted` tinyint NOT NULL DEFAULT 0 COMMENT '删除标志(0存在 2删除)',
+  `version` int NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_mes_esop_esd_step_sub` (`execution_step_id`,`submission_no`),
+  KEY `idx_mes_esop_esd_evidence` (`evidence_id`),
+  CONSTRAINT `fk_mes_esop_esd_step` FOREIGN KEY (`execution_step_id`) REFERENCES `mes_esop_execution_step` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ESOP 步骤追加式提交/测量明细（K01/D24：重测不覆盖原值，首次失败+重提成功留全链）';
+
+-- ---------------- mes_esop_evidence（§3.2.7 现场证据，五要素含 taken_at + DMS file_id 引用） ----------------
+CREATE TABLE IF NOT EXISTS `mes_esop_evidence` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `execution_id` bigint NOT NULL COMMENT 'FK→mes_esop_execution(id)',
+  `execution_step_id` bigint DEFAULT NULL COMMENT '步骤级关联',
+  `match_item_id` bigint DEFAULT NULL COMMENT 'Q7 可空留痕',
+  `employee_id` bigint NOT NULL COMMENT '必填五要素①：执行人',
+  `mo_id` bigint NOT NULL COMMENT '五要素②：工单',
+  `operation_seq` int NOT NULL COMMENT '五要素③：工序序号',
+  `sop_version_id` bigint NOT NULL COMMENT '五要素④：版本',
+  `taken_at` datetime(3) NOT NULL COMMENT '五要素⑤：拍摄/采集时间——不能用上传时间代替（断网补传相差数小时，V06）',
+  `uploaded_by` bigint NOT NULL COMMENT '上传人',
+  `uploaded_at` datetime(3) NOT NULL COMMENT '上传时间（≠taken_at）',
+  `file_id` bigint NOT NULL COMMENT 'DMS 唯一文件本体引用（不另建 ESOP 文件存储、不绕 DMS 直写文件表）',
+  `file_version_id` bigint DEFAULT NULL COMMENT '当时文件版本断言',
+  `file_hash` char(64) NOT NULL COMMENT '绑定时点断言；文件灭失后仍可举证当时内容（K07）',
+  `evidence_source` varchar(32) NOT NULL COMMENT 'SITE_PHOTO/CHECK_IMAGE/MEASURE_REPORT/VIDEO',
+  `review_status` varchar(16) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING/CONFIRMED/REJECTED（主管确认）',
+  `bind_status` varchar(16) NOT NULL DEFAULT 'BOUND' COMMENT 'BOUND/FAILED——上传与绑定同一事务语义闭环，绑定失败置 FAILED 提示重采，绝不留 TEMPORARY 孤儿（A03-30/FE-G45）',
+  `voided_flag` tinyint NOT NULL DEFAULT 0 COMMENT '作废标记（作废留痕，不物理删）',
+  `voided_by` bigint DEFAULT NULL COMMENT '作废人',
+  `voided_time` datetime(3) DEFAULT NULL COMMENT '作废时间',
+  `void_reason` varchar(500) DEFAULT NULL COMMENT '作废原因',
+  `description` varchar(500) DEFAULT NULL COMMENT '补充说明',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime(3) DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
+  `update_time` datetime(3) DEFAULT NULL COMMENT '更新时间',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注（继承 BaseEntity 口径）',
+  `is_deleted` tinyint NOT NULL DEFAULT 0 COMMENT '删除标志(0存在 2删除)',
+  `version` int NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (`id`),
+  KEY `idx_mes_esop_ev_exec` (`execution_id`),
+  KEY `idx_mes_esop_ev_mo_op` (`mo_id`,`operation_seq`),
+  KEY `idx_mes_esop_ev_file` (`file_id`),
+  KEY `idx_mes_esop_ev_step_file` (`execution_step_id`,`file_id`),
+  CONSTRAINT `fk_mes_esop_ev_exec` FOREIGN KEY (`execution_id`) REFERENCES `mes_esop_execution` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `ck_mes_esop_ev_source` CHECK (`evidence_source` IN ('SITE_PHOTO','CHECK_IMAGE','MEASURE_REPORT','VIDEO')),
+  CONSTRAINT `ck_mes_esop_ev_review` CHECK (`review_status` IN ('PENDING','CONFIRMED','REJECTED')),
+  CONSTRAINT `ck_mes_esop_ev_bind` CHECK (`bind_status` IN ('BOUND','FAILED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ESOP 现场证据（五要素含 taken_at；DMS file_id 只引用不存本体）';
+
+-- ---------------- mes_esop_issue（§3.2.8 SOP 文件缺陷单，专表语义保持不变 U01/C23） ----------------
+CREATE TABLE IF NOT EXISTS `mes_esop_issue` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `issue_no` varchar(64) NOT NULL COMMENT '缺陷单号 uk（编码中心 ESOP_ISSUE 发号）',
+  `issue_type` varchar(32) NOT NULL COMMENT '四值：CONTENT_ERROR/NOT_MATCH_REALITY/MISSING_STEP/UNCLEAR；异常九类中 SOP 族显式映射至此，其余族走登记层引用（FE-G47 两层结构）',
+  `issue_status` varchar(16) NOT NULL DEFAULT 'OPEN' COMMENT '主状态四态：OPEN/ACKED/FIXING/CLOSED（U02/FE-G48 主+子两列，不建九值互斥枚举）',
+  `sub_status` varchar(24) DEFAULT NULL COMMENT '九态细化子状态：REPORTED/PENDING_ASSIGNMENT/ASSIGNED/PROCESSING/PENDING_REVIEW/RESOLVED/PENDING_RESUME/REJECTED 等',
+  `severity` varchar(16) NOT NULL DEFAULT 'MEDIUM' COMMENT '严重程度（规则默认生成）；不得由严重程度推导处理权限/阻断范围（U08 硬规则）',
+  `sop_id` bigint DEFAULT NULL COMMENT '关联 SOP（引用列，无 FK）',
+  `sop_version_id` bigint DEFAULT NULL COMMENT '关联版本',
+  `report_id` bigint DEFAULT NULL COMMENT '现场上下文（MES 关联追溯）',
+  `operation_seq` int DEFAULT NULL COMMENT '现场上下文',
+  `execution_step_id` bigint DEFAULT NULL COMMENT '现场上下文；同源幂等键成员',
+  `blocking_level` varchar(4) DEFAULT NULL COMMENT 'L1/L2——一期只支持步骤/作业级；L3/L4 跨域阻断无载体（FE-G49 真缺口 D27）',
+  `issue_desc` varchar(1000) NOT NULL COMMENT '描述',
+  `reporter_id` bigint DEFAULT NULL COMMENT '上报人（安全类允许匿名 D29；恢复确认必须实名）',
+  `handler_user_id` bigint DEFAULT NULL COMMENT '处理人，默认=sop_master.owner_user_id（U04）；改派留痕',
+  `reassign_reason` varchar(500) DEFAULT NULL COMMENT '改派原因',
+  `reassign_by` bigint DEFAULT NULL COMMENT '改派操作人',
+  `reassign_time` datetime(3) DEFAULT NULL COMMENT '改派时间',
+  `root_cause` varchar(1000) DEFAULT NULL COMMENT '原因分析——处理必须有记录，不能只改状态（规则②）',
+  `action_taken` varchar(1000) DEFAULT NULL COMMENT '处置措施',
+  `handled_by` bigint DEFAULT NULL COMMENT '处理人',
+  `handled_time` datetime(3) DEFAULT NULL COMMENT '处理时间',
+  `reviewer_id` bigint DEFAULT NULL COMMENT '复核人（处理人≠复核人；安全类须安全专业 FE-T48）',
+  `review_time` datetime(3) DEFAULT NULL COMMENT '复核时间',
+  `review_comment` varchar(500) DEFAULT NULL COMMENT '复核意见',
+  `fixed_version_id` bigint DEFAULT NULL COMMENT 'CLOSED 硬前置：SOP 类必须关联整改后发布的新版本 ID（应用层强制；没有新版本就没有恢复依据 U03）',
+  `closed_by` bigint DEFAULT NULL COMMENT '关闭人',
+  `closed_time` datetime(3) DEFAULT NULL COMMENT '关闭时间',
+  `reopen_count` int NOT NULL DEFAULT 0 COMMENT '重开独立操作+审计，不修改原历史（规则④⑤）',
+  `open_flag` tinyint GENERATED ALWAYS AS (IF(`issue_status` <> 'CLOSED', 1, NULL)) STORED COMMENT '活行键生成列（不含时间，确定性；FE-G51/D28）',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime(3) DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
+  `update_time` datetime(3) DEFAULT NULL COMMENT '更新时间',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `is_deleted` tinyint NOT NULL DEFAULT 0 COMMENT '删除标志(0存在 2删除)',
+  `version` int NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_mes_esop_issue_no` (`issue_no`),
+  UNIQUE KEY `uk_mes_esop_issue_same_source` (`execution_step_id`,`issue_type`,`open_flag`),
+  KEY `idx_mes_esop_issue_sop` (`sop_id`,`issue_status`),
+  KEY `idx_mes_esop_issue_handler` (`handler_user_id`,`issue_status`),
+  CONSTRAINT `ck_mes_esop_issue_type` CHECK (`issue_type` IN ('CONTENT_ERROR','NOT_MATCH_REALITY','MISSING_STEP','UNCLEAR')),
+  CONSTRAINT `ck_mes_esop_issue_status` CHECK (`issue_status` IN ('OPEN','ACKED','FIXING','CLOSED')),
+  CONSTRAINT `ck_mes_esop_issue_blocking` CHECK (`blocking_level` IS NULL OR `blocking_level` IN ('L1','L2'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ESOP SOP 文件缺陷单（四类型四态专表；跨域异常只存引用——两层结构 U01/FE-G47）';
+
+-- ---------------- mes_operation_master（§3.3.1 工序主数据锚点） ----------------
+CREATE TABLE IF NOT EXISTS `mes_operation_master` (
+  `id` bigint NOT NULL COMMENT '主键',
+  `op_code` varchar(64) NOT NULL COMMENT '工序编码 uk（编码中心口径）',
+  `op_name` varchar(128) NOT NULL COMMENT '工序名称',
+  `normalized_name` varchar(128) NOT NULL COMMENT '报工单 operation_name 归一化落点；一期匹配仍走 seq+文本，二期切 operation_id 精确匹配',
+  `status` varchar(16) NOT NULL DEFAULT 'ENABLED' COMMENT 'ENABLED/DISABLED',
+  `description` varchar(500) DEFAULT NULL COMMENT '说明',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime(3) DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
+  `update_time` datetime(3) DEFAULT NULL COMMENT '更新时间',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `is_deleted` tinyint NOT NULL DEFAULT 0 COMMENT '删除标志(0存在 2删除)',
+  `version` int NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_mes_operation_master_code` (`op_code`),
+  KEY `idx_mes_operation_master_norm` (`normalized_name`),
+  CONSTRAINT `ck_mes_operation_master_status` CHECK (`status` IN ('ENABLED','DISABLED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='工序主数据锚点（20-40 条上线由工艺员维护；二期切 operation_id 精确匹配 E4）';

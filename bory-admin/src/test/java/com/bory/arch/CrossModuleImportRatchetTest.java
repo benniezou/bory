@@ -48,7 +48,7 @@ class CrossModuleImportRatchetTest
             Map.entry("bory-scm", Set.of()),
             Map.entry("bory-qms", Set.of()),
             Map.entry("bory-erp", Set.of("bory-plm", "bory-gad", "bory-eam", "bory-scm", "bory-fms")),
-            Map.entry("bory-mes", Set.of("bory-plm", "bory-qms", "bory-erp", "bory-gad", "bory-eam")),
+            Map.entry("bory-mes", Set.of("bory-plm", "bory-qms", "bory-erp", "bory-gad", "bory-eam", "bory-dms")),
             // EAM-02 端口化与物料端口化后 eam->gad/fms/plm 均已清零，无跨业务模块直接依赖
             Map.entry("bory-eam", Set.of()),
             Map.entry("bory-pmc", Set.of("bory-erp", "bory-mes", "bory-plm", "bory-gad", "bory-scm")),
@@ -84,6 +84,8 @@ class CrossModuleImportRatchetTest
         map.put("bory-mes -> bory-erp", 15);
         map.put("bory-mes -> bory-gad", 7);
         map.put("bory-mes -> bory-eam", 13);
+        // ESOP-01（2026-12-28）：ESOP 证据附件经 DMS 文件 SPI（FileBusinessHandler/SysFileMapper 引用校验）接入
+        map.put("bory-mes -> bory-dms", 4);
         // EAM-00-B B4：insp 统一引擎自 gad.insp 整体迁入 eam.inspection/maintenance；
         // EAM-02（2c55f391）：资产档案端口化后 eam -> gad/fms 均已清零；
         // 物料端口化：eam -> plm 亦清零，不再列入基线。
