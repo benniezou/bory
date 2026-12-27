@@ -1,6 +1,7 @@
 package com.bory.dataproc.outbound.service;
 
 import java.time.Duration;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
@@ -32,10 +33,16 @@ public class DeadLetterAlerter
 {
     private static final Logger log = LoggerFactory.getLogger(DeadLetterAlerter.class);
 
+    /** 聚合窗口容量上限：防止大量不同 tenant|host|outcome 键把内存撑爆 */
+    public static final int MAX_WINDOWS = 1024;
+
     private final OutboundProperties props;
 
-    /** key = tenant|host|outcome -> 窗口状态 */
+    /** key = tenant|host|outcome -> 窗口状态；容量有界，溢出时优先驱逐空闲已归零窗口 */
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
+
+    /** 保护窗口插入/驱逐与窗口计数初始化，发送本身不持有该锁 */
+    private final Object windowLock = new Object();
 
     private final AtomicLong minuteStart = new AtomicLong(0L);
     private final AtomicLong sentThisMinute = new AtomicLong(0L);
@@ -79,10 +86,25 @@ public class DeadLetterAlerter
     {
         String key = (tenantId == null ? "-" : tenantId) + "|" + (host == null ? "-" : host)
                 + "|" + (outcome == null ? "UNKNOWN" : outcome);
-        Window w = windows.computeIfAbsent(key, k -> new Window());
         long now = System.currentTimeMillis();
-        long count = w.count.incrementAndGet();
-        w.sample = taskId;
+        Window w;
+        long count;
+        synchronized (windowLock)
+        {
+            w = windows.get(key);
+            if (w == null)
+            {
+                if (windows.size() >= MAX_WINDOWS)
+                {
+                    evictForCapacityLocked(now);
+                }
+                w = new Window();
+                windows.put(key, w);
+            }
+            w.lastTouchedAt = now;
+            count = w.count.incrementAndGet();
+            w.sample = taskId;
+        }
 
         boolean shouldSend;
         synchronized (w)
@@ -120,6 +142,7 @@ public class DeadLetterAlerter
                             + "确认对端未收到后再重推。");
             sentTotal.incrementAndGet();
             w.count.set(0L);
+            w.lastTouchedAt = System.currentTimeMillis();
         }
         catch (Exception e)
         {
@@ -136,6 +159,7 @@ public class DeadLetterAlerter
     public void flushDigest()
     {
         long now = System.currentTimeMillis();
+        cleanupIdleWindows(now);
         for (Map.Entry<String, Window> e : windows.entrySet())
         {
             Window w = e.getValue();
@@ -165,6 +189,10 @@ public class DeadLetterAlerter
                 sentTotal.incrementAndGet();
                 // 发送期间可能又累加了新失败，按本次已发数量扣减而不是直接清零
                 w.count.addAndGet(-pending);
+                if (w.count.get() <= 0L)
+                {
+                    w.lastTouchedAt = System.currentTimeMillis();
+                }
             }
             catch (Exception ex)
             {
@@ -173,6 +201,72 @@ public class DeadLetterAlerter
             finally
             {
                 inFlight.release();
+            }
+        }
+        // 汇总后归零且空闲的窗口及时释放，避免长时间运行后窗口 map 只增不减
+        cleanupIdleWindows(System.currentTimeMillis());
+    }
+
+    /** 仅在容量满时调用：优先驱逐空闲且已归零的窗口，其次归零窗口，最后最久未触达窗口 */
+    private void evictForCapacityLocked(long now)
+    {
+        long idleMillis = Math.max(windowMillis(), 0L);
+        String idleZeroKey = null;
+        long idleZeroOldest = Long.MAX_VALUE;
+        String zeroKey = null;
+        long zeroOldest = Long.MAX_VALUE;
+        String oldestKey = null;
+        long oldest = Long.MAX_VALUE;
+        for (Map.Entry<String, Window> e : windows.entrySet())
+        {
+            Window w = e.getValue();
+            long touched = w.lastTouchedAt;
+            if (w.count.get() <= 0L)
+            {
+                if (now - touched >= idleMillis && touched < idleZeroOldest)
+                {
+                    idleZeroOldest = touched;
+                    idleZeroKey = e.getKey();
+                }
+                if (touched < zeroOldest)
+                {
+                    zeroOldest = touched;
+                    zeroKey = e.getKey();
+                }
+            }
+            if (touched < oldest)
+            {
+                oldest = touched;
+                oldestKey = e.getKey();
+            }
+        }
+        String victim = idleZeroKey != null ? idleZeroKey : (zeroKey != null ? zeroKey : oldestKey);
+        if (victim == null)
+        {
+            return;
+        }
+        Window removed = windows.remove(victim);
+        if (removed != null && removed.count.get() > 0L)
+        {
+            log.warn("死信告警窗口达到上限 {}，驱逐仍有未发计数的窗口: key={} pending={}", MAX_WINDOWS, victim,
+                    removed.count.get());
+        }
+    }
+
+    /** 清理已归零且空闲超过聚合窗口的条目；仍有未发计数的窗口不动，避免丢告警 */
+    private void cleanupIdleWindows(long now)
+    {
+        long idleMillis = Math.max(windowMillis(), 0L);
+        synchronized (windowLock)
+        {
+            Iterator<Map.Entry<String, Window>> it = windows.entrySet().iterator();
+            while (it.hasNext())
+            {
+                Window w = it.next().getValue();
+                if (w.count.get() <= 0L && now - w.lastTouchedAt >= idleMillis)
+                {
+                    it.remove();
+                }
             }
         }
     }
@@ -213,7 +307,10 @@ public class DeadLetterAlerter
     /** 测试用：清空聚合状态 */
     public void reset()
     {
-        windows.clear();
+        synchronized (windowLock)
+        {
+            windows.clear();
+        }
         sentThisMinute.set(0L);
         minuteStart.set(0L);
     }
@@ -222,6 +319,7 @@ public class DeadLetterAlerter
     {
         final AtomicLong count = new AtomicLong(0L);
         volatile long lastSentAt;
+        volatile long lastTouchedAt;
         volatile String sample;
     }
 }

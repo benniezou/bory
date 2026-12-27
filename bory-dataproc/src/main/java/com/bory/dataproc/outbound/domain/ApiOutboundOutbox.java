@@ -40,6 +40,12 @@ public class ApiOutboundOutbox implements Serializable
     /** 投递尝试次数 */
     private Integer publishAttempt = 0;
 
+    /** PUBLISHING 租约到期时刻：到期后可被其他实例抢占；历史 PUBLISHING 行为 NULL 时视为已过期 */
+    private Date leaseUntil;
+
+    /** PUBLISHING 租约持有者：仅用于排障归因与 fencing 辅助，所有权以 publish_attempt 为准 */
+    private String leaseOwner;
+
     /** 下次投递时刻 */
     private Date nextAttemptTime;
 
@@ -111,6 +117,26 @@ public class ApiOutboundOutbox implements Serializable
     public void setPublishAttempt(Integer publishAttempt)
     {
         this.publishAttempt = publishAttempt;
+    }
+
+    public Date getLeaseUntil()
+    {
+        return leaseUntil;
+    }
+
+    public void setLeaseUntil(Date leaseUntil)
+    {
+        this.leaseUntil = leaseUntil;
+    }
+
+    public String getLeaseOwner()
+    {
+        return leaseOwner;
+    }
+
+    public void setLeaseOwner(String leaseOwner)
+    {
+        this.leaseOwner = leaseOwner;
     }
 
     public Date getNextAttemptTime()

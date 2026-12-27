@@ -159,6 +159,8 @@ CREATE TABLE IF NOT EXISTS api_outbound_outbox
     payload_json      MEDIUMTEXT  NOT NULL                COMMENT '事件载荷（只放标识与摘要，不放报文）',
     status            VARCHAR(20) NOT NULL DEFAULT 'NEW'  COMMENT 'NEW/PUBLISHING/PUBLISHED/FAILED',
     publish_attempt   INT         NOT NULL DEFAULT 0      COMMENT '投递尝试次数',
+    lease_until       DATETIME(3)                         COMMENT 'PUBLISHING 租约到期时刻（到期后可被其他实例抢占；NULL 视为已过期）',
+    lease_owner       VARCHAR(64)                         COMMENT 'PUBLISHING 租约持有者（排障归因与 fencing 辅助）',
     next_attempt_time DATETIME(3) NOT NULL                COMMENT '下次投递时刻',
     publish_time      DATETIME(3)                         COMMENT '成功投递时刻',
     last_error        VARCHAR(512)                        COMMENT '最近一次投递失败原因',
@@ -172,6 +174,7 @@ CREATE TABLE IF NOT EXISTS api_outbound_outbox
   COLLATE = utf8mb4_0900_ai_ci COMMENT = '外呼事件发件箱（与任务同事务写入）';
 
 CREATE INDEX idx_outbox_due ON api_outbound_outbox (status, next_attempt_time);
+CREATE INDEX idx_outbox_lease ON api_outbound_outbox (status, lease_until);
 CREATE INDEX idx_outbox_task ON api_outbound_outbox (task_id);
 
 -- ---------------------------------------------------------------------------

@@ -126,6 +126,21 @@ class OutboundDdlContractTest
     }
 
     @Test
+    @DisplayName("Outbox 租约列与索引：回收崩溃 PUBLISHING 并支持 attempt fencing")
+    void outboxHasLeaseColumnsAndIndex()
+    {
+        Set<String> outbox = dbColumns("api_outbound_outbox");
+        assertTrue(outbox.contains("lease_until") && outbox.contains("lease_owner"),
+                "api_outbound_outbox 缺少租约列: " + outbox);
+        assertTrue(columns(ApiOutboundOutbox.class).containsAll(Set.of("lease_until", "lease_owner")),
+                "ApiOutboundOutbox 实体未映射租约列");
+        String ddl = RAW_DDL.toLowerCase(Locale.ROOT);
+        assertTrue(ddl.contains("lease_until") && ddl.contains("lease_owner"),
+                "生产 DDL 缺少租约列");
+        assertTrue(ddl.contains("idx_outbox_lease"), "生产 DDL 缺少租约回收索引 idx_outbox_lease");
+    }
+
+    @Test
     @DisplayName("归档表与主表同构（LIKE 语义等价实现）")
     void historyTableMirrorsTaskTable()
     {

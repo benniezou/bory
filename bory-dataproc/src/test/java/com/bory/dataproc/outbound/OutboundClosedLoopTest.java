@@ -526,8 +526,205 @@ class OutboundClosedLoopTest
             throw new AssertionError(e);
         }
         Date now = db.outboxMapper.selectDbNow();
-        assertEquals(1, db.outboxMapper.claimOne(eventId, now));
-        assertEquals(0, db.outboxMapper.claimOne(eventId, now), "同一事件被两个实例同时抢走");
+        assertEquals(1, db.outboxMapper.claimOne(eventId, now,
+                new Date(now.getTime() + 60_000L), "worker-a"));
+        assertEquals(0, db.outboxMapper.claimOne(eventId, now,
+                new Date(now.getTime() + 60_000L), "worker-b"), "同一事件被两个实例同时抢走");
+        ApiOutboundOutbox claimed = db.outboxMapper.selectById(eventId);
+        assertEquals(1, claimed.getPublishAttempt());
+        assertEquals("worker-a", claimed.getLeaseOwner());
+        assertNotNull(claimed.getLeaseUntil(), "抢占成功后必须写入租约到期时刻");
+    }
+
+    @Test
+    @DisplayName("Outbox 租约：未过期 PUBLISHING 不被抢占，过期后被回收并递增 attempt")
+    void outboxLeaseIsReclaimedAfterExpiry()
+    {
+        ApiOutboundTask task = facade.submit(submission("KEY-OUTBOX-LEASE"));
+        Long eventId = singleOutboxId(task.getTaskId());
+        Date now = db.outboxMapper.selectDbNow();
+        assertEquals(1, db.outboxMapper.claimOne(eventId, now,
+                new Date(now.getTime() + 60_000L), "live-worker"));
+
+        OutboxRelay relay = new OutboxRelay(db.outboxMapper, props);
+        List<Long> delivered = new ArrayList<>();
+        relay.setPublisher(event -> delivered.add(event.getId()));
+        assertEquals(0, relay.relayOnce(), "租约未过期的 PUBLISHING 不得被其他实例抢走");
+        assertTrue(delivered.isEmpty());
+        ApiOutboundOutbox stillLeased = db.outboxMapper.selectById(eventId);
+        assertEquals("PUBLISHING", stillLeased.getStatus());
+        assertEquals(1, stillLeased.getPublishAttempt());
+        assertEquals("live-worker", stillLeased.getLeaseOwner());
+        assertNotNull(stillLeased.getLeaseUntil());
+
+        // 模拟 worker 崩溃后时间流逝：租约推到过去
+        updateOutbox("UPDATE api_outbound_outbox SET lease_until ="
+                + " DATEADD('SECOND', -60, CURRENT_TIMESTAMP(3)) WHERE id = ?", eventId);
+
+        assertEquals(1, relay.relayOnce(), "租约过期的 PUBLISHING 应被回收并投递");
+        assertEquals(List.of(eventId), delivered);
+        ApiOutboundOutbox done = db.outboxMapper.selectById(eventId);
+        assertEquals("PUBLISHED", done.getStatus());
+        assertEquals(2, done.getPublishAttempt(), "回收必须递增 attempt 以 fencing 旧 worker");
+        assertNull(done.getLeaseUntil());
+        assertNull(done.getLeaseOwner());
+        assertNotNull(done.getPublishTime());
+    }
+
+    @Test
+    @DisplayName("Outbox 租约：历史 PUBLISHING 且 lease_until 为 NULL 视为已过期可回收")
+    void outboxPublishingWithNullLeaseIsReclaimed()
+    {
+        ApiOutboundTask task = facade.submit(submission("KEY-OUTBOX-NULLLEASE"));
+        Long eventId = singleOutboxId(task.getTaskId());
+        updateOutbox("UPDATE api_outbound_outbox SET status='PUBLISHING', publish_attempt=1,"
+                + " lease_until=NULL, lease_owner=NULL WHERE id = ?", eventId);
+
+        OutboxRelay relay = new OutboxRelay(db.outboxMapper, props);
+        List<Long> delivered = new ArrayList<>();
+        relay.setPublisher(event -> delivered.add(event.getId()));
+        assertEquals(1, relay.relayOnce(), "NULL 租约应视为已过期，不能永久卡在 PUBLISHING");
+        assertEquals(List.of(eventId), delivered);
+        ApiOutboundOutbox done = db.outboxMapper.selectById(eventId);
+        assertEquals("PUBLISHED", done.getStatus());
+        assertEquals(2, done.getPublishAttempt());
+    }
+
+    @Test
+    @DisplayName("Outbox 租约：过期且达到最大尝试次数的 PUBLISHING 收口为 FAILED")
+    void expiredPublishingAtMaxAttemptsFails()
+    {
+        ApiOutboundTask task = facade.submit(submission("KEY-OUTBOX-EXHAUSTED"));
+        Long eventId = singleOutboxId(task.getTaskId());
+        updateOutbox("UPDATE api_outbound_outbox SET status='PUBLISHING', publish_attempt=8,"
+                + " lease_until=DATEADD('SECOND', -60, CURRENT_TIMESTAMP(3)), lease_owner='crashed'"
+                + " WHERE id = ?", eventId);
+
+        OutboxRelay relay = new OutboxRelay(db.outboxMapper, props);
+        List<Long> delivered = new ArrayList<>();
+        relay.setPublisher(event -> delivered.add(event.getId()));
+        assertEquals(0, relay.relayOnce(), "达到最大尝试次数的过期租约不得继续重投");
+        assertTrue(delivered.isEmpty());
+        ApiOutboundOutbox failed = db.outboxMapper.selectById(eventId);
+        assertEquals("FAILED", failed.getStatus());
+        assertEquals(8, failed.getPublishAttempt());
+        assertEquals("LEASE_EXPIRED_MAX_ATTEMPTS", failed.getLastError());
+        assertNull(failed.getLeaseUntil());
+        assertNull(failed.getLeaseOwner());
+    }
+
+    @Test
+    @DisplayName("Outbox fencing：旧 worker 的 markPublished / markResult 不得覆盖新领取")
+    void outboxStaleWorkerWritesAreFencedByAttempt()
+    {
+        ApiOutboundTask task = facade.submit(submission("KEY-OUTBOX-FENCE"));
+        Long eventId = singleOutboxId(task.getTaskId());
+        Date now = db.outboxMapper.selectDbNow();
+        Date future = new Date(now.getTime() + 60_000L);
+
+        // 旧 worker 领取 attempt=1，但租约已过期（等价卡死后恢复）
+        assertEquals(1, db.outboxMapper.claimOne(eventId, now,
+                new Date(now.getTime() - 1_000L), "old-worker"));
+        // 新 worker 抢占同一个过期 PUBLISHING，attempt=2
+        assertEquals(1, db.outboxMapper.claimOne(eventId, now, future, "new-worker"));
+        ApiOutboundOutbox reclaimed = db.outboxMapper.selectById(eventId);
+        assertEquals("PUBLISHING", reclaimed.getStatus());
+        assertEquals(2, reclaimed.getPublishAttempt());
+        assertEquals("new-worker", reclaimed.getLeaseOwner());
+
+        assertEquals(0, db.outboxMapper.markPublished(eventId, 1, now),
+                "旧 attempt 不得把已被接管的行写成 PUBLISHED");
+        assertEquals(0, db.outboxMapper.markResult(eventId, 1, "NEW", new Date(now.getTime() - 1_000L), "stale"),
+                "旧 attempt 不得把已被接管的行改回 NEW");
+        ApiOutboundOutbox afterStale = db.outboxMapper.selectById(eventId);
+        assertEquals("PUBLISHING", afterStale.getStatus());
+        assertEquals(2, afterStale.getPublishAttempt());
+        assertEquals("new-worker", afterStale.getLeaseOwner());
+        assertNull(afterStale.getPublishTime());
+        assertNull(afterStale.getLastError());
+
+        assertEquals(1, db.outboxMapper.markResult(eventId, 2, "NEW",
+                new Date(now.getTime() - 1_000L), "retryable"));
+        ApiOutboundOutbox afterFail = db.outboxMapper.selectById(eventId);
+        assertEquals("NEW", afterFail.getStatus());
+        assertEquals(2, afterFail.getPublishAttempt());
+        assertEquals("retryable", afterFail.getLastError());
+        assertNull(afterFail.getLeaseUntil());
+        assertNull(afterFail.getLeaseOwner());
+
+        // 再领取为 attempt=3，attempt=2 的迟到成功回写同样必须被拒绝
+        assertEquals(1, db.outboxMapper.claimOne(eventId, now, future, "worker-3"));
+        assertEquals(0, db.outboxMapper.markPublished(eventId, 2, now));
+        assertEquals(1, db.outboxMapper.markPublished(eventId, 3, now));
+        ApiOutboundOutbox done = db.outboxMapper.selectById(eventId);
+        assertEquals("PUBLISHED", done.getStatus());
+        assertEquals(3, done.getPublishAttempt());
+        assertNull(done.getLeaseUntil());
+        assertNull(done.getLeaseOwner());
+        assertNotNull(done.getPublishTime());
+    }
+
+    @Test
+    @DisplayName("Outbox markPublished：publish_time 取发布完成后的 DB 时钟，而非轮次开始 now")
+    void outboxPublishTimeUsesCompletionClock()
+    {
+        ApiOutboundTask task = facade.submit(submission("KEY-OUTBOX-TIME"));
+        Long eventId = singleOutboxId(task.getTaskId());
+        OutboxRelay relay = new OutboxRelay(db.outboxMapper, props);
+        long beforeRound = System.currentTimeMillis();
+        long[] finishedAt = new long[1];
+        relay.setPublisher(event -> {
+            try
+            {
+                Thread.sleep(120L);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+            finishedAt[0] = System.currentTimeMillis();
+        });
+        assertEquals(1, relay.relayOnce());
+        ApiOutboundOutbox done = db.outboxMapper.selectById(eventId);
+        assertNotNull(done.getPublishTime());
+        long publishMs = done.getPublishTime().getTime();
+        assertTrue(publishMs >= beforeRound + 80L,
+                "publish_time 仍停留在轮次开始时刻: publish=" + publishMs + " before=" + beforeRound);
+        assertTrue(publishMs >= finishedAt[0] - 5L,
+                "publish_time 早于发布完成时刻: publish=" + publishMs + " finished=" + finishedAt[0]);
+    }
+
+    @Test
+    @DisplayName("Outbox 投递失败：退避回 NEW，超过最大尝试次数转 FAILED")
+    void outboxFailureBacksOffThenExhausts()
+    {
+        ApiOutboundTask task = facade.submit(submission("KEY-OUTBOX-FAIL"));
+        Long eventId = singleOutboxId(task.getTaskId());
+        OutboxRelay relay = new OutboxRelay(db.outboxMapper, props);
+        relay.setPublisher(event -> {
+            throw new IllegalStateException("broker down");
+        });
+
+        assertEquals(0, relay.relayOnce());
+        ApiOutboundOutbox retried = db.outboxMapper.selectById(eventId);
+        assertEquals("NEW", retried.getStatus());
+        assertEquals(1, retried.getPublishAttempt());
+        assertNotNull(retried.getNextAttemptTime());
+        assertTrue(retried.getLastError().contains("broker down"), retried.getLastError());
+        assertNull(retried.getLeaseUntil());
+        assertNull(retried.getLeaseOwner());
+
+        updateOutbox("UPDATE api_outbound_outbox SET status='NEW', publish_attempt=7,"
+                + " next_attempt_time=DATEADD('SECOND', -10, CURRENT_TIMESTAMP(3)),"
+                + " lease_until=NULL, lease_owner=NULL WHERE id = ?", eventId);
+        assertEquals(0, relay.relayOnce());
+        ApiOutboundOutbox failed = db.outboxMapper.selectById(eventId);
+        assertEquals("FAILED", failed.getStatus());
+        assertEquals(8, failed.getPublishAttempt());
+        assertNotNull(failed.getLastError());
+        assertNull(failed.getLeaseUntil());
+        assertNull(failed.getLeaseOwner());
     }
 
     @Test
@@ -776,6 +973,29 @@ class OutboundClosedLoopTest
     // ==========================================================================
     // 辅助
     // ==========================================================================
+    private Long singleOutboxId(Long taskId)
+    {
+        List<ApiOutboundOutbox> events = db.outboxMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<ApiOutboundOutbox>lambdaQuery()
+                        .eq(ApiOutboundOutbox::getTaskId, taskId));
+        assertEquals(1, events.size());
+        return events.get(0).getId();
+    }
+
+    private void updateOutbox(String sql, Long eventId)
+    {
+        try (Connection c = db.newConnection();
+             PreparedStatement ps = c.prepareStatement(sql))
+        {
+            ps.setLong(1, eventId);
+            assertEquals(1, ps.executeUpdate());
+        }
+        catch (Exception e)
+        {
+            throw new AssertionError(e);
+        }
+    }
+
     private int countRows(String table, Long taskId)
     {
         try (Connection c = db.newConnection();

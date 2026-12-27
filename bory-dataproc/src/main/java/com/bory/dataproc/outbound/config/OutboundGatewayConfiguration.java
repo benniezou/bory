@@ -6,22 +6,28 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 
+import com.bory.common.event.BoryDomainEventBus;
 import com.bory.dataproc.outbound.auth.ApiAuthRouter;
 import com.bory.dataproc.outbound.auth.ApiAuthStrategy;
 import com.bory.dataproc.outbound.auth.CredentialResolver;
+import com.bory.dataproc.outbound.auth.EnvironmentCredentialResolver;
 import com.bory.dataproc.outbound.auth.HmacSha256AuthStrategy;
 import com.bory.dataproc.outbound.exec.CanonicalJson;
 import com.bory.dataproc.outbound.openapi.OutboundOpenApiGuard;
 import com.bory.dataproc.outbound.exec.OutboundApiExecutor;
 import com.bory.dataproc.outbound.exec.OutboundBulkhead;
+import com.bory.dataproc.outbound.event.SpringOutboxEventPublisher;
 import com.bory.dataproc.outbound.policy.AllowlistTargetPolicy;
 import com.bory.dataproc.outbound.policy.TargetPolicy;
 import com.bory.dataproc.outbound.policy.TenantAllowlistSource;
 import com.bory.dataproc.outbound.policy.TenantQuotaGuard;
 import com.bory.dataproc.outbound.policy.UrlSecurityValidator;
+import com.bory.dataproc.outbound.service.OutboxRelay;
 
 /**
  * 外呼网关 bean 装配。
@@ -31,9 +37,12 @@ import com.bory.dataproc.outbound.policy.UrlSecurityValidator;
  * {@link OutboundProperties} 自带 {@code @Component}，缺配置时全部走代码级默认值，
  * 应用照样能起来（配置漂移是 P-07 的根因，不能再用「缺 key 就启动失败」去掩盖它）。
  *
- * <p>可选协作者一律 {@code @Autowired(required = false)}：
- * {@link CredentialResolver} 没有实现时 HMAC 策略照样注册，但一旦有任务真用它就在发送前
- * fail-closed 报错 —— 让密钥来源成为部署决策，而不是让启动成败取决于它。
+ * <p>默认装配 {@link EnvironmentCredentialResolver}（可用部署侧自定义
+ * {@link CredentialResolver} bean 覆盖）与 {@link SpringOutboxEventPublisher}
+ * （可用部署侧自定义 {@code OutboxPublisher} bean 覆盖）；可选协作者仍保持
+ * {@code @Autowired(required = false)} 语义，即便被显式排除也不会阻断启动，但一旦有任务
+ * 真用 HMAC 或事件投递就会在发送前 fail-closed 报错 —— 让外部来源成为部署决策，
+ * 而不是让启动成败取决于它。
  *
  * @author bory
  */
@@ -41,6 +50,28 @@ import com.bory.dataproc.outbound.policy.UrlSecurityValidator;
 public class OutboundGatewayConfiguration
 {
     private static final Logger log = LoggerFactory.getLogger(OutboundGatewayConfiguration.class);
+
+    /**
+     * 默认凭据解析器：从 Spring Environment 按优先级读取，不写死任何密钥。
+     * 部署侧自定义 {@link CredentialResolver} bean 时本 bean 自动退让。
+     */
+    @Bean
+    @ConditionalOnMissingBean(CredentialResolver.class)
+    public CredentialResolver outboundCredentialResolver(Environment environment)
+    {
+        return new EnvironmentCredentialResolver(environment);
+    }
+
+    /**
+     * 默认 Outbox 投递通道：把事件发布到 Spring 领域事件总线（{@link BoryDomainEventBus}）。
+     * 部署侧可用自定义 {@code OutboxPublisher} bean 覆盖（例如桥接 MQ/Redis 跨实例通知）。
+     */
+    @Bean
+    @ConditionalOnMissingBean(OutboxRelay.OutboxPublisher.class)
+    public OutboxRelay.OutboxPublisher outboundOutboxPublisher(BoryDomainEventBus eventBus)
+    {
+        return new SpringOutboxEventPublisher(eventBus);
+    }
 
     @Bean
     public CanonicalJson outboundCanonicalJson()
@@ -112,7 +143,7 @@ public class OutboundGatewayConfiguration
         if (credentialResolver == null)
         {
             log.warn("未提供 CredentialResolver：auth_type=HMAC_SHA256 的任务将在发送前失败（fail-closed），"
-                    + "请在部署侧接入密钥来源后重启");
+                    + "请确认默认 Environment 凭据解析器未被排除，或接入自定义密钥来源 bean 后重启");
         }
         return new HmacSha256AuthStrategy(credentialResolver);
     }

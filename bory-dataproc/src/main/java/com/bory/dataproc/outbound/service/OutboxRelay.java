@@ -3,6 +3,7 @@ package com.bory.dataproc.outbound.service;
 import java.time.Duration;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import org.slf4j.Logger;
@@ -21,8 +22,10 @@ import com.bory.dataproc.outbound.mapper.ApiOutboundOutboxMapper;
  * 而这两种情况都没有可判定的修复手段。Outbox 把「要不要发」与「发没发成功」拆成两段，
  * 前者与业务同事务（可靠），后者可重试、可观测、可对账。
  *
- * <p>抢占口径与任务表一致：条件 UPDATE 把 NEW 改成 PUBLISHING，影响行数 0 就是别的实例拿走了；
- * 回写同样只允许作用于 PUBLISHING，避免把别人已发的行改回 NEW 造成二次投递。
+ * <p>抢占口径与任务表一致：条件 UPDATE 把到期 NEW 或租约已过期的 PUBLISHING 改成 PUBLISHING，
+ * 写入新租约并递增 publish_attempt，影响行数 0 就是别的实例拿走了。回写条件绑定领取时的
+ * publish_attempt（fencing），旧 worker 即使超时后恢复也覆盖不了新领取；成功时 publish_time
+ * 使用发布完成后重新读取的 DB 时钟，避免把慢投递记成轮次开始时刻。
  *
  * <p>无参入口 {@link #relayOnce()} 供 Quartz {@code sys_job.invoke_target} 反射调用；
  * 本模块不加 {@code @Scheduled}，因为那需要改共享启动类（{@code @EnableScheduling}）。
@@ -92,46 +95,66 @@ public class OutboxRelay
         {
             now = new Date();
         }
+        // 租约过期且已达最大尝试次数的事件不再无限抢占，收口为 FAILED 交给巡检
+        int exhausted = outboxMapper.failExhaustedPublishing(now, MAX_PUBLISH_ATTEMPTS);
+        if (exhausted > 0)
+        {
+            log.error("Outbox 租约过期且已达最大尝试次数转 FAILED: {} 条", exhausted);
+        }
         List<Long> ids = outboxMapper.selectRelayCandidates(now, RELAY_BATCH);
         if (ids.isEmpty())
         {
             return 0;
         }
+        long leaseMillis = Math.max(0L, (long) props.getRetry().getLeaseSeconds()) * 1000L;
         int published = 0;
         for (Long id : ids)
         {
-            if (outboxMapper.claimOne(id, now) != 1)
+            String claimOwner = "ob-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+            Date leaseUntil = new Date(now.getTime() + leaseMillis);
+            if (outboxMapper.claimOne(id, now, leaseUntil, claimOwner) != 1)
             {
                 continue;
             }
             ApiOutboundOutbox event = outboxMapper.selectById(id);
-            if (event == null || !"PUBLISHING".equals(event.getStatus()))
+            if (event == null || !"PUBLISHING".equals(event.getStatus())
+                    || !claimOwner.equals(event.getLeaseOwner()) || event.getPublishAttempt() == null)
             {
-                log.warn("Outbox 回读异常，跳过: id={}", id);
+                log.warn("Outbox 回读异常或领取已被接管，跳过: id={}", id);
                 continue;
             }
+            int attempt = event.getPublishAttempt();
             try
             {
                 publisher.publish(event);
-                if (outboxMapper.markPublished(id, now) == 1)
+                // 完成时刻：发布结束后重新读 DB 时钟，不能沿用轮次开始 now（慢投递会记早）
+                Date completedAt = outboxMapper.selectDbNow();
+                if (completedAt == null)
+                {
+                    completedAt = new Date();
+                }
+                if (outboxMapper.markPublished(id, attempt, completedAt) == 1)
                 {
                     published++;
+                }
+                else
+                {
+                    log.warn("Outbox 发布成功但回写被 fencing 拒绝: id={} attempt={}", id, attempt);
                 }
             }
             catch (Exception e)
             {
-                handleFailure(event, e, now);
+                handleFailure(event, e, attempt, now);
             }
         }
         return published;
     }
 
-    private void handleFailure(ApiOutboundOutbox event, Exception e, Date now)
+    private void handleFailure(ApiOutboundOutbox event, Exception e, int attempt, Date now)
     {
-        int attempt = event.getPublishAttempt() == null ? 1 : event.getPublishAttempt();
         boolean exhausted = attempt >= MAX_PUBLISH_ATTEMPTS;
         Date next = new Date(now.getTime() + backoff(attempt).toMillis());
-        int rows = outboxMapper.markResult(event.getId(), exhausted ? "FAILED" : "NEW", next, trim(e));
+        int rows = outboxMapper.markResult(event.getId(), attempt, exhausted ? "FAILED" : "NEW", next, trim(e));
         if (exhausted)
         {
             // 事件投递失败不影响外呼本体（外呼由任务表驱动），但必须看得见
@@ -140,8 +163,8 @@ public class OutboxRelay
         }
         else
         {
-            log.warn("Outbox 事件投递失败将退避重试: id={} attempt={} cause={}", event.getId(), attempt,
-                    e.getClass().getSimpleName());
+            log.warn("Outbox 事件投递失败将退避重试: id={} attempt={} rows={} cause={}", event.getId(), attempt,
+                    rows, e.getClass().getSimpleName());
         }
     }
 

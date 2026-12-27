@@ -3,9 +3,11 @@ package com.bory.dataproc.outbound.auth;
 /**
  * 凭据解析端口：任务行只存 {@code credential_key}，真凭据在发送瞬间由这里取。
  *
- * <p>本模块<b>不</b>内置实现：密钥来源是 Vault/KMS 还是 sys_config 属于部署决策，
- * 写死任何一种都会把密钥带进任务表与日志。没有实现 bean 时，需要凭据的策略
- * 一律 fail-closed（抛 {@link IllegalStateException}），而不是裸发请求。
+ * <p>本模块提供基于 Spring {@code Environment} 的默认实现
+ * {@link EnvironmentCredentialResolver}（可被部署侧自定义 bean 覆盖）：密钥来源是
+ * Vault/KMS 还是环境变量/配置属于部署决策，代码里不写死任何明文，也不把凭据带进
+ * 任务表与日志。没有可用实现或解析不到凭据时，需要凭据的策略一律 fail-closed
+ * （抛 {@link IllegalStateException}），而不是裸发请求。
  *
  * @author bory
  */
