@@ -16,14 +16,17 @@
         WHERE id = #{id} AND is_deleted = 0
     </update>
 
-    <!-- 标准列表：主档状态与版本状态分列（X10），只读不落权限 -->
+    <!-- 标准列表：主档状态与版本状态分列（X10），只读不落权限；
+         versionStatus=当前最新版本（未删除、最大 version_seq）状态，effectiveFrom/effectiveTo=
+         任一未删除版本生效区间 [effective_time, expire_time) 与查询区间相交（I2 左闭右开，NULL 端点开区间）。 -->
     <select id="selectStandardPage" resultType="com.bory.sop.domain.vo.SopStandardVO">
         SELECT m.id, m.sop_code AS sopCode, m.sop_name AS sopName, m.category_id AS categoryId,
                c.category_name AS categoryName, m.owner_dept_id AS ownerDeptId, m.owner_user_id AS ownerUserId,
                m.risk_level AS riskLevel, m.safety_flag AS safetyFlag, m.key_process_flag AS keyProcessFlag,
                m.status, m.current_effective_version_id AS currentEffectiveVersionId,
                ev.version_no AS currentVersionNo, ev.version_status AS currentVersionStatus,
-               dr.id AS draftVersionId, m.create_time AS gmtCreate, m.create_by AS createBy
+               dr.id AS draftVersionId, m.create_time AS gmtCreate, m.create_by AS createBy,
+               m.update_by AS updateBy, m.update_time AS updateTime
         FROM sop_master m
         LEFT JOIN sop_category c ON c.id = m.category_id AND c.is_deleted = 0
         LEFT JOIN sop_version ev ON ev.id = m.current_effective_version_id AND ev.is_deleted = 0
@@ -36,6 +39,27 @@
             <if test="query.ownerUserId != null">AND m.owner_user_id = #{query.ownerUserId}</if>
             <if test="query.riskLevel != null and query.riskLevel != ''">AND m.risk_level = #{query.riskLevel}</if>
             <if test="query.status != null and query.status != ''">AND m.status = #{query.status}</if>
+            <if test="query.versionStatus != null and query.versionStatus != ''">
+                AND EXISTS (
+                    SELECT 1 FROM sop_version lv
+                    WHERE lv.sop_id = m.id AND lv.is_deleted = 0
+                      AND lv.version_seq = (SELECT MAX(lv2.version_seq) FROM sop_version lv2
+                                            WHERE lv2.sop_id = m.id AND lv2.is_deleted = 0)
+                      AND lv.version_status = #{query.versionStatus}
+                )
+            </if>
+            <if test="(query.effectiveFrom != null and query.effectiveFrom != '') or (query.effectiveTo != null and query.effectiveTo != '')">
+                AND EXISTS (
+                    SELECT 1 FROM sop_version lv
+                    WHERE lv.sop_id = m.id AND lv.is_deleted = 0
+                    <if test="query.effectiveFrom != null and query.effectiveFrom != ''">
+                        AND (lv.expire_time IS NULL OR lv.expire_time &gt; #{query.effectiveFrom})
+                    </if>
+                    <if test="query.effectiveTo != null and query.effectiveTo != ''">
+                        AND (lv.effective_time IS NULL OR lv.effective_time &lt; #{query.effectiveTo})
+                    </if>
+                )
+            </if>
         </if>
         ORDER BY m.id DESC
     </select>
