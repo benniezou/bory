@@ -28,23 +28,19 @@ backups/
 审计档案/
 项目深度分析报告.md
 
-# 部署与运维资料（含审计内容与 DDL 原文，禁止入库）
+# 部署与运维资料（整体仍仅本地保留；A-18 原文 DDL 以显式跟踪方式维护）
 deploy/
 
-# 文档/运维/迁移资料（仅本地保留，不入库，不上传 GitHub）
+# 文档/运维资料（仅本地保留，不入库，不上传 GitHub）
 docs/
 runbooks/
-scripts/
+# 质量门禁脚本入库（scripts/git-hooks、scripts/ops 仍仅本地保留）
+scripts/*
+!scripts/quality-gates/
 /wiki/
 *.pptx
 
-# 数据库文档（DDL/迁移脚本等，仅本地保留，不上传 GitHub）
-# 只忽略仓库根的 sql 目录；写成 `sql/` 会连带吞掉任意层级的同名目录，
-# 实测把 bory-common/src/main/java/com/bory/common/utils/sql/SqlUtil.java 挡在库外，
-# 而 HEAD 里的 BaseController.java:24 正 import 它 → 干净检出编译不过。
-# 注意：A-18 守卫测试会逐字断言本地 sql/ 下的脚本，洁净检出（无 sql/）时这批守卫用例
-# 只会报「未找到 sql/…」，属预期——数据库文档只保留在本地/线上运维侧。
-/sql/
+# 数据库文档（DDL/迁移脚本）随代码入库，恢复 A-18 守卫测试与迁移可追溯性
 
 # macOS 同步副本（带 " N" 后缀的重复文件，不入库）
 * 2.*
