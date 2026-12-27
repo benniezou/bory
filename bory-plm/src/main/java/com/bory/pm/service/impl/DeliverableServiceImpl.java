@@ -37,9 +37,14 @@ import java.util.Set;
 @Service
 public class DeliverableServiceImpl implements IDeliverableService
 {
-    /** erp_pm_deliverable_type 字典值 */
+    /** erp_pm_deliverable_type 字典值（A03 十类，pm-spec §9 C7；既有六类 DOCUMENT/DRAWING/
+     *  SAMPLE/REPORT/SOFTWARE/OTHER 保留为九类归并兜底值，本批补 DESIGN/BOM/SOP/TRANSFER） */
     private static final Set<String> DELIVERABLE_TYPES =
-            Set.of("DOCUMENT", "DRAWING", "SAMPLE", "REPORT", "SOFTWARE", "OTHER");
+            Set.of("DOCUMENT", "DRAWING", "SAMPLE", "REPORT", "SOFTWARE", "OTHER",
+                    "DESIGN", "BOM", "SOP", "TRANSFER");
+    /** erp_pm_deliverable_source_type 字典值（AUDIT-002 §5.1 权威归属二分） */
+    private static final Set<String> SOURCE_TYPES =
+            Set.of(ProjectConstants.SOURCE_NATIVE, ProjectConstants.SOURCE_REFERENCE);
     /** erp_pm_deliverable_review_status 字典值 */
     private static final Set<String> REVIEW_STATUSES = Set.of("PENDING", "APPROVED", "REJECTED");
     /** 字典默认值（is_default=Y） */
@@ -139,15 +144,30 @@ public class DeliverableServiceImpl implements IDeliverableService
         {
             throw new ServiceException("新增交付物的交付状态只能为 PLANNED");
         }
+        String sourceType = StringUtils.hasText(dto.getSourceType())
+                ? dto.getSourceType() : ProjectConstants.SOURCE_NATIVE;
+        requireDict(SOURCE_TYPES, sourceType, "成果权威归属");
+        validateAuthoritySplit(sourceType, dto.getFileId(), dto.getAuthorityModule(),
+                dto.getAuthorityObjectId(), dto.getAuthorityVersion());
         ProjectDeliverable deliverable = new ProjectDeliverable();
         deliverable.setProjectId(dto.getProjectId());
         deliverable.setPhaseId(dto.getPhaseId());
         deliverable.setDeliverableCode(businessNumberService.generate(ProjectConstants.NUMBER_DELIVERABLE, Map.of()));
         deliverable.setDeliverableName(dto.getDeliverableName());
         deliverable.setDeliverableType(type);
+        deliverable.setSourceType(sourceType);
+        deliverable.setAuthorityModule(dto.getAuthorityModule());
+        deliverable.setAuthorityObjectId(dto.getAuthorityObjectId());
+        deliverable.setAuthorityVersion(dto.getAuthorityVersion());
         deliverable.setFileId(dto.getFileId());
         deliverable.setVersionNo(dto.getVersionNo());
         deliverable.setOwnerUserId(dto.getOwnerUserId());
+        deliverable.setOwnerDeptId(dto.getOwnerDeptId());
+        deliverable.setRequiredFlag(dto.getRequiredFlag() == null ? 1 : dto.getRequiredFlag());
+        deliverable.setAcceptRequired(dto.getAcceptRequired() == null ? 1 : dto.getAcceptRequired());
+        deliverable.setProductId(dto.getProductId());
+        deliverable.setSortNo(dto.getSortNo() == null ? 0 : dto.getSortNo());
+        deliverable.setSopVersionId(dto.getSopVersionId());
         deliverable.setReviewStatus(reviewStatus);
         deliverable.setDeliveryStatus(deliveryStatus);
         deliverable.setRemark(dto.getRemark());
@@ -196,6 +216,53 @@ public class DeliverableServiceImpl implements IDeliverableService
         {
             deliverable.setOwnerUserId(dto.getOwnerUserId());
         }
+        if (StringUtils.hasText(dto.getSourceType()))
+        {
+            requireDict(SOURCE_TYPES, dto.getSourceType(), "成果权威归属");
+            deliverable.setSourceType(dto.getSourceType());
+        }
+        if (dto.getAuthorityModule() != null)
+        {
+            deliverable.setAuthorityModule(trimToNull(dto.getAuthorityModule()));
+        }
+        if (dto.getAuthorityObjectId() != null)
+        {
+            deliverable.setAuthorityObjectId(trimToNull(dto.getAuthorityObjectId()));
+        }
+        if (dto.getAuthorityVersion() != null)
+        {
+            deliverable.setAuthorityVersion(trimToNull(dto.getAuthorityVersion()));
+        }
+        if (dto.getOwnerDeptId() != null)
+        {
+            deliverable.setOwnerDeptId(dto.getOwnerDeptId());
+        }
+        if (dto.getRequiredFlag() != null)
+        {
+            deliverable.setRequiredFlag(dto.getRequiredFlag());
+        }
+        if (dto.getAcceptRequired() != null)
+        {
+            deliverable.setAcceptRequired(dto.getAcceptRequired());
+        }
+        if (dto.getProductId() != null)
+        {
+            deliverable.setProductId(dto.getProductId());
+        }
+        if (dto.getSortNo() != null)
+        {
+            deliverable.setSortNo(dto.getSortNo());
+        }
+        if (dto.getSopVersionId() != null)
+        {
+            deliverable.setSopVersionId(dto.getSopVersionId());
+        }
+        // 权威归属二分按合并后的最终值复验（校验②③，主档层）
+        validateAuthoritySplit(
+                StringUtils.hasText(deliverable.getSourceType())
+                        ? deliverable.getSourceType() : ProjectConstants.SOURCE_NATIVE,
+                deliverable.getFileId(), deliverable.getAuthorityModule(),
+                deliverable.getAuthorityObjectId(), deliverable.getAuthorityVersion());
         if (dto.getRemark() != null)
         {
             deliverable.setRemark(dto.getRemark());
@@ -310,6 +377,43 @@ public class DeliverableServiceImpl implements IDeliverableService
     private boolean isDeliveryFinal(String deliveryStatus)
     {
         return deliveryStatus != null && ProjectConstants.DELIVERY_VALID.contains(deliveryStatus);
+    }
+
+    private static String trimToNull(String value)
+    {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /**
+     * NATIVE/REFERENCE 主档层二分校验（AUDIT-002 §十校验②③）：
+     * REFERENCE 必须 authority 三项齐且禁存 file_id（引用权威对象本身，非附件副本）；
+     * NATIVE 禁止携带 authority 三项。file_id 本身对 NATIVE 主档可空（正式载体在版本行）。
+     */
+    private void validateAuthoritySplit(String sourceType, Long fileId, String authorityModule,
+                                          String authorityObjectId, String authorityVersion)
+    {
+        if (ProjectConstants.SOURCE_REFERENCE.equals(sourceType))
+        {
+            boolean allAuthority = StringUtils.hasText(authorityModule)
+                    && StringUtils.hasText(authorityObjectId)
+                    && StringUtils.hasText(authorityVersion);
+            if (!allAuthority)
+            {
+                throw new ServiceException("REFERENCE 交付物必须提供权威模块/权威对象ID/权威版本号三项");
+            }
+            if (fileId != null)
+            {
+                throw new ServiceException("REFERENCE 交付物禁止存 file_id（引用权威对象本身，非附件副本）");
+            }
+        }
+        else if (ProjectConstants.SOURCE_NATIVE.equals(sourceType))
+        {
+            if (StringUtils.hasText(authorityModule) || StringUtils.hasText(authorityObjectId)
+                    || StringUtils.hasText(authorityVersion))
+            {
+                throw new ServiceException("NATIVE 交付物禁止填写 authority 权威引用字段");
+            }
+        }
     }
 
     private void requireDict(Set<String> allowed, String value, String label)

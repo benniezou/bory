@@ -43,7 +43,7 @@ public class ProjectPhaseServiceImpl implements IProjectPhaseService
     /** 字典：阶段评审结果 */
     private static final String DICT_GATE_RESULT = "erp_pm_gate_result";
 
-    /** 允许进入下一阶段的评审结果 */
+    /** 允许进入下一阶段的评审结果字面候选集（CONDITIONAL_PASS 还需 worst-wins 整改项判定） */
     private static final Set<String> GATE_PASS_SET =
             Set.of(ProjectConstants.GATE_PASS, ProjectConstants.GATE_CONDITIONAL_PASS);
 
@@ -388,6 +388,16 @@ public class ProjectPhaseServiceImpl implements IProjectPhaseService
         {
             throw new ServiceException("最近一次阶段评审结果不是 PASS/CONDITIONAL_PASS，不能完成阶段");
         }
+        // worst-wins P0 修复（pm-spec §5）：CONDITIONAL_PASS 不再是 PASS 的等价放行——
+        // 结构化整改项含未解除的强制/专业否决条件（或解析不出的旧自由文本）一律不能完成阶段。
+        if (ProjectConstants.GATE_CONDITIONAL_PASS.equals(review.getReviewResult()))
+        {
+            String blocking = GateConditionEvaluator.blockingReason(review.getConditionItems());
+            if (blocking != null)
+            {
+                throw new ServiceException("最近一次阶段评审为有条件通过，但" + blocking);
+            }
+        }
         if (review.getReviewerUserId() == null)
         {
             throw new ServiceException("阶段评审记录缺少评审人，不能作为完成依据");
@@ -399,11 +409,13 @@ public class ProjectPhaseServiceImpl implements IProjectPhaseService
     }
 
     /**
-     * 是否允许进入下一阶段：PASS/CONDITIONAL_PASS → 1；无需评审且尚未登记结果 → 1；其余 → 0。
+     * 是否允许进入下一阶段：PASS → 1；CONDITIONAL_PASS 的回写以 submitReview 的 worst-wins
+     * 判定结果为准（本方法仅在无评审记录/无需评审的路径兜底，CONDITIONAL_PASS 无整改项上下文
+     * 时不再等价放行，保守 → 0）；无需评审且尚未登记结果 → 1；其余 → 0。
      */
     private Integer computeAllowNextPhase(Integer gateRequired, String gateResult)
     {
-        if (gateResult != null && GATE_PASS_SET.contains(gateResult))
+        if (ProjectConstants.GATE_PASS.equals(gateResult))
         {
             return 1;
         }

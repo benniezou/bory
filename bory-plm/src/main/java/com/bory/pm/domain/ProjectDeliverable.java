@@ -38,6 +38,36 @@ public class ProjectDeliverable extends BaseEntity {
     /** 交付物类型 */
     @TableField("deliverable_type")
     private String deliverableType;
+    /** 成果权威归属(字典 erp_pm_deliverable_source_type)：NATIVE PM原生文件 / REFERENCE 权威在专业模块 */
+    @TableField("source_type")
+    private String sourceType;
+    /** 权威模块(REFERENCE 必填)：PLM_DRAWING/MATERIAL_BOM/SOP/QMS_INSPECTION/EAM_ASSET/PM_REQUIREMENT/PM_PROTOTYPE */
+    @TableField("authority_module")
+    private String authorityModule;
+    /** 权威对象主键(REFERENCE 必填；字符串承载，跨模块统一) */
+    @TableField("authority_object_id")
+    private String authorityObjectId;
+    /** 引用的权威版本号快照(REFERENCE 必填) */
+    @TableField("authority_version")
+    private String authorityVersion;
+    /** 交付物归口部门 */
+    @TableField("owner_dept_id")
+    private Long ownerDeptId;
+    /** 必需性(结项 EXIT 机器判据第一条件，1必需/0可选) */
+    @TableField("required_flag")
+    private Integer requiredFlag;
+    /** 是否需验收(结项 EXIT 机器判据第二条件) */
+    @TableField("accept_required")
+    private Integer acceptRequired;
+    /** 关联产品(产出物→产品映射) */
+    @TableField("product_id")
+    private Long productId;
+    /** 展示排序 */
+    @TableField("sort_no")
+    private Integer sortNo;
+    /** 成果为 SOP 时锁定的 SOP 版本行ID(锁版时机=基线冻结而非任务创建) */
+    @TableField("sop_version_id")
+    private Long sopVersionId;
     /** 项目文件中心文件ID */
     @TableField("file_id")
     private Long fileId;
@@ -81,6 +111,26 @@ public class ProjectDeliverable extends BaseEntity {
     public void setDeliverableName(String deliverableName) { this.deliverableName = deliverableName; }
     public String getDeliverableType() { return deliverableType; }
     public void setDeliverableType(String deliverableType) { this.deliverableType = deliverableType; }
+    public String getSourceType() { return sourceType; }
+    public void setSourceType(String sourceType) { this.sourceType = sourceType; }
+    public String getAuthorityModule() { return authorityModule; }
+    public void setAuthorityModule(String authorityModule) { this.authorityModule = authorityModule; }
+    public String getAuthorityObjectId() { return authorityObjectId; }
+    public void setAuthorityObjectId(String authorityObjectId) { this.authorityObjectId = authorityObjectId; }
+    public String getAuthorityVersion() { return authorityVersion; }
+    public void setAuthorityVersion(String authorityVersion) { this.authorityVersion = authorityVersion; }
+    public Long getOwnerDeptId() { return ownerDeptId; }
+    public void setOwnerDeptId(Long ownerDeptId) { this.ownerDeptId = ownerDeptId; }
+    public Integer getRequiredFlag() { return requiredFlag; }
+    public void setRequiredFlag(Integer requiredFlag) { this.requiredFlag = requiredFlag; }
+    public Integer getAcceptRequired() { return acceptRequired; }
+    public void setAcceptRequired(Integer acceptRequired) { this.acceptRequired = acceptRequired; }
+    public Long getProductId() { return productId; }
+    public void setProductId(Long productId) { this.productId = productId; }
+    public Integer getSortNo() { return sortNo; }
+    public void setSortNo(Integer sortNo) { this.sortNo = sortNo; }
+    public Long getSopVersionId() { return sopVersionId; }
+    public void setSopVersionId(Long sopVersionId) { this.sopVersionId = sopVersionId; }
     public Long getFileId() { return fileId; }
     public void setFileId(Long fileId) { this.fileId = fileId; }
     public String getVersionNo() { return versionNo; }

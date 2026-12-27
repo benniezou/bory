@@ -18,6 +18,8 @@ import com.bory.pm.service.IProjectGateReviewService;
 import com.bory.pm.service.IProjectService;
 import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.IDictTypeService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -39,12 +41,10 @@ import java.util.Set;
 @Service
 public class ProjectGateReviewServiceImpl implements IProjectGateReviewService
 {
+    private static final Logger log = LoggerFactory.getLogger(ProjectGateReviewServiceImpl.class);
+
     /** 字典：阶段评审结果 */
     private static final String DICT_GATE_RESULT = "erp_pm_gate_result";
-
-    /** 允许进入下一阶段的评审结果 */
-    private static final Set<String> GATE_PASS_SET =
-            Set.of(ProjectConstants.GATE_PASS, ProjectConstants.GATE_CONDITIONAL_PASS);
 
     /** 评审类型（pm_project_gate_review.review_type 口径） */
     private static final Set<String> REVIEW_TYPES = Set.of("ENTRY", "EXIT", "ADHOC");
@@ -168,7 +168,34 @@ public class ProjectGateReviewServiceImpl implements IProjectGateReviewService
         {
             throw new ServiceException("评审类型仅支持 ENTRY/EXIT/ADHOC");
         }
-        int nextPhaseAllowed = GATE_PASS_SET.contains(reviewResult) ? 1 : 0;
+        // worst-wins P0 修复（pm-spec §5）：PASS 直通；CONDITIONAL_PASS 需结构化整改项
+        // （[{item,category,waivable,satisfied,dueDate,owner}]）且不存在 MANDATORY/PROFESSIONAL_VETO
+        // 未解除项、GENERAL 非关键项有责任人有期限方可放行；解析不出的旧自由文本按保守策略不放行。
+        // 校验落地前 CONDITIONAL_PASS 属高风险操作，需 pm:gate:conditional 单独授权（不复用 edit）。
+        int nextPhaseAllowed;
+        if (ProjectConstants.GATE_PASS.equals(reviewResult))
+        {
+            nextPhaseAllowed = 1;
+        }
+        else if (ProjectConstants.GATE_CONDITIONAL_PASS.equals(reviewResult))
+        {
+            if (!SecurityUtils.hasPermi(ProjectConstants.PERMI_GATE_CONDITIONAL))
+            {
+                throw new ServiceException("有条件通过（CONDITIONAL_PASS）需单独授权 "
+                        + ProjectConstants.PERMI_GATE_CONDITIONAL);
+            }
+            String blocking = GateConditionEvaluator.blockingReason(dto.getConditionItems());
+            if (blocking != null)
+            {
+                log.info("阶段评审 CONDITIONAL_PASS 整改项存在阻断（worst-wins 不放行）：projectId={} phaseId={} 原因={}",
+                        dto.getProjectId(), dto.getPhaseId(), blocking);
+            }
+            nextPhaseAllowed = blocking == null ? 1 : 0;
+        }
+        else
+        {
+            nextPhaseAllowed = 0;
+        }
         // Q116：评审人只能署真人——缺省取当前登录人，显式传入时也必须等于当前登录人，封堵代签
         Long currentUserId = SecurityUtils.getUserId();
         if (dto.getReviewerUserId() != null && !Objects.equals(dto.getReviewerUserId(), currentUserId))
@@ -191,7 +218,8 @@ public class ProjectGateReviewServiceImpl implements IProjectGateReviewService
         review.setRemark(dto.getRemark());
         gateReviewMapper.insert(review);
 
-        // 评审结果回写阶段：gate_result + allow_next_phase（PASS/CONDITIONAL_PASS→1，FAIL→0）
+        // 评审结果回写阶段：gate_result + allow_next_phase（PASS→1；CONDITIONAL_PASS 经 worst-wins
+        // 整改项判定后→1/0；FAIL→0）
         LambdaUpdateWrapper<ProjectPhase> update = Wrappers.lambdaUpdate();
         update.set(ProjectPhase::getGateResult, reviewResult)
                 .set(ProjectPhase::getAllowNextPhase, nextPhaseAllowed)

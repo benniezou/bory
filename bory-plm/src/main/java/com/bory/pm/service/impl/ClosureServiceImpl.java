@@ -10,6 +10,7 @@ import com.bory.common.exception.ServiceException;
 import com.bory.common.filter.TraceIdFilter;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.pm.constant.ProjectConstants;
+import com.bory.pm.domain.DeliverableVersion;
 import com.bory.pm.domain.Project;
 import com.bory.pm.domain.ProjectBomLink;
 import com.bory.pm.domain.ProjectBudget;
@@ -24,6 +25,7 @@ import com.bory.pm.domain.ProjectTask;
 import com.bory.pm.domain.dto.ClosureSaveDTO;
 import com.bory.pm.domain.vo.BudgetUsageVO;
 import com.bory.pm.domain.vo.ClosureCheckVO;
+import com.bory.pm.mapper.DeliverableVersionMapper;
 import com.bory.pm.mapper.ProjectBomLinkMapper;
 import com.bory.pm.mapper.ProjectBudgetItemMapper;
 import com.bory.pm.mapper.ProjectClosureMapper;
@@ -50,6 +52,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -71,6 +74,7 @@ public class ClosureServiceImpl implements IClosureService
     private final ProjectBomLinkMapper bomLinkMapper;
     private final ProjectPhaseMapper phaseMapper;
     private final ProjectTaskMapper taskMapper;
+    private final DeliverableVersionMapper deliverableVersionMapper;
     private final BudgetUsageSupport budgetUsageSupport;
     private final IProjectService projectService;
     private final BusinessNumberService businessNumberService;
@@ -86,6 +90,7 @@ public class ClosureServiceImpl implements IClosureService
                                 ProjectBomLinkMapper bomLinkMapper,
                                 ProjectPhaseMapper phaseMapper,
                                 ProjectTaskMapper taskMapper,
+                                DeliverableVersionMapper deliverableVersionMapper,
                                 BudgetUsageSupport budgetUsageSupport,
                                 IProjectService projectService,
                                 BusinessNumberService businessNumberService,
@@ -101,6 +106,7 @@ public class ClosureServiceImpl implements IClosureService
         this.bomLinkMapper = bomLinkMapper;
         this.phaseMapper = phaseMapper;
         this.taskMapper = taskMapper;
+        this.deliverableVersionMapper = deliverableVersionMapper;
         this.budgetUsageSupport = budgetUsageSupport;
         this.projectService = projectService;
         this.businessNumberService = businessNumberService;
@@ -256,7 +262,8 @@ public class ClosureServiceImpl implements IClosureService
         vo.setProjectId(projectId);
         List<ClosureCheckVO.Item> items = new ArrayList<>();
 
-        // 1. 交付物齐套：至少一条交付物，且全部为 DELIVERED/ACCEPTED
+        // 1. 交付物齐套：至少一条交付物，且全部为有效交付状态
+        //    （DELIVERY_VALID 含 WAIVED/HANDOVER：A03 PM-G56 豁免并入 delivery_status 视为满足，规则⑤）
         LambdaQueryWrapper<ProjectDeliverable> deliverableWrapper = Wrappers.lambdaQuery();
         deliverableWrapper.eq(ProjectDeliverable::getProjectId, projectId);
         List<ProjectDeliverable> deliverables = deliverableMapper.selectList(deliverableWrapper);
@@ -268,6 +275,31 @@ public class ClosureServiceImpl implements IClosureService
                 deliverableComplete ? "PASS" : "FAIL",
                 deliverables.isEmpty() ? "项目没有交付物记录"
                         : "共 " + deliverables.size() + " 项，未交付/未验收 " + invalidDeliverables + " 项"));
+
+        // 1b. 结项 EXIT 机器判据（AUDIT-002 §九 / pm-spec §6）：required_flag=1 且
+        //     accept_required=1 的交付物须存在 ACCEPTED 版本行；存量兼容口径——版本行机制
+        //     启用前（DDL 未执行或项目未建版本行），主档已达有效交付状态视为满足，不误伤既有数据。
+        List<ProjectDeliverable> exitRequired = deliverables.stream()
+                .filter(d -> Integer.valueOf(1).equals(d.getRequiredFlag())
+                        && Integer.valueOf(1).equals(d.getAcceptRequired()))
+                .filter(d -> !ProjectConstants.DELIVERY_VALID.contains(d.getDeliveryStatus()))
+                .collect(Collectors.toList());
+        Set<Long> acceptedVersionDeliverableIds = exitRequired.isEmpty() ? Set.of()
+                : deliverableVersionMapper.selectList(Wrappers.<DeliverableVersion>lambdaQuery()
+                        .in(DeliverableVersion::getDeliverableId,
+                                exitRequired.stream().map(ProjectDeliverable::getId)
+                                        .collect(Collectors.toList()))
+                        .eq(DeliverableVersion::getSubmitStatus, ProjectConstants.VERSION_ACCEPTED))
+                        .stream().map(DeliverableVersion::getDeliverableId)
+                        .collect(Collectors.toSet());
+        long exitMissingAccepted = exitRequired.stream()
+                .filter(d -> !acceptedVersionDeliverableIds.contains(d.getId()))
+                .count();
+        items.add(new ClosureCheckVO.Item("DELIVERABLE_EXIT_ACCEPTED", "必需交付物存在已验收版本",
+                exitMissingAccepted == 0 ? "PASS" : "FAIL",
+                exitMissingAccepted == 0
+                        ? "必需且需验收的交付物均存在 ACCEPTED 版本行（或存量有效交付兼容口径满足）"
+                        : "仍有 " + exitMissingAccepted + " 项必需交付物缺少 ACCEPTED 版本行"));
 
         // 2. 无未关闭的高/严重问题
         LambdaQueryWrapper<ProjectIssue> issueWrapper = Wrappers.lambdaQuery();
@@ -327,6 +359,8 @@ public class ClosureServiceImpl implements IClosureService
                 .eq(ProjectBomLink::getRelationStatus, ProjectConstants.BOM_RELATION_ACTIVE);
         long activeBomLinks = bomLinkMapper.selectCount(bomWrapper);
         boolean bomConsistent = activeBomLinks == 1;
+        // C12：bom_consistent 列已存在，本批接入 C 系列输出与 VO（不加新表新列）
+        vo.setBomConsistent(bomConsistent ? 1 : 0);
         items.add(new ClosureCheckVO.Item("BOM_CONSISTENT", "BOM 关联一致",
                 bomConsistent ? "PASS" : "FAIL",
                 activeBomLinks == 1 ? "已关联唯一有效 BOM" : "有效 BOM 关联数量为 " + activeBomLinks));
@@ -364,12 +398,24 @@ public class ClosureServiceImpl implements IClosureService
 
         // 7. Q117：累计确认成本 ≤ 生效预算（超支硬拦截；达预警阈值输出软提示，
         //    阈值走 sys_config 参数 erp.pm.cost.budgetWarnRatio，缺省 90%）
+        // C11 预算硬拦截（pm-spec §6/§7）：BUDGET_USAGE_OVER 与 BUDGET_USAGE_UNKNOWN
+        // （无生效预算/币种不可比）显式纳入结项 check——仅 NORMAL/WARN 通过，其余一律 FAIL 硬拦截。
         BudgetUsageVO usage = budgetUsageSupport.evaluate(project, budget,
                 budgetUsageSupport.sumConfirmedBaseAmount(projectId));
+        vo.setBudgetUsageLevel(usage.getLevel());
         boolean costWithinBudget = ProjectConstants.BUDGET_USAGE_NORMAL.equals(usage.getLevel())
                 || ProjectConstants.BUDGET_USAGE_WARN.equals(usage.getLevel());
+        String costDetail = usage.getMessage();
+        if (ProjectConstants.BUDGET_USAGE_OVER.equals(usage.getLevel()))
+        {
+            costDetail = "预算用量超支（结项硬拦截）：" + costDetail;
+        }
+        else if (ProjectConstants.BUDGET_USAGE_UNKNOWN.equals(usage.getLevel()))
+        {
+            costDetail = "预算用量无法比对（无生效预算或币种不可比，结项硬拦截）：" + costDetail;
+        }
         items.add(new ClosureCheckVO.Item("COST_WITHIN_BUDGET", "累计确认成本不超预算",
-                costWithinBudget ? "PASS" : "FAIL", usage.getMessage()));
+                costWithinBudget ? "PASS" : "FAIL", costDetail));
 
         vo.setItems(items);
         vo.setPassed(items.stream().allMatch(item -> "PASS".equals(item.getResult())));

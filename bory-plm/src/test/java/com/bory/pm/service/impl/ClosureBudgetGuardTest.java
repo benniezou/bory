@@ -125,7 +125,8 @@ class ClosureBudgetGuardTest
         closureService = new ClosureServiceImpl(projectMapper,
                 mock(ProjectClosureMapper.class), statusLogMapper,
                 deliverableMapper, issueMapper, costRecordMapper, budgetItemMapper,
-                bomLinkMapper, phaseMapper, taskMapper, support,
+                bomLinkMapper, phaseMapper, taskMapper,
+                mock(com.bory.pm.mapper.DeliverableVersionMapper.class), support,
                 projectService, mock(BusinessNumberService.class), mock(ObjectMapper.class));
         costService = new CostServiceImpl(costRecordMapper, projectService,
                 mock(IExchangeRateService.class), mock(BusinessNumberService.class), support);

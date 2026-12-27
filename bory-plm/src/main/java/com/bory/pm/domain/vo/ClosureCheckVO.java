@@ -15,6 +15,10 @@ public class ClosureCheckVO
     private List<Item> items;
     private Integer unresolvedIssueCount;
     private Integer unconfirmedCostCount;
+    /** C12：BOM 关联一致判定（1 一致 / 0 不一致，随 C 系列输出进 VO） */
+    private Integer bomConsistent;
+    /** C11：预算用量标记（NORMAL/WARN/OVER/UNKNOWN，OVER 与 UNKNOWN 为结项硬拦截） */
+    private String budgetUsageLevel;
 
     public Long getProjectId() { return projectId; }
     public void setProjectId(Long projectId) { this.projectId = projectId; }
@@ -26,6 +30,10 @@ public class ClosureCheckVO
     public void setUnresolvedIssueCount(Integer unresolvedIssueCount) { this.unresolvedIssueCount = unresolvedIssueCount; }
     public Integer getUnconfirmedCostCount() { return unconfirmedCostCount; }
     public void setUnconfirmedCostCount(Integer unconfirmedCostCount) { this.unconfirmedCostCount = unconfirmedCostCount; }
+    public Integer getBomConsistent() { return bomConsistent; }
+    public void setBomConsistent(Integer bomConsistent) { this.bomConsistent = bomConsistent; }
+    public String getBudgetUsageLevel() { return budgetUsageLevel; }
+    public void setBudgetUsageLevel(String budgetUsageLevel) { this.budgetUsageLevel = budgetUsageLevel; }
 
     /** 单项检查结果 */
     public static class Item
