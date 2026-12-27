@@ -3,14 +3,14 @@
  * FE-07-05 步骤执行追溯 —— 11 项追溯字段全列（K01）
  *
  * 关键纪律：
- * - 时间线要求保留「首次失败 + 重提成功」两次过程；mes_esop_execution_step 一步一行=最终裁决，
- *   追加式提交明细（submissionNo）有表无查询端点 → 本页时间线为【最终裁决时间线】，多次提交明细为数据缺口（FE-G61/62）。
+ * - 追加式提交明细已接真实端点 GET /mes/esop/execution/{executionId}/steps/{stepId}/submits
+ *   （只读，execution:list 复用；submissionNo 升序，原始值不覆盖 H04）→ 重提过程逐次上屏。
  * - 步骤内容版本取 sopStepId 对应的当时快照；是否安全关键由版本内容快照 safetyCriticalFlag 关联。
  */
 import type { EsopProgress, EsopStepRow } from '@/api/mes/esop/replay'
 import { replayGetExecution, replayGetSopVersionContent, replayListSteps } from '@/api/mes/esop/replay'
+import { listStepSubmits, type MesEsopExecutionStepDetail } from '@/api/mes/esop/execution'
 import type { EsopSnapshotContent } from './types'
-import GapCard from './GapCard.vue'
 
 const props = defineProps<{ executionId: string }>()
 const emit = defineEmits<{ (e: 'pickParam', stepId: string): void }>()
@@ -19,6 +19,8 @@ const loading = ref(false)
 const steps = ref<EsopStepRow[]>([])
 const progress = ref<EsopProgress>()
 const snapshot = ref<EsopSnapshotContent>()
+/** stepId → 追加式提交明细（服务端真实数据） */
+const detailsMap = ref<Record<string, MesEsopExecutionStepDetail[]>>({})
 
 async function load() {
   if (!props.executionId) return
@@ -28,6 +30,17 @@ async function load() {
     progress.value = p.data
     const s = await replayListSteps(props.executionId)
     steps.value = (s.data || []).slice().sort((a, b) => (a.stepNo || 0) - (b.stepNo || 0))
+    // 提交明细逐步骤拉取（提交数=明细行数，重提过程不再属数据缺口 FE-G61/62 已回填）
+    const entries = await Promise.all(
+      steps.value.map((st: EsopStepRow) =>
+        listStepSubmits(props.executionId, String(st.id))
+          .then((r) => [String(st.id), r.data || []] as [string, MesEsopExecutionStepDetail[]])
+          .catch(() => [String(st.id), [] as MesEsopExecutionStepDetail[]] as [string, MesEsopExecutionStepDetail[]]),
+      ),
+    )
+    const map: Record<string, MesEsopExecutionStepDetail[]> = {}
+    entries.forEach(([k, v]: [string, MesEsopExecutionStepDetail[]]) => (map[k] = v))
+    detailsMap.value = map
     if (p.data?.sopVersionId) {
       const c = await replayGetSopVersionContent(String(p.data.sopVersionId))
       const data: any = c.data || {}
@@ -36,6 +49,10 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function submitsOf(stepId?: string): MesEsopExecutionStepDetail[] {
+  return (stepId != null && detailsMap.value[String(stepId)]) || []
 }
 
 /** snapshotStepId → 快照步骤（取 safetyCriticalFlag / 标题 / 内容版本） */
@@ -51,13 +68,29 @@ function snapOf(row: EsopStepRow) {
   return snapStepMap.value[String(row.sopStepId)]
 }
 
-/** 时间线（最终裁决）：开始→完成/中止 + 警告确认点，重提过程缺口显式 */
+/** 时间线：开始→逐次提交（追加明细真实数据）→完成/终局，重提过程逐次可证（H04 原始值不覆盖） */
 const timeline = computed(() => {
   const items: Array<{ time: string; title: string; type: string; desc: string }> = []
   const e = progress.value?.execution
   if (e?.startTime) items.push({ time: e.startTime, title: '执行开始', type: 'primary', desc: `执行人 ${e.employeeId}` })
   for (const st of steps.value) {
     if (st.startTime) items.push({ time: st.startTime, title: `步骤 ${st.stepNo} 开始`, type: 'info', desc: snapOf(st)?.stepTitle || '' })
+    for (const d of submitsOf(st.id)) {
+      items.push({
+        time: d.submittedAt || d.createTime || '',
+        title: `步骤 ${st.stepNo} 提交 #${d.submissionNo}`,
+        type: d.resultStatus === 'FAIL' ? 'danger' : d.resultStatus === 'PASS' ? 'success' : 'warning',
+        desc: [
+          d.measuredValue != null ? `实测 ${d.measuredValue}${d.unit || ''}` : '',
+          d.paramCheckResult ? `参数 ${d.paramCheckResult}` : '',
+          d.resultStatus ? `结果 ${d.resultStatus}` : '',
+          d.operatorId ? `提交人 ${d.operatorId}` : '',
+          d.evidenceId ? `证据 ${d.evidenceId}` : '',
+        ]
+          .filter(Boolean)
+          .join('；'),
+      })
+    }
     if (st.finishTime)
       items.push({
         time: st.finishTime,
@@ -81,10 +114,10 @@ watch(() => props.executionId, load, { immediate: true })
 
 <template>
   <div v-loading="loading">
-    <el-alert type="warning" :closable="false" class="mb8">
+    <el-alert type="success" :closable="false" class="mb8">
       <template #title>
-        下列时间线为【每步最终裁决】。首次失败后重提的多次过程依赖追加式提交明细（H04：重新测量不得覆盖原始值），
-        当前无查询端点 → 同一步骤的历史提交（submissionNo 1..n）在下方缺口卡显式声明，不以最终值冒充完整过程。
+        时间线含<b>逐次追加提交明细</b>（GET /steps/{stepId}/submits，submissionNo 升序、原始值不覆盖 H04）：
+        首次失败 + 重提成功两次过程均可上屏举证；一步一行的最终裁决仍单列于下表终局行。
       </template>
     </el-alert>
 
@@ -123,10 +156,13 @@ watch(() => props.executionId, load, { immediate: true })
       <el-table-column label="参数结果" width="140">
         <template #default="scope">{{ scope.row.measuredValue != null ? `${scope.row.measuredValue}${scope.row.unit || ''} · ${scope.row.paramCheckResult || '-'}` : '-' }}</template>
       </el-table-column>
-      <el-table-column label="是否经过重新执行 / 证据关联" width="150">
+      <el-table-column label="是否经过重新执行 / 证据关联" width="170">
         <template #default="scope">
-          <el-tooltip content="重执行次数=提交明细行数；多次提交明细无端点（FE-G61），证据请在参数与证据页签查看" placement="top">
+          <el-tooltip content="重执行次数=提交明细行数（GET /steps/{stepId}/submits，含每次实测值与判定，H04 不覆盖原值）" placement="top">
             <span>
+              <el-tag :type="submitsOf(String(scope.row.id)).length > 1 ? 'warning' : 'info'" size="small">
+                提交 {{ submitsOf(String(scope.row.id)).length }} 次
+              </el-tag>
               <el-button link type="primary" @click="emit('pickParam', String(scope.row.id))">证据/参数</el-button>
             </span>
           </el-tooltip>
@@ -141,13 +177,6 @@ watch(() => props.executionId, load, { immediate: true })
         <div class="tl__desc">{{ t.desc }}</div>
       </el-timeline-item>
     </el-timeline>
-
-    <GapCard
-      title="同一步骤的多次提交明细（submissionNo / 每次实测值 / 每次判定）"
-      gap-no="FE-G61 / FE-G62（回填 FE-G38/39）"
-      detail="mes_esop_execution_step_detail 已有实体（submissionNo、measuredValue、paramCheckResult、submittedAt），但 ESOP 控制器未暴露明细查询端点。H04「重测不覆盖原值」与 FE-T60 验收在该端点落地前无法在 UI 完整举证。"
-      pending="后端新增 GET /mes/esop/execution/step/{stepId}/submissions（只读，按 submissionNo 升序）"
-    />
   </div>
 </template>
 

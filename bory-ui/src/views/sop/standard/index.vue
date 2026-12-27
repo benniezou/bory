@@ -40,6 +40,9 @@ const query = reactive({
   status: undefined as string | undefined,
   riskLevel: undefined as string | undefined,
   ownerUserId: undefined as string | undefined,
+  versionStatus: undefined as string | undefined,
+  effectiveFrom: undefined as string | undefined,
+  effectiveTo: undefined as string | undefined,
 })
 
 /** 分类（树/映射两用） */
@@ -135,7 +138,7 @@ function handleMasterStatus(row: SopStandardRow, status: string) {
   <div class="app-container">
     <el-tabs v-model="activeTab">
       <el-tab-pane label="标准档案" name="standard">
-        <!-- 筛选区：主档状态与版本状态分列（X09）；版本状态/生效时间区间后端暂不支持（见缺口报告） -->
+        <!-- 筛选区：主档状态与版本状态分列（X09）；版本状态/生效区间（相交语义）后端已支持（SopMaster 查询扩展字段） -->
         <el-form ref="queryRef" v-show="showSearch" :model="query" inline>
           <el-form-item label="编号" prop="sopCode">
             <el-input v-model="query.sopCode" placeholder="SOP 编号关键字" clearable style="width: 150px" @keyup.enter="handleQuery" />
@@ -165,12 +168,38 @@ function handleMasterStatus(row: SopStandardRow, status: string) {
               <el-option v-for="u in userOptions" :key="String(u.userId)" :label="u.cnName || u.userName" :value="String(u.userId)" />
             </el-select>
           </el-form-item>
+          <el-form-item label="版本状态" prop="versionStatus">
+            <el-select v-model="query.versionStatus" clearable placeholder="全部（X10 与主档状态分列）" style="width: 160px">
+              <el-option v-for="d in sop_version_status" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="生效区间" prop="effectiveFrom">
+            <el-date-picker
+              v-model="query.effectiveFrom"
+              type="date"
+              value-format="YYYY-MM-DD"
+              placeholder="起（含）"
+              clearable
+              style="width: 140px"
+            />
+            <span style="margin: 0 4px">—</span>
+            <el-form-item prop="effectiveTo" style="margin-bottom: 0">
+              <el-date-picker
+                v-model="query.effectiveTo"
+                type="date"
+                value-format="YYYY-MM-DD"
+                placeholder="止（不含）"
+                clearable
+                style="width: 140px"
+              />
+            </el-form-item>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
             <el-button icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
-        <el-alert type="info" :closable="false" show-icon style="margin-bottom: 8px" title="筛选口径：版本状态（7 态）与生效时间区间筛选后端未实现，请在「版本管理」面板按版本查看；适用产品/工序摘要属跨域只读聚合（FE-G10），接口未提供。" />
+        <el-alert type="info" :closable="false" show-icon style="margin-bottom: 8px" title="筛选口径：版本状态=当前最新版本（DRAFT…RETIRED，与主档状态分列 X10）；生效区间为「相交」语义——存在版本的 [effective_time, expire_time) 与所选 [from, to) 相交即命中（I2 左闭右开）。适用产品/工序摘要属跨域只读聚合（FE-G10），接口未提供。" />
 
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">
@@ -216,11 +245,11 @@ function handleMasterStatus(row: SopStandardRow, status: string) {
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="更新人/时间" width="150" align="center">
+          <el-table-column label="更新人/更新时间" width="170" align="center">
             <template #default="scope">
-              <!-- 后端列表 VO 未含 update_by/update_time（缺口），暂展示创建信息 -->
-              <div class="cell-line">{{ scope.row.createBy || '-' }}</div>
-              <div class="cell-line">{{ scope.row.gmtCreate || '-' }}</div>
+              <!-- SopStandardVO 审计列 update_by/update_time；旧数据缺列时回落创建信息 -->
+              <div class="cell-line">{{ scope.row.updateBy || scope.row.createBy || '-' }}</div>
+              <div class="cell-line">{{ scope.row.updateTime || scope.row.gmtCreate || '-' }}</div>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="300" align="center" fixed="right">

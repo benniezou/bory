@@ -7,7 +7,8 @@
  * - 分权：常规提交走 /step/submit（execution:submit）；授权放行=WARN_ACK、
  *   跳过=SKIPPED 必须走 /step/authorize（execution:ack-authorize，安全关键步骤服务端二次拒绝）。
  * - 参数：范围/精度来自 SOP 版本快照，前端只展示不判定，后端按闭区间 L≤x≤U 终判；
- *   重新测量不覆盖原始值——每次提交追加明细（mes_esop_execution_step_detail，后端端点未暴露，见交付说明缺口）。
+ *   重新测量不覆盖原始值——每次提交追加明细，GET /{executionId}/steps/{stepId}/submits 真实拉取
+ *   （submissionNo 1..n 时间升序，原始值不覆盖，FE-07 K01/H04）。
  * - 完成率分母取执行快照必需步骤（V09）；完成率 100% ≠ 可完成（CanFinish 正交，安全关键异常未解除即阻断）。
  * - 步骤顺序由 SOP 版本决定，前端不得调序；执行不回写产量。
  */
@@ -18,6 +19,7 @@ import {
   getEsopExecutionProgress,
   listExecutionSteps,
   listEsopExecution,
+  listStepSubmits,
   openEsopExecution,
   resumeEsopExecution,
   submitExecutionStep,
@@ -27,6 +29,7 @@ import {
   type EsopStepSubmit,
   type MesEsopExecution,
   type MesEsopExecutionStep,
+  type MesEsopExecutionStepDetail,
 } from '@/api/mes/esop/execution'
 import type { EsopCandidate } from '@/api/mes/esop/site'
 import { listEvidenceByExecution, type MesEsopEvidence } from '@/api/mes/esop/evidence'
@@ -47,14 +50,37 @@ const execution = ref<MesEsopExecution>()
 const progress = ref<EsopExecutionProgress>()
 const steps = ref<MesEsopExecutionStep[]>([])
 const evidenceOptions = ref<EvidenceLite[]>([])
-/** 明细时间线占位：提交动作的前端留痕（后端 /step/details 端点未暴露，正式明细以服务端追加式记录为准） */
+/** 会话内操作留痕（仅本机流水，正式提交明细走服务端 submits 端点） */
 const submitTimeline = ref<{ time: string; text: string }[]>([])
+/** 当前选中步骤的追加式提交明细（服务端真实数据，submissionNo 升序，原始值不覆盖 H04） */
+const stepDetails = ref<MesEsopExecutionStepDetail[]>([])
+const detailsLoading = ref(false)
+
+function loadStepSubmits(executionId?: string, stepId?: string) {
+  if (!executionId || !stepId) {
+    stepDetails.value = []
+    return Promise.resolve()
+  }
+  detailsLoading.value = true
+  return listStepSubmits(String(executionId), String(stepId))
+    .then((res) => {
+      stepDetails.value = res.data || []
+    })
+    .finally(() => {
+      detailsLoading.value = false
+    })
+}
 
 type EvidenceLite = { id: string; label: string; raw: MesEsopEvidence }
 
 // ---------------- 开执行 / 载入 ----------------
 
 function loadProgress(id: string) {
+  // 切换执行单时清空步骤焦点与明细（明细按 execution+step 校验，跨执行查询服务端拒绝）
+  if (String(progress.value?.executionId || '') !== String(id)) {
+    activeStepId.value = undefined
+    stepDetails.value = []
+  }
   return Promise.all([getEsopExecutionProgress(id), listExecutionSteps(id), listEvidenceByExecution(id)]).then(
     ([p, s, ev]) => {
       progress.value = p.data
@@ -135,6 +161,7 @@ function selectStep(row: MesEsopExecutionStep) {
   submitForm.confirmFlag = false
   submitForm.evidenceId = undefined
   submitForm.readingSeconds = undefined
+  loadStepSubmits(currentExecId.value, row.id)
 }
 
 function pushTimeline(text: string) {
@@ -155,7 +182,11 @@ function doSubmit(data: EsopStepSubmit, tip: string) {
           data.resultStatus ? '/' + data.resultStatus : ''
         }${data.measuredValue ? ' 实测 ' + data.measuredValue : ''}`,
       )
-      return progress.value?.executionId ? loadProgress(String(progress.value.executionId)) : undefined
+      return progress.value?.executionId
+        ? loadProgress(String(progress.value.executionId)).then(() =>
+            loadStepSubmits(String(progress.value?.executionId), activeStepId.value),
+          )
+        : undefined
     })
     .finally(() => {
       submitting.value = false
@@ -407,15 +438,46 @@ defineExpose({ currentExecId })
           </div>
           <el-empty v-else description="点击左侧步骤行开始操作" :image-size="60" />
 
-          <!-- 追加式提交明细时间线（占位）：正式载体为 mes_esop_execution_step_detail，后端只读端点未暴露 -->
-          <div class="timeline-box">
-            <div class="timeline-title">提交明细时间线（前端留痕占位 · 原始值不覆盖 H04 · 明细端点待后端提供）</div>
-            <el-timeline v-if="submitTimeline.length">
-              <el-timeline-item v-for="(t, i) in submitTimeline" :key="i" :timestamp="t.time" size="small">
-                {{ t.text }}
-              </el-timeline-item>
-            </el-timeline>
-            <div v-else class="meta-text">暂无提交动作</div>
+          <!-- 追加式提交明细时间线（服务端真实数据：一步全部提交按时间升序回读，原始值不覆盖 H04） -->
+          <div v-loading="detailsLoading" class="timeline-box">
+            <div class="timeline-title">提交明细（当前步骤，服务端追加式记录）</div>
+            <template v-if="stepDetails.length">
+              <el-table :data="stepDetails" border size="small" max-height="200">
+                <el-table-column label="#" prop="submissionNo" width="42" align="center" />
+                <el-table-column label="时间" prop="submittedAt" width="150" />
+                <el-table-column label="结果" width="90" align="center">
+                  <template #default="s">
+                    <dict-tag v-if="s.row.resultStatus" :options="mes_esop_step_result_status" :value="s.row.resultStatus" />
+                    <span v-else>-</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="实测值" min-width="110">
+                  <template #default="s">{{ s.row.measuredValue ?? '-' }}{{ s.row.unit || '' }}</template>
+                </el-table-column>
+                <el-table-column label="参数判定" width="80" align="center">
+                  <template #default="s">
+                    <el-tag v-if="s.row.paramCheckResult" size="small" :type="s.row.paramCheckResult === 'PASS' ? 'success' : 'danger'">
+                      {{ s.row.paramCheckResult }}
+                    </el-tag>
+                    <span v-else>-</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="证据" prop="evidenceId" width="80" show-overflow-tooltip>
+                  <template #default="s">{{ s.row.evidenceId || '-' }}</template>
+                </el-table-column>
+                <el-table-column label="提交人" prop="operatorId" width="110" show-overflow-tooltip />
+              </el-table>
+            </template>
+            <div v-else class="meta-text">{{ activeStepId ? '该步骤暂无提交明细' : '点击左侧步骤行查看其提交明细' }}</div>
+            <el-collapse v-if="submitTimeline.length" class="session-log">
+              <el-collapse-item title="本次会话操作流水（本机留痕，仅参考）" name="log">
+                <el-timeline>
+                  <el-timeline-item v-for="(t, i) in submitTimeline" :key="i" :timestamp="t.time" size="small">
+                    {{ t.text }}
+                  </el-timeline-item>
+                </el-timeline>
+              </el-collapse-item>
+            </el-collapse>
           </div>
         </el-col>
       </el-row>
@@ -539,6 +601,10 @@ defineExpose({ currentExecId })
   font-size: 12px;
   color: var(--el-text-color-secondary);
   margin-bottom: 6px;
+}
+.session-log {
+  margin-top: 8px;
+  border-top: 1px dashed var(--el-border-color-lighter);
 }
 :deep(.row-active) {
   background: var(--el-color-primary-light-9);

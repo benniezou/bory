@@ -10,8 +10,8 @@
  */
 import type { EsopIssueSubStatus, EsopIssueType } from '@/api/mes/esop/issue'
 
-/** 流转动作模式（详情抽屉与动作弹窗共用） */
-export type EsopActionMode = 'assign' | 'process' | 'review' | 'close' | 'reopen'
+/** 流转动作模式（详情抽屉与动作弹窗共用；close=FIXED 有效关闭，closeRejected=REJECTED 无效关闭） */
+export type EsopActionMode = 'assign' | 'process' | 'review' | 'close' | 'closeRejected' | 'reopen'
 
 /** 九类来源 × 15 项二级分类（§二全量保留） */
 export interface EsopSourceCategory {
@@ -110,7 +110,7 @@ export const FAMILY_POLICIES: { family: string; policy: string; basis: string }[
   { family: '安全类（SAFETY_RISK）', policy: '立即阻断，不受 OBSERVE 豁免', basis: 'C05 缺失≠豁免 + 专业否决' },
 ]
 
-/** CanResume 四项（§八公式；后端 resume-check 端点无载体，前端只读核验展示） */
+/** CanResume 四项（§八公式；POST /{issueId}/resume-check 已上线，单项三值如实渲染，pass=null 为无载体不可判定） */
 export const CAN_RESUME_ITEMS: { key: string; name: string; desc: string }[] = [
   { key: 'professionalApproved', name: 'ProfessionalApproved', desc: '对应专业负责人确认处理结果；SOP_MISSING/CONTENT_ERROR 以整改后新版本已发布为准（U03 同链）' },
   { key: 'requiredEvidenceComplete', name: 'RequiredEvidenceComplete', desc: '必需处理证据已完成（证据走 DMS 引用，不复制）' },
@@ -129,5 +129,5 @@ export const IDEMPOTENT_KEY_NOTE =
 
 /** SOP 类默认处理人口径（U04） */
 export const DEFAULT_HANDLER_NOTE =
-  '默认处理人应取 sop_master.owner_user_id（SOP 责任人）。后端登记接口暂不接收 handlerUserId、亦无 owner_user_id 查询载体：' +
-  '登记时在本页选择 SOP 责任人预填，登记成功后由前端紧随其后调用 assign 落默认处理人，改派仍须留痕。'
+  '默认处理人应取 sop_master.owner_user_id（SOP 责任人）。列表/详情 VO 已回填 ownerUserId（登记时跨域只读快照）：' +
+  '分派弹窗默认预填该责任人，可改选他人；改派仍须留痕理由。'

@@ -11,6 +11,8 @@
 import { ElMessage } from 'element-plus'
 import type { EsopReplayCandidate, EsopReplayResult, ReplayMatchTestRequest } from '@/api/mes/esop/replay'
 import { replayMatchSnapshot, replaySimulateMatch } from '@/api/mes/esop/replay'
+import { getMatchExplanation, type EsopMatchResult } from '@/api/mes/esop/esopMatch'
+import MatchResultPanel from '../../match/MatchResultPanel.vue'
 import GapCard from './GapCard.vue'
 
 const props = defineProps<{ matchId: string }>()
@@ -105,6 +107,21 @@ function asStr(v: unknown): string | undefined {
   return v == null || v === '' ? undefined : String(v)
 }
 
+/** 逐维解释（GET /mes/esop/match/{id}/explanation，权限 query or replay）：快照重渲染结构化判定，不重算 */
+const explainVisible = ref(false)
+const explainLoading = ref(false)
+const explainResult = ref<EsopMatchResult | null>(null)
+function openExplanation() {
+  if (!props.matchId) return
+  explainVisible.value = true
+  explainLoading.value = true
+  getMatchExplanation(props.matchId)
+    .then((res) => {
+      explainResult.value = res.data || null
+    })
+    .finally(() => (explainLoading.value = false))
+}
+
 function fmtTime(t?: string) {
   return t ? String(t).replace('T', ' ').slice(0, 19) : '-'
 }
@@ -132,6 +149,17 @@ watch(() => props.matchId, loadSnapshot, { immediate: true })
       <el-alert type="success" :closable="false" class="mb8">
         <template #title>视图 A 直接读取原始快照（replay 端点恒等返回，不重算、不 join 现行表），<b>审计与追责一律以本视图为准</b>。</template>
       </el-alert>
+      <div class="explain-bar">
+        <el-button
+          v-hasPermi="['mes:esop:match:query', 'mes:esop:match:replay']"
+          type="primary"
+          plain
+          size="small"
+          icon="Document"
+          @click="openExplanation"
+        >查看逐维解释</el-button>
+        <span class="explain-tip">按已落库 evaluation 段重渲染逐维判定（输入值/规则值/匹配态/说明）；历史行无结构化段回落 matchReason 文本。</span>
+      </div>
       <el-table :data="infoRows" border size="small">
         <el-table-column label="回放信息项" prop="k" width="240" />
         <el-table-column label="当时值（快照原样）" prop="v" />
@@ -209,10 +237,20 @@ watch(() => props.matchId, loadSnapshot, { immediate: true })
         class="mt8"
         title="按当时 match_rule_version 的规则重算"
         gap-no="FE-G59"
-        detail="视图 B 的严格定义要求「历史规则行 + 历史输入」重算；后端 test 端点走现行规则链，规则版本定位重算无端点。当前结果只能标注为『现行规则 + 快照输入』的近似对照。"
+        detail="视图 B 的严格定义要求「历史规则行 + 历史输入」重算；后端 test 端点走现行规则链（可按 applicabilityRowId 指定单行预演），整体规则版本定位重算无端点。当前结果只能标注为『现行规则 + 快照输入』的近似对照。"
         pending="后端提供 ruleVersion 入参的模拟端点"
       />
     </div>
+
+    <!-- 逐维解释抽屉（复用匹配结果渲染层：结构化维度矩阵 + matchReason 回落） -->
+    <el-drawer v-model="explainVisible" size="70%" append-to-body title="逐维解释（快照重渲染，只读不重算）">
+      <MatchResultPanel
+        :result="explainResult"
+        :loading="explainLoading"
+        action-label="历史解释"
+        action-tip="evaluation 段自 rule_snapshot 回读，历史不重查当前规则（M12）"
+      />
+    </el-drawer>
   </div>
 </template>
 
@@ -229,6 +267,16 @@ watch(() => props.matchId, loadSnapshot, { immediate: true })
 }
 .explain {
   margin-top: 12px;
+}
+.explain-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.explain-tip {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 .explain__title {
   font-weight: 600;

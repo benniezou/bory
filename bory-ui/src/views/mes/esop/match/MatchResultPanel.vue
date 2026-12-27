@@ -7,10 +7,12 @@
  * - 冲突分区 OBSERVE 提示（Z03）：冲突候选不入选、其余照常展示、不阻断；本页只读，
  *   不改规则、不手工指定 SOP（FE-03-04），修正走规则配置页。
  * - Z09 算法版本（matchRuleVersion）与规则行链版本分列展示；Z10 幂等键/三计数/快照三件套留痕。
- * - 逐维度 MATCH/NO_MATCH/NOT_REQUIRED：透出字段 dimensionResults 存在即渲染矩阵，
- *   否则回落 matchReason 文本并标注接口缺口。
+ * - 逐维度 MATCH/NO_MATCH/NOT_REQUIRED：dimensionResults 为结构化对象数组
+ *   （EsopMatchResultVO.DimensionResultVO：维度/输入值/规则值/匹配方式/判定/说明），
+ *   候选级=主命中规则口径，规则行级=该行 evaluation 段（M12 历史不重查）；
+ *   候选无结构化段时回落 matchReason 文本（回放历史行即无该段）。
  */
-import type { EsopMatchCandidate, EsopMatchResult } from '@/api/mes/esop/esopMatch'
+import type { EsopMatchCandidate, EsopMatchDimensionResult, EsopMatchResult, EsopMatchRuleRef } from '@/api/mes/esop/esopMatch'
 
 const props = defineProps<{
   result: EsopMatchResult | null
@@ -57,17 +59,42 @@ const verdictText: Record<string, string> = {
   NOT_REQUIRED: '未要求',
 }
 
-/** 候选行可用的逐维度结果：候选级优先，其次任一命中规则携带 */
-function dimsOf(row: EsopMatchCandidate): Record<string, string> | null {
-  if (row.dimensionResults && Object.keys(row.dimensionResults).length) return row.dimensionResults
-  const withDims = (row.hitRules || []).find((r) => r.dimensionResults && Object.keys(r.dimensionResults).length)
-  return withDims?.dimensionResults || null
+/** 候选行可用的逐维度判定（结构化对象数组）：候选级优先，其次任一命中规则携带 */
+function dimsOf(row: EsopMatchCandidate): EsopMatchDimensionResult[] | null {
+  if (row.dimensionResults && row.dimensionResults.length) return row.dimensionResults
+  const withDims = (row.hitRules || []).find((r: EsopMatchRuleRef) => r.dimensionResults && r.dimensionResults.length)
+  return withDims?.dimensionResults?.length ? withDims.dimensionResults : null
 }
 
-function dimRows(row: EsopMatchCandidate): Array<{ name: string; verdict: string }> {
-  const dims = dimsOf(row)
+/** 维度行：输入值/规则值缺失显式标注（缺失≠通配，不显示为"不限"） */
+function dimRowsOf(dims: EsopMatchDimensionResult[] | null): Array<{
+  name: string
+  dimension?: string
+  inputValue: string
+  ruleValue: string
+  matchMode?: string
+  verdict: string
+  description?: string
+}> {
   if (!dims) return []
-  return Object.entries(dims).map(([k, v]) => ({ name: dimLabel[k] || k, verdict: v }))
+  return dims.map((d: EsopMatchDimensionResult) => ({
+    name: dimLabel[d.dimension || ''] || d.dimension || '-',
+    dimension: d.dimension,
+    inputValue: d.inputValue ?? '（缺失）',
+    ruleValue: d.ruleValue ?? '（未声明）',
+    matchMode: d.matchMode,
+    verdict: d.matchState || '',
+    description: d.description,
+  }))
+}
+
+function dimRows(row: EsopMatchCandidate) {
+  return dimRowsOf(dimsOf(row))
+}
+
+/** 规则行自身的逐维判定（命中规则表展开列） */
+function ruleDims(rule: EsopMatchRuleRef) {
+  return dimRowsOf(rule.dimensionResults || null)
 }
 
 function hasSafetyMissing(): boolean {
@@ -153,17 +180,25 @@ function hasSafetyMissing(): boolean {
               <div style="margin-bottom: 8px">
                 <b>入选/排除原因：</b>{{ scope.row.matchReason || '-' }}
               </div>
-              <!-- 逐维度检查表（FE-03-03）：NOT_REQUIRED（未配置限制）与 NO_MATCH（配置但不符）必须可区分 -->
+              <!-- 逐维度检查表（FE-03-03）：输入值/规则值/匹配态/说明；NOT_REQUIRED（未配置限制）与 NO_MATCH（配置但不符）必须可区分 -->
               <template v-if="dimRows(scope.row).length">
-                <div style="font-weight: 600; margin-bottom: 4px">逐维度判定</div>
-                <el-table :data="dimRows(scope.row)" border size="small" style="margin-bottom: 8px; max-width: 560px">
-                  <el-table-column label="检查项" prop="name" min-width="120" />
-                  <el-table-column label="结果" width="120" align="center">
+                <div style="font-weight: 600; margin-bottom: 4px">逐维度判定（候选级=主命中规则口径，快照重渲染不重算）</div>
+                <el-table :data="dimRows(scope.row)" border size="small" style="margin-bottom: 8px">
+                  <el-table-column label="检查项" prop="name" min-width="110" />
+                  <el-table-column label="输入值" prop="inputValue" min-width="120" show-overflow-tooltip />
+                  <el-table-column label="规则值" prop="ruleValue" min-width="120" show-overflow-tooltip />
+                  <el-table-column label="匹配方式" width="90" align="center">
+                    <template #default="s">{{ s.row.matchMode || '-' }}</template>
+                  </el-table-column>
+                  <el-table-column label="判定" width="100" align="center">
                     <template #default="s">
                       <el-tag :type="(verdictTag[s.row.verdict] as any) || 'info'" size="small">
-                        {{ verdictText[s.row.verdict] || s.row.verdict }}
+                        {{ verdictText[s.row.verdict] || s.row.verdict || '-' }}
                       </el-tag>
                     </template>
+                  </el-table-column>
+                  <el-table-column label="说明" prop="description" min-width="180" show-overflow-tooltip>
+                    <template #default="s">{{ s.row.description || '-' }}</template>
                   </el-table-column>
                 </el-table>
               </template>
@@ -171,11 +206,39 @@ function hasSafetyMissing(): boolean {
                 v-else
                 type="info"
                 :closable="false"
-                title="后端暂未透出结构化逐维度结果（接口缺口：candidates[].dimensionResults / GET /{id}/explanation），当前以 matchReason 文本解释。"
+                title="该候选行无结构化逐维度段（历史落库行无 evaluation 快照），当前以 matchReason 文本解释。"
                 style="margin-bottom: 8px"
               />
-              <div style="font-weight: 600; margin-bottom: 4px">命中规则（全部，不止主规则；含规则快照引用 M12）</div>
-              <el-table :data="scope.row.hitRules || []" border size="small" max-width="760px">
+              <div style="font-weight: 600; margin-bottom: 4px">命中规则（全部，不止主规则；含逐规则 evaluation 段 M12）</div>
+              <el-table :data="scope.row.hitRules || []" border size="small" max-width="960px">
+                <el-table-column type="expand">
+                  <template #default="rs">
+                    <div style="padding: 6px 16px">
+                      <template v-if="ruleDims(rs.row).length">
+                        <div style="font-weight: 600; margin-bottom: 4px">本规则行逐维度判定</div>
+                        <el-table :data="ruleDims(rs.row)" border size="small">
+                          <el-table-column label="检查项" prop="name" min-width="110" />
+                          <el-table-column label="输入值" prop="inputValue" min-width="120" show-overflow-tooltip />
+                          <el-table-column label="规则值" prop="ruleValue" min-width="120" show-overflow-tooltip />
+                          <el-table-column label="匹配方式" width="90" align="center">
+                            <template #default="s">{{ s.row.matchMode || '-' }}</template>
+                          </el-table-column>
+                          <el-table-column label="判定" width="100" align="center">
+                            <template #default="s">
+                              <el-tag :type="(verdictTag[s.row.verdict] as any) || 'info'" size="small">
+                                {{ verdictText[s.row.verdict] || s.row.verdict || '-' }}
+                              </el-tag>
+                            </template>
+                          </el-table-column>
+                          <el-table-column label="说明" prop="description" min-width="180" show-overflow-tooltip>
+                            <template #default="s">{{ s.row.description || '-' }}</template>
+                          </el-table-column>
+                        </el-table>
+                      </template>
+                      <div v-else style="font-size: 12px; color: #909399">该规则行快照无 evaluation 结构化段。</div>
+                    </div>
+                  </template>
+                </el-table-column>
                 <el-table-column label="规则编号" prop="applicabilityCode" min-width="150" />
                 <el-table-column label="规则行 ID" prop="applicabilityId" width="180" show-overflow-tooltip />
                 <el-table-column label="主命中" width="90" align="center">
@@ -185,6 +248,9 @@ function hasSafetyMissing(): boolean {
                   </template>
                 </el-table-column>
                 <el-table-column label="当时优先级" prop="rulePriority" width="110" align="center" />
+                <el-table-column label="逐维段" width="90" align="center">
+                  <template #default="s">{{ ruleDims(s.row).length ? ruleDims(s.row).length + ' 维' : '—' }}</template>
+                </el-table-column>
               </el-table>
             </div>
           </template>

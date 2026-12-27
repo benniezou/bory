@@ -33,6 +33,7 @@ import {
 import StepExecutionPanel from './components/StepExecutionPanel.vue'
 import EvidencePanel from './components/EvidencePanel.vue'
 import SopIssueDialog from './components/SopIssueDialog.vue'
+import { listEmployeeSkills, type ProdEmployeeSkill } from '@/api/mes/esop/employeeSkill'
 import { listUser } from '@/api/system/access/user'
 import type { User } from '@/types/api/system/access/user'
 import useUserStore from '@/store/modules/user'
@@ -51,6 +52,37 @@ const employeeLoading = ref(false)
 /** 第二因素（PIN/扫码）形式服从 MES 冻结契约，FE-G29 未裁定前本页不自定义、不伪造通过 */
 const secondFactorConfirmed = ref(false)
 
+/** 资格/技能只读回显（GET /production/employee/skill/list，perm production:employee:query；四表分离之"资格"表，仅展示不参与身份判定） */
+const skillRows = ref<ProdEmployeeSkill[]>([])
+const skillsLoading = ref(false)
+const skillsLoadedFor = ref<string>()
+
+function loadSkills(id?: string) {
+  if (!id) {
+    skillRows.value = []
+    skillsLoadedFor.value = undefined
+    return
+  }
+  skillsLoading.value = true
+  listEmployeeSkills(id)
+    .then((res: any) => {
+      skillRows.value = res.data || []
+      skillsLoadedFor.value = id
+    })
+    .catch(() => {
+      skillRows.value = []
+    })
+    .finally(() => {
+      skillsLoading.value = false
+    })
+}
+
+/** 是否已过期（validUntil 空=长期有效；yyyy-MM-dd 字符串可直接比日期） */
+function skillExpired(row: ProdEmployeeSkill): boolean {
+  if (!row.validUntil) return false
+  return row.validUntil < new Date().toISOString().slice(0, 10)
+}
+
 function loadEmployees() {
   employeeLoading.value = true
   listUser({ pageNum: 1, pageSize: 200, status: '0' })
@@ -66,6 +98,7 @@ function onEmployeeChange(id?: string) {
   const hit = employeeOptions.value.find((u: User) => String(u.userId) === String(id))
   employeeNo.value = hit ? hit.userName || '' : ''
   secondFactorConfirmed.value = false
+  loadSkills(id)
 }
 
 /** 追责操作前置闸：无员工标识先补选（真正的凭证校验在服务端登录态，这里只做流程提示） */
@@ -252,6 +285,7 @@ onMounted(() => {
   const uid = String(userStore.id || '')
   if (uid && uid !== 'undefined') {
     employeeId.value = uid
+    loadSkills(uid)
   }
 })
 </script>
@@ -306,6 +340,41 @@ onMounted(() => {
           <el-input v-model="contextForm.workstationSiteId" style="width: 150px" placeholder="工位ID（服务端解析）" />
         </el-form-item>
       </el-form>
+
+      <!-- 资格/技能只读回显（真实数据：GET /production/employee/skill/list；查看≠签收≠培训≠资格，仅展示不参与放行判定） -->
+      <div v-if="employeeId" class="skill-strip" v-loading="skillsLoading">
+        <div class="skill-strip__head">
+          <span class="skill-strip__title">资格 / 技能回显（只读，四表分离之资格表）</span>
+          <el-tag v-if="skillsLoadedFor === employeeId && !skillRows.length" size="small" type="warning">该员工无技能/资质登记</el-tag>
+          <el-tag v-else-if="skillRows.length" size="small" type="success">{{ skillRows.length }} 条</el-tag>
+        </div>
+        <el-table v-if="skillRows.length" :data="skillRows" size="small" border>
+          <el-table-column label="类型" width="90" align="center">
+            <template #default="s">
+              <el-tag :type="s.row.skillType === 'QUALIFICATION' ? 'primary' : 'info'" size="small">
+                {{ s.row.skillType === 'QUALIFICATION' ? '资质' : s.row.skillType === 'SKILL' ? '技能' : s.row.skillType || '-' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="skillName" label="名称" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="certNo" label="证书编号" min-width="130">
+            <template #default="s">{{ s.row.certNo || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="有效期" width="210" align="center">
+            <template #default="s">
+              {{ s.row.validFrom || '?' }} ~ {{ s.row.validUntil || '长期' }}
+              <el-tag v-if="skillExpired(s.row)" type="danger" size="small">已过期</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="90" align="center">
+            <template #default="s">
+              <el-tag :type="s.row.status === 'ENABLED' ? 'success' : 'info'" size="small">
+                {{ s.row.status === 'ENABLED' ? '有效' : '停用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
     </el-card>
 
     <!-- ============ 区域二：生产上下文与匹配 ============ -->
@@ -503,6 +572,20 @@ onMounted(() => {
 <style scoped>
 .esop-workbench .panel {
   margin-bottom: 12px;
+}
+.skill-strip {
+  margin-top: 4px;
+}
+.skill-strip__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.skill-strip__title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-secondary);
 }
 .panel-header {
   display: flex;

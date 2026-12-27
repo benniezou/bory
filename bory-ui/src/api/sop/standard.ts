@@ -80,9 +80,8 @@ export function saveMedias(versionId: string, medias: SopMedia[]): Promise<AjaxR
 }
 
 /**
- * 【后端缺口】草稿版本属性（生效/失效时间、变更说明）编辑。
- * 提交审核要求 effective_time 必填，但现行 SopStandardController 未提供版本元数据写入口，
- * 此端点按文档 §八 契约建议先行对接，后端补齐 PUT 后即生效；未补齐前调用返回 404。
+ * 草稿版本属性写入口（PUT /sop/standard/version/{versionId}，body：effectiveTime/expireTime/changeReason）。
+ * 仅 DRAFT 可改（服务端守卫）；送审必填 effective_time 的唯一写入口（sop:standard:edit）。
  */
 export function updateVersionMeta(versionId: string, data: SopVersionMetaRequest): Promise<AjaxResult> {
   return request({ url: '/sop/standard/version/' + versionId, method: 'put', data })

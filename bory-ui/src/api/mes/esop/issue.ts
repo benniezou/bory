@@ -72,6 +72,8 @@ export interface MesEsopIssue {
   closedBy?: string
   closedTime?: string
   reopenCount?: number
+  /** SOP 责任人回填（登记时 sop_master.owner_user_id 跨域只读快照，U04 默认处理人口径） */
+  ownerUserId?: string
   version?: number
   remark?: string
   createTime?: string
@@ -117,8 +119,44 @@ export interface EsopIssueActionForm {
   reviewComment?: string
   /** 关闭硬前置：整改后发布的新版本 ID（U03） */
   fixedVersionId?: string
+  /** 关闭决策变体（U02）：FIXED 缺省有效关闭（fixedVersionId 硬前置）/ REJECTED 无效关闭（免版本、closeReason 必填） */
+  closeDecision?: 'FIXED' | 'REJECTED'
+  /** 无效关闭理由（closeDecision=REJECTED 必填，服务端落 remark 留痕） */
+  closeReason?: string
   /** 重开理由（必填） */
   reopenReason?: string
+}
+
+/** 处置时间线节点（GET /{issueId}/history；单轮重建：多轮细节见 note，无留痕环节 time/operator 为空） */
+export interface EsopIssueHistoryNode {
+  /** 节点码 REPORTED/ASSIGNED/REASSIGNED/PROCESSING/REVIEW/CLOSE/REOPEN */
+  node?: string
+  nodeName?: string
+  /** 是否已发生（留痕字段有值即 true） */
+  done?: boolean
+  time?: string
+  operatorId?: string
+  /** 说明/理由（改派理由、复核意见、关闭/无效关闭理由、留痕缺口说明） */
+  note?: string
+}
+
+/** CanResume 核验单项（三值：true 满足 / false 不满足 / null 无载体不可判定，reason 服务端注明） */
+export interface EsopResumeCheckItem {
+  key: string
+  pass?: boolean | null
+  reason?: string
+}
+
+/** CanResume 核验视图（POST /{issueId}/resume-check；放行动作仍走 /reopen + resume 权限） */
+export interface EsopResumeCheckResult {
+  issueId?: string
+  issueStatus?: string
+  subStatus?: string
+  /** 关联执行当前状态（无关联执行为 null） */
+  execStatus?: string
+  items?: EsopResumeCheckItem[]
+  /** 三值汇总：全真才 true；存在 false 即 false；无 false 但有 null 为 null（不得仅凭本视图放行） */
+  canResume?: boolean | null
 }
 
 /** 异常分页列表（mes:esop:exception:list） */
@@ -129,6 +167,16 @@ export function listEsopIssue(query: EsopIssueQuery): Promise<TableDataInfo<MesE
 /** 异常详情（mes:esop:exception:list） */
 export function getEsopIssue(issueId: string): Promise<AjaxResult<MesEsopIssue>> {
   return request({ url: '/mes/esop/exception/' + issueId, method: 'get' })
+}
+
+/** 处置时间线（mes:esop:exception:list；从实体留痕字段单轮重建，多轮细节以 note 说明为准 FE-T51） */
+export function getEsopIssueHistory(issueId: string): Promise<AjaxResult<EsopIssueHistoryNode[]>> {
+  return request({ url: '/mes/esop/exception/' + issueId + '/history', method: 'get' })
+}
+
+/** CanResume 四项核验（mes:esop:exception:resume；只读不写状态。无载体项 pass=null 如实返回，前端不得仅凭本视图自动放行） */
+export function resumeCheckEsopIssue(issueId: string): Promise<AjaxResult<EsopResumeCheckResult>> {
+  return request({ url: '/mes/esop/exception/' + issueId + '/resume-check', method: 'post' })
 }
 
 /** 登记（服务端同源判重：executionStepId+issueType+未关闭；发号 ESOP_ISSUE） */
@@ -151,7 +199,7 @@ export function reviewEsopIssue(data: EsopIssueActionForm): Promise<AjaxResult> 
   return request({ url: '/mes/esop/exception/review', method: 'post', data })
 }
 
-/** 关闭（硬前置：fixedVersionId 非空 + 子态 RESOLVED；resume 与 close 分权） */
+/** 关闭（FIXED 缺省：fixedVersionId 硬前置 + 子态 RESOLVED；REJECTED 无效关闭：免版本、closeReason 必填 U02/U03；resume 与 close 分权） */
 export function closeEsopIssue(data: EsopIssueActionForm): Promise<AjaxResult> {
   return request({ url: '/mes/esop/exception/close', method: 'post', data })
 }

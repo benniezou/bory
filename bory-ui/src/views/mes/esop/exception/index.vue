@@ -126,6 +126,10 @@ function canReview(row: MesEsopIssue) {
 function canClose(row: MesEsopIssue) {
   return row.subStatus === 'RESOLVED' && row.issueStatus !== 'CLOSED'
 }
+/** REJECTED 无效关闭：服务端口径仅要求未关闭（免 fixedVersionId、理由必填） */
+function canRejectClose(row: MesEsopIssue) {
+  return row.issueStatus !== 'CLOSED'
+}
 function canReopen(row: MesEsopIssue) {
   return row.issueStatus === 'CLOSED'
 }
@@ -262,6 +266,13 @@ getList()
       <el-table-column label="关联（SOP/步骤）" min-width="150" show-overflow-tooltip>
         <template #default="s">{{ s.row.sopId || '-' }} / {{ s.row.executionStepId || '-' }}</template>
       </el-table-column>
+      <el-table-column label="SOP 责任人" width="110" align="center">
+        <template #default="s">
+          <el-tooltip content="登记时 sop_master.owner_user_id 跨域只读回填（U04 默认处理人口径）" placement="top">
+            <span>{{ s.row.ownerUserId || '-' }}</span>
+          </el-tooltip>
+        </template>
+      </el-table-column>
       <el-table-column label="处理人" prop="handlerUserId" width="120" align="center">
         <template #default="s">{{ s.row.handlerUserId || '未分派' }}</template>
       </el-table-column>
@@ -275,7 +286,10 @@ getList()
           <el-button link type="primary" :disabled="!canAssign(s.row)" @click="handleAction(s.row, 'assign')" v-hasPermi="['mes:esop:exception:assign']">分派</el-button>
           <el-button link type="primary" :disabled="!canProcess(s.row)" @click="handleAction(s.row, 'process')" v-hasPermi="['mes:esop:exception:process']">处理</el-button>
           <el-button link type="warning" :disabled="!canReview(s.row)" @click="handleAction(s.row, 'review')" v-hasPermi="['mes:esop:exception:review']">复核</el-button>
-          <el-button link type="success" :disabled="!canClose(s.row)" @click="handleAction(s.row, 'close')" v-hasPermi="['mes:esop:exception:close']">关闭</el-button>
+          <el-button link type="success" :disabled="!canClose(s.row)" @click="handleAction(s.row, 'close')" v-hasPermi="['mes:esop:exception:close']">有效关闭</el-button>
+          <el-tooltip content="REJECTED 无效关闭：免整改版本、理由必填（U02），仅要求未关闭" placement="top">
+            <el-button link type="danger" :disabled="!canRejectClose(s.row)" @click="handleAction(s.row, 'closeRejected')" v-hasPermi="['mes:esop:exception:close']">驳回关闭</el-button>
+          </el-tooltip>
           <el-button link type="danger" :disabled="!canReopen(s.row)" @click="handleAction(s.row, 'reopen')" v-hasPermi="['mes:esop:exception:resume']">重开</el-button>
         </template>
       </el-table-column>

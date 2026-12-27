@@ -116,6 +116,27 @@ export interface EsopStepSubmit {
   submittedAt?: string
 }
 
+/** 步骤追加式提交明细（mes_esop_execution_step_detail；一步全部提交按时间升序，原始值不覆盖 H04） */
+export interface MesEsopExecutionStepDetail {
+  id?: string
+  executionStepId?: string
+  /** 第几次提交（1..n 追加） */
+  submissionNo?: number
+  /** 当次实测值（原值留存） */
+  measuredValue?: string
+  unit?: string
+  /** 当次参数校验结果 PASS/FAIL（后端终判） */
+  paramCheckResult?: string
+  /** 当次结果轴（PASS/PARTIAL/WARN_ACK/FAIL/SKIPPED/START 留痕） */
+  resultStatus?: string
+  operatorId?: string
+  submittedAt?: string
+  /** 随提交关联的证据 id */
+  evidenceId?: string
+  version?: number
+  createTime?: string
+}
+
 export interface EsopExecutionQuery {
   pageNum?: number
   pageSize?: number
@@ -145,6 +166,11 @@ export function listEsopExecution(query: EsopExecutionQuery): Promise<TableDataI
 /** 步骤清单（两轴状态 + 参数 + 授权留痕） */
 export function listExecutionSteps(executionId: string): Promise<AjaxResult<MesEsopExecutionStep[]>> {
   return request({ url: '/mes/esop/execution/' + executionId + '/steps', method: 'get' })
+}
+
+/** 步骤追加式提交明细时间线（FE-07 K01/H04：只读，复用 execution:list 权限；步骤不属于该执行即拒绝） */
+export function listStepSubmits(executionId: string, stepId: string): Promise<AjaxResult<MesEsopExecutionStepDetail[]>> {
+  return request({ url: '/mes/esop/execution/' + executionId + '/steps/' + stepId + '/submits', method: 'get' })
 }
 
 /** 常规步骤提交（START/SUBMIT；携带 WARN_ACK/SKIP 会被服务端拒绝并提示走 authorize） */

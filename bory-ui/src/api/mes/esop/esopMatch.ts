@@ -30,20 +30,35 @@ export interface EsopMatchRequest {
   contextTime?: string
   /** ORDER_DESIGN/MANUAL（缺省按 reportId 有无推导）；REPLAY 仅回放视图出现 */
   contextSource?: string
+  /** 指定规则行链版本重算（仅 TEST 模拟生效：候选集限定为该具体行，含非 ACTIVE 行预演；FORMAL 忽略并提示） */
+  applicabilityRowId?: string
 }
 
-/** 命中规则引用（历史解释不重查当前规则，M12） */
+/** 单维度结构化判定（EsopMatchResultVO.DimensionResultVO；§8.5 分维三值，随快照持久化透出，不重算） */
+export interface EsopMatchDimensionResult {
+  /** 维度名（product/operation/bom/equipmentType/equipment/moldType/mold/workstation…） */
+  dimension?: string
+  /** 上下文输入值（快照口径，缺省 null=缺失；雪花 ID 字符串化） */
+  inputValue?: string
+  /** 规则声明值（同口径字符串） */
+  ruleValue?: string
+  /** 匹配方式 EXACT/ANY（mes_esop_match_mode） */
+  matchMode?: string
+  /** 判定三值 MATCH/NO_MATCH/NOT_REQUIRED（§8.5） */
+  matchState?: string
+  /** 判定说明（缺失≠通配、灰显维度防御出局等） */
+  description?: string
+}
+
+/** 命中规则引用（EsopMatchResultVO.RuleRefVO；历史解释不重查当前规则，M12） */
 export interface EsopMatchRuleRef {
   applicabilityId?: string
   applicabilityCode?: string
   /** 主命中规则标识（同 SOP 同版本归并后保留全部命中 + 一条主规则，M07） */
   primary?: boolean
   rulePriority?: number
-  /** 逐维度判定结果（接口缺口：后端 VO 暂未透出，字段就位后即可渲染 MATCH/NO_MATCH/NOT_REQUIRED） */
-  dimensionResults?: Record<string, string>
-  /** 规则快照引用（回放/举证自洽还原） */
-  ruleSnapshot?: string
-  snapshotHash?: string
+  /** 该规则行的逐维度结构化判定（自 rule_snapshot evaluation 段回读，回放恒等） */
+  dimensionResults?: EsopMatchDimensionResult[]
 }
 
 /** 候选行（裁决四态互斥 + 兜底/归并/安全必需正交标记——Z01，不做互斥六值、无 SUPERSEDED Z02） */
@@ -69,8 +84,8 @@ export interface EsopMatchCandidate {
   primaryApplicabilityId?: string
   primaryApplicabilityCode?: string
   hitRules?: EsopMatchRuleRef[]
-  /** 候选级逐维度结果（接口缺口同上，先行支持） */
-  dimensionResults?: Record<string, string>
+  /** 候选级逐维度结构化判定（主命中规则口径；历史行无该段时回落 matchReason 文本） */
+  dimensionResults?: EsopMatchDimensionResult[]
   /** SOP 版本快照引用（结果侧） */
   snapshotId?: string
   contentHash?: string
@@ -163,6 +178,14 @@ export function executeMatch(data: EsopMatchRequest): Promise<AjaxResult<EsopMat
 /** 历史回放（mes:esop:match:replay；只读 rule_snapshot 恒等重建，绝不重算——与"重算"严格区分 Z06） */
 export function replayMatch(matchId: string): Promise<AjaxResult<EsopMatchResult>> {
   return request({ url: '/mes/esop/match/replay/' + matchId, method: 'get' })
+}
+
+/**
+ * 匹配逐维解释（只读；权限 mes:esop:match:query or mes:esop:match:replay，后端 @ss 双码 or）。
+ * 按已落库快照重渲染结构化逐维判定，返回同 EsopMatchResultVO 口径，不重算。
+ */
+export function getMatchExplanation(matchId: string): Promise<AjaxResult<EsopMatchResult>> {
+  return request({ url: '/mes/esop/match/' + matchId + '/explanation', method: 'get' })
 }
 
 /** 匹配明细（mes:esop:match:query；候选 + 命中规则引用） */

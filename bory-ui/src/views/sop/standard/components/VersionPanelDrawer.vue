@@ -79,17 +79,16 @@ function afterCommand(msg: string) {
   emit('changed')
 }
 
-// ===== 版本属性（DRAFT：生效/失效时间、变更说明） =====
+// ===== 版本属性（DRAFT：生效/失效时间、变更说明；PUT /sop/standard/version/{versionId} 唯一写入口） =====
 const metaVisible = ref(false)
 const metaSubmitting = ref(false)
-const metaForm = reactive({ versionId: '', effectiveTime: '', expireTime: '', changeReason: '', version: undefined as number | undefined })
+const metaForm = reactive({ versionId: '', effectiveTime: '', expireTime: '', changeReason: '' })
 function openMeta(v: SopVersion) {
   Object.assign(metaForm, {
     versionId: v.id!,
     effectiveTime: v.effectiveTime || '',
     expireTime: v.expireTime || '',
     changeReason: v.changeReason || '',
-    version: v.version,
   })
   metaVisible.value = true
 }
@@ -104,7 +103,6 @@ async function submitMeta() {
       effectiveTime: metaForm.effectiveTime || undefined,
       expireTime: metaForm.expireTime || undefined,
       changeReason: metaForm.changeReason || undefined,
-      version: metaForm.version,
     })
     afterCommand('版本属性已保存')
     metaVisible.value = false
@@ -429,7 +427,7 @@ watch(compareSel, async (id: string) => {
         <el-form-item label="变更说明">
           <el-input v-model="metaForm.changeReason" type="textarea" :rows="2" placeholder="发布前必填（sop_release.change_reason 展示源）" />
         </el-form-item>
-        <el-alert type="warning" :closable="false" show-icon title="该端点为后端缺口（现行控制器无版本元数据写入口）：后端补齐 PUT /sop/standard/version/{versionId} 后即可保存。" />
+        <el-alert type="info" :closable="false" show-icon title="写入口：PUT /sop/standard/version/{versionId}（仅 DRAFT 可改，服务端拒绝非草稿；生效时间为提交审核必填项）。" />
       </el-form>
       <template #footer>
         <el-button @click="metaVisible = false">取消</el-button>

@@ -14,6 +14,7 @@
 import {
   executeMatch,
   getMatchDetail,
+  getMatchExplanation,
   listMatchHistory,
   replayMatch,
   testMatch,
@@ -45,8 +46,7 @@ const loadedOrder = ref<ProductionOrder | null>(null)
 const reportOptions = ref<ProductionWorkReport[]>([])
 const selectedReportId = ref<string>()
 
-/** 「选择指定规则版本」：EsopMatchRequestDTO 无承载字段 → 一期置灰（属重算语义，待后端补参，见接口缺口清单） */
-const ruleVersionPickDisabled = true
+/** 「指定规则行链版本重算」：EsopMatchRequestDTO.applicabilityRowId（仅 TEST 模拟生效，FORMAL 服务端忽略并提示） */
 
 function searchOrders(keyword: string) {
   if (!keyword) return
@@ -121,6 +121,7 @@ function emptyReq(): EsopMatchRequest {
     bomVersion: undefined,
     contextTime: undefined,
     contextSource: 'MANUAL',
+    applicabilityRowId: undefined,
   }
 }
 const req = reactive<EsopMatchRequest>(emptyReq())
@@ -202,6 +203,8 @@ async function doExecute() {
   recalcNotice.value = false
   try {
     const payload: EsopMatchRequest = { ...req, requestKey: ensureFormalKey() }
+    // 指定规则行重算仅 TEST 模拟生效（FORMAL 服务端忽略并提示），正式匹配不提交该字段避免误解
+    delete payload.applicabilityRowId
     const res = await executeMatch(payload)
     testResult.value = res.data || null
     proxy?.$modal.msgSuccess('正式匹配完成（结果幂等：同键重复提交返回既有结果）')
@@ -323,6 +326,17 @@ function openReplay(row: EsopMatchRecord) {
   drawerVisible.value = true
   drawerLoading.value = true
   replayMatch(String(row.id))
+    .then((res) => (drawerResult.value = res.data || null))
+    .finally(() => (drawerLoading.value = false))
+}
+
+/** 逐维解释：按已落库快照重渲染结构化判定（只读不重算；权限 query or replay，后端 @ss or 双码） */
+function openExplanation(row: EsopMatchRecord) {
+  drawerLabel.value = '逐维解释（按已落库快照重渲染，只读不重算）'
+  drawerTip.value = '解释端点恒等返回当时 evaluation 段；历史行无结构化段时回落 matchReason 文本。'
+  drawerVisible.value = true
+  drawerLoading.value = true
+  getMatchExplanation(String(row.id))
     .then((res) => (drawerResult.value = res.data || null))
     .finally(() => (drawerLoading.value = false))
 }
@@ -484,11 +498,14 @@ loadHistory()
                     <el-option label="手工补录（MANUAL）" value="MANUAL" />
                   </el-select>
                 </el-form-item>
-                <el-form-item label="规则版本选择">
+                <el-form-item label="指定规则行">
                   <el-input
-                    :model-value="ruleVersionPickDisabled ? '一期未开放：请求载荷无规则版本参数（重算按现行规则+指定时间判定）' : ''"
-                    disabled
+                    v-model="req.applicabilityRowId"
+                    placeholder="可空：填规则行 ID（applicabilityRowId）按该行链版本重算"
+                    clearable
+                    style="width: 100%"
                   />
+                  <span style="font-size: 12px; color: #909399">仅测试模拟生效（候选集限定为该具体行，含非 ACTIVE 行预演）；正式匹配服务端忽略该参数并提示。</span>
                 </el-form-item>
               </el-form>
 
@@ -615,10 +632,11 @@ loadHistory()
           <el-table-column label="幂等键" prop="requestKey" min-width="180" show-overflow-tooltip />
           <el-table-column label="算法版本" prop="matchRuleVersion" width="130" show-overflow-tooltip />
           <el-table-column label="上下文时刻" prop="contextTime" width="160" align="center" />
-          <el-table-column label="操作" width="240" align="center" fixed="right">
+          <el-table-column label="操作" width="310" align="center" fixed="right">
             <template #default="scope">
               <el-button v-hasPermi="['mes:esop:match:query']" link type="primary" @click="openDetail(scope.row)">详情</el-button>
               <el-button v-hasPermi="['mes:esop:match:replay']" link type="warning" @click="openReplay(scope.row)">回放(快照)</el-button>
+              <el-button v-hasPermi="['mes:esop:match:query', 'mes:esop:match:replay']" link type="info" @click="openExplanation(scope.row)">逐维解释</el-button>
               <el-button v-hasPermi="['mes:esop:match:test']" link type="success" @click="openRecalc(scope.row)">按此重算</el-button>
             </template>
           </el-table-column>

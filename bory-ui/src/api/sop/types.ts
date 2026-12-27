@@ -56,6 +56,10 @@ export interface SopStandardRow {
   draftVersionId?: string
   gmtCreate?: string
   createBy?: string
+  /** 更新人（SopStandardVO 审计列） */
+  updateBy?: string
+  /** 更新时间（SopStandardVO 审计列） */
+  updateTime?: string
 }
 
 /** SOP 版本（七态；含内容寻址快照引用列） */
@@ -337,12 +341,14 @@ export interface SopNewVersionRequest {
   copyContent?: boolean
 }
 
-/** 提交审核前的版本属性（后端缺口：暂无落库端点，见 api/sop/standard.ts 注释） */
+/** 草稿版本属性写入口（PUT /sop/standard/version/{versionId}，仅 DRAFT；后端 SopVersionUpdateRequest 无 version 字段） */
 export interface SopVersionMetaRequest {
+  /** 计划生效时间（送审必填，可先留空后补）yyyy-MM-dd HH:mm:ss */
   effectiveTime?: string
+  /** 计划失效时间（空=长期有效）yyyy-MM-dd HH:mm:ss */
   expireTime?: string
+  /** 变更说明 */
   changeReason?: string
-  version?: number
 }
 
 /** 审核决策（POST /sop/standard/{versionId}/review；驳回/退回意见必填） */
@@ -403,8 +409,9 @@ export interface SopPrintRecoverRequest {
 
 // ---------------- 查询参数 ----------------
 
-/** 列表查询（后端仅支持 sopCode/sopName/categoryId/ownerUserId/riskLevel/status；
- *  versionStatus 与生效时间区间为文档要求、后端未实现的过滤，见缺口报告） */
+/** 列表查询（SopMaster 查询字段 + @TableField(exist=false) 扩展过滤）：
+ *  versionStatus=当前最新版本状态过滤（与主档 status 分列 X10）；
+ *  effectiveFrom/effectiveTo=生效时间区间过滤（区间为"存在版本的 [effective, expire) 与 [from, to) 相交"语义，I2 左闭右开） */
 export interface SopStandardQuery {
   pageNum?: number
   pageSize?: number
@@ -414,4 +421,7 @@ export interface SopStandardQuery {
   ownerUserId?: string
   riskLevel?: string
   status?: string
+  versionStatus?: string
+  effectiveFrom?: string
+  effectiveTo?: string
 }

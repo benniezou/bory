@@ -1,12 +1,13 @@
 <script setup lang="ts" name="EsopIssueActionDialog">
 /**
- * FE-06-04/05/06 流转动作弹窗（分派 / 处理 / 复核 / 关闭 / 重开 单组件多模式）
+ * FE-06-04/05/06 流转动作弹窗（分派 / 处理 / 复核 / 有效关闭 / 无效关闭 / 重开 单组件多模式）
  *
  * 服务端硬约束在前、前端体验在后：
- * - assign：已关闭不可指派；改派（已有处理人）必填理由（U04 留痕）
+ * - assign：已关闭不可指派；改派（已有处理人）必填理由（U04 留痕）；默认预填 ownerUserId（SOP 责任人回填）
  * - process：rootCause + actionTaken 必填——"不能只改状态"（原文）
  * - review：复核人≠处理人；驳回约定 reviewComment 以 REJECT 开头（服务端解析）
- * - close：fixedVersionId 硬前置 + 子态须 RESOLVED（U03）；与 resume 分权（U10）
+ * - close（closeDecision=FIXED）：fixedVersionId 硬前置 + 子态须 RESOLVED（U03）；与 resume 分权（U10）
+ * - closeRejected（closeDecision=REJECTED）：无效关闭判定异常不成立，免版本、closeReason 必填，仅要求未关闭（U02）
  * - reopen：仅 CLOSED；理由必填；reopen_count+1 不修改原历史（规则④⑤）
  */
 import type { MesEsopIssue } from '@/api/mes/esop/issue'
@@ -38,6 +39,7 @@ const form = reactive({
   reviewPass: true,
   reviewComment: '',
   fixedVersionId: '',
+  closeReason: '',
   reopenReason: '',
 })
 
@@ -45,7 +47,8 @@ const titles: Record<EsopActionMode, string> = {
   assign: '分派 / 改派',
   process: '处理结果提交',
   review: '专业复核',
-  close: '关闭（挂整改新版本）',
+  close: '有效关闭（closeDecision=FIXED，挂整改新版本）',
+  closeRejected: '无效关闭（closeDecision=REJECTED，免版本须填理由）',
   reopen: '重开已关闭异常',
 }
 
@@ -77,6 +80,10 @@ const rules = computed(() => {
           { required: true, message: 'CLOSED 硬前置：必须关联整改后发布的新版本 ID（U03）', trigger: 'blur' },
         ],
       }
+    case 'closeRejected':
+      return {
+        closeReason: [{ required: true, message: '无效关闭（REJECTED）必须填写理由', trigger: 'blur' }],
+      }
     case 'reopen':
       return {
         reopenReason: [{ required: true, message: '重开必须填写理由（独立操作 + 审计留痕）', trigger: 'blur' }],
@@ -90,13 +97,15 @@ function open(target: MesEsopIssue, m: EsopActionMode) {
   mode.value = m
   issue.value = target
   Object.assign(form, {
-    handlerUserId: undefined,
+    // U04：默认处理人预填 SOP 责任人回填（ownerUserId），可改选他人
+    handlerUserId: m === 'assign' ? target.ownerUserId || undefined : undefined,
     reassignReason: '',
     rootCause: target.rootCause || '',
     actionTaken: target.actionTaken || '',
     reviewPass: true,
     reviewComment: '',
     fixedVersionId: target.fixedVersionId || '',
+    closeReason: '',
     reopenReason: '',
   })
   visible.value = true
@@ -126,7 +135,10 @@ function handleSubmit() {
         : 'REJECT:' + form.reviewComment
       task = reviewEsopIssue({ issueId: row.id, reviewComment: comment })
     } else if (mode.value === 'close') {
-      task = closeEsopIssue({ issueId: row.id, fixedVersionId: form.fixedVersionId })
+      task = closeEsopIssue({ issueId: row.id, closeDecision: 'FIXED', fixedVersionId: form.fixedVersionId })
+    } else if (mode.value === 'closeRejected') {
+      // 无效关闭：免 fixedVersionId、closeReason 必填（服务端 U02 校验；仅要求未关闭）
+      task = closeEsopIssue({ issueId: row.id, closeDecision: 'REJECTED', closeReason: form.closeReason })
     } else {
       task = reopenEsopIssue({ issueId: row.id, reopenReason: form.reopenReason })
     }
@@ -192,12 +204,26 @@ defineExpose({ open })
         </div>
       </template>
 
-      <!-- 关闭 -->
+      <!-- 有效关闭 FIXED -->
       <template v-if="mode === 'close'">
+        <el-form-item label="关闭决策">
+          <el-tag size="small" type="success">FIXED（有效关闭：问题已整改）</el-tag>
+        </el-form-item>
         <el-form-item label="整改新版本ID" prop="fixedVersionId">
           <el-input v-model="form.fixedVersionId" placeholder="整改后发布的 SOP 新版本 ID（fixedVersionId）" />
         </el-form-item>
         <div class="tip">U03：SOP 类异常未挂整改后新版本 ID 不得关闭（服务端同时要求子态 RESOLVED，即复核已通过）。close 与 resume 分权。</div>
+      </template>
+
+      <!-- 无效关闭 REJECTED -->
+      <template v-if="mode === 'closeRejected'">
+        <el-form-item label="关闭决策">
+          <el-tag size="small" type="danger">REJECTED（无效关闭：判定异常不成立）</el-tag>
+        </el-form-item>
+        <el-form-item label="无效理由" prop="closeReason">
+          <el-input v-model="form.closeReason" type="textarea" :rows="3" maxlength="300" show-word-limit placeholder="为何判定无效（必填；服务端子态置 REJECTED、理由落 remark 留痕）" />
+        </el-form-item>
+        <div class="tip">无效关闭免 fixedVersionId（服务端不校验整改版本，仅要求未关闭）；主态收敛 CLOSED、子态 REJECTED（U02 九态）。安全类异常经引用制不落本表，天然禁走此路径（U01/U12）。</div>
       </template>
 
       <!-- 重开 -->

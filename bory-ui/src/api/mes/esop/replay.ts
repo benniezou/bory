@@ -8,6 +8,8 @@
  * - GET  /mes/esop/evidence/execution/{id} MesEsopEvidenceController#listByExecution 证据关联（含绑定失败/作废）
  * - GET  /mes/esop/match/history         MesEsopMatchController#history     服务端生效过滤：reportId/operationSeq/productId/matchStatus/matchMode/requestKey
  * - GET  /mes/esop/match/replay/{id}     #replay                            视图 A：只读原始快照，恒等于当时（Z06）
+ * - GET  /mes/esop/match/{id}/explanation #explanation                       逐维解释（权限 query or replay，快照重渲染不重算）
+ * - GET  /mes/esop/execution/{id}/steps/{stepId}/submits #stepSubmits        步骤追加式提交明细（只读，execution:list 复用）
  * - POST /mes/esop/match/test            #test                              视图 B 近似重算载体（现行规则行+快照输入，TEST 模式不落正式记录）
  * - GET  /mes/esop/exception/list        MesEsopIssueController#list        生效过滤：issueType/issueStatus/sopId/reportId/handlerUserId/executionStepId
  * - GET  /mes/esop/exception/{id}        #getInfo
@@ -16,13 +18,13 @@
  * - GET  /sop/standard/version/{id}/content #getVersionContent              版本内容快照（H02：不回退最新版）
  *
  * 明确无端点（前端不臆造，落数据缺口占位）：
- * - 步骤多次提交明细（mes_esop_execution_step_detail 有表无查询端点，FE-G61/62）
  * - 参数多次测量明细（FE-G38/39）；历史标准上下限取数端点（K08）
  * - 按历史 match_rule_version 重算（视图 B 只能用现行规则 → K02/FE-G59 已警示）
  * - 版本差异查看（FE-G07/G64）；恢复确认记录（FE-G49）
  */
 import type { AjaxResult, TableDataInfo } from '@/types'
 import request from '@/utils/request'
+import type { EsopMatchDimensionResult } from './esopMatch'
 
 // ==================== 类型（id 均为字符串：后端 ToStringSerializer） ====================
 
@@ -182,7 +184,15 @@ export interface EsopReplayCandidate {
   matchReason?: string
   specificityScore?: number
   primaryApplicabilityCode?: string
-  hitRules?: Array<{ applicabilityCode?: string; primary?: boolean; rulePriority?: number }>
+  hitRules?: Array<{
+    applicabilityCode?: string
+    primary?: boolean
+    rulePriority?: number
+    /** 该规则行逐维度结构化判定（快照 evaluation 段回读，历史不重查 M12） */
+    dimensionResults?: EsopMatchDimensionResult[]
+  }>
+  /** 候选级逐维度结构化判定（回放恒等；历史行无该段回落 matchReason） */
+  dimensionResults?: EsopMatchDimensionResult[]
 }
 
 /** 异常记录（FE-07-07；处理历史/恢复确认落点 FE-G47/G49） */
