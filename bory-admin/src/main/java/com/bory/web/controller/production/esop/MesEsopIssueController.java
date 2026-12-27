@@ -47,6 +47,28 @@ public class MesEsopIssueController extends BaseController
         return success(issueService.selectById(issueId));
     }
 
+    /**
+     * 处置时间线（FE-T51 历史追溯）。多轮历史无状态日志载体（FE-G47/G63，26 表冻结外不建表），
+     * 本端点从实体留痕字段单轮重建；重开/复核驳回等多轮细节见 VO 注释。
+     */
+    @PreAuthorize("@ss.hasPermi('mes:esop:exception:list')")
+    @GetMapping("/{issueId}/history")
+    public AjaxResult history(@PathVariable Long issueId)
+    {
+        return success(issueService.history(issueId));
+    }
+
+    /**
+     * CanResume 四项核验（§八公式/FE-T49；只读不写状态，放行动作仍走 /reopen+resume 权限）。
+     * 无载体项 pass=null 如实返回（FE-G49），前端不得仅凭本视图自动放行。
+     */
+    @PreAuthorize("@ss.hasPermi('mes:esop:exception:resume')")
+    @PostMapping("/{issueId}/resume-check")
+    public AjaxResult resumeCheck(@PathVariable Long issueId)
+    {
+        return success(issueService.resumeCheck(issueId));
+    }
+
     /** 登记（同源活行判重；发号 ESOP_ISSUE） */
     @PreAuthorize("@ss.hasPermi('mes:esop:exception:add')")
     @RepeatSubmit
@@ -81,6 +103,7 @@ public class MesEsopIssueController extends BaseController
         return toAjax(issueService.review(dto));
     }
 
+    /** 关闭（缺省 FIXED：fixedVersionId 硬前置；closeDecision=REJECTED 无效关闭：免版本、closeReason 必填，U02/U03） */
     @PreAuthorize("@ss.hasPermi('mes:esop:exception:close')")
     @Log(title = "ESOP异常关闭", businessType = BusinessType.UPDATE)
     @PostMapping("/close")

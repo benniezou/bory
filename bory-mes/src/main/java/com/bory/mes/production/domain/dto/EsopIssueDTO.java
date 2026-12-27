@@ -31,6 +31,10 @@ public class EsopIssueDTO implements Serializable
     private String reviewComment;
     /** 关闭硬前置：修复后的 SOP 版本 */
     private Long fixedVersionId;
+    /** 关闭决策变体（FE-T 矩阵 U02）：FIXED 缺省有效关闭 / REJECTED 无效关闭（免版本，须理由） */
+    private String closeDecision;
+    /** 无效关闭理由（closeDecision=REJECTED 必填，落 remark 留痕） */
+    private String closeReason;
     private String reopenReason;
 
     public String getIssueType() { return issueType; }
@@ -63,6 +67,10 @@ public class EsopIssueDTO implements Serializable
     public void setReviewComment(String reviewComment) { this.reviewComment = reviewComment; }
     public Long getFixedVersionId() { return fixedVersionId; }
     public void setFixedVersionId(Long fixedVersionId) { this.fixedVersionId = fixedVersionId; }
+    public String getCloseDecision() { return closeDecision; }
+    public void setCloseDecision(String closeDecision) { this.closeDecision = closeDecision; }
+    public String getCloseReason() { return closeReason; }
+    public void setCloseReason(String closeReason) { this.closeReason = closeReason; }
     public String getReopenReason() { return reopenReason; }
     public void setReopenReason(String reopenReason) { this.reopenReason = reopenReason; }
 }

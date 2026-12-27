@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.bory.mes.production.domain.MesEsopExecution;
 import com.bory.mes.production.domain.MesEsopExecutionStep;
+import com.bory.mes.production.domain.MesEsopExecutionStepDetail;
 import com.bory.mes.production.domain.dto.EsopStepSubmitDTO;
 import com.bory.mes.production.domain.vo.EsopExecutionProgressVO;
 
@@ -35,6 +36,12 @@ public interface IEsopExecutionService
     int abort(Long executionId, String reason);
 
     List<MesEsopExecutionStep> listSteps(Long executionId);
+
+    /**
+     * 步骤追加式提交明细时间线（FE-05/FE-07 K01：一步多次提交全量返回，提交时间升序，
+     * 同刻按 submission_no 链序）；步骤不属于该执行即拒绝。原始值不覆盖（H04），只读展示载体。
+     */
+    List<MesEsopExecutionStepDetail> listStepSubmits(Long executionId, Long executionStepId);
 
     com.baomidou.mybatisplus.core.metadata.IPage<MesEsopExecution> selectPage(
             com.baomidou.mybatisplus.extension.plugins.pagination.Page<MesEsopExecution> page, MesEsopExecution query);
