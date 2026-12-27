@@ -59,7 +59,7 @@ export interface AffairFileUnbindPayload {
 export const AFFAIR_BUSINESS_TYPE_OPTIONS: Array<{ value: AffairBusinessType; label: string }> = [
   { value: 'SERVICE', label: '行政服务' },
   { value: 'MAIL', label: '邮件快递' },
-  { value: 'SEAL', label: '印章档案' },
+  { value: 'SEAL', label: '用印申请' },
   { value: 'INSPECTION', label: '行政巡检' },
   { value: 'LOST_FOUND', label: '失物招领' },
   { value: 'CLAIM', label: '失物认领' },
@@ -92,8 +92,18 @@ export function affairBusinessTypeLabel(value?: string | null): string {
   return found ? found.label : value
 }
 
-export function affairChangeTypeLabel(value?: string | null): string {
+const AFFAIR_SEAL_CHANGE_TYPE_LABELS: Record<string, string> = {
+  SUBMIT: '登记',
+  TRANSFER: '开始用印',
+  CLOSE: '完成用印'
+}
+
+export function affairChangeTypeLabel(value?: string | null, businessType?: string | null): string {
   if (!value) return '—'
+  if (businessType === 'SEAL') {
+    const sealLabel = AFFAIR_SEAL_CHANGE_TYPE_LABELS[value]
+    if (sealLabel) return sealLabel
+  }
   const found = AFFAIR_CHANGE_TYPE_OPTIONS.find((item) => item.value === value)
   return found ? found.label : value
 }

@@ -216,7 +216,15 @@ const bindFileCategory = ref('')
 const bindIsCover = ref(0)
 let filesRequestSeq = 0
 
+function isSealBusiness(businessType?: string | null): boolean {
+  return businessType === 'SEAL'
+}
+
 function openFiles(row: AffairHistoryVO): void {
+  if (isSealBusiness(row.businessType)) {
+    ElMessage.warning('用印附件请在用印申请详情查看')
+    return
+  }
   if (!row.businessType || !row.businessId) {
     ElMessage.warning('当前记录缺少业务类型或业务ID，无法维护附件')
     return
@@ -233,6 +241,7 @@ function openFiles(row: AffairHistoryVO): void {
 async function loadFiles(): Promise<void> {
   const target = filesTarget.value
   if (!target || !target.businessType || !target.businessId) return
+  if (isSealBusiness(target.businessType)) return
   const seq = filesRequestSeq + 1
   filesRequestSeq = seq
   filesLoading.value = true
@@ -419,7 +428,7 @@ onMounted(() => {
         <el-table-column label="变更类型" width="95" align="center">
           <template #default="{ row }">
             <el-tag :type="affairChangeTypeTagType(row.changeType)" size="small">
-              {{ affairChangeTypeLabel(row.changeType) }}
+              {{ affairChangeTypeLabel(row.changeType, row.businessType) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -454,16 +463,24 @@ onMounted(() => {
             >
               查看
             </el-button>
-            <el-button
+            <el-tooltip
               v-if="hasPermission(PERM.fileBind) || hasPermission(PERM.fileUnbind)"
-              link
-              type="warning"
-              size="small"
-              :disabled="!row.businessType || !row.businessId"
-              @click="openFiles(row)"
+              :disabled="!isSealBusiness(row.businessType)"
+              content="用印附件请在用印申请详情查看"
+              placement="top"
             >
-              附件
-            </el-button>
+              <span class="history-page__file-btn">
+                <el-button
+                  link
+                  type="warning"
+                  size="small"
+                  :disabled="!row.businessType || !row.businessId || isSealBusiness(row.businessType)"
+                  @click="openFiles(row)"
+                >
+                  附件
+                </el-button>
+              </span>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -493,7 +510,7 @@ onMounted(() => {
             </el-descriptions-item>
             <el-descriptions-item label="变更类型">
               <el-tag :type="affairChangeTypeTagType(detail.changeType)" size="small">
-                {{ affairChangeTypeLabel(detail.changeType) }}
+                {{ affairChangeTypeLabel(detail.changeType, detail.businessType) }}
               </el-tag>
             </el-descriptions-item>
             <el-descriptions-item label="操作人">
@@ -621,6 +638,10 @@ onMounted(() => {
 <style scoped>
 .history-page__alert {
   margin-bottom: 12px;
+}
+
+.history-page__file-btn {
+  display: inline-flex;
 }
 
 .history-page__filter {

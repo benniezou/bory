@@ -80,6 +80,12 @@ public final class SealApplicationConstants {
 
     public static final String ACTION_EXPIRY_OVERRIDE = "EXPIRY_OVERRIDE";
 
+    public static final String ACTION_DETAIL_CREATE = "DETAIL_CREATE";
+
+    public static final String ACTION_DETAIL_UPDATE = "DETAIL_UPDATE";
+
+    public static final String ACTION_DETAIL_DELETE = "DETAIL_DELETE";
+
     public static final String DIM_BUSINESS = "BUSINESS";
 
     public static final String DIM_FIELD_CHANGE = "FIELD_CHANGE";

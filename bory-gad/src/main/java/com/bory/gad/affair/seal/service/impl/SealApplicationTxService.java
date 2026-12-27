@@ -18,13 +18,18 @@ import com.bory.common.support.AuditTrail;
 import com.bory.common.support.BusinessNumberGenerator;
 import com.bory.common.support.IdempotencyGuard;
 import com.bory.common.support.OperatorContext;
+import com.bory.common.support.ValueFormats;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -125,9 +130,16 @@ public class SealApplicationTxService {
                 SealApplicationConstants.ACTION_UPDATE, operator, null);
         if (removedDetails != null) {
             for (SealApplicationDetail removed : removedDetails) {
+                if (removed == null) {
+                    continue;
+                }
                 fileSupport.unbindByAttachmentType(SealApplicationConstants.FILE_BIZ_APPLICATION_DETAIL,
                         removed.getId(), SealApplicationConstants.ATTACH_SEAL_APPLICATION_DOCUMENT, operator);
                 detailMapper.deleteById(removed.getId());
+                auditTrail.logStatus(BIZ_APPLICATION, current.getId(), SealApplicationConstants.DIM_FIELD_CHANGE,
+                        ValueFormats.id(removed.getId()), null,
+                        SealApplicationConstants.ACTION_DETAIL_DELETE, operator,
+                        truncate("删除明细[" + ValueFormats.id(removed.getId()) + "]：" + detailSummary(removed)));
             }
         }
         persistDetails(current.getId(), details, existingDetailIds, operator);
@@ -279,13 +291,21 @@ public class SealApplicationTxService {
 
     private void persistDetails(Long applicationId, List<SealApplicationDetail> details,
                                 Set<Long> existingDetailIds, OperatorContext operator) {
+        if (details == null || details.isEmpty()) {
+            return;
+        }
+        Set<Long> existingIds = existingDetailIds == null ? Set.of() : existingDetailIds;
         LocalDateTime now = LocalDateTime.now();
         for (SealApplicationDetail detail : details) {
+            if (detail == null) {
+                continue;
+            }
             if (detail.getId() == null) {
                 detail.setId(IdWorker.getId());
             }
             detail.setApplicationId(applicationId);
-            boolean existing = existingDetailIds.contains(detail.getId());
+            boolean existing = existingIds.contains(detail.getId());
+            SealApplicationDetail before = existing ? detailMapper.selectById(detail.getId()) : null;
             if (existing) {
                 if (detail.getDocumentFileId() != null) {
                     Long relationId = fileSupport.bindSingle(SealApplicationConstants.FILE_BIZ_APPLICATION_DETAIL,
@@ -313,6 +333,7 @@ public class SealApplicationTxService {
                         .eq(SealApplicationDetail::getId, detail.getId())
                         .eq(SealApplicationDetail::getApplicationId, applicationId));
                 OptimisticLockUtils.checkUpdated(rows, LABEL_DETAIL);
+                logDetailAudit(applicationId, detail, before, operator);
             } else {
                 detail.setDocumentFileRelationId(null);
                 detail.setCreatedAt(now);
@@ -328,6 +349,10 @@ public class SealApplicationTxService {
                             .eq(SealApplicationDetail::getApplicationId, applicationId));
                     detail.setDocumentFileRelationId(relationId);
                 }
+                auditTrail.logStatus(BIZ_APPLICATION, applicationId, SealApplicationConstants.DIM_FIELD_CHANGE,
+                        null, ValueFormats.id(detail.getId()),
+                        SealApplicationConstants.ACTION_DETAIL_CREATE, operator,
+                        truncate("新增明细[" + ValueFormats.id(detail.getId()) + "]：" + detailSummary(detail)));
             }
             if (detail.getExpiryOverrideReason() != null) {
                 auditTrail.logStatus(BIZ_APPLICATION, applicationId, SealApplicationConstants.DIM_FIELD_CHANGE,
@@ -336,6 +361,86 @@ public class SealApplicationTxService {
                         truncate(detail.getExpiryOverrideReason()));
             }
         }
+    }
+
+    private void logDetailAudit(Long applicationId, SealApplicationDetail detail,
+                                SealApplicationDetail before, OperatorContext operator) {
+        String detailId = ValueFormats.id(detail.getId());
+        if (before == null) {
+            auditTrail.logStatus(BIZ_APPLICATION, applicationId, SealApplicationConstants.DIM_FIELD_CHANGE,
+                    detailId, detailId, SealApplicationConstants.ACTION_DETAIL_UPDATE, operator,
+                    truncate("修改明细[" + detailId + "]：" + detailSummary(detail)));
+            return;
+        }
+        String changes = detailChangeSummary(before, detail);
+        if (!StringUtils.hasText(changes)) {
+            return;
+        }
+        auditTrail.logStatus(BIZ_APPLICATION, applicationId, SealApplicationConstants.DIM_FIELD_CHANGE,
+                detailId, detailId, SealApplicationConstants.ACTION_DETAIL_UPDATE, operator,
+                truncate("修改明细[" + detailId + "]：" + changes));
+    }
+
+    private static String detailSummary(SealApplicationDetail detail) {
+        if (detail == null) {
+            return "";
+        }
+        return "对方=" + dash(detail.getCounterpartyName())
+                + "，类型=" + dash(detail.getDocumentType())
+                + "，金额=" + dash(decimalText(detail.getDocumentAmount()))
+                + " " + dash(detail.getCurrencyCode())
+                + "，起始日=" + dash(dateText(detail.getStartDate()))
+                + "，期限=" + dash(detail.getContractTerm()) + dash(detail.getContractTermUnit())
+                + "，到期日=" + dash(dateText(detail.getExpiryDate()))
+                + "，手工改期=" + dash(detail.getExpiryManualFlag())
+                + "，附件关系=" + dash(detail.getDocumentFileRelationId())
+                + "，备注=" + dash(detail.getRemark());
+    }
+
+    private static String detailChangeSummary(SealApplicationDetail before, SealApplicationDetail after) {
+        List<String> changes = new ArrayList<>();
+        addChange(changes, "counterpartyName", before.getCounterpartyName(), after.getCounterpartyName());
+        addChange(changes, "documentType", before.getDocumentType(), after.getDocumentType());
+        addChange(changes, "documentAmount",
+                decimalText(before.getDocumentAmount()), decimalText(after.getDocumentAmount()));
+        addChange(changes, "currencyCode", before.getCurrencyCode(), after.getCurrencyCode());
+        addChange(changes, "startDate",
+                dateText(before.getStartDate()), dateText(after.getStartDate()));
+        addChange(changes, "contractTerm",
+                text(before.getContractTerm()), text(after.getContractTerm()));
+        addChange(changes, "contractTermUnit", before.getContractTermUnit(), after.getContractTermUnit());
+        addChange(changes, "expiryDate",
+                dateText(before.getExpiryDate()), dateText(after.getExpiryDate()));
+        addChange(changes, "expiryManualFlag",
+                text(before.getExpiryManualFlag()), text(after.getExpiryManualFlag()));
+        addChange(changes, "documentFileRelationId",
+                text(before.getDocumentFileRelationId()), text(after.getDocumentFileRelationId()));
+        addChange(changes, "remark", before.getRemark(), after.getRemark());
+        addChange(changes, "sortOrder", text(before.getSortOrder()), text(after.getSortOrder()));
+        return String.join("; ", changes);
+    }
+
+    private static void addChange(List<String> changes, String field, String before, String after) {
+        if (Objects.equals(before, after)) {
+            return;
+        }
+        changes.add(field + ": " + dash(before) + " -> " + dash(after));
+    }
+
+    private static String decimalText(BigDecimal value) {
+        return value == null ? null : value.toPlainString();
+    }
+
+    private static String dateText(LocalDate value) {
+        return value == null ? null : value.toString();
+    }
+
+    private static String text(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private static String dash(Object value) {
+        return value == null ? "—" : String.valueOf(value);
     }
 
     // ------------------------------------------------------------ 实际用印内部

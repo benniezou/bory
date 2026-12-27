@@ -117,7 +117,10 @@ const HISTORY_ACTION_LABELS: Record<string, string> = {
   START_USE: '开始用印',
   COMPLETE_USE: '完成用印',
   CANCEL: '取消',
-  EXPIRY_OVERRIDE: '到期日手工调整'
+  EXPIRY_OVERRIDE: '到期日手工调整',
+  DETAIL_CREATE: '新增明细',
+  DETAIL_UPDATE: '修改明细',
+  DETAIL_DELETE: '删除明细'
 }
 
 const HISTORY_DIMENSION_LABELS: Record<string, string> = {

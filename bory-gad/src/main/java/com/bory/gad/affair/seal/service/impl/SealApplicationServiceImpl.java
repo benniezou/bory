@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
+import com.bory.dms.domain.enums.RelationStatus;
 import com.bory.dms.domain.vo.FileRelationRecordVO;
 import com.bory.gad.affair.history.constants.AffairHistoryConstants;
 import com.bory.gad.affair.history.service.IAffairHistoryService;
@@ -52,6 +53,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -241,7 +243,8 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
         app.setReason(reason);
         app.setRemark(remark);
         Long appId = txService.create(app, details, operator, key, fingerprint);
-        recordHistory(appId, AffairHistoryConstants.CHANGE_CREATE, null, snapshot(app), null, operator);
+        recordHistory(appId, AffairHistoryConstants.CHANGE_CREATE, null,
+                snapshot(app, details, Collections.emptyList()), null, operator);
         return String.valueOf(appId);
     }
 
@@ -274,6 +277,9 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
                         .eq(SealApplicationDetail::getApplicationId, current.getId())
                         .orderByAsc(SealApplicationDetail::getSortOrder)
                         .orderByAsc(SealApplicationDetail::getId));
+        if (existingDetails == null) {
+            existingDetails = Collections.emptyList();
+        }
         Map<Long, SealApplicationDetail> existingMap = new LinkedHashMap<>();
         for (SealApplicationDetail d : existingDetails) {
             existingMap.put(d.getId(), d);
@@ -284,6 +290,7 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
                 .filter(d -> !keptIds.contains(d.getId()))
                 .collect(Collectors.toList());
 
+        List<FileRelationRecordVO> applicationFiles = safeListActiveFiles(current.getId());
         SealApplication patch = new SealApplication();
         patch.setId(current.getId());
         patch.setSealId(seal.getId());
@@ -294,7 +301,7 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
         patch.setRemark(remark);
         txService.update(current, patch, prepared, new HashSet<>(existingMap.keySet()), removed,
                 operator, key, fingerprint);
-        Map<String, Object> before = snapshot(current);
+        Map<String, Object> before = snapshot(current, existingDetails, applicationFiles);
         Map<String, Object> after = new LinkedHashMap<>(before);
         after.put("sealId", ValueFormats.id(patch.getSealId()));
         after.put("applicantEmployeeId", ValueFormats.id(patch.getApplicantEmployeeId()));
@@ -302,6 +309,7 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
         after.put("useTime", ValueFormats.dateTime(patch.getUseTime()));
         after.put("reason", patch.getReason());
         after.put("remark", patch.getRemark());
+        after.put("details", detailSnapshots(prepared, null));
         recordHistory(current.getId(), AffairHistoryConstants.CHANGE_UPDATE, before, after, null, operator);
     }
 
@@ -434,7 +442,19 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
         SealApplication current = requireApplication(appId);
         requireEditableDraft(current);
         fileSupport.requireUploadFile(fileId);
-        return String.valueOf(txService.addApplicationFile(current, fileId, operator, key, fingerprint));
+        List<SealApplicationDetail> detailsBefore = safeLoadDetails(current.getId());
+        List<FileRelationRecordVO> filesBefore = safeListActiveFiles(current.getId());
+        Map<String, Object> before = snapshot(current, detailsBefore, filesBefore);
+        Long relationId = txService.addApplicationFile(current, fileId, operator, key, fingerprint);
+        List<FileRelationRecordVO> filesAfter = safeListActiveFiles(current.getId());
+        List<FileRelationRecordVO> mergedAfter = (filesAfter == null || filesAfter.isEmpty())
+                ? filesBefore : filesAfter;
+        List<FileRelationRecordVO> applicationFilesAfter = ensureAddedRelation(
+                mergedAfter, current.getId(), relationId, fileId, category);
+        Map<String, Object> after = snapshot(current, detailsBefore, applicationFilesAfter);
+        recordHistory(appId, AffairHistoryConstants.CHANGE_UPDATE, before, after,
+                "新增附件关系：relationId=" + relationId + "，fileId=" + fileId, operator);
+        return String.valueOf(relationId);
     }
 
     @Override
@@ -453,7 +473,26 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
         }
         SealApplication current = requireApplication(appId);
         requireEditableDraft(current);
+        List<SealApplicationDetail> detailsBefore = safeLoadDetails(current.getId());
+        FileRelationRecordVO activeRelation = safeFindActiveRelation(relationId);
+        List<FileRelationRecordVO> filesBefore = ensureActiveAppRelation(
+                safeListActiveFiles(current.getId()), activeRelation);
+        Long fileId = findFileId(filesBefore, relationId);
+        if (fileId == null && activeRelation != null) {
+            fileId = activeRelation.getFileId();
+        }
+        Map<String, Object> before = snapshot(current, detailsBefore, filesBefore);
         txService.removeApplicationFile(current, relationId, operator, key, fingerprint);
+        List<FileRelationRecordVO> filesAfter = safeListActiveFiles(current.getId());
+        List<FileRelationRecordVO> baseAfter = (filesAfter == null || filesAfter.isEmpty())
+                ? filesBefore : filesAfter;
+        Map<String, Object> after = snapshot(current, detailsBefore, baseAfter, relationId);
+        StringBuilder changeReason = new StringBuilder("移除附件关系：relationId=").append(relationId);
+        if (fileId != null) {
+            changeReason.append("，fileId=").append(fileId);
+        }
+        recordHistory(appId, AffairHistoryConstants.CHANGE_UPDATE, before, after,
+                changeReason.toString(), operator);
     }
 
     // ------------------------------------------------------------ 业务历史留痕
@@ -461,7 +500,9 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
     /** 状态推进类动作的历史：变更前取当前档案，变更后只覆盖状态字段（与 gad_status_log 的 from/to 同形）。 */
     private void recordStatusHistory(SealApplication current, String toStatus, String changeType,
                                      String reason, OperatorContext operator) {
-        Map<String, Object> before = snapshot(current);
+        List<SealApplicationDetail> details = safeLoadDetails(current.getId());
+        List<FileRelationRecordVO> files = safeListActiveFiles(current.getId());
+        Map<String, Object> before = snapshot(current, details, files);
         Map<String, Object> after = new LinkedHashMap<>(before);
         after.put("applicationStatus", toStatus);
         recordHistory(current.getId(), changeType, before, after, reason, operator);
@@ -482,7 +523,18 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
         }
     }
 
-    private Map<String, Object> snapshot(SealApplication app) {
+    private Map<String, Object> snapshot(SealApplication app, List<SealApplicationDetail> details,
+                                         List<FileRelationRecordVO> applicationFiles) {
+        return snapshot(app, details, applicationFiles, null);
+    }
+
+    /**
+     * 用印申请历史快照：主表字段保持原有顺序与格式，补充明细与申请级附件关系摘要。
+     * excludedRelationId 用于移除附件后的 after 快照：应用级附件与明细附件关系均视为已解绑。
+     */
+    private Map<String, Object> snapshot(SealApplication app, List<SealApplicationDetail> details,
+                                         List<FileRelationRecordVO> applicationFiles,
+                                         Long excludedRelationId) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("applicationNo", app.getApplicationNo());
         map.put("sealId", ValueFormats.id(app.getSealId()));
@@ -492,7 +544,208 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
         map.put("reason", app.getReason());
         map.put("remark", app.getRemark());
         map.put("applicationStatus", app.getApplicationStatus());
+        map.put("details", detailSnapshots(details, excludedRelationId));
+        map.put("applicationFiles", fileSnapshots(applicationFiles, excludedRelationId));
+        map.put("applicationFileRelationIds", fileRelationIds(applicationFiles, excludedRelationId));
         return map;
+    }
+
+    private List<Map<String, Object>> detailSnapshots(List<SealApplicationDetail> details,
+                                                       Long excludedRelationId) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        if (details == null || details.isEmpty()) {
+            return result;
+        }
+        for (SealApplicationDetail detail : details) {
+            if (detail == null) {
+                continue;
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", ValueFormats.id(detail.getId()));
+            item.put("counterpartyName", detail.getCounterpartyName());
+            item.put("documentType", detail.getDocumentType());
+            item.put("documentAmount", ValueFormats.decimal(detail.getDocumentAmount()));
+            item.put("currencyCode", detail.getCurrencyCode());
+            item.put("startDate", dateText(detail.getStartDate()));
+            item.put("contractTerm", detail.getContractTerm());
+            item.put("contractTermUnit", detail.getContractTermUnit());
+            item.put("expiryDate", dateText(detail.getExpiryDate()));
+            item.put("expiryManualFlag", detail.getExpiryManualFlag());
+            item.put("expiryOverrideReason", detail.getExpiryOverrideReason());
+            item.put("expiryChangeFrom", detail.getExpiryChangeFrom());
+            Long relationId = detail.getDocumentFileRelationId();
+            item.put("documentFileRelationId", excludedRelationId != null && excludedRelationId.equals(relationId)
+                    ? null : ValueFormats.id(relationId));
+            item.put("remark", detail.getRemark());
+            item.put("sortOrder", detail.getSortOrder());
+            result.add(item);
+        }
+        return result;
+    }
+
+    private List<Map<String, Object>> fileSnapshots(List<FileRelationRecordVO> applicationFiles,
+                                                     Long excludedRelationId) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (FileRelationRecordVO file : sortedFiles(applicationFiles, excludedRelationId)) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("relationId", ValueFormats.id(file.getRelationId()));
+            item.put("fileId", ValueFormats.id(file.getFileId()));
+            item.put("attachmentType", file.getAttachmentType());
+            item.put("fileCategory", file.getFileCategory());
+            item.put("originalName", StringUtils.hasText(file.getOriginalName())
+                    ? file.getOriginalName() : file.getAttachmentName());
+            item.put("relationStatus", file.getRelationStatus());
+            result.add(item);
+        }
+        return result;
+    }
+
+    private List<String> fileRelationIds(List<FileRelationRecordVO> applicationFiles,
+                                         Long excludedRelationId) {
+        List<String> result = new ArrayList<>();
+        for (FileRelationRecordVO file : sortedFiles(applicationFiles, excludedRelationId)) {
+            String relationId = ValueFormats.id(file.getRelationId());
+            if (relationId != null && !result.contains(relationId)) {
+                result.add(relationId);
+            }
+        }
+        return result;
+    }
+
+    private List<FileRelationRecordVO> sortedFiles(List<FileRelationRecordVO> applicationFiles,
+                                                    Long excludedRelationId) {
+        List<FileRelationRecordVO> result = new ArrayList<>();
+        if (applicationFiles != null) {
+            for (FileRelationRecordVO file : applicationFiles) {
+                if (file == null) {
+                    continue;
+                }
+                if (excludedRelationId != null && excludedRelationId.equals(file.getRelationId())) {
+                    continue;
+                }
+                result.add(file);
+            }
+        }
+        result.sort(Comparator.comparing(FileRelationRecordVO::getRelationId,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        return result;
+    }
+
+    private List<FileRelationRecordVO> ensureAddedRelation(List<FileRelationRecordVO> files, Long appId,
+                                                           Long relationId, Long fileId, String category) {
+        List<FileRelationRecordVO> result = new ArrayList<>();
+        boolean found = false;
+        if (files != null) {
+            for (FileRelationRecordVO file : files) {
+                if (file == null) {
+                    continue;
+                }
+                if (relationId != null && relationId.equals(file.getRelationId())) {
+                    found = true;
+                }
+                result.add(file);
+            }
+        }
+        if (relationId != null && !found) {
+            FileRelationRecordVO added = new FileRelationRecordVO();
+            added.setRelationId(relationId);
+            added.setFileId(fileId);
+            added.setBusinessType(SealApplicationConstants.FILE_BIZ_APPLICATION);
+            added.setBusinessId(appId);
+            added.setAttachmentType(SealApplicationConstants.ATTACH_SEAL_APPLICATION_ATTACHMENT);
+            added.setFileCategory(category);
+            added.setRelationStatus(RelationStatus.ACTIVE.name());
+            result.add(added);
+        }
+        return result;
+    }
+
+    private List<FileRelationRecordVO> ensureActiveAppRelation(List<FileRelationRecordVO> files,
+                                                               FileRelationRecordVO relation) {
+        if (relation == null) {
+            return files == null ? Collections.emptyList() : files;
+        }
+        if (StringUtils.hasText(relation.getBusinessType())
+                && !SealApplicationConstants.FILE_BIZ_APPLICATION.equals(relation.getBusinessType())) {
+            return files == null ? Collections.emptyList() : files;
+        }
+        List<FileRelationRecordVO> result = new ArrayList<>();
+        boolean found = false;
+        if (files != null) {
+            for (FileRelationRecordVO file : files) {
+                if (file == null) {
+                    continue;
+                }
+                if (relation.getRelationId() != null
+                        && relation.getRelationId().equals(file.getRelationId())) {
+                    found = true;
+                }
+                result.add(file);
+            }
+        }
+        if (!found) {
+            result.add(relation);
+        }
+        return result;
+    }
+
+    private List<SealApplicationDetail> safeLoadDetails(Long appId) {
+        if (detailMapper == null || appId == null) {
+            return Collections.emptyList();
+        }
+        try {
+            List<SealApplicationDetail> details = detailMapper.selectList(
+                    Wrappers.<SealApplicationDetail>lambdaQuery()
+                            .eq(SealApplicationDetail::getApplicationId, appId)
+                            .orderByAsc(SealApplicationDetail::getSortOrder)
+                            .orderByAsc(SealApplicationDetail::getId));
+            return details == null ? Collections.emptyList() : details;
+        } catch (Exception ex) {
+            log.warn("用印申请明细快照查询失败，忽略明细: appId={}", appId, ex);
+            return Collections.emptyList();
+        }
+    }
+
+    private List<FileRelationRecordVO> safeListActiveFiles(Long appId) {
+        if (fileSupport == null || appId == null) {
+            return Collections.emptyList();
+        }
+        try {
+            List<FileRelationRecordVO> files = fileSupport.listActive(
+                    SealApplicationConstants.FILE_BIZ_APPLICATION, appId);
+            return files == null ? Collections.emptyList() : files;
+        } catch (Exception ex) {
+            log.warn("用印申请附件关系快照查询失败，忽略附件: appId={}", appId, ex);
+            return Collections.emptyList();
+        }
+    }
+
+    private FileRelationRecordVO safeFindActiveRelation(Long relationId) {
+        if (fileSupport == null || relationId == null) {
+            return null;
+        }
+        try {
+            return fileSupport.findActive(relationId);
+        } catch (Exception ex) {
+            log.warn("用印申请附件关系查询失败，忽略文件ID: relationId={}", relationId, ex);
+            return null;
+        }
+    }
+
+    private Long findFileId(List<FileRelationRecordVO> files, Long relationId) {
+        if (files == null || relationId == null) {
+            return null;
+        }
+        for (FileRelationRecordVO file : files) {
+            if (file != null && relationId.equals(file.getRelationId())) {
+                return file.getFileId();
+            }
+        }
+        return null;
+    }
+
+    private static String dateText(LocalDate value) {
+        return value == null ? null : value.toString();
     }
 
     // ------------------------------------------------------------ 校验与构建
