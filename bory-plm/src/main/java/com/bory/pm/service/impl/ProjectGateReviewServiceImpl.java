@@ -10,6 +10,7 @@ import com.bory.common.exception.ServiceException;
 import com.bory.common.utils.SecurityUtils;
 import com.bory.pm.constant.ProjectConstants;
 import com.bory.pm.domain.ProjectGateReview;
+import com.bory.pm.domain.event.ProjectLifecycleEvent;
 import com.bory.pm.domain.ProjectPhase;
 import com.bory.pm.domain.dto.GateReviewSaveDTO;
 import com.bory.pm.mapper.ProjectGateReviewMapper;
@@ -20,6 +21,7 @@ import com.bory.system.number.service.BusinessNumberService;
 import com.bory.system.service.IDictTypeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -51,6 +53,9 @@ public class ProjectGateReviewServiceImpl implements IProjectGateReviewService
     private static final String DEFAULT_REVIEW_TYPE = "EXIT";
 
     private final ProjectGateReviewMapper gateReviewMapper;
+
+    @Autowired(required = false)
+    private com.bory.common.event.BoryDomainEventBus eventBus;
     private final ProjectPhaseMapper phaseMapper;
     private final IProjectService projectService;
     private final BusinessNumberService businessNumberService;
@@ -225,6 +230,13 @@ public class ProjectGateReviewServiceImpl implements IProjectGateReviewService
                 .set(ProjectPhase::getAllowNextPhase, nextPhaseAllowed)
                 .eq(ProjectPhase::getId, dto.getPhaseId());
         phaseMapper.update(null, update);
+        // A02-007 一期：门评审结论经门面发布（worst-wins 判定后的 nextPhaseAllowed 为权威结论）
+        if (eventBus != null)
+        {
+            eventBus.publishEvent(ProjectLifecycleEvent.gateReviewed(dto.getProjectId(), reviewResult,
+                    nextPhaseAllowed, currentUserId, LocalDateTime.now(),
+                    org.slf4j.MDC.get(com.bory.common.filter.TraceIdFilter.TRACE_ID_KEY)));
+        }
         return review.getId();
     }
 

@@ -25,6 +25,7 @@ import com.bory.pm.domain.ProjectMember;
 import com.bory.pm.domain.ProjectStatusLog;
 import com.bory.pm.domain.ProjectTask;
 import com.bory.pm.domain.dto.ProjectStatusDTO;
+import com.bory.pm.domain.event.ProjectLifecycleEvent;
 import com.bory.pm.domain.vo.ProjectOverviewVO;
 import com.bory.pm.mapper.ProjectBudgetMapper;
 import com.bory.pm.mapper.ProjectCostRecordMapper;
@@ -42,6 +43,7 @@ import com.bory.system.service.IUserService;
 import com.bory.common.core.domain.entity.Role;
 import com.bory.common.core.domain.entity.User;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -77,6 +79,9 @@ public class ProjectServiceImpl implements IProjectService
     private final IUserService userService;
     private final IRoleService roleService;
     private final BusinessNumberService businessNumberService;
+
+    @Autowired(required = false)
+    private com.bory.common.event.BoryDomainEventBus eventBus;
 
     public ProjectServiceImpl(ProjectMapper projectMapper,
                                 ProjectStatusLogMapper statusLogMapper,
@@ -697,5 +702,18 @@ public class ProjectServiceImpl implements IProjectService
         statusLog.setOperatedAt(LocalDateTime.now());
         statusLog.setTraceId(MDC.get(TraceIdFilter.TRACE_ID_KEY));
         statusLogMapper.insert(statusLog);
+        publishLifecycle(statusLog);
+    }
+
+    /** A02-007 一期：生命周期事件经门面发布，裸构造单测（事件总线缺席）静默跳过 */
+    private void publishLifecycle(ProjectStatusLog statusLog)
+    {
+        if (eventBus == null)
+        {
+            return;
+        }
+        eventBus.publishEvent(ProjectLifecycleEvent.statusChanged(statusLog.getProjectId(),
+                statusLog.getFromStatus(), statusLog.getToStatus(), statusLog.getActionCode(),
+                statusLog.getOperatorUserId(), statusLog.getOperatedAt(), statusLog.getTraceId()));
     }
 }

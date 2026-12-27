@@ -21,6 +21,7 @@ import com.bory.pm.domain.ProjectDeliverable;
 import com.bory.pm.domain.ProjectIssue;
 import com.bory.pm.domain.ProjectPhase;
 import com.bory.pm.domain.ProjectStatusLog;
+import com.bory.pm.domain.event.ProjectLifecycleEvent;
 import com.bory.pm.domain.ProjectTask;
 import com.bory.pm.domain.dto.ClosureSaveDTO;
 import com.bory.pm.domain.vo.BudgetUsageVO;
@@ -40,6 +41,7 @@ import com.bory.pm.service.IClosureService;
 import com.bory.pm.service.IProjectService;
 import com.bory.system.number.service.BusinessNumberService;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -67,6 +69,9 @@ public class ClosureServiceImpl implements IClosureService
     private final ProjectMapper projectMapper;
     private final ProjectClosureMapper closureMapper;
     private final ProjectStatusLogMapper statusLogMapper;
+
+    @Autowired(required = false)
+    private com.bory.common.event.BoryDomainEventBus eventBus;
     private final ProjectDeliverableMapper deliverableMapper;
     private final ProjectIssueMapper issueMapper;
     private final ProjectCostRecordMapper costRecordMapper;
@@ -481,5 +486,12 @@ public class ClosureServiceImpl implements IClosureService
         statusLog.setOperatedAt(LocalDateTime.now());
         statusLog.setTraceId(MDC.get(TraceIdFilter.TRACE_ID_KEY));
         statusLogMapper.insert(statusLog);
+        // A02-007 一期：结项/重开同样经门面发布（裸构造单测缺席时静默跳过）
+        if (eventBus != null)
+        {
+            eventBus.publishEvent(ProjectLifecycleEvent.statusChanged(statusLog.getProjectId(),
+                    statusLog.getFromStatus(), statusLog.getToStatus(), statusLog.getActionCode(),
+                    statusLog.getOperatorUserId(), statusLog.getOperatedAt(), statusLog.getTraceId()));
+        }
     }
 }
