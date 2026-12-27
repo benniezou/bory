@@ -6,7 +6,7 @@
  * - 弹窗按「基本信息 / 岗位属性 / 岗位说明及关系」三段组织
  * - 组织归属与岗位上下级关系由独立子面板维护，主表单保存不携带这两类数据
  */
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import type {
   Job,
@@ -28,6 +28,7 @@ import { listJobGrade } from '@/api/hrm/position/jobGrade'
 import { listOrgPosition } from '@/api/hrm/position/orgPosition'
 import { listPositionRelationByPosition } from '@/api/hrm/position/positionRelation'
 import { treeOrg } from '@/api/hrm/organization/organization'
+import { normalizeError } from '@/utils/gad/common/error-normalizer'
 import PositionOrgAffiliationPanel from './components/PositionOrgAffiliationPanel.vue'
 import PositionRelationPanel from './components/PositionRelationPanel.vue'
 
@@ -55,8 +56,28 @@ const positionOptions = ref<Position[]>([])
 /** 当前编辑岗位的组织归属与上下级关系记录（用于弹窗摘要） */
 const affiliationRecords = ref<OrgPosition[]>([])
 const relationRecords = ref<PositionRelation[]>([])
-/** 岗位上下级关系加载失败（区别于“暂无关系”，避免静默吞错造成误导） */
+/** 岗位组织归属加载失败/加载中（区别于“暂无归属”，失败时保留上次数据并可重试） */
+const affiliationLoadFailed = ref(false)
+const affiliationLoading = ref(false)
+/** 岗位上下级关系加载失败/加载中（区别于“暂无关系”，失败时保留上次数据并可重试） */
 const relationLoadFailed = ref(false)
+const relationLoading = ref(false)
+/** 请求序号：切换岗位或重试时丢弃过期响应，避免旧请求覆盖新数据或提前复位加载态 */
+let affiliationLoadSeq = 0
+let relationLoadSeq = 0
+
+/** 统一错误文案：复用项目 error 归一化工具，附带追踪号 */
+function errorMessage(error: unknown): string {
+  const normalized = normalizeError(error)
+  return normalized.traceId === undefined
+    ? normalized.message
+    : `${normalized.message}（追踪号 ${normalized.traceId}）`
+}
+
+/** ElMessageBox 取消/关闭的拒绝值，不属于业务失败 */
+function isCancel(error: unknown): boolean {
+  return error === 'cancel' || error === 'close'
+}
 
 const activeJobCategoryOptions = computed(() =>
   jobCategoryOptions.value.filter((c: JobCategory) => c.status === 'ACTIVE')
@@ -204,63 +225,131 @@ function positionLabel(id?: string | null): string {
   return hit ? `${hit.positionName}（${hit.positionCode}）` : id
 }
 
-function loadPositionOptions() {
-  listPosition({ pageNum: 1, pageSize: 500 })
-    .then((res) => {
-      positionOptions.value = res.rows || []
-    })
-    .catch(() => {})
+/** 拉取岗位选项：失败时保留已加载的选项，不清空 */
+function fetchPositionOptions(): Promise<void> {
+  return listPosition({ pageNum: 1, pageSize: 500 }).then((res) => {
+    positionOptions.value = res.rows || []
+  })
 }
 
-function loadReferenceOptions() {
-  listJobCategory({ pageNum: 1, pageSize: 500 })
-    .then((res) => {
-      jobCategoryOptions.value = res.rows || []
-    })
-    .catch(() => {})
-  listJob({ pageNum: 1, pageSize: 500 })
-    .then((res) => {
-      jobOptions.value = res.rows || []
-    })
-    .catch(() => {})
-  listJobLevel({ pageNum: 1, pageSize: 500 })
-    .then((res) => {
-      jobLevelOptions.value = res.rows || []
-    })
-    .catch(() => {})
-  listJobGrade({ pageNum: 1, pageSize: 500 })
-    .then((res) => {
-      jobGradeOptions.value = res.rows || []
-    })
-    .catch(() => {})
-  treeOrg()
-    .then((res) => {
-      orgTree.value = res.data || []
-    })
-    .catch(() => {})
-  loadPositionOptions()
+function loadPositionOptions() {
+  fetchPositionOptions().catch((error) => {
+    ElMessage.error(`岗位选项加载失败：${errorMessage(error)}`)
+  })
+}
+
+/**
+ * 并行加载辅助下拉与标签数据；失败时只更新成功的数据项（保留已有可用选项），
+ * 多次失败合并为一条错误提示，避免批量失败时重复刷屏。
+ */
+async function loadReferenceOptions() {
+  const tasks: Array<{ label: string; run: () => Promise<void> }> = [
+    {
+      label: '职务类别',
+      run: () =>
+        listJobCategory({ pageNum: 1, pageSize: 500 }).then((res) => {
+          jobCategoryOptions.value = res.rows || []
+        })
+    },
+    {
+      label: '职务',
+      run: () =>
+        listJob({ pageNum: 1, pageSize: 500 }).then((res) => {
+          jobOptions.value = res.rows || []
+        })
+    },
+    {
+      label: '职级',
+      run: () =>
+        listJobLevel({ pageNum: 1, pageSize: 500 }).then((res) => {
+          jobLevelOptions.value = res.rows || []
+        })
+    },
+    {
+      label: '职等',
+      run: () =>
+        listJobGrade({ pageNum: 1, pageSize: 500 }).then((res) => {
+          jobGradeOptions.value = res.rows || []
+        })
+    },
+    {
+      label: '组织树',
+      run: () =>
+        treeOrg().then((res) => {
+          orgTree.value = res.data || []
+        })
+    },
+    { label: '岗位选项', run: fetchPositionOptions }
+  ]
+  // 用 async 包装，确保单个任务同步抛错也会转为 rejected 被合并提示
+  const results = await Promise.allSettled(tasks.map(async (task) => task.run()))
+  const failedLabels: string[] = []
+  let firstError: unknown
+  let hasFailure = false
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      failedLabels.push(tasks[index].label)
+      if (!hasFailure) {
+        firstError = result.reason
+        hasFailure = true
+      }
+    }
+  })
+  if (hasFailure) {
+    ElMessage.error(`加载${failedLabels.join('、')}失败：${errorMessage(firstError)}`)
+  }
 }
 
 function loadAffiliationRecords(positionId: string) {
+  const seq = ++affiliationLoadSeq
+  affiliationLoading.value = true
   listOrgPosition({ positionId, pageNum: 1, pageSize: 200 })
     .then((res) => {
+      if (seq !== affiliationLoadSeq) return
       affiliationRecords.value = res.rows || []
+      affiliationLoadFailed.value = false
     })
-    .catch(() => {
-      affiliationRecords.value = []
+    .catch((error) => {
+      if (seq !== affiliationLoadSeq) return
+      // 失败时保留上一次有效数据，仅标记失败态并提示
+      affiliationLoadFailed.value = true
+      ElMessage.error(`岗位组织归属加载失败：${errorMessage(error)}`)
+    })
+    .finally(() => {
+      if (seq === affiliationLoadSeq) {
+        affiliationLoading.value = false
+      }
     })
 }
 
+function retryLoadAffiliationRecords() {
+  if (form.id) loadAffiliationRecords(form.id)
+}
+
 function loadRelationRecords(positionId: string) {
-  relationLoadFailed.value = false
+  const seq = ++relationLoadSeq
+  relationLoading.value = true
   listPositionRelationByPosition(positionId)
     .then((res) => {
+      if (seq !== relationLoadSeq) return
       relationRecords.value = res.data || []
+      relationLoadFailed.value = false
     })
-    .catch(() => {
-      relationRecords.value = []
+    .catch((error) => {
+      if (seq !== relationLoadSeq) return
+      // 失败时保留上一次有效数据，仅标记失败态并提示，支持重试
       relationLoadFailed.value = true
+      ElMessage.error(`岗位上下级关系加载失败：${errorMessage(error)}`)
     })
+    .finally(() => {
+      if (seq === relationLoadSeq) {
+        relationLoading.value = false
+      }
+    })
+}
+
+function retryLoadRelationRecords() {
+  if (form.id) loadRelationRecords(form.id)
 }
 
 function getList() {
@@ -269,6 +358,10 @@ function getList() {
     .then((res) => {
       list.value = res.rows || []
       total.value = res.total || 0
+    })
+    .catch((error) => {
+      // 失败时保留当前列表数据，仅提示错误
+      ElMessage.error(`岗位列表加载失败：${errorMessage(error)}`)
     })
     .finally(() => {
       loading.value = false
@@ -301,7 +394,13 @@ function resetForm() {
   form.remark = ''
   affiliationRecords.value = []
   relationRecords.value = []
+  affiliationLoadFailed.value = false
+  affiliationLoading.value = false
   relationLoadFailed.value = false
+  relationLoading.value = false
+  // 使尚未返回的旧岗位请求失效，避免结果串到新打开的岗位
+  affiliationLoadSeq += 1
+  relationLoadSeq += 1
   orgPanelVisible.value = false
   relationPanelVisible.value = false
   proxy.resetForm('formRef')
@@ -396,7 +495,10 @@ function handleDelete(row: Position) {
       getList()
       loadPositionOptions()
     })
-    .catch(() => {})
+    .catch((error: unknown) => {
+      if (isCancel(error)) return
+      ElMessage.error(`删除岗位失败：${errorMessage(error)}`)
+    })
 }
 
 function handleAffiliationChanged() {
@@ -532,7 +634,19 @@ onMounted(() => {
                       {{ orgLabel(a.orgId) }}（编制 {{ a.approvedHeadcount ?? 0 }}）
                     </el-tag>
                   </template>
+                  <span v-else-if="affiliationLoadFailed" class="summary-empty summary-error">岗位组织归属加载失败</span>
+                  <span v-else-if="affiliationLoading" class="summary-empty">加载中...</span>
                   <span v-else class="summary-empty">暂无当前生效归属</span>
+                  <template v-if="affiliationLoadFailed">
+                    <span v-if="currentAffiliations.length" class="summary-empty summary-error">岗位组织归属加载失败</span>
+                    <el-button
+                      link
+                      type="primary"
+                      size="small"
+                      :loading="affiliationLoading"
+                      @click="retryLoadAffiliationRecords"
+                    >重试</el-button>
+                  </template>
                   <el-button
                     link
                     type="primary"
@@ -654,6 +768,7 @@ onMounted(() => {
                 </el-tag>
               </template>
               <span v-else-if="relationLoadFailed" class="summary-empty summary-error">岗位上下级关系加载失败，请稍后重试</span>
+              <span v-else-if="relationLoading" class="summary-empty">加载中...</span>
               <span v-else class="summary-empty">暂无当前生效上级岗位</span>
             </template>
           </div>
@@ -670,18 +785,32 @@ onMounted(() => {
                 </el-tag>
               </template>
               <span v-else-if="relationLoadFailed" class="summary-empty summary-error">岗位上下级关系加载失败，请稍后重试</span>
+              <span v-else-if="relationLoading" class="summary-empty">加载中...</span>
               <span v-else class="summary-empty">暂无当前生效下级岗位</span>
             </template>
           </div>
         </el-form-item>
         <el-form-item v-if="dialogMode === 'edit'" label="岗位关系">
-          <el-button
-            type="primary"
-            plain
-            size="small"
-            v-hasPermi="['hrm:position-relation:list']"
-            @click="relationPanelVisible = true"
-          >维护上下级关系</el-button>
+          <div class="summary-line">
+            <el-button
+              type="primary"
+              plain
+              size="small"
+              v-hasPermi="['hrm:position-relation:list']"
+              @click="relationPanelVisible = true"
+            >维护上下级关系</el-button>
+            <template v-if="relationLoadFailed">
+              <span class="summary-empty summary-error">岗位上下级关系加载失败</span>
+              <el-button
+                link
+                type="primary"
+                size="small"
+                :loading="relationLoading"
+                @click="retryLoadRelationRecords"
+              >重试</el-button>
+            </template>
+            <span v-else-if="relationLoading" class="summary-empty">加载中...</span>
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
