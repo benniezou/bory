@@ -63,6 +63,7 @@ import com.bory.mes.production.mapper.ProductionOrderMaterialMapper;
 import com.bory.mes.production.mapper.ProductionOrderMapper;
 import com.bory.mes.production.mapper.ProductionWorkReportMapper;
 import com.bory.mes.production.mapper.WorkCenterMapper;
+import com.bory.mes.production.service.IProductionOrderProjectLinkService;
 import com.bory.mes.production.service.IProductionOrderService;
 import com.bory.mes.production.service.ProductionOrderMrpPort;
 import com.bory.mes.production.service.ProductionOrderStateLogWriter;
@@ -280,6 +281,10 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
     @Autowired
     private IQualityHoldService qualityHoldService;
 
+    /** 项目关联守卫与留痕（下沉方案 A；裸构造的单测环境可为空，为空时跳过关联处理） */
+    @Autowired(required = false)
+    private IProductionOrderProjectLinkService projectLinkService;
+
     /** 状态变更事件发布器（Q094：联动 PMC 排程任务状态回写；裸构造的单测环境可为空） */
     @Autowired(required = false)
     private ApplicationEventPublisher eventPublisher;
@@ -354,6 +359,10 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         }
         fillProductSnapshot(mo, product);
         fillSiteSnapshot(mo);
+        // 项目关联键下沉（方案 A）：显式携带按 5 态矩阵校验，父工单存在时继承其 project_id（PM-G65）；
+        // MRP 下推与排产补单均复用本入口，守卫不可绕过（D01-b）
+        IProductionOrderProjectLinkService.CreateLinkSeed linkSeed =
+                projectLinkService == null ? null : projectLinkService.prepareForCreate(mo);
 
         if (!StringUtils.hasText(mo.getMoType()))
         {
@@ -400,6 +409,11 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
             stateLogWriter.write(mo, ProductionOrderStateLogWriter.EVENT_MRP_PUSH_CREATE, null, MO_DRAFT,
                     null, KIT_UNRESERVED, 0, mo.getMrpBatchNo(),
                     "{\"mrpSuggestionId\":\"" + mo.getMrpSuggestionId() + "\"}", operator);
+        }
+        if (projectLinkService != null)
+        {
+            // 与建单同事务落 bus_project_link_change（BIND，MANUAL=携带 / SYSTEM=父单继承）
+            projectLinkService.recordCreateLink(mo, linkSeed, operator);
         }
         return mo.getId();
     }
@@ -491,6 +505,9 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
         }
         fillProductSnapshot(mo, product);
         fillSiteSnapshot(mo);
+        // 项目关联不接受普通改单入口改写（CAS + 留痕只走 /project 专用端点，R03 禁 SQL 旁路）
+        mo.setProjectId(existing.getProjectId());
+        mo.setProjectApprovalNo(null);
         // 单号、状态与数量台账不接受前端改写
         mo.setMoNo(existing.getMoNo());
         mo.setMoStatus(existing.getMoStatus());

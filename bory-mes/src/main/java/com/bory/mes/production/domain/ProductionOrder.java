@@ -68,6 +68,14 @@ public class ProductionOrder extends BaseEntity
     @JsonSerialize(using = ToStringSerializer.class)
     private Long mrpSuggestionId;
 
+    /** 关联项目ID（pm_project.id），NULL=未关联；下沉方案 A，变更走留痕端点，项目归档后保留原值禁置空 */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long projectId;
+
+    /** 建单携带 ON_HOLD 例外授权审批单号（非落库列，仅 createMo 入参承载，留痕表落 approval_no） */
+    @TableField(exist = false)
+    private String projectApprovalNo;
+
     /** 产出物料ID（material.id） */
     @JsonSerialize(using = ToStringSerializer.class)
     @NotNull(message = "产出物料不能为空")
@@ -234,6 +242,12 @@ public class ProductionOrder extends BaseEntity
 
     public Long getMrpSuggestionId() { return mrpSuggestionId; }
     public void setMrpSuggestionId(Long mrpSuggestionId) { this.mrpSuggestionId = mrpSuggestionId; }
+
+    public Long getProjectId() { return projectId; }
+    public void setProjectId(Long projectId) { this.projectId = projectId; }
+
+    public String getProjectApprovalNo() { return projectApprovalNo; }
+    public void setProjectApprovalNo(String projectApprovalNo) { this.projectApprovalNo = projectApprovalNo; }
 
     public Long getProductId() { return productId; }
     public void setProductId(Long productId) { this.productId = productId; }

@@ -76,6 +76,10 @@ public class InspectionTask implements Serializable
     @JsonSerialize(using = ToStringSerializer.class)
     private Long productionOperationId;
 
+    /** 关联项目ID（pm_project.id），NULL=未关联；下沉方案 A，仅显式入口可写，继承只认 productionOrderId 上游（PM-G67） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long projectId;
+
     /** 设备ID */
     @JsonSerialize(using = ToStringSerializer.class)
     private Long equipmentId;
@@ -292,6 +296,16 @@ public class InspectionTask implements Serializable
     public void setProductionOperationId(Long productionOperationId)
     {
         this.productionOperationId = productionOperationId;
+    }
+
+    public Long getProjectId()
+    {
+        return projectId;
+    }
+
+    public void setProjectId(Long projectId)
+    {
+        this.projectId = projectId;
     }
 
     public Long getEquipmentId()

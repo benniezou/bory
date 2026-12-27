@@ -85,6 +85,10 @@ public class AssetRepairRecord extends BaseEntity
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime completedTime;
 
+    /** 关联项目ID（pm_project.id），NULL=未关联；下沉方案 A，仅显式关联、无继承（PM-G79） */
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long projectId;
+
     /** 更新人姓名快照 */
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private String updateByName;
@@ -140,6 +144,9 @@ public class AssetRepairRecord extends BaseEntity
 
     public LocalDateTime getCompletedTime() { return completedTime; }
     public void setCompletedTime(LocalDateTime completedTime) { this.completedTime = completedTime; }
+
+    public Long getProjectId() { return projectId; }
+    public void setProjectId(Long projectId) { this.projectId = projectId; }
 
     public String getUpdateByName() { return updateByName; }
     public void setUpdateByName(String updateByName) { this.updateByName = updateByName; }
