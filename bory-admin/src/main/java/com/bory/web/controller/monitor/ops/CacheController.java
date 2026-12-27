@@ -115,7 +115,8 @@ public class CacheController
         {
             return AjaxResult.error("缓存键不在允许的命名空间内");
         }
-        String cacheValue = redisCache.getCacheObject(cacheKey);
+        Object cacheObject = redisCache.getCacheObject(cacheKey);
+        String cacheValue = cacheObject == null ? null : String.valueOf(cacheObject);
         Cache sysCache = new Cache(cacheName, cacheKey, cacheValue);
         return AjaxResult.success(sysCache);
     }

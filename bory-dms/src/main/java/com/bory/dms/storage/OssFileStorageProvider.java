@@ -48,6 +48,15 @@ public class OssFileStorageProvider implements FileStorageProvider
         return null;
     }
 
+    /**
+     * 预留实现尚未启用，fail-closed 上报不可用，避免健康检查误报 UP。
+     */
+    @Override
+    public boolean isReady()
+    {
+        return false;
+    }
+
     private static FileException notEnabled()
     {
         return new FileException(FileErrorCode.STORAGE_ERROR, "OSS 存储尚未启用");
