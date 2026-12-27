@@ -15,12 +15,13 @@ import org.springframework.core.env.Environment;
  * <ol>
  *   <li>{@code bory.outbound.credentials.<tenantId>.<credentialKey>}</li>
  *   <li>{@code bory.outbound.credentials.<credentialKey>}</li>
- *   <li>直接把 {@code credentialKey} 当作属性名/环境变量名查找</li>
+ *   <li>直接把 {@code credentialKey} 当作环境变量名查找（仅限大写环境变量命名，如
+ *       {@code WECOM_CORP_SECRET}，避免读取任意 Spring 配置属性）</li>
  * </ol>
  *
- * <p>{@code credentialKey} 只允许字母、数字、下划线、点和横线，避免调用方用任意属性名
- * 探测配置；缺失、空白或非法键一律返回 {@code null}，由上层 {@code HmacSha256AuthStrategy}
- * 与 WeCom 鉴权按既有口径 fail-closed（抛 {@link IllegalStateException}），不会裸发请求。
+ * <p>{@code credentialKey} 只允许字母、数字、下划线、点和横线；缺失、空白或非法键一律返回
+ * {@code null}，由上层 {@code HmacSha256AuthStrategy} 与 WeCom 鉴权按既有口径 fail-closed
+ * （抛 {@link IllegalStateException}），不会裸发请求。
  * 需要 Vault/KMS 等其它来源时，部署侧注册自己的 {@code CredentialResolver} bean 即可覆盖默认实现。
  *
  * @author bory
@@ -34,6 +35,9 @@ public class EnvironmentCredentialResolver implements CredentialResolver
 
     /** 安全字符白名单：只允许字母数字下划线点横线 */
     private static final Pattern SAFE_KEY = Pattern.compile("[A-Za-z0-9_.-]+");
+
+    /** 直接 env 兜底仅允许大写环境变量命名，禁止按任意 Spring 属性名读取配置 */
+    private static final Pattern DIRECT_ENV_KEY = Pattern.compile("[A-Z][A-Z0-9_]*");
 
     private final Environment environment;
 
@@ -71,9 +75,9 @@ public class EnvironmentCredentialResolver implements CredentialResolver
         {
             value = environment.getProperty(CREDENTIAL_PREFIX + key);
         }
-        if (isBlank(value))
+        if (isBlank(value) && DIRECT_ENV_KEY.matcher(key).matches())
         {
-            // 直接作为属性名/环境变量名查找（StandardEnvironment 同时覆盖系统属性与系统环境变量）
+            // 直接作为环境变量名查找（如 WECOM_CORP_SECRET）；带点/小写的配置键只能走命名空间
             value = environment.getProperty(key);
         }
         return isBlank(value) ? null : value;

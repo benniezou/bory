@@ -75,6 +75,7 @@ class OutboundCredentialResolverTest
         EnvironmentCredentialResolver resolver = new EnvironmentCredentialResolver(environment(Map.of(
                 "bory.outbound.credentials.T_ONE.a_b-c.d", "valid-secret",
                 "bad key", "top-secret",
+                "spring.datasource.password", "db-secret",
                 "bory.outbound.credentials.T_ONE.empty-key", "   ")));
 
         assertEquals("valid-secret", resolver.resolve("T_ONE", "a_b-c.d"));
@@ -82,6 +83,8 @@ class OutboundCredentialResolverTest
         assertNull(resolver.resolve("T_ONE", ""));
         assertNull(resolver.resolve("T_ONE", "   "));
         assertNull(resolver.resolve("T_ONE", "missing-key"));
+        assertNull(resolver.resolve("T_ONE", "spring.datasource.password"),
+                "直查兜底不得读取任意 Spring 配置属性");
         assertNull(resolver.resolve("T_ONE", "empty-key"), "空白值必须按缺失处理");
 
         for (String bad : new String[] { "bad key", "../secret", "${secret}", "a/b", "a=b", "a\nb", "bory.outbound.*" })
