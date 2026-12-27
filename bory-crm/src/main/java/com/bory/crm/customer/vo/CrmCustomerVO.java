@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.bory.common.annotation.Sensitive;
+import com.bory.common.enums.DesensitizedType;
 import com.bory.crm.customer.domain.CrmCustomer;
 
 public record CrmCustomerVO(
@@ -19,10 +21,10 @@ public record CrmCustomerVO(
         Long parentCustomerId,
         String countryCode,
         String website,
-        String mainPhone,
-        String mainEmail,
-        String taxpayerNo,
-        String registrationNo,
+        @Sensitive(desensitizedType = DesensitizedType.TELEPHONE) String mainPhone,
+        @Sensitive(desensitizedType = DesensitizedType.EMAIL) String mainEmail,
+        @Sensitive(desensitizedType = DesensitizedType.TAXPAYER_NO) String taxpayerNo,
+        @Sensitive(desensitizedType = DesensitizedType.REGISTRATION_NO) String registrationNo,
         String legalRepresentative,
         Long companyId,
         Long deptId,

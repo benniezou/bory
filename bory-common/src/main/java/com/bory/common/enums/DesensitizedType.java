@@ -41,6 +41,16 @@ public enum DesensitizedType
     EMAIL(s -> s.replaceAll("(^.)[^@]*(@.*$)", "$1****$2")),
 
     /**
+     * 纳税人识别号，保留前后少量字符，中间星号替换
+     */
+    TAXPAYER_NO(DesensitizedUtil::taxpayerNo),
+
+    /**
+     * 注册号，保留前后少量字符，中间星号替换
+     */
+    REGISTRATION_NO(DesensitizedUtil::registrationNo),
+
+    /**
      * 银行卡号，保留最后4位，其他星号替换
      */
     BANK_CARD(s -> s.replaceAll("\\d{15}(\\d{3})", "**** **** **** **** $1")),

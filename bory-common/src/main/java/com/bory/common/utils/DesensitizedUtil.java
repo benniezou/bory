@@ -47,6 +47,47 @@ public class DesensitizedUtil
     }
 
     /**
+     * 纳税人识别号脱敏：确定性地保留前后少量字符，中间使用星号替代
+     *
+     * @param taxpayerNo 纳税人识别号
+     * @return 脱敏后的纳税人识别号
+     */
+    public static String taxpayerNo(String taxpayerNo)
+    {
+        return maskMiddleIdentifier(taxpayerNo);
+    }
+
+    /**
+     * 注册号脱敏：确定性地保留前后少量字符，中间使用星号替代
+     *
+     * @param registrationNo 注册号
+     * @return 脱敏后的注册号
+     */
+    public static String registrationNo(String registrationNo)
+    {
+        return maskMiddleIdentifier(registrationNo);
+    }
+
+    /**
+     * 标识号按长度分级保留前后少量字符，其余使用星号替代；空串返回空串，短串全掩码
+     */
+    private static String maskMiddleIdentifier(String identifier)
+    {
+        if (StringUtils.isBlank(identifier))
+        {
+            return StringUtils.EMPTY;
+        }
+        String value = identifier.trim();
+        int length = value.length();
+        if (length <= 4)
+        {
+            return StringUtils.repeat('*', length);
+        }
+        int keep = length <= 8 ? 1 : (length <= 12 ? 2 : 4);
+        return StringUtils.hide(value, keep, length - keep);
+    }
+
+    /**
      * 车牌中间用*代替，如果是错误的车牌，不处理
      *
      * @param carLicense 完整的车牌号
