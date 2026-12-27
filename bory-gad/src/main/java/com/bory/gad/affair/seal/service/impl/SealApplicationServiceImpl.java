@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.exception.ServiceException;
-import com.bory.dms.domain.enums.RelationStatus;
 import com.bory.dms.domain.vo.FileRelationRecordVO;
 import com.bory.gad.affair.history.constants.AffairHistoryConstants;
 import com.bory.gad.affair.history.service.IAffairHistoryService;
@@ -654,7 +653,7 @@ public class SealApplicationServiceImpl implements ISealApplicationService {
             added.setBusinessId(appId);
             added.setAttachmentType(SealApplicationConstants.ATTACH_SEAL_APPLICATION_ATTACHMENT);
             added.setFileCategory(category);
-            added.setRelationStatus(RelationStatus.ACTIVE.name());
+            added.setRelationStatus(AffairHistoryConstants.RELATION_ACTIVE);
             result.add(added);
         }
         return result;
