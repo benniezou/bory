@@ -35,8 +35,8 @@ public class MesEsopMatchController extends BaseController
     @Autowired
     private IEsopMatchService matchService;
 
-    /** 匹配模拟（TEST：服务端生成一次性键，不占现场幂等空间） */
-    @PreAuthorize("@ss.hasPermi('mes:esop:match:test')")
+    /** 匹配模拟（TEST：服务端生成一次性键，不占现场幂等空间；FE-07 视图 B 用 replay:simulate 别名） */
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:test') or @ss.hasPermi('mes:esop:replay:simulate')")
     @Log(title = "ESOP匹配模拟", businessType = BusinessType.OTHER)
     @PostMapping("/test")
     public AjaxResult test(@RequestBody EsopMatchRequestDTO request)
@@ -55,7 +55,7 @@ public class MesEsopMatchController extends BaseController
     }
 
     /** 历史回放（只读快照恒等，绝不重算 Z06） */
-    @PreAuthorize("@ss.hasPermi('mes:esop:match:replay')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:replay') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/replay/{matchId}")
     public AjaxResult replay(@PathVariable Long matchId)
     {
@@ -63,7 +63,7 @@ public class MesEsopMatchController extends BaseController
     }
 
     /** 历史回放（FE-03 §七契约路径 POST /mes/esop/match/replay；只读快照恒等，绝不重算 Z06） */
-    @PreAuthorize("@ss.hasPermi('mes:esop:match:replay')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:replay') or @ss.hasPermi('mes:esop:replay:query')")
     @PostMapping("/replay")
     public AjaxResult replayByBody(@RequestBody EsopMatchReplayDTO request)
     {
@@ -75,7 +75,7 @@ public class MesEsopMatchController extends BaseController
     }
 
     /** 匹配解释（只读）：按已落库快照重渲染逐维度结构化判定，权限复用 query/replay 码 */
-    @PreAuthorize("@ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:match:replay')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:match:replay') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{matchId}/explanation")
     public AjaxResult explanation(@PathVariable Long matchId)
     {
@@ -83,7 +83,7 @@ public class MesEsopMatchController extends BaseController
     }
 
     /** 全部候选（含未入选；只读快照回放，FE-03 §七） */
-    @PreAuthorize("@ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:match:replay')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:match:replay') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{matchId}/candidates")
     public AjaxResult candidates(@PathVariable Long matchId)
     {
@@ -91,14 +91,14 @@ public class MesEsopMatchController extends BaseController
     }
 
     /** 匹配快照（只读回放，FE-03 §七） */
-    @PreAuthorize("@ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:match:replay')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:match:replay') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{matchId}/snapshot")
     public AjaxResult snapshot(@PathVariable Long matchId)
     {
         return success(matchService.snapshot(matchId));
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:esop:match:query')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{matchId}")
     public AjaxResult detail(@PathVariable Long matchId)
     {
@@ -106,7 +106,7 @@ public class MesEsopMatchController extends BaseController
     }
 
     /** 匹配历史分页（按报工/产品/状态过滤） */
-    @PreAuthorize("@ss.hasPermi('mes:esop:match:history')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:history') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/history")
     public TableDataInfo history(MesEsopMatch query)
     {

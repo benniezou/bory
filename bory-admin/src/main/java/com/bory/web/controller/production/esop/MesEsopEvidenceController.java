@@ -58,7 +58,7 @@ public class MesEsopEvidenceController extends BaseController
         return toAjax(evidenceService.voidEvidence(evidenceId, reason));
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/execution/{executionId}")
     public AjaxResult listByExecution(@PathVariable Long executionId)
     {

@@ -81,7 +81,7 @@ public class SopStandardController extends BaseController
         return table;
     }
 
-    @PreAuthorize("@ss.hasPermi('sop:standard:query')")
+    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{id}")
     public AjaxResult detail(@PathVariable("id") Long id)
     {
@@ -133,7 +133,7 @@ public class SopStandardController extends BaseController
         return AjaxResult.success(versionService.createDraft(id, request, SecurityUtils.getUserId()));
     }
 
-    @PreAuthorize("@ss.hasPermi('sop:standard:query')")
+    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/version/{versionId}")
     public AjaxResult versionDetail(@PathVariable("versionId") Long versionId)
     {
@@ -228,7 +228,7 @@ public class SopStandardController extends BaseController
 
     // ---------------- 只读回放 ----------------
 
-    @PreAuthorize("@ss.hasPermi('sop:standard:version')")
+    @PreAuthorize("@ss.hasPermi('sop:standard:version') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/version/{versionId}/content")
     public AjaxResult content(@PathVariable("versionId") Long versionId)
     {

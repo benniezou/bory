@@ -164,7 +164,7 @@ onMounted(() => {
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="Search" v-hasPermi="['mes:esop:replay:query']" @click="onSearch">查询</el-button>
+        <el-button type="primary" icon="Search" v-hasPermi="['mes:esop:replay:query', 'mes:esop:execution:list', 'mes:esop:match:history']" @click="onSearch">查询</el-button>
         <el-button icon="Refresh" @click="onReset">重置</el-button>
         <el-button icon="Download" v-hasPermi="['mes:esop:replay:export']" @click="onExport">只读导出（占位）</el-button>
       </el-form-item>

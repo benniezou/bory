@@ -104,7 +104,7 @@ function onPickIssueReport(reportId?: string) {
         <div v-if="!selectedMatchId" class="manual-entry">
           <span>输入匹配主记录 ID（可从「执行记录列表」页签的匹配历史入口表获取）：</span>
           <el-input v-model="manualMatchId" placeholder="matchId" style="width: 200px" @keyup.enter="openManualMatch" />
-          <el-button type="primary" v-hasPermi="['mes:esop:match:replay']" @click="openManualMatch">进入视图 A</el-button>
+          <el-button type="primary" v-hasPermi="['mes:esop:match:replay', 'mes:esop:replay:query']" @click="openManualMatch">进入视图 A</el-button>
         </div>
         <MatchReplay v-else :match-id="selectedMatchId" @pick-version="onPickVersion" />
       </el-tab-pane>

@@ -33,14 +33,14 @@ public class MesEsopIssueController extends BaseController
     @Autowired
     private IEsopIssueService issueService;
 
-    @PreAuthorize("@ss.hasPermi('mes:esop:exception:list')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:exception:list') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/list")
     public TableDataInfo list(MesEsopIssue query)
     {
         return getDataTable(issueService.selectPage(startPage(), query));
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:esop:exception:list')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:exception:list') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{issueId}")
     public AjaxResult getInfo(@PathVariable Long issueId)
     {
@@ -51,7 +51,7 @@ public class MesEsopIssueController extends BaseController
      * 处置时间线（FE-T51 历史追溯）。多轮历史无状态日志载体（FE-G47/G63，26 表冻结外不建表），
      * 本端点从实体留痕字段单轮重建；重开/复核驳回等多轮细节见 VO 注释。
      */
-    @PreAuthorize("@ss.hasPermi('mes:esop:exception:list')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:exception:list') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{issueId}/history")
     public AjaxResult history(@PathVariable Long issueId)
     {

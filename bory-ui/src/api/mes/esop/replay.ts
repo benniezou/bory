@@ -243,7 +243,7 @@ export interface ReplayMatchTestRequest {
   contextSource?: string
 }
 
-// ==================== 执行侧（权限 mes:esop:execution:list） ====================
+// ==================== 执行侧（权限 mes:esop:execution:list 或 FE-07 聚合只读 mes:esop:replay:query） ====================
 
 export interface ReplayExecutionQuery {
   pageNum?: number
@@ -270,12 +270,12 @@ export function replayListSteps(executionId: string): Promise<AjaxResult<EsopSte
   return request({ url: '/mes/esop/execution/' + executionId + '/steps', method: 'get' })
 }
 
-/** 证据追溯列表（FE-07-06；权限同为 execution:list） */
+/** 证据追溯列表（FE-07-06；权限同为 execution:list 或 replay:query） */
 export function replayListEvidence(executionId: string): Promise<AjaxResult<EsopEvidenceRow[]>> {
   return request({ url: '/mes/esop/evidence/execution/' + executionId, method: 'get' })
 }
 
-// ==================== 匹配回放（mes:esop:match:replay / history / test） ====================
+// ==================== 匹配回放（v1 权限 match:replay / history / test 或 FE-07 别名 replay:query / replay:simulate） ====================
 
 /** 匹配历史分页（订单/产品维度入口；服务端生效过滤见文件头） */
 export function replayListMatchHistory(
@@ -302,7 +302,7 @@ export function replaySimulateMatch(data: ReplayMatchTestRequest): Promise<AjaxR
   return request({ url: '/mes/esop/match/test', method: 'post', data })
 }
 
-// ==================== 异常追溯（mes:esop:exception:list） ====================
+// ==================== 异常追溯（mes:esop:exception:list 或 replay:query） ====================
 
 export function replayListIssues(
   query: { pageNum?: number; pageSize?: number; issueType?: string; issueStatus?: string; sopId?: string; reportId?: string; handlerUserId?: string; executionStepId?: string },
@@ -314,7 +314,7 @@ export function replayGetIssue(issueId: string): Promise<AjaxResult<EsopIssueRow
   return request({ url: '/mes/esop/exception/' + issueId, method: 'get' })
 }
 
-// ==================== SOP 版本只读引用（H02 不回退最新版） ====================
+// ==================== SOP 版本只读引用（H02 不回退最新版；v1 sop:standard 权限或 replay:query） ====================
 
 export function replayGetSopStandard(sopId: string): Promise<AjaxResult<Record<string, unknown>>> {
   return request({ url: '/sop/standard/' + sopId, method: 'get' })

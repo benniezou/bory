@@ -51,14 +51,14 @@ public class MesEsopExecutionController extends BaseController
         return success(executionService.open(matchItemId, employeeId));
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{executionId}")
     public AjaxResult getInfo(@PathVariable Long executionId)
     {
         return success(executionService.progress(executionId));
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/list")
     public TableDataInfo list(MesEsopExecution query)
     {
@@ -88,7 +88,7 @@ public class MesEsopExecutionController extends BaseController
         return success(executionService.submitStep(submit));
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{executionId}/steps")
     public AjaxResult steps(@PathVariable Long executionId)
     {
@@ -98,9 +98,9 @@ public class MesEsopExecutionController extends BaseController
 
     /**
      * 步骤追加式提交明细时间线（FE-07 K01/H04：一步全部提交按时间升序回读，原始值不覆盖；
-     * 步骤不属于该执行即拒绝）。只读，复用 execution:list 权限。
+     * 步骤不属于该执行即拒绝）。只读，复用 execution:list / replay:query 权限。
      */
-    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{executionId}/steps/{stepId}/submits")
     public AjaxResult stepSubmits(@PathVariable Long executionId, @PathVariable Long stepId)
     {

@@ -151,7 +151,7 @@ watch(() => props.matchId, loadSnapshot, { immediate: true })
       </el-alert>
       <div class="explain-bar">
         <el-button
-          v-hasPermi="['mes:esop:match:query', 'mes:esop:match:replay']"
+          v-hasPermi="['mes:esop:match:query', 'mes:esop:match:replay', 'mes:esop:replay:query']"
           type="primary"
           plain
           size="small"
@@ -213,7 +213,7 @@ watch(() => props.matchId, loadSnapshot, { immediate: true })
           「规则改了会不会不一样」，不得用于改变已发生的执行事实，不得作为审计依据。
         </template>
       </el-alert>
-      <el-button type="primary" :loading="simLoading" v-hasPermi="['mes:esop:replay:simulate']" @click="runSimulate">
+      <el-button type="primary" :loading="simLoading" v-hasPermi="['mes:esop:replay:simulate', 'mes:esop:match:test']" @click="runSimulate">
         以快照输入执行近似重算（TEST 模式，不落正式记录）
       </el-button>
       <div v-if="sim" class="sim-block">

@@ -9,8 +9,10 @@
 --
 -- 权限设计说明：
 --   页面可见权限为新增 mes:esop:replay:view / mes:esop:dashboard:view；
---   数据接口仍走 v1_seed 既有权限（mes:esop:execution:list / match:replay / match:history /
---   match:test / exception:list 等），本文件不重复种既有 perms（NOT EXISTS 亦会跳过）。
+--   只读数据接口同时接受 v1_seed 既有权限（mes:esop:execution:list / match:replay / match:history /
+--   match:test / exception:list / sop:standard:query / sop:standard:version 等）与 FE-07 聚合别名
+--   mes:esop:replay:query（视图 B 重算 /match/test 同时接受 mes:esop:replay:simulate）；
+--   本文件不重复种既有 perms（NOT EXISTS 亦会跳过）。
 --   按钮权限新增：
 --     mes:esop:replay:query     追溯查询（13 条件列表 + 六 Tab 详情入口）
 --     mes:esop:replay:simulate  视图 B 近似重算（诊断专用；审计一律以视图 A 为准，K02/FE-G59）
