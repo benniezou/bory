@@ -149,31 +149,31 @@ getList()
     </el-row>
 
     <el-table v-loading="loading" :data="list" @row-dblclick="handleDetail">
-      <el-table-column label="申请单号" prop="prNo" width="180" />
+      <el-table-column label="申请单号" prop="prNo" width="150" class-name="requisition-col-no" />
       <el-table-column label="申请日期" prop="applyDate" width="110" align="center" />
       <el-table-column label="期望到货" prop="requiredDate" width="110" align="center" />
-      <el-table-column label="来源类型" width="130" align="center">
+      <el-table-column label="来源类型" width="105" align="center">
         <template #default="scope">
           <dict-tag :options="erp_pr_source_type" :value="scope.row.sourceType" />
         </template>
       </el-table-column>
-      <el-table-column label="来源单据号" prop="sourceRefNo" min-width="130" show-overflow-tooltip>
+      <el-table-column label="来源单据号" prop="sourceRefNo" width="150" show-overflow-tooltip>
         <template #default="scope">{{ scope.row.sourceRefNo || '-' }}</template>
       </el-table-column>
-      <el-table-column label="审批状态" width="110" align="center">
+      <el-table-column label="审批状态" width="96" align="center">
         <template #default="scope">
           <dict-tag :options="erp_doc_audit_status" :value="scope.row.auditStatus" />
         </template>
       </el-table-column>
-      <el-table-column label="单据状态" width="110" align="center">
+      <el-table-column label="单据状态" width="96" align="center">
         <template #default="scope">
           <dict-tag :options="erp_pr_status" :value="scope.row.prStatus" />
         </template>
       </el-table-column>
-      <el-table-column label="备注" prop="remark" min-width="150" show-overflow-tooltip>
+      <el-table-column label="备注" prop="remark" min-width="180" show-overflow-tooltip>
         <template #default="scope">{{ scope.row.remark || '-' }}</template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="330" fixed="right" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="220" fixed="right" class-name="small-padding fixed-width requisition-col-actions">
         <template #default="scope">
           <el-button link type="primary" icon="View" @click="handleDetail(scope.row)" v-hasPermi="['purchase:requisition:query']">详情</el-button>
           <el-button
@@ -273,6 +273,20 @@ getList()
 @media (max-width: 760px) {
   .app-container > .requisition-filter.el-form--inline {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.app-container > .el-table {
+  :deep(.requisition-col-no .cell) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :deep(.requisition-col-actions .cell) {
+    white-space: nowrap;
+  }
+
+  :deep(.requisition-col-actions .cell .el-button + .el-button) {
+    margin-left: 10px;
   }
 }
 </style>
