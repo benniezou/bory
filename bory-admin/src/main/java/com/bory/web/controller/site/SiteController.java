@@ -94,9 +94,10 @@ public class SiteController extends BaseController
     }
 
     /**
-     * 统一地点选择器：按用途、领域、物理类型、启用状态、关键字与父节点过滤
+     * 统一地点选择器：按用途、领域、物理类型、启用状态、关键字与父节点过滤；
+     * mes:esop:match:query / mes:esop:rule:list 为 ESOP 匹配页（FE-03）与规则表单（FE-02）只读选择器别名
      */
-    @PreAuthorize("@ss.hasPermi('site:info:list')")
+    @PreAuthorize("@ss.hasPermi('site:info:list') or @ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:rule:list')")
     @GetMapping("/selectable")
     public AjaxResult selectable(@RequestParam(required = false) String usageCode,
                                  @RequestParam(defaultValue = "true") Boolean onlyEnabled,

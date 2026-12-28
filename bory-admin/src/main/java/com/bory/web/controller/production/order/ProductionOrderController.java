@@ -58,9 +58,10 @@ public class ProductionOrderController extends BaseController
     private IMrpLinkageQueryService linkageQueryService;
 
     /**
-     * 工单分页列表（工单号/产品模糊，状态/类型/齐套/车间精确）
+     * 工单分页列表（工单号/产品模糊，状态/类型/齐套/车间精确）；
+     * mes:esop:match:query 为 ESOP 匹配页（FE-03）"从生产订单加载"只读别名
      */
-    @PreAuthorize("@ss.hasPermi('production:order:list')")
+    @PreAuthorize("@ss.hasPermi('production:order:list') or @ss.hasPermi('mes:esop:match:query')")
     @GetMapping("/list")
     public TableDataInfo list(ProductionOrder query)
     {
@@ -68,9 +69,10 @@ public class ProductionOrderController extends BaseController
     }
 
     /**
-     * 工单详情（主档 + 用料行含未领量 + 工序报工记录）
+     * 工单详情（主档 + 用料行含未领量 + 工序报工记录）；
+     * mes:esop:match:query 为 ESOP 匹配页（FE-03）"从生产订单加载"只读别名
      */
-    @PreAuthorize("@ss.hasPermi('production:order:query')")
+    @PreAuthorize("@ss.hasPermi('production:order:query') or @ss.hasPermi('mes:esop:match:query')")
     @GetMapping("/{id}")
     public AjaxResult getInfo(@PathVariable Long id)
     {

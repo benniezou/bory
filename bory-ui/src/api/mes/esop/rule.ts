@@ -181,7 +181,7 @@ export function listRuleHits(ruleId: string): Promise<AjaxResult<EsopRuleHitRef[
 
 // ==================== 跨模块只读引用（SOP 选择，Y08 规则必须指向具体 SOP） ====================
 
-/** SOP 主档下拉（复用 bory-sop GET /sop/standard/list，权限 sop:standard:list；仅取选择所需字段） */
+/** SOP 主档下拉（复用 bory-sop GET /sop/standard/list，权限 sop:standard:list 或 FE-02 页面别名 mes:esop:rule:list；仅取选择所需字段） */
 export function listSopOptions(query?: {
   pageNum?: number
   pageSize?: number
@@ -192,12 +192,12 @@ export function listSopOptions(query?: {
   return request({ url: '/sop/standard/list', method: 'get', params: { pageSize: 200, ...query } })
 }
 
-/** 某 SOP 的版本列表（复用 GET /sop/standard/{id}/versions；绑定版本策略时选择，仅 EFFECTIVE 可作有效指向） */
+/** 某 SOP 的版本列表（复用 GET /sop/standard/{id}/versions，权限 sop:standard:list 或 mes:esop:rule:list；绑定版本策略时选择，仅 EFFECTIVE 可作有效指向） */
 export function listSopVersions(sopId: string): Promise<AjaxResult<SopVersionOption[]>> {
   return request({ url: '/sop/standard/' + sopId + '/versions', method: 'get' })
 }
 
-/** 单个 SOP 主档（复用 GET /sop/standard/{id}；编辑回显时补全名称） */
+/** 单个 SOP 主档（复用 GET /sop/standard/{id}，权限 sop:standard:query 或 mes:esop:rule:list；编辑回显时补全名称） */
 export function getSopOption(sopId: string): Promise<AjaxResult<SopOption>> {
   return request({ url: '/sop/standard/' + sopId, method: 'get' })
 }

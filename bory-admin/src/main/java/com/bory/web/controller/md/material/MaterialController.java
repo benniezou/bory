@@ -181,9 +181,10 @@ public class MaterialController extends BaseController
     }
 
     /**
-     * 获取物料选择器列表（仅正常状态，供 BOM 成品/子件下拉使用）
+     * 获取物料选择器列表（仅正常状态，供 BOM 成品/子件下拉使用）；
+     * mes:esop:match:query / mes:esop:rule:list 为 ESOP 匹配页（FE-03）与规则表单（FE-02）只读选择器别名
      */
-    @PreAuthorize("@ss.hasPermi('material:info:list')")
+    @PreAuthorize("@ss.hasPermi('material:info:list') or @ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:rule:list')")
     @GetMapping("/options")
     public AjaxResult options(Material material)
     {
