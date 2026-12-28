@@ -1,0 +1,423 @@
+// =============================================================
+// inventory-workbench.scss —— 库存域列表工作台统一规范
+// 查询栅格 / 表头工作台条 / 列宽、状态、操作聚合 / 空态与分页
+// 色值全部引用设计令牌，禁止在本文件硬编码十六进制色值
+// =============================================================
+
+.inv-search-card,
+.inv-table-card {
+  border-radius: var(--radius-md);
+}
+
+.inv-search-card {
+  margin-bottom: 10px;
+
+  .el-card__body {
+    padding: 10px 14px !important;
+  }
+}
+
+.inv-filter {
+  --inv-filter-cols: 4;
+  display: grid;
+  grid-template-columns: repeat(var(--inv-filter-cols, 4), minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px 10px;
+
+  .el-form-item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .el-form-item__label {
+    display: block;
+    width: auto !important;
+    height: auto;
+    padding: 0 0 4px;
+    justify-content: flex-start;
+    font-size: var(--erp-font-xs, 11.5px);
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: 0.2px;
+    color: var(--erp-text-3);
+  }
+
+  .el-form-item__content {
+    margin-left: 0 !important;
+    min-width: 0;
+    line-height: normal;
+  }
+
+  .el-input,
+  .el-select,
+  .el-date-editor {
+    --el-input-height: 28px;
+    width: 100% !important;
+  }
+
+  .site-selector,
+  .site-selector__trigger,
+  .site-selector__box {
+    width: 100% !important;
+  }
+
+  .el-input__wrapper,
+  .el-select__wrapper {
+    min-height: 28px;
+  }
+}
+
+.inv-filter--3 {
+  --inv-filter-cols: 3;
+}
+
+.inv-filter--2 {
+  --inv-filter-cols: 2;
+}
+
+.inv-filter__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  align-self: end;
+  gap: 8px;
+  white-space: nowrap;
+
+  .el-button {
+    height: 28px;
+    margin-left: 0;
+    padding: 0 14px;
+    font-size: var(--erp-font-sm, 12px);
+  }
+
+  .el-checkbox {
+    height: 28px;
+  }
+}
+
+.inv-filter__toggle {
+  height: 28px;
+  padding: 0 4px;
+  font-size: var(--erp-font-sm, 12px);
+}
+
+.inv-filter__advanced {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(var(--inv-filter-cols, 4), minmax(0, 1fr));
+  gap: 8px 10px;
+  align-items: end;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-hairline);
+
+  .el-form-item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .el-form-item__label {
+    display: block;
+    width: auto !important;
+    height: auto;
+    padding: 0 0 4px;
+    justify-content: flex-start;
+    font-size: var(--erp-font-xs, 11.5px);
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--erp-text-3);
+  }
+
+  .el-form-item__content {
+    margin-left: 0 !important;
+    min-width: 0;
+    line-height: normal;
+  }
+
+  .el-input,
+  .el-select,
+  .el-date-editor {
+    --el-input-height: 28px;
+    width: 100% !important;
+  }
+
+  .site-selector,
+  .site-selector__trigger,
+  .site-selector__box {
+    width: 100% !important;
+  }
+
+  .el-checkbox {
+    height: 28px;
+  }
+}
+
+.inv-table-card {
+  .el-card__body {
+    padding: 0 12px 12px !important;
+  }
+}
+
+.inv-workbench-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin: 0 -12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--erp-border);
+  background: var(--erp-surface-2);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.inv-workbench-bar__identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.inv-workbench-bar__code {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--erp-info-border);
+  border-radius: var(--radius-sm);
+  background: var(--erp-info-bg);
+  color: var(--erp-info);
+  font-family: var(--font-mono);
+  font-size: var(--erp-font-xs, 11.5px);
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.inv-workbench-bar__title {
+  font-size: calc(var(--erp-font-base, 13px) + 1px);
+  font-weight: 600;
+  color: var(--erp-heading);
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.inv-workbench-bar__divider {
+  width: 1px;
+  height: 12px;
+  background: var(--erp-border-strong);
+}
+
+.inv-workbench-bar__meta {
+  font-size: var(--erp-font-sm, 12px);
+  color: var(--erp-text-3);
+  white-space: nowrap;
+
+  b {
+    margin: 0 1px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--erp-text-1);
+  }
+}
+
+.inv-workbench-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+
+  .el-button {
+    height: 28px;
+    margin-left: 0;
+    padding: 0 10px;
+    font-size: var(--erp-font-sm, 12px);
+  }
+
+  .top-right-btn {
+    flex: 0 0 auto;
+  }
+
+  .top-right-btn .el-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .top-right-btn .el-button {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+  }
+}
+
+.inv-grid {
+  width: 100%;
+
+  .erp-code {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.2px;
+  }
+
+  .cell-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  th.cell-num .cell,
+  td.cell-num .cell {
+    text-align: right;
+  }
+
+  .inv-status {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    font-size: var(--erp-font-xs, 11.5px);
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .inv-status.is-draft {
+    color: var(--status-draft);
+    background: var(--erp-surface-2);
+    border-color: var(--erp-border);
+  }
+
+  .inv-status.is-pending {
+    color: var(--status-pending);
+    background: var(--erp-warning-bg);
+    border-color: var(--erp-warning-border);
+  }
+
+  .inv-status.is-info {
+    color: var(--erp-info);
+    background: var(--erp-info-bg);
+    border-color: var(--erp-info-border);
+  }
+
+  .inv-status.is-posted {
+    color: var(--status-posted);
+    background: var(--erp-success-bg);
+    border-color: var(--erp-success-border);
+  }
+
+  .inv-status.is-reversed {
+    color: var(--status-reversed);
+    background: var(--erp-danger-bg);
+    border-color: var(--erp-danger-border);
+  }
+
+  .inv-status.is-muted {
+    color: var(--erp-text-3);
+    background: var(--erp-surface-2);
+    border-color: var(--erp-border-light);
+  }
+
+  .inv-action-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    white-space: nowrap;
+  }
+
+  .inv-action-group .el-button {
+    height: 22px;
+    margin-left: 0;
+    padding: 0 4px;
+    font-size: var(--erp-font-sm, 12px);
+  }
+
+  .el-table__empty-text {
+    width: 100%;
+    line-height: normal;
+  }
+}
+
+.inv-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 26px 12px;
+  color: var(--erp-text-3);
+  text-align: center;
+}
+
+.inv-empty__title {
+  font-size: var(--erp-font-base, 13px);
+  font-weight: 600;
+  color: var(--erp-text-1);
+}
+
+.inv-empty__hint {
+  font-size: var(--erp-font-sm, 12px);
+  color: var(--erp-text-3);
+}
+
+.inv-empty__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.inv-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+@media (max-width: 1080px) {
+  .inv-filter {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .inv-filter__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .inv-filter__advanced {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .inv-filter,
+  .inv-filter__advanced {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .inv-workbench-bar {
+    flex-wrap: wrap;
+  }
+
+  .inv-workbench-bar__actions {
+    flex-wrap: wrap;
+  }
+}

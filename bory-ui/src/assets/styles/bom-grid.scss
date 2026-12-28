@@ -1,0 +1,171 @@
+// =============================================================
+// bom-grid.scss —— 多列明细表固定列 / 高密度编辑网格规范
+// 兼容 Element Plus 2.14 sticky 固定列与自定义高密度编辑表格。
+// =============================================================
+
+.aerps-grid-table {
+  --el-table-border-color: var(--border-hairline);
+  --el-table-header-bg-color: var(--bg-subtle);
+  --el-table-header-text-color: var(--text-secondary);
+  --el-table-fixed-left-column: 4px 0 10px -6px rgba(24, 34, 47, 0.14);
+  --el-table-fixed-right-column: -4px 0 10px -6px rgba(24, 34, 47, 0.16);
+  font-size: 12.5px;
+
+  .el-table__cell {
+    padding: 6px 8px;
+  }
+
+  .cell-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  th.cell-num .cell,
+  td.cell-num .cell {
+    text-align: right;
+  }
+
+  .cell-num .el-input-number .el-input__inner,
+  .cell-num .el-input__inner {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell-mono .el-input__inner {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  td.cell-readonly,
+  td.is-readonly,
+  .cell-readonly,
+  .is-readonly {
+    background-color: var(--bg-subtle);
+    color: var(--text-secondary);
+  }
+
+  .cell-readonly .el-input__wrapper,
+  .cell-readonly .el-select__wrapper,
+  .cell-readonly .el-input-number .el-input__wrapper,
+  .is-readonly .el-input__wrapper,
+  .is-readonly .el-select__wrapper,
+  .is-readonly .el-input-number .el-input__wrapper {
+    background-color: var(--bg-subtle);
+    color: var(--text-secondary);
+    box-shadow: inset 0 0 0 1px var(--border-hairline);
+  }
+
+  .el-input.is-disabled .el-input__wrapper,
+  .el-select .el-select__wrapper.is-disabled,
+  .el-select__wrapper.is-disabled,
+  .el-input-number.is-disabled .el-input__wrapper {
+    background-color: var(--bg-subtle);
+    color: var(--text-secondary);
+    box-shadow: inset 0 0 0 1px var(--border-hairline);
+  }
+
+  // 仅当表格存在横向溢出（Element Plus 写入 is-scrolling-* 且非 none）时显示固定列阴影
+  &.el-table.is-scrolling-left .el-table-fixed-column--right.is-first-column::before {
+    box-shadow: var(--el-table-fixed-right-column);
+  }
+
+  &.el-table.is-scrolling-right .el-table-fixed-column--left.is-last-column::before {
+    box-shadow: var(--el-table-fixed-left-column);
+  }
+
+  &.el-table.is-scrolling-middle .el-table-fixed-column--left.is-last-column::before {
+    box-shadow: var(--el-table-fixed-left-column);
+  }
+
+  &.el-table.is-scrolling-middle .el-table-fixed-column--right.is-first-column::before {
+    box-shadow: var(--el-table-fixed-right-column);
+  }
+
+  // 无横向溢出时不显示固定列阴影，避免静态脏线
+  &.el-table.is-scrolling-none .el-table-fixed-column--left.is-first-column::before,
+  &.el-table.is-scrolling-none .el-table-fixed-column--left.is-last-column::before,
+  &.el-table.is-scrolling-none .el-table-fixed-column--right.is-first-column::before,
+  &.el-table.is-scrolling-none .el-table-fixed-column--right.is-last-column::before {
+    box-shadow: none;
+  }
+
+  // 旧版固定列选择器兼容保留
+  .el-table__fixed-right,
+  .el-table__fixed {
+    box-shadow: none;
+  }
+
+  .el-table__fixed-right.is-scrolling-left,
+  .el-table__fixed-right::before {
+    box-shadow: -4px 0 10px -6px rgba(24, 34, 47, 0.16);
+  }
+
+  .el-table__fixed::before {
+    box-shadow: 4px 0 10px -6px rgba(24, 34, 47, 0.14);
+  }
+
+  // 固定列单元格保持不透明，避免横向滚动内容穿透
+  .el-table-fixed-column--left,
+  .el-table-fixed-column--right {
+    background-color: var(--bg-surface);
+  }
+
+  th.el-table-fixed-column--left,
+  th.el-table-fixed-column--right {
+    background-color: var(--bg-subtle);
+  }
+}
+
+.aerps-detail-drawer {
+  .el-drawer__body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 18px;
+    background: var(--bg-canvas);
+    overflow: hidden;
+  }
+
+  &__content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  &__toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-md);
+  }
+
+  &__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px;
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  .section-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+}

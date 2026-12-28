@@ -1,0 +1,525 @@
+@use './tokens.scss' as t;
+
+.arems-topbar-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: currentColor;
+  vertical-align: middle;
+}
+
+// =============================================================
+// topbar.scss —— 精密制造工作台顶栏与 Shell 层级契约
+// 顶栏始终为深色钢灰底；菜单折叠由 ResizeObserver 驱动，不使用断点。
+// =============================================================
+
+.aerps-topbar {
+  position: relative;
+  z-index: var(--z-shell-topbar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  height: var(--topbar-height);
+  padding: 0 12px;
+  background: var(--bg-topbar);
+  color: var(--text-inverse);
+  border-bottom: 1px solid var(--border-topbar);
+  box-shadow: none !important;
+  user-select: none;
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-width: 0;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+
+  &__domains {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 0;
+    margin: 0 12px;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  &__domain-list {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  &__domain-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: rgba(244, 247, 250, 0.82);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    .el-icon,
+    .svg-icon {
+      flex-shrink: 0;
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+    }
+
+    &:hover {
+      background: var(--bg-topbar-hover);
+      color: var(--text-inverse);
+    }
+
+    &.is-active {
+      background: var(--bg-topbar-active);
+      color: #ffffff;
+    }
+  }
+
+  &__more-wrap {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+
+  &__more-icon {
+    font-size: 12px !important;
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  &__context {
+    flex: 0 1 260px;
+    min-width: 0;
+    height: 100%;
+    margin-right: 12px;
+    padding-left: 10px;
+    border-left: 1px solid var(--border-topbar);
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  &.nav1 &__context {
+    flex: 1 1 auto;
+    padding-left: 0;
+    margin-left: 12px;
+    border-left: 0;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  // 顶栏内复用既有工具组件，统一为反色图标操作区
+  .hamburger-container {
+    width: 34px;
+    height: 32px;
+    padding: 0;
+    margin-right: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: var(--radius-sm);
+    color: rgba(244, 247, 250, 0.82);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover {
+      background: var(--bg-topbar-hover);
+      color: var(--text-inverse);
+    }
+
+    .hamburger {
+      width: 18px;
+      height: 18px;
+      color: currentColor;
+    }
+  }
+
+  .sidebar-logo-container {
+    height: 100%;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+    border-bottom: 0;
+    background: transparent !important;
+    text-align: left;
+    overflow: hidden;
+
+    .sidebar-logo-link {
+      height: 100%;
+      justify-content: flex-start;
+      gap: 8px;
+    }
+
+    .sidebar-logo {
+      width: 24px;
+      height: 24px;
+      margin-right: 0;
+    }
+
+    .sidebar-title {
+      color: var(--text-inverse) !important;
+      line-height: 1;
+      font-size: 14px;
+      letter-spacing: 0.2px;
+    }
+  }
+
+  .right-menu {
+    margin-left: 12px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+
+    &:focus {
+      outline: none;
+    }
+
+    .right-menu-item {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 32px;
+      min-width: 32px;
+      padding: 0 5px;
+      border-radius: var(--radius-sm);
+      font-size: 17px;
+      color: rgba(244, 247, 250, 0.82);
+      vertical-align: middle;
+      transition: background-color 0.15s ease, color 0.15s ease;
+
+      &.hover-effect {
+        cursor: pointer;
+
+        &:hover {
+          background: var(--bg-topbar-hover);
+          color: var(--text-inverse);
+        }
+      }
+
+      .svg-icon {
+        color: inherit;
+        fill: currentColor;
+        vertical-align: 0;
+      }
+
+      .search-icon {
+        font-size: 17px;
+        vertical-align: middle;
+      }
+
+      .density-icon--style,
+      .size-icon--style {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 17px;
+        line-height: 1;
+        padding-right: 0;
+      }
+    }
+
+    .notice-trigger {
+      position: relative;
+      transform: none;
+
+      .svg-icon {
+        width: 17px;
+        height: 17px;
+        vertical-align: 0;
+      }
+
+      .notice-badge {
+        top: -2px;
+        right: -2px;
+        border: 1px solid var(--bg-topbar);
+      }
+    }
+
+    .avatar-container {
+      margin-left: 4px;
+      margin-right: 0;
+      padding: 0 0 0 10px;
+      border-left: 1px solid var(--border-topbar);
+      border-radius: 0;
+      color: var(--text-inverse);
+
+      .avatar-wrapper {
+        margin-top: 0;
+        padding-left: 0;
+        margin-left: 0;
+        border-left: 0;
+        gap: 8px;
+        display: flex;
+        align-items: center;
+        color: var(--text-inverse);
+
+        .user-avatar {
+          width: 26px;
+          height: 26px;
+          margin-right: 0;
+          border-radius: 50%;
+          border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        .user-cn-name {
+          max-width: 112px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font-size: 13px;
+          font-weight: 500;
+          color: var(--text-inverse);
+        }
+      }
+    }
+  }
+
+  // 面包屑置于深色顶栏内，保持可读与可收缩
+  .breadcrumb-container {
+    .erp-breadcrumb {
+      color: rgba(244, 247, 250, 0.62);
+    }
+
+    .erp-breadcrumb__item {
+      color: rgba(244, 247, 250, 0.62);
+
+      &.is-link:hover {
+        color: #ffffff;
+      }
+
+      &.is-current {
+        color: var(--text-inverse);
+      }
+    }
+
+    .erp-breadcrumb__sep {
+      color: rgba(244, 247, 250, 0.32);
+    }
+
+    .erp-breadcrumb__ellipsis {
+      color: rgba(244, 247, 250, 0.7);
+
+      &:hover {
+        background: var(--bg-topbar-hover);
+        color: var(--text-inverse);
+      }
+    }
+
+    .erp-trace-btn {
+      border-color: var(--border-topbar);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(244, 247, 250, 0.82);
+
+      &:hover {
+        border-color: rgba(255, 255, 255, 0.2);
+        background: var(--bg-topbar-hover);
+        color: #ffffff;
+      }
+    }
+  }
+}
+
+.aerps-topbar-more-popper.el-popper {
+  z-index: var(--z-popover) !important;
+  padding: 4px 0;
+
+  .el-dropdown-menu__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+
+    .svg-icon {
+      width: 15px;
+      height: 15px;
+      margin-right: 0;
+    }
+
+    &.is-active {
+      color: var(--brand-primary);
+      font-weight: 600;
+    }
+  }
+}
+
+body:has(.fixed-header) {
+  --shell-overlay-top: var(--topbar-height);
+}
+
+body:has(.fixed-header .tags-view-container) {
+  --shell-overlay-top: calc(var(--topbar-height) + var(--tabbar-height));
+}
+
+.el-overlay.aerps-drawer-mask,
+.el-overlay.aerps-modal-mask,
+.el-overlay.aerps-modal-mask .el-overlay-dialog {
+  top: var(--shell-overlay-top, 0px);
+  bottom: 0;
+  height: auto;
+}
+
+.el-overlay.aerps-drawer-mask {
+  z-index: var(--z-drawer-backdrop) !important;
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(1px);
+
+  .el-drawer {
+    z-index: var(--z-drawer-panel) !important;
+  }
+}
+
+.el-overlay.aerps-modal-mask {
+  z-index: var(--z-modal-backdrop) !important;
+  background-color: rgba(15, 23, 42, 0.52);
+
+  .el-dialog {
+    z-index: var(--z-modal-panel) !important;
+  }
+}
+
+// navType=3 纯顶部菜单的深色顶栏兼容
+.aerps-topbar .topbar-menu.el-menu--horizontal {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: 4px;
+  width: 0;
+  min-width: 0;
+  height: var(--topbar-height) !important;
+  margin: 0;
+  border-bottom: none;
+  background: transparent;
+  --el-menu-bg-color: transparent;
+  --el-menu-hover-bg-color: var(--bg-topbar-hover);
+  --el-menu-text-color: rgba(244, 247, 250, 0.82);
+  --el-menu-active-color: #ffffff;
+
+  > div {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    height: 100%;
+  }
+
+  > div > a {
+    display: inline-flex;
+    align-items: center;
+    height: 100%;
+    text-decoration: none;
+  }
+
+  .el-menu-item,
+  .el-sub-menu__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px !important;
+    line-height: 1 !important;
+    margin: 0 2px !important;
+    padding: 0 10px !important;
+    border-bottom: none !important;
+    border-radius: var(--radius-sm);
+    background: transparent !important;
+    color: rgba(244, 247, 250, 0.82) !important;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    .svg-icon {
+      width: 15px;
+      height: 15px;
+      margin-right: 0;
+      color: currentColor;
+    }
+
+    .menu-title {
+      line-height: 1;
+    }
+
+    &:hover,
+    &:focus {
+      background: var(--bg-topbar-hover) !important;
+      color: var(--text-inverse) !important;
+    }
+
+    &.is-active {
+      background: var(--bg-topbar-active) !important;
+      color: #ffffff !important;
+    }
+  }
+
+  > .el-sub-menu {
+    flex-shrink: 0;
+    height: 100%;
+  }
+
+  > .el-sub-menu > .el-sub-menu__title {
+    height: 32px !important;
+  }
+
+  .el-sub-menu.is-active > .el-sub-menu__title {
+    background: var(--bg-topbar-active) !important;
+    color: #ffffff !important;
+  }
+
+  .el-sub-menu__icon-arrow {
+    color: currentColor;
+    margin-left: 0;
+  }
+}
+
+.topbar-menu-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  width: max-content;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+
+  .topbar-menu.el-menu--horizontal {
+    flex: none;
+    width: max-content;
+    margin: 0;
+    overflow: visible;
+  }
+}
