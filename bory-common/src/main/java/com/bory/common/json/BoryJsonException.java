@@ -12,12 +12,6 @@ public class BoryJsonException extends RuntimeException
 {
     private static final long serialVersionUID = 1L;
 
-    private final String action;
-
-    private final Class<?> targetType;
-
-    private final String path;
-
     /**
      * 构造异常。
      *
@@ -29,34 +23,6 @@ public class BoryJsonException extends RuntimeException
     public BoryJsonException(String action, Class<?> targetType, String path, Throwable cause)
     {
         super(buildSafeMessage(action, targetType, path, cause), cause);
-        this.action = action;
-        this.targetType = targetType;
-        this.path = path;
-    }
-
-    public String getAction()
-    {
-        return action;
-    }
-
-    public Class<?> getTargetType()
-    {
-        return targetType;
-    }
-
-    public String getPath()
-    {
-        return path;
-    }
-
-    /**
-     * 可写入日志的安全信息，不包含输入原文。
-     *
-     * @return 安全信息
-     */
-    public String getSafeMessage()
-    {
-        return getMessage();
     }
 
     private static String buildSafeMessage(String action, Class<?> targetType, String path, Throwable cause)

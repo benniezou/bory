@@ -43,6 +43,13 @@ public abstract class RepeatSubmitInterceptor implements HandlerInterceptor
     {
         if (handler instanceof HandlerMethod)
         {
+            // 携带业务幂等键的写请求交由 IdempotencyInterceptor 处理：同键超时重试需要
+            // 回放已成功结果或继续等待在途请求，不能被 5 秒内容窗口误拦成重复提交。
+            if (RepeatSubmitUtils.hasIdempotencyKey(request.getMethod(),
+                    request.getHeader(RepeatSubmitUtils.HEADER_IDEMPOTENCY_KEY)))
+            {
+                return true;
+            }
             HandlerMethod handlerMethod = (HandlerMethod) handler;
             Method method = handlerMethod.getMethod();
             RepeatSubmit annotation = method.getAnnotation(RepeatSubmit.class);

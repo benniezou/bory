@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
@@ -19,6 +20,8 @@ import com.bory.purchase.domain.PurchaseOrderItem;
 import com.bory.purchase.mapper.PurchaseApprovalRecordMapper;
 import com.bory.purchase.mapper.PurchaseOrderItemMapper;
 import com.bory.purchase.mapper.PurchaseOrderMapper;
+import com.bory.scm.supplier.control.ScmSupplierControlDecision;
+import com.bory.scm.supplier.control.ScmSupplierControlResult;
 import com.bory.scm.supplier.control.service.IScmSupplierControlGuard;
 import com.bory.scm.supplier.control.support.ScmSupplierControlModeSupport;
 import com.bory.system.service.IConfigService;
@@ -66,13 +69,16 @@ class PurchaseOrderApproveSupplierGuardTest
     @InjectMocks
     private PurchaseOrderServiceImpl orderService;
 
+    private IConfigService configService;
+
     @BeforeEach
     void injectControlModeSupport() throws Exception
     {
         // 真实 support + 空配置 mock：缺省 OBSERVE，既有四个旧闸门用例行为不变
+        configService = mock(IConfigService.class);
         java.lang.reflect.Field f = PurchaseOrderServiceImpl.class.getDeclaredField("controlModeSupport");
         f.setAccessible(true);
-        f.set(orderService, new ScmSupplierControlModeSupport(mock(IConfigService.class)));
+        f.set(orderService, new ScmSupplierControlModeSupport(configService));
     }
 
     private PurchaseOrder draft(Long supplierId)
@@ -133,5 +139,19 @@ class PurchaseOrderApproveSupplierGuardTest
 
         assertEquals(1, orderService.approveOrder(9L, null, "tester"));
         verify(supplierService).selectSupplierById(3L);
+    }
+
+    @Test
+    void approveRejectedWhenScmBlockedInEnforceMode()
+    {
+        when(configService.selectConfigByKey(ScmSupplierControlModeSupport.CONFIG_KEY)).thenReturn("ENFORCE");
+        when(supplierControlGuard.decide(anyLong(), any()))
+                .thenReturn(ScmSupplierControlResult.of(ScmSupplierControlDecision.BLOCKED, "暂停合作"));
+        Supplier supplier = new Supplier();
+        supplier.setId(3L);
+        supplier.setSupplierName("正常供应商");
+        supplier.setStatus("0");
+        when(supplierService.selectSupplierById(3L)).thenReturn(supplier);
+        approveRejected(draft(3L), "SCM 管控拦截");
     }
 }

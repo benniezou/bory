@@ -61,6 +61,28 @@ class FileStorageHealthCheckerTest
     }
 
     @Test
+    void returnsDownWhenEnabledStorageUsesMinioStubProvider()
+    {
+        FileProperties properties = new FileProperties();
+        properties.setEnabled(true);
+        FileStorageHealthChecker checker = new FileStorageHealthChecker(properties,
+                new MinioFileStorageProvider());
+
+        assertEquals(FileStorageHealthChecker.Status.DOWN, checker.check());
+    }
+
+    @Test
+    void returnsDownWhenEnabledStorageUsesOssStubProvider()
+    {
+        FileProperties properties = new FileProperties();
+        properties.setEnabled(true);
+        FileStorageHealthChecker checker = new FileStorageHealthChecker(properties,
+                new OssFileStorageProvider());
+
+        assertEquals(FileStorageHealthChecker.Status.DOWN, checker.check());
+    }
+
+    @Test
     void returnsDownWhenProviderProbeThrows()
     {
         FileProperties properties = new FileProperties();

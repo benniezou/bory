@@ -12,6 +12,7 @@ import com.bory.dms.domain.dto.FileAdminQuery;
 import com.bory.dms.domain.entity.SysFile;
 import com.bory.dms.domain.vo.FileAdminStatsVO;
 import com.bory.dms.domain.vo.FileAdminVO;
+import com.bory.dms.domain.vo.FileUploadUserVO;
 
 public interface SysFileMapper extends BaseMapper<SysFile>
 {
@@ -55,6 +56,10 @@ public interface SysFileMapper extends BaseMapper<SysFile>
 
     IPage<FileAdminVO> selectAdminPage(Page<FileAdminVO> page, @Param("query") FileAdminQuery query,
             @Param("companyId") Long companyId);
+
+    List<FileUploadUserVO> selectUploadUserOptions(@Param("keyword") String keyword, @Param("limit") int limit);
+
+    FileUploadUserVO selectUploadUserById(@Param("userId") Long userId);
 
     @Select("SELECT f.* FROM sys_file f WHERE f.id = #{fileId} AND f.company_id = #{companyId} LIMIT 1")
     SysFile selectDetail(@Param("fileId") Long fileId, @Param("companyId") Long companyId);

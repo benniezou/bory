@@ -28,6 +28,10 @@ public class FileAdminVO
     @JsonSerialize(using = ToStringSerializer.class)
     private Long uploadUserId;
 
+    private String uploadUserName;
+
+    private String uploadUserJobCode;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private Date uploadTime;
 
@@ -123,6 +127,26 @@ public class FileAdminVO
     public void setUploadUserId(Long uploadUserId)
     {
         this.uploadUserId = uploadUserId;
+    }
+
+    public String getUploadUserName()
+    {
+        return uploadUserName;
+    }
+
+    public void setUploadUserName(String uploadUserName)
+    {
+        this.uploadUserName = uploadUserName;
+    }
+
+    public String getUploadUserJobCode()
+    {
+        return uploadUserJobCode;
+    }
+
+    public void setUploadUserJobCode(String uploadUserJobCode)
+    {
+        this.uploadUserJobCode = uploadUserJobCode;
     }
 
     public Date getUploadTime()

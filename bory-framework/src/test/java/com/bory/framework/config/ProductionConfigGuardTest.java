@@ -15,14 +15,14 @@ class ProductionConfigGuardTest
     @Test
     void nonProdProfileIsNotBlocked()
     {
-        assertDoesNotThrow(() -> ProductionConfigGuard.validate(false, true, true, true, true, true));
+        assertDoesNotThrow(() -> ProductionConfigGuard.validate(false, true, true, true, true, true, true));
     }
 
     @Test
     void prodWithDevProfileFailsFast()
     {
         IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> ProductionConfigGuard.validate(true, true, false, false, false, false));
+                () -> ProductionConfigGuard.validate(true, true, false, false, false, false, false));
 
         assertTrue(ex.getMessage().contains("dev"), "异常信息应明确指出 dev 档冲突");
     }
@@ -31,7 +31,7 @@ class ProductionConfigGuardTest
     void prodWithPublicDocsEnabledFailsFast()
     {
         IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> ProductionConfigGuard.validate(true, false, true, false, false, false));
+                () -> ProductionConfigGuard.validate(true, false, true, false, false, false, false));
 
         assertTrue(ex.getMessage().contains("public-docs-enabled"));
     }
@@ -40,16 +40,26 @@ class ProductionConfigGuardTest
     void prodWithDruidConsoleEnabledFailsFast()
     {
         IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> ProductionConfigGuard.validate(true, false, false, true, false, false));
+                () -> ProductionConfigGuard.validate(true, false, false, true, false, false, false));
 
         assertTrue(ex.getMessage().contains("statViewServlet"));
+    }
+
+    @Test
+    void prodWithDruidWebStatFilterEnabledFailsFast()
+    {
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> ProductionConfigGuard.validate(true, false, false, false, true, false, false));
+
+        assertTrue(ex.getMessage().contains("webStatFilter.enabled"),
+                "异常信息应明确指出 Druid Web 监控过滤器开关");
     }
 
     @Test
     void prodWithSpringdocEnabledFailsFast()
     {
         IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> ProductionConfigGuard.validate(true, false, false, false, true, false));
+                () -> ProductionConfigGuard.validate(true, false, false, false, false, true, false));
 
         assertTrue(ex.getMessage().contains("springdoc"));
     }
@@ -58,7 +68,7 @@ class ProductionConfigGuardTest
     void prodWithDevtoolsRestartEnabledFailsFast()
     {
         IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> ProductionConfigGuard.validate(true, false, false, false, false, true));
+                () -> ProductionConfigGuard.validate(true, false, false, false, false, false, true));
 
         assertTrue(ex.getMessage().contains("devtools"));
     }
@@ -66,6 +76,6 @@ class ProductionConfigGuardTest
     @Test
     void hardenedProdConfigPasses()
     {
-        assertDoesNotThrow(() -> ProductionConfigGuard.validate(true, false, false, false, false, false));
+        assertDoesNotThrow(() -> ProductionConfigGuard.validate(true, false, false, false, false, false, false));
     }
 }

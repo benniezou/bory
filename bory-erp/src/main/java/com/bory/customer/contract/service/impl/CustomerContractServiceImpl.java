@@ -78,6 +78,11 @@ public class CustomerContractServiceImpl implements ICustomerContractService
     private static final String SYSTEM_OPERATOR = "SYSTEM";
     private static final int SUMMARY_MAX_LENGTH = 500;
 
+    /** 模糊查询长度上限：与实体 @Size / 数据库列宽保持一致，避免超长模式串进入 SQL */
+    private static final int SYSTEM_CODE_QUERY_MAX_LENGTH = 48;
+    private static final int CONTRACT_NO_QUERY_MAX_LENGTH = 64;
+    private static final int CUSTOMER_NAME_QUERY_MAX_LENGTH = 128;
+
     private static final Logger log = LoggerFactory.getLogger(CustomerContractServiceImpl.class);
 
     @Autowired
@@ -108,18 +113,51 @@ public class CustomerContractServiceImpl implements ICustomerContractService
     public IPage<CustomerContract> selectContractPage(Page<CustomerContract> page, CustomerContract query)
     {
         expireOverdueContracts();
+        String systemCode = query == null ? null : trimToNull(query.getSystemCode());
+        String contractNo = query == null ? null : trimToNull(query.getContractNo());
+        String customerName = query == null ? null : trimToNull(query.getCustomerName());
+        validateQueryLength(systemCode, SYSTEM_CODE_QUERY_MAX_LENGTH, "合约流水号");
+        validateQueryLength(contractNo, CONTRACT_NO_QUERY_MAX_LENGTH, "合同编号");
+        validateQueryLength(customerName, CUSTOMER_NAME_QUERY_MAX_LENGTH, "客户名称");
+        String systemCodePattern = systemCode == null ? null : escapeLike(systemCode) + "%";
+        String contractNoPattern = contractNo == null ? null : escapeLike(contractNo) + "%";
+        String customerNamePattern = customerName == null ? null : "%" + escapeLike(customerName) + "%";
         LambdaQueryWrapper<CustomerContract> wrapper = new LambdaQueryWrapper<>();
         if (query != null)
         {
             // 编号类字段走前缀匹配可用索引；客户名称是快照列，保留包含匹配
-            wrapper.likeRight(StringUtils.hasText(query.getSystemCode()), CustomerContract::getSystemCode, query.getSystemCode())
-                    .likeRight(StringUtils.hasText(query.getContractNo()), CustomerContract::getContractNo, query.getContractNo())
-                    .like(StringUtils.hasText(query.getCustomerName()), CustomerContract::getCustomerName, query.getCustomerName())
+            wrapper.apply(systemCodePattern != null, "system_code LIKE {0} ESCAPE '\\\\'", systemCodePattern)
+                    .apply(contractNoPattern != null, "contract_no LIKE {0} ESCAPE '\\\\'", contractNoPattern)
+                    .apply(customerNamePattern != null, "customer_name LIKE {0} ESCAPE '\\\\'", customerNamePattern)
                     .eq(query.getCustomerId() != null, CustomerContract::getCustomerId, query.getCustomerId())
                     .eq(StringUtils.hasText(query.getContractStatus()), CustomerContract::getContractStatus, query.getContractStatus());
         }
         wrapper.orderByDesc(CustomerContract::getGmtCreate);
         return contractMapper.selectPage(page, wrapper);
+    }
+
+    /** 查询条件长度校验：超长直接拒绝，避免大模式串进入 SQL */
+    private void validateQueryLength(String value, int maxLength, String label)
+    {
+        if (value != null && value.length() > maxLength)
+        {
+            throw new ServiceException(label + "查询条件过长，长度不能超过" + maxLength + "个字符");
+        }
+    }
+
+    /** LIKE 通配符转义：剔首尾空格并转义通配符，避免 % _ 被当通配符匹配 */
+    private String escapeLike(String keyword)
+    {
+        if (keyword == null)
+        {
+            return null;
+        }
+        String trimmed = keyword.trim();
+        if (trimmed.isEmpty())
+        {
+            return null;
+        }
+        return trimmed.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     @Override

@@ -32,6 +32,10 @@ import org.springframework.stereotype.Service;
  * MRP 下推关系与联动重算触发等逻辑；MRP 域迁入 bory-pmc 后由本类经端口向 mes 暴露，
  * 结果转换为 MoShortageSuggestionVO 快照，保持工单下达返回结构不变。
  * </p>
+ * <p>
+ * MRP 写闸门豁免端口：由 MES 工单下达/作废事务同步调用，须与工单状态同事务提交或回滚，
+ * 故不接 {@code MrpWriteGuard} 的写分位校验。
+ * </p>
  *
  * @author bory
  * @date 2026-12-16

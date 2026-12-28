@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.format.annotation.DateTimeFormat;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.ser.std.ToStringSerializer;
 
@@ -96,6 +97,20 @@ public class StockReceipt extends BaseEntity
     @TableField(exist = false)
     private List<StockReceiptItem> items;
 
+    /** 查询条件：入库日期起（非数据库字段） */
+    @TableField(exist = false)
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate beginDate;
+
+    /** 查询条件：入库日期止（非数据库字段） */
+    @TableField(exist = false)
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate endDate;
+
+    /** 查询条件：过账状态 POSTED / UNPOSTED（非数据库字段） */
+    @TableField(exist = false)
+    private String postStatus;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -149,4 +164,13 @@ public class StockReceipt extends BaseEntity
 
     public List<StockReceiptItem> getItems() { return items; }
     public void setItems(List<StockReceiptItem> items) { this.items = items; }
+
+    public LocalDate getBeginDate() { return beginDate; }
+    public void setBeginDate(LocalDate beginDate) { this.beginDate = beginDate; }
+
+    public LocalDate getEndDate() { return endDate; }
+    public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
+
+    public String getPostStatus() { return postStatus; }
+    public void setPostStatus(String postStatus) { this.postStatus = postStatus; }
 }

@@ -8,8 +8,10 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.bory.common.core.domain.BaseEntity;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.groups.Default;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import tools.jackson.databind.annotation.JsonSerialize;
@@ -31,9 +33,13 @@ public class CustomerContact extends BaseEntity
 {
     private static final long serialVersionUID = 1L;
 
+    /** 部分字段更新校验组：不要求未提交的必填字段非空，仅拦截显式非法值 */
+    public interface PartialUpdate {}
+
     /** 主键ID，雪花算法生成 */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     @JsonSerialize(using = ToStringSerializer.class)
+    @NotNull(message = "联系人ID不能为空", groups = PartialUpdate.class)
     private Long id;
 
     /** 客户ID，关联 customer.id；修改时不允许变更归属 */
@@ -42,46 +48,48 @@ public class CustomerContact extends BaseEntity
 
     /** 联系人姓名 */
     @NotBlank(message = "联系人姓名不能为空")
-    @Size(max = 64, message = "联系人姓名长度不能超过64个字符")
+    @Pattern(regexp = "(?s).*\\S.*", message = "联系人姓名不能为空", groups = PartialUpdate.class)
+    @Size(max = 64, message = "联系人姓名长度不能超过64个字符", groups = {Default.class, PartialUpdate.class})
     private String contactName;
 
     /** 性别 */
-    @Size(max = 8, message = "性别长度不能超过8个字符")
+    @Size(max = 8, message = "性别长度不能超过8个字符", groups = {Default.class, PartialUpdate.class})
     private String gender;
 
     /** 角色定位：取字典 erp_contact_role（1关键决策人 2采购经办 3技术研发 4财务收货） */
-    @Size(max = 1, message = "角色定位长度不能超过1个字符")
+    @Size(max = 1, message = "角色定位长度不能超过1个字符", groups = {Default.class, PartialUpdate.class})
     private String roleType;
 
     /** 职位 */
     @TableField("`position`")
-    @Size(max = 64, message = "职位长度不能超过64个字符")
+    @Size(max = 64, message = "职位长度不能超过64个字符", groups = {Default.class, PartialUpdate.class})
     private String position;
 
     /** 部门 */
-    @Size(max = 64, message = "部门长度不能超过64个字符")
+    @Size(max = 64, message = "部门长度不能超过64个字符", groups = {Default.class, PartialUpdate.class})
     private String department;
 
     /** 手机号/座机 */
     @NotBlank(message = "手机号/座机不能为空")
-    @Size(max = 32, message = "手机号/座机长度不能超过32个字符")
+    @Pattern(regexp = "(?s).*\\S.*", message = "手机号/座机不能为空", groups = PartialUpdate.class)
+    @Size(max = 32, message = "手机号/座机长度不能超过32个字符", groups = {Default.class, PartialUpdate.class})
     private String mobile;
 
     /** 微信号 */
-    @Size(max = 64, message = "微信号长度不能超过64个字符")
+    @Size(max = 64, message = "微信号长度不能超过64个字符", groups = {Default.class, PartialUpdate.class})
     private String wechat;
 
     /** 邮箱 */
-    @Email(message = "邮箱格式不正确")
-    @Size(max = 128, message = "邮箱长度不能超过128个字符")
+    @Email(message = "邮箱格式不正确", groups = {Default.class, PartialUpdate.class})
+    @Size(max = 128, message = "邮箱长度不能超过128个字符", groups = {Default.class, PartialUpdate.class})
     private String email;
 
     /** 是否首要联系人：0否，1是（同一客户仅允许一个首要联系人） */
-    @Pattern(regexp = "[01]", message = "是否首要联系人只能是0（否）或1（是）")
+    @Pattern(regexp = "[01]", message = "是否首要联系人只能是0（否）或1（是）", groups = {Default.class, PartialUpdate.class})
     private String isDefault;
 
     /** 状态：0启用，1停用 */
-    @Pattern(regexp = "[01]", message = "联系人状态只能是0（启用）或1（停用）")
+    @Pattern(regexp = "[01]", message = "联系人状态只能是0（启用）或1（停用）", groups = {Default.class, PartialUpdate.class})
     private String status;
 
     /** 删除标志：0存在，2删除 */

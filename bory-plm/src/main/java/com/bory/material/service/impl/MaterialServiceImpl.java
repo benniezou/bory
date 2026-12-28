@@ -278,6 +278,12 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     @Transactional(rollbackFor = Exception.class)
     public int insertMaterial(Material material)
     {
+        return doInsertMaterial(material);
+    }
+
+    /** 新增实现：导入时在 TransactionTemplate 内直调本方法，避免 @Transactional 自调用告警 */
+    private int doInsertMaterial(Material material)
+    {
         // 主键由服务端预生成（忽略前端入参）：编码日志可用 business_id 反查物料（Q062 切换统一编码中心）
         material.setId(IdWorker.getId());
         material.setDelFlag(null);
@@ -316,6 +322,12 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     @Transactional(rollbackFor = Exception.class)
     public int updateMaterial(Material material)
     {
+        return doUpdateMaterial(material);
+    }
+
+    /** 变更实现：导入时在 TransactionTemplate 内直调本方法，避免 @Transactional 自调用告警 */
+    private int doUpdateMaterial(Material material)
+    {
         if (material.getId() == null)
         {
             throw new ServiceException("物料ID不能为空");
@@ -333,11 +345,11 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         // 空串 = 显式清空：必须在 normalizeBaseFields 把空串吞成 null 之前记下来（DEF-019）
         boolean clearRemark = UpdateFieldUtils.isClearIntent(material.getRemark());
         normalizeBaseFields(material);
-        if (StringUtils.isNotEmpty(material.getMaterialType()) && !isValidMaterialType(material.getMaterialType()))
+        if (StringUtils.isNotEmpty(material.getMaterialType()) && isInvalidMaterialType(material.getMaterialType()))
         {
             throw new ServiceException("物料属性只能是1（原材料）、2（半成品）、3（产成品）或4（辅料）");
         }
-        if (StringUtils.isNotEmpty(material.getStatus()) && !isValidStatus(material.getStatus()))
+        if (StringUtils.isNotEmpty(material.getStatus()) && isInvalidStatus(material.getStatus()))
         {
             throw new ServiceException("物料状态只能是0（正常）、1（停用）或2（淘汰）");
         }
@@ -426,7 +438,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             throw new ServiceException("物料已被BOM作为替代料引用，禁止删除，请先调整替代料设置");
         }
         assertNoBusinessReference(idList, "删除");
-        for (Material material : materialMapper.selectBatchIds(idList))
+        for (Material material : materialMapper.selectByIds(idList))
         {
             Map<String, Object> snapshot = new LinkedHashMap<>();
             snapshot.put("id", material.getId());
@@ -453,7 +465,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             throw new ServiceException("物料ID不能为空");
         }
-        if (!isValidStatus(material.getStatus()))
+        if (isInvalidStatus(material.getStatus()))
         {
             throw new ServiceException("物料状态只能是0（正常）、1（停用）或2（淘汰）");
         }
@@ -560,11 +572,11 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             throw new ServiceException("基本计量单位不能为空");
         }
         assertBaseUnitValid(material.getBaseUnitId());
-        if (!isValidMaterialType(material.getMaterialType()))
+        if (isInvalidMaterialType(material.getMaterialType()))
         {
             throw new ServiceException("物料属性只能是1（原材料）、2（半成品）、3（产成品）或4（辅料）");
         }
-        if (!isValidStatus(material.getStatus()))
+        if (isInvalidStatus(material.getStatus()))
         {
             throw new ServiceException("物料状态只能是0（正常）、1（停用）或2（淘汰）");
         }
@@ -579,10 +591,6 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         assertCategoryValid(material.getCategoryId());
     }
 
-    /**
-     * 分类校验：0 表示未分类；其余必须是字典 erp_material_category 下启用中的 dict_code，
-     * 避免前端或直连接口写入字典外的分类ID
-     */
     /**
      * 业务引用守卫：逐模块询问（库存余额、未完结采购/销售/生产单据），任一命中即阻断
      */
@@ -694,6 +702,10 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         }
     }
 
+    /**
+     * 分类校验：0 表示未分类；其余必须是字典 erp_material_category 下启用中的 dict_code，
+     * 避免前端或直连接口写入字典外的分类ID
+     */
     private void assertCategoryValid(Long categoryId)
     {
         if (categoryId == null || UNCATEGORIZED.equals(categoryId))
@@ -708,15 +720,15 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         }
     }
 
-    private boolean isValidMaterialType(String materialType)
+    private boolean isInvalidMaterialType(String materialType)
     {
-        return "1".equals(materialType) || "2".equals(materialType)
-                || "3".equals(materialType) || "4".equals(materialType);
+        return !("1".equals(materialType) || "2".equals(materialType)
+                || "3".equals(materialType) || "4".equals(materialType));
     }
 
-    private boolean isValidStatus(String status)
+    private boolean isInvalidStatus(String status)
     {
-        return STATUS_NORMAL.equals(status) || "1".equals(status) || STATUS_OBSOLETE.equals(status);
+        return !(STATUS_NORMAL.equals(status) || "1".equals(status) || STATUS_OBSOLETE.equals(status));
     }
 
     private void fillAudit(Material material, boolean insert)
@@ -746,7 +758,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
 
         // 预载存量物料按编码建索引（大小写不敏感，与 uk_material_code 的库端排序规则一致）
         Map<String, Material> materialByCode = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (Material material : materialMapper.selectList(new LambdaQueryWrapper<Material>()))
+        for (Material material : materialMapper.selectList(new LambdaQueryWrapper<>()))
         {
             materialByCode.put(material.getMaterialCode(), material);
         }
@@ -774,7 +786,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             }
             try
             {
-                transactionTemplate.executeWithoutResult(status ->
+                transactionTemplate.executeWithoutResult(_ ->
                         importRow(data, code, updateSupport, materialByCode, categoryByName, unitByName, counters));
             }
             catch (Exception e)
@@ -834,7 +846,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             {
                 throw new ServiceException("物料名称不能为空");
             }
-            insertMaterial(form);
+            doInsertMaterial(form);
             counters[0]++;
             return;
         }
@@ -842,9 +854,9 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             throw new ServiceException("物料编码已存在（如需覆盖更新请勾选对应选项）");
         }
-        // 编码不可变更、空列保持原值：均由 updateMaterial 的部分更新语义兜住
+        // 编码不可变更、空列保持原值：均由变更实现的部分更新语义兜住
         form.setId(existing.getId());
-        updateMaterial(form);
+        doUpdateMaterial(form);
         counters[1]++;
     }
 
@@ -897,23 +909,14 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             return null;
         }
-        switch (value)
+        return switch (value)
         {
-            case "1":
-            case "原材料":
-                return TYPE_RAW;
-            case "2":
-            case "半成品":
-                return "2";
-            case "3":
-            case "产成品":
-                return "3";
-            case "4":
-            case "辅料":
-                return "4";
-            default:
-                throw new ServiceException("物料属性只能是 原材料/半成品/产成品/辅料（或编码1/2/3/4）：" + value);
-        }
+            case "1", "原材料" -> TYPE_RAW;
+            case "2", "半成品" -> "2";
+            case "3", "产成品" -> "3";
+            case "4", "辅料" -> "4";
+            default -> throw new ServiceException("物料属性只能是 原材料/半成品/产成品/辅料（或编码1/2/3/4）：" + value);
+        };
     }
 
     /** 导入时物料状态兼容业务码与中文名称；留空返回 null 表示不指定 */
@@ -924,20 +927,13 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         {
             return null;
         }
-        switch (value)
+        return switch (value)
         {
-            case "0":
-            case "正常":
-                return STATUS_NORMAL;
-            case "1":
-            case "停用":
-                return "1";
-            case "2":
-            case "淘汰":
-                return STATUS_OBSOLETE;
-            default:
-                throw new ServiceException("物料状态只能是 正常/停用/淘汰（或编码0/1/2）：" + value);
-        }
+            case "0", "正常" -> STATUS_NORMAL;
+            case "1", "停用" -> "1";
+            case "2", "淘汰" -> STATUS_OBSOLETE;
+            default -> throw new ServiceException("物料状态只能是 正常/停用/淘汰（或编码0/1/2）：" + value);
+        };
     }
 
     /** 导入时是否标志兼容 0/1 与 否/是；留空返回 null 表示不指定 */

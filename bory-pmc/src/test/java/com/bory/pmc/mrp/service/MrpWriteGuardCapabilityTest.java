@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.bory.common.exception.ServiceException;
+import com.bory.mes.production.service.ProductionOrderMrpPort;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
@@ -36,6 +38,42 @@ import org.springframework.core.env.StandardEnvironment;
  */
 class MrpWriteGuardCapabilityTest
 {
+    /**
+     * 写入口扫描清单：这些文件必须逐个调 {@code writeGuard.check(MrpCapability.XXX)}。
+     * 豁免端口不在此列，也不要求接闸门。
+     */
+    private static final List<String> WRITE_ENTRY_FILES = List.of(
+            "bory-pmc/src/main/java/com/bory/pmc/mrp/service/impl/MrpPlanServiceImpl.java",
+            "bory-admin/src/main/java/com/bory/web/controller/production/mrp/ProductionMrpController.java",
+            "bory-admin/src/main/java/com/bory/web/controller/production/mrp/ProductionSuggestionController.java");
+
+    /** PMC-01：工单 MRP 出口豁免端口路径 */
+    private static final String PRODUCTION_ORDER_MRP_PORT_PATH =
+            "bory-pmc/src/main/java/com/bory/pmc/mrp/support/ProductionOrderMrpPortAdapter.java";
+
+    /** 单个 MRP 写闸门豁免端口的登记项：文件位置、类名、端口接口、写入口方法与豁免原因。 */
+    private record ExemptWritePort(String relativePath, String className, String interfaceName,
+            List<String> writeMethods, String reason)
+    {
+    }
+
+    /**
+     * MRP 写闸门豁免端口登记。
+     * <p>
+     * {@code ProductionOrderMrpPortAdapter} 由 MES 工单下达/作废事务同步调用，须在同一事务内联动写
+     * MRP 建议表，不能按灰度位独立拒绝（否则工单状态与建议表会跨事务撕裂），因此不接
+     * {@code writeGuard.check}；新增豁免必须在此登记并写明原因。
+     * </p>
+     */
+    private static final Map<String, ExemptWritePort> EXEMPT_WRITE_PORTS = Map.of(
+            PRODUCTION_ORDER_MRP_PORT_PATH,
+            new ExemptWritePort(
+                    PRODUCTION_ORDER_MRP_PORT_PATH,
+                    "com.bory.pmc.mrp.support.ProductionOrderMrpPortAdapter",
+                    "ProductionOrderMrpPort",
+                    List.of("applyReleaseShortage", "ignorePurchaseSuggestion", "restoreConvertedSuggestions"),
+                    "工单下达/作废事务内联动写 MRP 建议表，须与工单状态同事务提交或回滚"));
+
     @Test
     void defaultsToReadOnlyForEveryCapability()
     {
@@ -132,10 +170,7 @@ class MrpWriteGuardCapabilityTest
     void everyWriteEntryPointIsRoutedThroughItsOwnCapability() throws IOException
     {
         Path repo = repoRoot();
-        List<String> files = List.of(
-                "bory-pmc/src/main/java/com/bory/pmc/mrp/service/impl/MrpPlanServiceImpl.java",
-                "bory-admin/src/main/java/com/bory/web/controller/production/mrp/ProductionMrpController.java",
-                "bory-admin/src/main/java/com/bory/web/controller/production/mrp/ProductionSuggestionController.java");
+        List<String> files = WRITE_ENTRY_FILES;
         Pattern call = Pattern.compile("writeGuard\\.check\\(MrpCapability\\.([A-Z_]+)\\)");
         Set<String> wired = new LinkedHashSet<>();
         int sites = 0;
@@ -168,6 +203,46 @@ class MrpWriteGuardCapabilityTest
                     "application.yml 未登记 " + capability + " 的键名说明：" + capability.propertyKey());
         }
         assertTrue(yml.contains("write-enabled: false"), "总开关默认值不得随手改成 true");
+    }
+
+    /**
+     * PMC-01：写闸门豁免端口登记契约。
+     * <p>
+     * 豁免仅限事务内业务端口：必须显式登记文件、实现接口、写入口方法与原因，
+     * 且不得混入写入口扫描清单或被要求调用 {@code writeGuard.check}。
+     * </p>
+     */
+    @Test
+    void exemptWritePortsAreRegisteredAndMatchDeclaration() throws IOException, ClassNotFoundException
+    {
+        assertFalse(EXEMPT_WRITE_PORTS.isEmpty(), "豁免端口登记不得为空，否则本用例将空转通过");
+        Path repo = repoRoot();
+        for (ExemptWritePort exempt : EXEMPT_WRITE_PORTS.values())
+        {
+            assertFalse(exempt.reason().trim().isEmpty(), exempt.relativePath() + " 豁免原因不得留空");
+            assertFalse(WRITE_ENTRY_FILES.contains(exempt.relativePath()),
+                    "豁免端口不得混入写入口扫描清单，否则会被误判为漏接闸门：" + exempt.relativePath());
+
+            Path source = repo.resolve(exempt.relativePath());
+            assertTrue(Files.isRegularFile(source), "豁免端口文件不存在：" + exempt.relativePath());
+            String text = Files.readString(source);
+            String simpleName = exempt.className().substring(exempt.className().lastIndexOf('.') + 1);
+            assertTrue(text.matches("(?s).*\\bclass\\s+" + Pattern.quote(simpleName)
+                            + "\\b[^\\{]*\\bimplements\\b[^\\{]*\\b" + Pattern.quote(exempt.interfaceName()) + "\\b.*"),
+                    exempt.relativePath() + " 类声明必须实现端口接口 " + exempt.interfaceName());
+            assertFalse(text.contains("writeGuard.check("),
+                    exempt.relativePath() + " 属事务内豁免端口，不应调用 writeGuard.check：" + exempt.reason());
+
+            Class<?> portClass = Class.forName(exempt.className());
+            assertTrue(ProductionOrderMrpPort.class.isAssignableFrom(portClass),
+                    exempt.className() + " 必须实现 " + exempt.interfaceName());
+            for (String method : exempt.writeMethods())
+            {
+                assertTrue(Arrays.stream(portClass.getDeclaredMethods())
+                                .anyMatch(candidate -> candidate.getName().equals(method)),
+                        exempt.className() + " 缺少登记的写入口方法：" + method);
+            }
+        }
     }
 
     private MrpWriteGuard guard(Map<String, Object> props)

@@ -7,6 +7,9 @@ import java.util.Date;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BindException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -40,6 +43,12 @@ import com.bory.common.utils.html.EscapeUtil;
 public class GlobalExceptionHandler
 {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** 并发锁冲突：数据库锁等待/死锁，可刷新后重试 */
+    public static final String BIZ_CONFLICT = "BIZ_CONFLICT";
+
+    /** 状态无效：版本抢占失败或唯一键冲突，需刷新确认最新状态 */
+    public static final String STATE_INVALID = "STATE_INVALID";
 
     /**
      * 权限校验异常
@@ -107,6 +116,44 @@ public class GlobalExceptionHandler
         return AjaxResult.error(message);
     }
     
+    /**
+     * 数据库行锁等待超时或死锁：可重试的业务冲突，不按通用数据异常吞成 500。
+     */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public AjaxResult handlePessimisticLockingFailureException(PessimisticLockingFailureException e,
+            HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.warn("请求地址'{}',数据库并发锁冲突.", requestURI, e);
+        return AjaxResult.error(HttpStatus.CONFLICT, "数据正在被其他操作处理，请稍后刷新重试")
+                .put(AjaxResult.BIZ_CODE_TAG, BIZ_CONFLICT);
+    }
+
+    /**
+     * 乐观锁版本冲突：红冲等写路径按版本抢占失败，提示刷新最新数据。
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public AjaxResult handleOptimisticLockingFailureException(OptimisticLockingFailureException e,
+            HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.warn("请求地址'{}',数据库版本冲突.", requestURI, e);
+        return AjaxResult.error(HttpStatus.CONFLICT, "数据已被其他操作修改，请刷新后重试")
+                .put(AjaxResult.BIZ_CODE_TAG, STATE_INVALID);
+    }
+
+    /**
+     * 唯一键冲突：幂等键/业务唯一键重复，视为状态冲突而非服务端故障。
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public AjaxResult handleDuplicateKeyException(DuplicateKeyException e, HttpServletRequest request)
+    {
+        String requestURI = request.getRequestURI();
+        log.warn("请求地址'{}',数据库唯一键冲突.", requestURI, e);
+        return AjaxResult.error(HttpStatus.CONFLICT, "数据已存在或状态已变化，请刷新后重试")
+                .put(AjaxResult.BIZ_CODE_TAG, STATE_INVALID);
+    }
+
     /**
      * 数据库异常
      */

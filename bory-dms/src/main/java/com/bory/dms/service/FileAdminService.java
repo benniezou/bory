@@ -25,6 +25,7 @@ import com.bory.dms.domain.vo.FileAdminDetailVO;
 import com.bory.dms.domain.vo.FileAdminStatsVO;
 import com.bory.dms.domain.vo.FileAdminVO;
 import com.bory.dms.domain.vo.FileOperationLogVO;
+import com.bory.dms.domain.vo.FileUploadUserVO;
 import com.bory.dms.exception.FileErrorCode;
 import com.bory.dms.exception.FileException;
 import com.bory.dms.mapper.SysFileBlobMapper;
@@ -46,6 +47,8 @@ public class FileAdminService
     private static final Logger log = LoggerFactory.getLogger(FileAdminService.class);
 
     private static final int MAX_PAGE_SIZE = 200;
+
+    private static final int UPLOAD_USER_OPTION_LIMIT = 20;
 
     private static final int DETAIL_LOG_LIMIT = 100;
 
@@ -122,6 +125,15 @@ public class FileAdminService
         vo.setFileCategory(file.getFileCategory());
         vo.setFileStatus(file.getFileStatus());
         vo.setUploadUserId(file.getUploadUserId());
+        if (file.getUploadUserId() != null)
+        {
+            FileUploadUserVO uploadUser = fileMapper.selectUploadUserById(file.getUploadUserId());
+            if (uploadUser != null)
+            {
+                vo.setUploadUserName(uploadUser.getCnName());
+                vo.setUploadUserJobCode(uploadUser.getJobCode());
+            }
+        }
         vo.setUploadTime(file.getUploadTime());
         vo.setTempExpireTime(file.getTempExpireTime());
         vo.setStorageType(blob == null ? null : blob.getStorageType());
@@ -155,6 +167,12 @@ public class FileAdminService
         }
         vo.setLogs(logVos);
         return vo;
+    }
+
+    public List<FileUploadUserVO> searchUploadUsers(String keyword)
+    {
+        String normalized = FileIdUtils.trimToNull(keyword);
+        return fileMapper.selectUploadUserOptions(normalized, UPLOAD_USER_OPTION_LIMIT);
     }
 
     public FileAdminStatsVO stats()

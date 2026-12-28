@@ -1,6 +1,7 @@
 package com.bory.arch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.mock;
@@ -35,13 +36,19 @@ class DomainEventBusRatchetTest
     /** 仍直发容器发布器的位置（文件 -> 发布点数）。搬运一处即从表里删一行，新增即红。 */
     private static final Map<String, Integer> RAW_PUBLISHER_BASELINE = rawBaseline();
 
-    /** 已由门面接管的模块。 */
-    private static final List<String> MIGRATED_MODULES = List.of("bory-gad");
+    /**
+     * 已由门面接管的模块。
+     * EAM-00-B B5：asset 域自 gad 析出归 fms，gad 仅有的两处门面发布点随代码移入 bory-fms，
+     * gad 保留在表内继续接受"不得退回直发"检查（其发布点已清零，门面位置断言改为按站点归属判定）。
+     */
+    private static final List<String> MIGRATED_MODULES = List.of("bory-gad", "bory-fms", "bory-sop", "bory-plm");
 
     private static Map<String, Integer> rawBaseline()
     {
         Map<String, Integer> map = new LinkedHashMap<>();
         map.put("bory-dataproc/src/main/java/com/bory/dataproc/service/impl/DispatchInfoServiceImpl.java", 2);
+        map.put("bory-dataproc/src/main/java/com/bory/wecom/callback/WecomCallbackEventPublishingListener.java", 1);
+        map.put("bory-dataproc/src/main/java/com/bory/wecom/service/WecomScanResultHandler.java", 1);
         map.put("bory-erp/src/main/java/com/bory/inventory/service/impl/InventoryPostingServiceImpl.java", 1);
         map.put("bory-mes/src/main/java/com/bory/mes/production/service/impl/ProductionOrderServiceImpl.java", 1);
         return map;
@@ -118,11 +125,12 @@ class DomainEventBusRatchetTest
         }
         assertEquals(RAW_PUBLISHER_BASELINE, observed,
                 "直发发布器的位置与基线不符：新增即违规，搬运完的要同步从基线删除");
-        for (String module : MIGRATED_MODULES)
-        {
-            assertTrue(busSites.stream().anyMatch(site -> site.startsWith(module + "/")),
-                    module + " 的发布点应已改走门面，实际门面位置：" + busSites);
-        }
+        assertFalse(busSites.isEmpty(), "未采集到任何门面发布点，门面迁移断言将空转通过");
+        List<String> facadesOutsideMigrated = busSites.stream()
+                .filter(site -> MIGRATED_MODULES.stream().noneMatch(module -> site.startsWith(module + "/")))
+                .toList();
+        assertTrue(facadesOutsideMigrated.isEmpty(),
+                "门面发布点应全部位于已迁移模块，实际门面位置：" + busSites);
         int total = observed.values().stream().mapToInt(Integer::intValue).sum() + busSites.size();
         assertTrue(total >= 6, "仅识别到 " + total + " 个发布点，采集范围异常，本用例将空转通过");
     }

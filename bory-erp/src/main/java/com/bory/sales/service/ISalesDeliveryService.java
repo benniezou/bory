@@ -52,6 +52,17 @@ public interface ISalesDeliveryService
     int reverseDelivery(Long id, String operator);
 
     /**
+     * 红冲已过账发货单（带乐观锁版本与红冲原因）
+     *
+     * @param id 发货单 ID
+     * @param version 客户端所见的单据版本（gmtModified 格式化串），为空时跳过版本校验
+     * @param reason 红冲原因
+     * @param operator 操作人
+     * @return 实际写入的红字流水条数；已红冲重试返回 0
+     */
+    int reverseDelivery(Long id, String version, String reason, String operator);
+
+    /**
      * 作废：仅待拣货可作废
      */
     void cancelDelivery(Long id, String operator);

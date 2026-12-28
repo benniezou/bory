@@ -57,8 +57,8 @@ public class BaseController
      *    污值（pageNum=abc、pageNum=-1、pageSize=0）直接以 400 拒绝，不再静默回落默认值；
      *    这里只保留 null 兜底，防止调用方手工构造的 PageDomain 绕过校验。
      * ② pageSize 上限夹取（见 MAX_PAGE_SIZE），避免 {@code pageSize=1000000} 把分页接口退化成全表拉取；
-     * ③ 排序先经 SqlUtil.escapeOrderBySql（正则白名单 + 长度上限）校验，再拆成 OrderItem；
-     *    校验的是「列名 + 方向」整体串，不能只校验列名。
+     * ③ 排序先经 SqlUtil.validateOrderBySql（单列 + 可选方向的整体白名单 + 长度上限）校验，
+     *    再拆成 OrderItem；多列排序直接拒绝，避免只取首列造成 SQL 语义退化。
      *
      * 页码越界（current &gt; 总页数）不在这里处理：count 先于数据查询执行，
      * 夹回最后一页由 BoryPaginationInnerInterceptor.handlerOverflow 完成。
@@ -76,7 +76,7 @@ public class BaseController
         Page<T> page = new Page<>(current, size);
         // 白名单校验放在这里，是为了让"排序参数非法"在进 SQL 之前就以 400/业务异常结束，
         // 而不是生成一条非法 ORDER BY 交给数据库报错。
-        String orderBy = SqlUtil.escapeOrderBySql(pageDomain.getOrderBy());
+        String orderBy = SqlUtil.validateOrderBySql(pageDomain.getOrderBy());
         if (StringUtils.isNotEmpty(orderBy))
         {
             String[] parts = orderBy.trim().split("\\s+");

@@ -110,6 +110,17 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
     /** 归属销售员选择器上限 */
     private static final int OWNER_OPTION_LIMIT = 500;
 
+    /** 模糊查询长度上限：与实体 @Size / 数据库列宽保持一致，避免超长模式串进入 SQL */
+    private static final int CUSTOMER_CODE_QUERY_MAX_LENGTH = 64;
+
+    private static final int CUSTOMER_NAME_QUERY_MAX_LENGTH = 128;
+
+    private static final int SHORT_NAME_QUERY_MAX_LENGTH = 64;
+
+    private static final int CREDIT_CODE_QUERY_MAX_LENGTH = 64;
+
+    private static final int INDUSTRY_QUERY_MAX_LENGTH = 64;
+
     private static final String MODULE_MASTER = "MASTER";
 
     @Autowired
@@ -211,12 +222,21 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
     public List<Customer> selectCustomerOptions(Customer customer)
     {
         Customer query = customer == null ? new Customer() : customer;
+        String customerCode = StringUtils.trimToNull(query.getCustomerCode());
+        String customerName = StringUtils.trimToNull(query.getCustomerName());
+        String shortName = StringUtils.trimToNull(query.getShortName());
+        validateQueryLength(customerCode, CUSTOMER_CODE_QUERY_MAX_LENGTH, "客户编码");
+        validateQueryLength(customerName, CUSTOMER_NAME_QUERY_MAX_LENGTH, "客户全称");
+        validateQueryLength(shortName, SHORT_NAME_QUERY_MAX_LENGTH, "客户简称");
+        String customerCodePattern = customerCode == null ? null : escapeLike(customerCode) + "%";
+        String customerNamePattern = customerName == null ? null : "%" + escapeLike(customerName) + "%";
+        String shortNamePattern = shortName == null ? null : "%" + escapeLike(shortName) + "%";
         LambdaQueryWrapper<Customer> wrapper = new LambdaQueryWrapper<Customer>()
                 .select(Customer::getId, Customer::getCustomerCode, Customer::getCustomerName,
                         Customer::getShortName, Customer::getCurrency, Customer::getPaymentTerm)
-                .likeRight(StringUtils.isNotEmpty(query.getCustomerCode()), Customer::getCustomerCode, query.getCustomerCode())
-                .like(StringUtils.isNotEmpty(query.getCustomerName()), Customer::getCustomerName, query.getCustomerName())
-                .like(StringUtils.isNotEmpty(query.getShortName()), Customer::getShortName, query.getShortName())
+                .apply(customerCodePattern != null, "customer_code LIKE {0} ESCAPE '\\\\'", customerCodePattern)
+                .apply(customerNamePattern != null, "customer_name LIKE {0} ESCAPE '\\\\'", customerNamePattern)
+                .apply(shortNamePattern != null, "short_name LIKE {0} ESCAPE '\\\\'", shortNamePattern)
                 .eq(Customer::getStatus, STATUS_NORMAL)
                 .orderByAsc(Customer::getCustomerCode)
                 .last("LIMIT 200");
@@ -241,12 +261,27 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
     private LambdaQueryWrapper<Customer> customerWrapper(Customer customer)
     {
         Customer query = customer == null ? new Customer() : customer;
+        String customerCode = StringUtils.trimToNull(query.getCustomerCode());
+        String customerName = StringUtils.trimToNull(query.getCustomerName());
+        String shortName = StringUtils.trimToNull(query.getShortName());
+        String creditCode = StringUtils.trimToNull(query.getCreditCode());
+        String industry = StringUtils.trimToNull(query.getIndustry());
+        validateQueryLength(customerCode, CUSTOMER_CODE_QUERY_MAX_LENGTH, "客户编码");
+        validateQueryLength(customerName, CUSTOMER_NAME_QUERY_MAX_LENGTH, "客户全称");
+        validateQueryLength(shortName, SHORT_NAME_QUERY_MAX_LENGTH, "客户简称");
+        validateQueryLength(creditCode, CREDIT_CODE_QUERY_MAX_LENGTH, "统一社会信用代码");
+        validateQueryLength(industry, INDUSTRY_QUERY_MAX_LENGTH, "所属行业");
+        String customerCodePattern = customerCode == null ? null : escapeLike(customerCode) + "%";
+        String customerNamePattern = customerName == null ? null : "%" + escapeLike(customerName) + "%";
+        String shortNamePattern = shortName == null ? null : "%" + escapeLike(shortName) + "%";
+        String creditCodePattern = creditCode == null ? null : escapeLike(creditCode) + "%";
+        String industryPattern = industry == null ? null : "%" + escapeLike(industry) + "%";
         LambdaQueryWrapper<Customer> wrapper = new LambdaQueryWrapper<Customer>()
-                .likeRight(StringUtils.isNotEmpty(query.getCustomerCode()), Customer::getCustomerCode, query.getCustomerCode())
-                .like(StringUtils.isNotEmpty(query.getCustomerName()), Customer::getCustomerName, query.getCustomerName())
-                .like(StringUtils.isNotEmpty(query.getShortName()), Customer::getShortName, query.getShortName())
-                .likeRight(StringUtils.isNotEmpty(query.getCreditCode()), Customer::getCreditCode, query.getCreditCode())
-                .like(StringUtils.isNotEmpty(query.getIndustry()), Customer::getIndustry, query.getIndustry())
+                .apply(customerCodePattern != null, "customer_code LIKE {0} ESCAPE '\\\\'", customerCodePattern)
+                .apply(customerNamePattern != null, "customer_name LIKE {0} ESCAPE '\\\\'", customerNamePattern)
+                .apply(shortNamePattern != null, "short_name LIKE {0} ESCAPE '\\\\'", shortNamePattern)
+                .apply(creditCodePattern != null, "credit_code LIKE {0} ESCAPE '\\\\'", creditCodePattern)
+                .apply(industryPattern != null, "industry LIKE {0} ESCAPE '\\\\'", industryPattern)
                 .eq(StringUtils.isNotEmpty(query.getCustomerType()), Customer::getCustomerType, query.getCustomerType())
                 .eq(StringUtils.isNotEmpty(query.getCustomerLevel()), Customer::getCustomerLevel, query.getCustomerLevel())
                 .eq(StringUtils.isNotEmpty(query.getPoolStatus()), Customer::getPoolStatus, query.getPoolStatus())
@@ -254,6 +289,30 @@ public class CustomerServiceImpl extends ServiceImpl<CustomerMapper, Customer> i
                 .eq(query.getOwnerUserId() != null, Customer::getOwnerUserId, query.getOwnerUserId());
         CustomerDataScopeSupport.applyScope(wrapper);
         return wrapper;
+    }
+
+    /** 查询条件长度校验：超长直接拒绝，避免大模式串进入 SQL */
+    private void validateQueryLength(String value, int maxLength, String label)
+    {
+        if (value != null && value.length() > maxLength)
+        {
+            throw new ServiceException(label + "查询条件过长，长度不能超过" + maxLength + "个字符");
+        }
+    }
+
+    /** LIKE 通配符转义：剔首尾空格并转义通配符，避免 % _ 被当通配符匹配 */
+    private String escapeLike(String keyword)
+    {
+        if (keyword == null)
+        {
+            return null;
+        }
+        String trimmed = keyword.trim();
+        if (trimmed.isEmpty())
+        {
+            return null;
+        }
+        return trimmed.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     @Override

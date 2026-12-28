@@ -80,6 +80,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                i.product_code AS materialCode,
                i.product_name AS materialName,
                i.specification AS specModel,
+               m.base_unit_id AS baseUnitId,
                i.unit_code AS baseUom,
                i.quantity AS contractQty,
                i.unit_price AS contractPrice,
@@ -92,6 +93,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           ON i.contract_id = c.id
          AND i.company_id = c.company_id
          AND i.del_flag = '0'
+        LEFT JOIN material m
+          ON m.id = i.product_id
+         AND m.del_flag = '0'
         WHERE c.company_id = #{companyId}
           AND c.del_flag = '0'
           AND c.contract_status = 'ACTIVE'

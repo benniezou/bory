@@ -145,6 +145,14 @@ public class TemplateServiceImpl implements ITemplateService
         // 存量草稿兜底：空名称/空业务类型不得流入已批准版本
         requireNotEmpty(draft.getTemplateName(), "模板名称不能为空");
         requireNotEmpty(draft.getBizType(), "业务类型不能为空");
+        if (Template.TYPE_DOCX.equals(Template.normalizeType(draft.getTemplateType())))
+        {
+            throw new ServiceException("Word(DOCX) 模板渲染引擎尚未接入，暂不允许批准");
+        }
+        if (StringUtils.isEmpty(draft.getHtmlContent()) || draft.getHtmlContent().trim().isEmpty())
+        {
+            throw new ServiceException("渲染用 HTML 片段不能为空");
+        }
         LambdaUpdateWrapper<Template> obsolete = new LambdaUpdateWrapper<>();
         obsolete.eq(Template::getTemplateCode, draft.getTemplateCode())
                 .eq(Template::getStat, Template.STAT_APPROVED)

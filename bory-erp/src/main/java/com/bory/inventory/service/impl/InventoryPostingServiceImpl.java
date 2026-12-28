@@ -20,6 +20,7 @@ import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -723,14 +724,17 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             BigDecimal unitCost = nvl(source.getUnitCost());
             BigDecimal beforeQty = nvl(balance.getOnHandQty());
             BigDecimal afterQty = beforeQty.subtract(qty);
+            Integer expectedVersion = balance.getVersion() == null ? 0 : balance.getVersion();
             balance.setOnHandQty(afterQty);
+            balance.setUnitCost(rollbackWeightedUnitCost(beforeQty, nvl(balance.getUnitCost()), qty, unitCost));
             refreshAvailable(balance);
             touchBalance(balance, source.getDocType(), source.getDocNo(), operator);
-            balanceMapper.updateById(balance);
+            claimBalanceVersion(balance, expectedVersion);
 
             transactionMapper.insert(newTransaction(idempotentKey, BIZ_REVERSAL, source.getDocType(),
                     source.getDocId(), source.getDocNo(), source.getDocLineId(), source.getSourceDocNo(), balance,
                     DIR_OUT, beforeQty, qty, afterQty, unitCost, operator));
+            balanceMapper.updateById(balance);
             outAmount = outAmount.add(lineAmount(qty, unitCost));
             qtyTotal = qtyTotal.add(qty);
             written++;
@@ -791,15 +795,17 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
             BigDecimal unitCost = nvl(source.getUnitCost());
             BigDecimal beforeQty = nvl(balance.getOnHandQty());
             BigDecimal afterQty = beforeQty.add(qty);
+            Integer expectedVersion = balance.getVersion() == null ? 0 : balance.getVersion();
             balance.setOnHandQty(afterQty);
             balance.setUnitCost(weightedUnitCost(beforeQty, nvl(balance.getUnitCost()), qty, unitCost));
             refreshAvailable(balance);
             touchBalance(balance, source.getDocType(), source.getDocNo(), operator);
-            balanceMapper.updateById(balance);
+            claimBalanceVersion(balance, expectedVersion);
 
             transactionMapper.insert(newTransaction(idempotentKey, BIZ_REVERSAL, source.getDocType(),
                     source.getDocId(), source.getDocNo(), source.getDocLineId(), source.getSourceDocNo(), balance,
                     DIR_IN, beforeQty, qty, afterQty, unitCost, operator));
+            balanceMapper.updateById(balance);
             inAmount = inAmount.add(lineAmount(qty, unitCost));
             qtyTotal = qtyTotal.add(qty);
             written++;
@@ -1486,6 +1492,29 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
     }
 
     /**
+     * 入库红冲按原入库单价从余额移动加权成本中扣回：
+     * 剩余成本 = (冲前数量×冲前单价 - 冲销数量×原入库单价) ÷ 剩余数量；
+     * 全部冲完或成本扣回为负时归零，避免剩余余额挂账或出现负成本。
+     */
+    private BigDecimal rollbackWeightedUnitCost(BigDecimal beforeQty, BigDecimal currentCost,
+            BigDecimal removeQty, BigDecimal removeCost)
+    {
+        BigDecimal before = nvl(beforeQty);
+        BigDecimal remainingQty = before.subtract(nvl(removeQty));
+        if (remainingQty.signum() <= 0)
+        {
+            return BigDecimal.ZERO.setScale(6, RoundingMode.HALF_UP);
+        }
+        BigDecimal remainingValue = before.multiply(nvl(currentCost))
+                .subtract(nvl(removeQty).multiply(nvl(removeCost)));
+        if (remainingValue.signum() <= 0)
+        {
+            return BigDecimal.ZERO.setScale(6, RoundingMode.HALF_UP);
+        }
+        return remainingValue.divide(remainingQty, 6, RoundingMode.HALF_UP);
+    }
+
+    /**
      * 仅 AVAILABLE 状态行维护可用量 = 在库 - 预留 - 冻结；其余状态在库即全额可用。
      * 非 AVAILABLE 行的核销/红冲口径必须先过 {@link #assertDisposalAllowed}
      * （BORY-12-0189）：这里返回在库量只是白名单放行行（如入库红冲的 IQC_PENDING）的上限口径。
@@ -1551,6 +1580,19 @@ public class InventoryPostingServiceImpl implements IInventoryPostingService
         balance.setLastSourceNo(docNo);
         balance.setUpdateBy(operator);
         balance.setVersion(balance.getVersion() == null ? 1 : balance.getVersion() + 1);
+    }
+
+    /**
+     * 红冲写台账前的版本抢占：UPDATE ... WHERE version = ? 必须命中 1 行，否则事务中止。
+     */
+    private void claimBalanceVersion(InventoryBalance balance, Integer expectedVersion)
+    {
+        int claimed = balanceMapper.claimBalanceVersion(balance.getId(), expectedVersion);
+        if (claimed != 1)
+        {
+            throw new OptimisticLockingFailureException("库存余额版本冲突，无法抢占红冲：balanceId="
+                    + balance.getId() + "，expectedVersion=" + expectedVersion);
+        }
     }
 
     private Site requireEnabledSite(Long siteId, String label)

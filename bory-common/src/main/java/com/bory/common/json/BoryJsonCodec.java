@@ -70,12 +70,4 @@ public interface BoryJsonCodec
      * @throws BoryJsonException 格式非法
      */
     JsonNode readTree(String json);
-
-    /**
-     * 是否为可解析的 JSON。仅表示语法可解析，不代表业务合法。
-     *
-     * @param json JSON 字符串
-     * @return 可解析返回 true；null 或空白返回 false
-     */
-    boolean isValid(String json);
 }

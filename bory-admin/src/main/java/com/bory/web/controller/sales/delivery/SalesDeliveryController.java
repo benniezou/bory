@@ -94,14 +94,18 @@ public class SalesDeliveryController extends BaseController
     }
 
     /**
-     * 红冲已出库发货单：库存红字回补、恢复预占、回滚订单已发数量
+     * 红冲已出库发货单：库存红字回补、恢复预占、回滚订单已发数量。
+     * 请求体可选：携带 version 时按单据更新时间做乐观锁校验（冲突返回 409），reason 记录红冲原因。
      */
     @PreAuthorize("@ss.hasPermi('sales:delivery:reverse')")
     @Log(title = "销售发货", businessType = BusinessType.UPDATE)
     @PostMapping("/{id}/reverse")
-    public AjaxResult reverse(@PathVariable Long id)
+    public AjaxResult reverse(@PathVariable Long id,
+            @RequestBody(required = false) SalesDeliveryReverseRequest request)
     {
-        int written = salesDeliveryService.reverseDelivery(id, getUsername());
+        String version = request == null ? null : request.getVersion();
+        String reason = request == null ? null : request.getReason();
+        int written = salesDeliveryService.reverseDelivery(id, version, reason, getUsername());
         return AjaxResult.success("红冲成功", written);
     }
 

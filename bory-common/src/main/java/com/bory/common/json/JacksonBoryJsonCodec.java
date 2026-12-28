@@ -9,8 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 基于 Jackson 3 的 {@link BoryJsonCodec} 实现。
  *
- * <p>读取与转换使用 Spring 管理的 mapper，与 Web 层规则一致；
- * 输出使用另一个只省略 null 字段的 mapper。</p>
+ * <p>读取与转换使用调用方提供的 mapper；输出使用另一个只省略 null 字段的 mapper。</p>
  *
  * @author bory
  */
@@ -119,24 +118,6 @@ public final class JacksonBoryJsonCodec implements BoryJsonCodec
         catch (JacksonException e)
         {
             throw new BoryJsonException("deserialize", JsonNode.class, null, e);
-        }
-    }
-
-    @Override
-    public boolean isValid(String json)
-    {
-        if (isBlank(json))
-        {
-            return false;
-        }
-        try
-        {
-            reader.readTree(json);
-            return true;
-        }
-        catch (JacksonException e)
-        {
-            return false;
         }
     }
 

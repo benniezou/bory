@@ -90,6 +90,14 @@ class LogbackProductionReadinessTest
         assertNoJoranErrors(prodContext, "druid");
     }
 
+    /** 未命中 profile 的 appender 定义若留在顶层，Logback 会逐个报 "not referenced" WARN。 */
+    @Test
+    void everyProfileTierDeclaresNoUnreferencedAppenders()
+    {
+        assertNoUnreferencedAppenderWarnings(devContext, "dev");
+        assertNoUnreferencedAppenderWarnings(prodContext, "druid");
+    }
+
     /** Boot 的硬性约束：springProfile 不能嵌在 appender/logger/root 内部，否则条件语义被 sanity checker 报警。 */
     @Test
     void profileBlocksAreTopLevelOnlyAndCoverEveryProfile() throws Exception
@@ -286,6 +294,20 @@ class LogbackProductionReadinessTest
             }
         }
         assertTrue(errors.isEmpty(), profile + " 档解析 " + CONFIG + " 报错: " + errors);
+    }
+
+    private static void assertNoUnreferencedAppenderWarnings(LoggerContext context, String profile)
+    {
+        List<String> warnings = new ArrayList<>();
+        for (Status status : context.getStatusManager().getCopyOfStatusList())
+        {
+            if (status.getLevel() == Status.WARN && status.getMessage() != null
+                    && status.getMessage().contains("not referenced"))
+            {
+                warnings.add(status.toString());
+            }
+        }
+        assertTrue(warnings.isEmpty(), profile + " 档解析 " + CONFIG + " 存在未引用 Appender 告警: " + warnings);
     }
 
     private static LoggerContext resolveAndConfigure(String profile) throws Exception

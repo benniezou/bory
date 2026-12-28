@@ -32,10 +32,11 @@ public interface FileStorageProvider
     }
 
     /**
-     * 运行期存储可用性探测；具体实现按真实可写性覆写。
+     * 运行期存储可用性探测；默认 fail-closed，未覆写的实现一律视为不可用，
+     * 具体实现须按真实可写性覆写。
      */
     default boolean isReady()
     {
-        return true;
+        return false;
     }
 }

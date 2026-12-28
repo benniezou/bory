@@ -77,6 +77,7 @@ public class E10FormDataResult implements Serializable
         return status.isBoolean() ? status.asBoolean() : "true".equalsIgnoreCase(status.asString());
     }
 
+    /** 业务状态文本：data.datajson.status 缺失或为 null 返回 null；其余节点返回字面文本 */
     public String getStatusText()
     {
         JsonNode dataJson = getDataJson();

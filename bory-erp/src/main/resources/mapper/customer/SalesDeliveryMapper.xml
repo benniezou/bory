@@ -9,4 +9,18 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         SELECT * FROM sales_delivery WHERE id = #{id} AND del_flag = '0' FOR UPDATE
     </select>
 
+    <!-- 条件更新红冲：状态守卫 + 版本守卫，作为并发红冲/重复冲销的数据库最终防线 -->
+    <update id="markReversedIfPosted">
+        UPDATE sales_delivery
+        SET delivery_status = 'REVERSED',
+            update_by = #{operator},
+            update_time = NOW()
+        WHERE id = #{id}
+          AND del_flag = '0'
+          AND delivery_status = 'POSTED'
+        <if test="expectedVersion != null and expectedVersion != ''">
+          AND DATE_FORMAT(update_time, '%Y-%m-%d %H:%i:%s') = #{expectedVersion}
+        </if>
+    </update>
+
 </mapper>

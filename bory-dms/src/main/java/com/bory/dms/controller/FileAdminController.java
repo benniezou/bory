@@ -55,6 +55,13 @@ public class FileAdminController
     }
 
     @PreAuthorize("@ss.hasPermi('common:file:admin')")
+    @GetMapping("/upload-users")
+    public AjaxResult uploadUsers(@RequestParam(value = "keyword", required = false) String keyword)
+    {
+        return AjaxResult.success(adminService.searchUploadUsers(keyword));
+    }
+
+    @PreAuthorize("@ss.hasPermi('common:file:admin')")
     @GetMapping("/stats")
     public AjaxResult stats()
     {

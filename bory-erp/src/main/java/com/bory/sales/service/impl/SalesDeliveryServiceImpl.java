@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +14,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bory.common.constant.HttpStatus;
 import com.bory.common.exception.ServiceException;
+import com.bory.common.utils.DateUtils;
 import com.bory.inventory.domain.InventoryIssue;
 import com.bory.inventory.domain.InventoryIssueItem;
 import com.bory.inventory.domain.InventoryReservation;
@@ -33,6 +36,8 @@ import com.bory.sales.service.ISalesDeliveryService;
 import com.bory.gad.site.domain.Site;
 import com.bory.gad.site.mapper.SiteMapper;
 import com.bory.system.service.IBusinessCodeService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +59,8 @@ import org.springframework.util.StringUtils;
 @Service
 public class SalesDeliveryServiceImpl implements ISalesDeliveryService
 {
+    private static final Logger log = LoggerFactory.getLogger(SalesDeliveryServiceImpl.class);
+
     /** 编码规则：销售发货单 */
     private static final String RULE_CODE = "SALES_DELIVERY";
 
@@ -370,6 +377,13 @@ public class SalesDeliveryServiceImpl implements ISalesDeliveryService
     @Transactional(rollbackFor = Exception.class)
     public int reverseDelivery(Long id, String operator)
     {
+        return reverseDelivery(id, null, null, operator);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int reverseDelivery(Long id, String version, String reason, String operator)
+    {
         SalesDelivery delivery = lockDelivery(id);
         if (DELIVERY_REVERSED.equals(delivery.getDeliveryStatus()))
         {
@@ -379,9 +393,22 @@ public class SalesDeliveryServiceImpl implements ISalesDeliveryService
         {
             throw new ServiceException("仅已出库的发货单允许红冲");
         }
+        String expectedVersion = StringUtils.hasText(version) ? version.trim() : null;
+        checkReverseVersion(delivery, expectedVersion);
         if (delivery.getStockDocId() == null)
         {
             throw new ServiceException("发货单缺少库存出库单关联，无法红冲");
+        }
+        if (StringUtils.hasText(reason))
+        {
+            log.info("销售发货红冲：id={}，deliveryNo={}，operator={}，reason={}",
+                    id, delivery.getDeliveryNo(), operator, reason.trim());
+        }
+        // 数据库条件更新先抢占红冲状态：状态非 POSTED 或版本不一致时 0 行，阻断后续库存/订单副作用
+        int marked = deliveryMapper.markReversedIfPosted(delivery.getId(), expectedVersion, operator);
+        if (marked != 1)
+        {
+            throw new ServiceException("发货单已被他人修改或处理，请刷新后重试", HttpStatus.CONFLICT);
         }
         SalesOrder order = lockOrder(delivery.getOrderId());
 
@@ -418,12 +445,6 @@ public class SalesDeliveryServiceImpl implements ISalesDeliveryService
         orderUpdate.setOrderStatus(resolveOrderStatus(order.getId()));
         orderUpdate.setUpdateBy(operator);
         orderMapper.updateById(orderUpdate);
-
-        SalesDelivery update = new SalesDelivery();
-        update.setId(delivery.getId());
-        update.setDeliveryStatus(DELIVERY_REVERSED);
-        update.setUpdateBy(operator);
-        deliveryMapper.updateById(update);
         return written;
     }
 
@@ -608,6 +629,25 @@ public class SalesDeliveryServiceImpl implements ISalesDeliveryService
             line.setCreateBy(operator);
             line.setUpdateBy(operator);
             deliveryLineMapper.insert(line);
+        }
+    }
+
+    /**
+     * 乐观锁版本校验：客户端传入其列表/详情上看到的 gmtModified 格式化串，
+     * 与服务端当前行不一致说明单据已被他人处理（如已红冲/已修改），拒绝本次红冲。
+     */
+    private void checkReverseVersion(SalesDelivery delivery, String expectedVersion)
+    {
+        if (!StringUtils.hasText(expectedVersion))
+        {
+            return;
+        }
+        Date modified = delivery.getGmtModified();
+        String currentVersion = modified == null ? null
+                : DateUtils.parseDateToStr(DateUtils.YYYY_MM_DD_HH_MM_SS, modified);
+        if (!expectedVersion.equals(currentVersion))
+        {
+            throw new ServiceException("发货单已被他人修改或处理，请刷新后重试", HttpStatus.CONFLICT);
         }
     }
 

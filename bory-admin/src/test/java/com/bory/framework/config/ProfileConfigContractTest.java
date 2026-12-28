@@ -162,9 +162,67 @@ class ProfileConfigContractTest
         assertEquals("druid", value(base, "spring.profiles.active"));
     }
 
+    @Test
+    void xssFilterStaysEnabledAndCoversAllPathsInBaseConfig() throws IOException
+    {
+        Map<String, String> base = load("application.yml");
+
+        assertTrue(isDefaultTrue(value(base, "xss.enabled")),
+                "基础档必须开启 XSS 过滤器，不得误关导致写接口失去清洗");
+        String urlPatterns = value(base, "xss.urlPatterns");
+        assertTrue(containsAllPathPattern(urlPatterns),
+                "基础档 xss.urlPatterns 必须保留 /* 覆盖全量业务路径，实际值=" + urlPatterns);
+        assertFalse(value(base, "xss.excludes").trim().isEmpty(),
+                "基础档 xss.excludes 白名单不得整项删除，否则上传/透传等合法端点会被误清洗");
+        assertFalse(value(base, "xss.richText").trim().isEmpty(),
+                "基础档 xss.richText 富文本清洗端点不得整项删除");
+    }
+
+    @Test
+    void profilesDoNotDisableOrNarrowXssFilter() throws IOException
+    {
+        for (String profile : List.of("application-dev.yml", "application-prod.yml"))
+        {
+            Map<String, String> config = load(profile);
+            if (config.containsKey("xss.enabled"))
+            {
+                assertTrue(isDefaultTrue(value(config, "xss.enabled")),
+                        profile + " 不得关闭 XSS 过滤器（xss.enabled 必须保持开启）");
+            }
+            if (config.containsKey("xss.urlPatterns"))
+            {
+                String urlPatterns = value(config, "xss.urlPatterns");
+                assertTrue(containsAllPathPattern(urlPatterns),
+                        profile + " 不得把 xss.urlPatterns 收窄到丢失 /*，实际值=" + urlPatterns);
+            }
+        }
+    }
+
     private static boolean isDefaultFalse(String raw)
     {
         return "false".equals(raw) || raw.matches("\\$\\{[^:}]+:false\\}");
+    }
+
+    private static boolean isDefaultTrue(String raw)
+    {
+        return "true".equals(raw) || raw.matches("\\$\\{[^:}]+:true\\}");
+    }
+
+    /** 逗号分隔的过滤模式中必须包含通配全量的 {@code /*}，否则收窄会漏掉业务写接口。 */
+    private static boolean containsAllPathPattern(String raw)
+    {
+        if (raw == null)
+        {
+            return false;
+        }
+        for (String pattern : raw.split(","))
+        {
+            if ("/*".equals(pattern.trim()))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String value(Map<String, String> source, String key)

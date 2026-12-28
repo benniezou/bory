@@ -11,7 +11,9 @@
             b.file_size AS fileSize,
             f.file_category,
             f.file_status,
-            f.upload_user_id,
+            f.upload_user_id AS uploadUserId,
+            u.cn_name AS uploadUserName,
+            u.job_code AS uploadUserJobCode,
             f.upload_time,
             f.temp_expire_time,
             f.directory_id AS directoryId,
@@ -23,6 +25,7 @@
         FROM sys_file f
         INNER JOIN sys_file_blob b ON b.id = f.blob_id AND b.company_id = f.company_id
         LEFT JOIN sys_file_directory d ON d.id = f.directory_id AND d.company_id = f.company_id
+        LEFT JOIN sys_user u ON u.user_id = f.upload_user_id
         WHERE f.company_id = #{companyId}
         <if test="query != null">
             <if test="query.directoryId != null and query.directoryId != ''">
@@ -108,6 +111,41 @@
                 WHERE b.company_id = #{companyId} AND b.blob_status = 'ACTIVE') AS totalStorageBytes
         FROM sys_file f
         WHERE f.company_id = #{companyId}
+    </select>
+
+    <select id="selectUploadUserOptions" resultType="com.bory.dms.domain.vo.FileUploadUserVO">
+        SELECT
+            u.user_id AS userId,
+            u.cn_name AS cnName,
+            u.job_code AS jobCode
+        FROM sys_user u
+        WHERE u.del_flag = '0'
+        <if test="keyword != null and keyword != ''">
+            AND (u.cn_name LIKE CONCAT('%', #{keyword}, '%') OR u.job_code LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY
+        <if test="keyword != null and keyword != ''">
+            CASE
+                WHEN u.job_code = #{keyword} THEN 0
+                WHEN u.cn_name = #{keyword} THEN 1
+                ELSE 2
+            END,
+        </if>
+            CASE WHEN u.status = '0' THEN 0 ELSE 1 END,
+            u.job_code IS NULL,
+            u.job_code,
+            u.user_id
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectUploadUserById" resultType="com.bory.dms.domain.vo.FileUploadUserVO">
+        SELECT
+            u.user_id AS userId,
+            u.cn_name AS cnName,
+            u.job_code AS jobCode
+        FROM sys_user u
+        WHERE u.user_id = #{userId}
+        LIMIT 1
     </select>
 
 </mapper>

@@ -2,6 +2,7 @@ package com.bory.print.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
@@ -121,6 +122,7 @@ class TemplateDraftValidationTest
     void approvePublishesValidDraft()
     {
         Template draft = draft("采购单模板", "PURCHASE_ORDER");
+        draft.setHtmlContent("<div>{{poNo}}</div>");
         when(printTemplateMapper.selectById(ID)).thenReturn(draft);
         when(printTemplateMapper.updateById(any(Template.class))).thenReturn(1);
         try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class))
@@ -131,6 +133,40 @@ class TemplateDraftValidationTest
             assertEquals(Template.STAT_APPROVED, draft.getStat());
             verify(printTemplateMapper).update(isNull(), any());
             verify(printTemplateMapper).updateById(draft);
+        }
+    }
+
+    @Test
+    void approveRejectsDraftWithoutRenderedHtml()
+    {
+        Template draft = draft("采购单模板", "PURCHASE_ORDER");
+        when(printTemplateMapper.selectById(ID)).thenReturn(draft);
+        try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class))
+        {
+            lenient().when(SecurityUtils.getUsername()).thenReturn("tester");
+
+            ServiceException e = assertThrows(ServiceException.class, () -> service.approve(ID));
+            assertEquals("渲染用 HTML 片段不能为空", e.getMessage());
+            verify(printTemplateMapper, never()).update(isNull(), any());
+            verify(printTemplateMapper, never()).updateById(any(Template.class));
+        }
+    }
+
+    @Test
+    void approveRejectsDocxDraftUntilEngineIntegrated()
+    {
+        Template draft = draft("Word 采购单模板", "PURCHASE_ORDER");
+        draft.setTemplateType(Template.TYPE_DOCX);
+        draft.setHtmlContent("<div>docx</div>");
+        when(printTemplateMapper.selectById(ID)).thenReturn(draft);
+        try (MockedStatic<SecurityUtils> mocked = mockStatic(SecurityUtils.class))
+        {
+            lenient().when(SecurityUtils.getUsername()).thenReturn("tester");
+
+            ServiceException e = assertThrows(ServiceException.class, () -> service.approve(ID));
+            assertTrue(e.getMessage().contains("DOCX"), "应拦截未接入渲染引擎的 Word 模板：" + e.getMessage());
+            verify(printTemplateMapper, never()).update(isNull(), any());
+            verify(printTemplateMapper, never()).updateById(any(Template.class));
         }
     }
 

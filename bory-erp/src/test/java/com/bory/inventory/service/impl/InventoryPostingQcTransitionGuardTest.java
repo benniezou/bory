@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -368,6 +369,7 @@ class InventoryPostingQcTransitionGuardTest
         // 命令级显式白名单（委外不良退修 HOLD 出库）红冲回补必须放行，守卫不等于误杀
         InventoryBalance balance = balance(9001L, "HOLD", "0", "0", "0");
         when(balanceMapper.selectByIdForUpdate(9001L)).thenReturn(balance);
+        when(balanceMapper.claimBalanceVersion(anyLong(), anyInt())).thenReturn(1);
         stubOriginalTransactions("5");
         when(transactionMapper.selectCount(any())).thenReturn(0L);
 
@@ -375,6 +377,7 @@ class InventoryPostingQcTransitionGuardTest
 
         assertEquals(1, written);
         assertEquals(0, balance.getOnHandQty().compareTo(new BigDecimal("5")));
+        verify(balanceMapper).claimBalanceVersion(9001L, 0);
         verify(freezeGuard).assertNotHeld(eq(MATERIAL_ID), any(), any(), anyLong(), anyLong(), eq("出库红冲"));
         verify(transactionMapper, times(1)).insert(any(InventoryTransaction.class));
     }
@@ -385,6 +388,7 @@ class InventoryPostingQcTransitionGuardTest
         // 入库红冲白名单 = AVAILABLE + IQC_PENDING：待检正常落位行冲回应放行
         InventoryBalance balance = balance(9001L, "IQC_PENDING", "8", "0", "0");
         when(balanceMapper.selectByIdForUpdate(9001L)).thenReturn(balance);
+        when(balanceMapper.claimBalanceVersion(anyLong(), anyInt())).thenReturn(1);
         stubOriginalTransactions("5");
         when(transactionMapper.selectCount(any())).thenReturn(0L);
 
@@ -392,6 +396,7 @@ class InventoryPostingQcTransitionGuardTest
 
         assertEquals(1, written);
         assertEquals(0, balance.getOnHandQty().compareTo(new BigDecimal("3")));
+        verify(balanceMapper).claimBalanceVersion(9001L, 0);
         verify(freezeGuard).assertNotHeld(eq(MATERIAL_ID), any(), any(), anyLong(), anyLong(), eq("入库红冲"));
         verify(transactionMapper, times(1)).insert(any(InventoryTransaction.class));
         verify(eventPublisher, times(1)).publishEvent(any(com.bory.common.event.BusinessDocumentPostedEvent.class));

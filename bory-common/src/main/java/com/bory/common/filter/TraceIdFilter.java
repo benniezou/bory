@@ -10,6 +10,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.MDC;
 
 /**
@@ -33,7 +34,12 @@ public class TraceIdFilter implements Filter
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException
     {
-        MDC.put(TRACE_ID_KEY, resolve(request));
+        String traceId = resolve(request);
+        MDC.put(TRACE_ID_KEY, traceId);
+        if (response instanceof HttpServletResponse httpResponse)
+        {
+            httpResponse.setHeader(TRACE_ID_HEADER, traceId);
+        }
         try
         {
             chain.doFilter(request, response);

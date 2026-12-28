@@ -104,11 +104,17 @@ public class StockReceiptServiceImpl implements IStockReceiptService
     public IPage<StockReceipt> selectReceiptPage(Page<StockReceipt> page, StockReceipt query)
     {
         StockReceipt q = query == null ? new StockReceipt() : query;
+        String postStatus = q.getPostStatus() == null ? null : q.getPostStatus().trim().toUpperCase(Locale.ROOT);
         LambdaQueryWrapper<StockReceipt> wrapper = new LambdaQueryWrapper<StockReceipt>()
                 .like(StringUtils.hasText(q.getReceiptNo()), StockReceipt::getReceiptNo, q.getReceiptNo())
                 .eq(StringUtils.hasText(q.getReceiptType()), StockReceipt::getReceiptType, q.getReceiptType())
                 .eq(StringUtils.hasText(q.getDocStatus()), StockReceipt::getDocStatus, q.getDocStatus())
                 .eq(q.getWarehouseSiteId() != null, StockReceipt::getWarehouseSiteId, q.getWarehouseSiteId())
+                .like(StringUtils.hasText(q.getSourceDocNo()), StockReceipt::getSourceDocNo, q.getSourceDocNo())
+                .ge(q.getBeginDate() != null, StockReceipt::getReceiptDate, q.getBeginDate())
+                .le(q.getEndDate() != null, StockReceipt::getReceiptDate, q.getEndDate())
+                .isNotNull("POSTED".equals(postStatus), StockReceipt::getPostedTime)
+                .isNull("UNPOSTED".equals(postStatus), StockReceipt::getPostedTime)
                 .orderByDesc(StockReceipt::getGmtCreate)
                 .orderByDesc(StockReceipt::getId);
         return receiptMapper.selectPage(page, wrapper);

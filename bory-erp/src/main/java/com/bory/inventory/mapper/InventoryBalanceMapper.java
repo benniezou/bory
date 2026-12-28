@@ -37,6 +37,12 @@ public interface InventoryBalanceMapper extends BaseMapper<InventoryBalance>
     InventoryBalance selectByIdForUpdate(@Param("id") Long id);
 
     /**
+     * 按版本号原子抢占余额行（红冲写台账前执行），返回 0 表示版本已变化。
+     */
+    int claimBalanceVersion(@Param("id") Long id,
+                            @Param("expectedVersion") Integer expectedVersion);
+
+    /**
      * 工作台汇总：SKU 数、在库/可用总量与四种异常状态数量。
      */
     Map<String, Object> selectDashboardMetrics();

@@ -11,9 +11,9 @@ import com.bory.common.utils.StringUtils;
 public class SqlUtil
 {
     /**
-     * 仅支持字母、数字、下划线、空格、逗号、小数点（支持多个字段排序）
+     * 仅支持单个排序列：字母、数字、下划线、小数点，以及可选的 asc/desc 方向。
      */
-    public static String SQL_PATTERN = "[a-zA-Z0-9_\\ \\,\\.]+";
+    public static String SQL_PATTERN = "[a-zA-Z0-9_.]+(?:\\s+(?i:asc|desc))?";
 
     /**
      * 限制orderBy最大长度
@@ -21,9 +21,9 @@ public class SqlUtil
     private static final int ORDER_BY_MAX_LENGTH = 500;
 
     /**
-     * 检查字符，防止注入绕过
+     * 校验单列排序表达式并原样返回（不做 SQL 转义，仅做白名单校验）。
      */
-    public static String escapeOrderBySql(String value)
+    public static String validateOrderBySql(String value)
     {
         if (StringUtils.isNotEmpty(value) && !isValidOrderBySql(value))
         {
@@ -37,7 +37,7 @@ public class SqlUtil
     }
 
     /**
-     * 验证 order by 语法是否符合规范
+     * 验证 order by 语法是否符合规范（单列 + 可选方向）
      */
     public static boolean isValidOrderBySql(String value)
     {

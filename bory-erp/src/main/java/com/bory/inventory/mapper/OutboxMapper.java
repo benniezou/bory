@@ -45,10 +45,12 @@ public interface OutboxMapper
             UPDATE qm_integration_outbox
                SET publish_status = 'PROCESSING', updated_at = sysdate()
              WHERE id = #{id}
+               AND retry_count < #{maxRetry}
                AND (publish_status IN ('PENDING', 'FAILED')
                     OR (publish_status = 'PROCESSING' AND updated_at < #{staleBefore}))
             """)
-    int claim(@Param("id") Long id, @Param("staleBefore") Date staleBefore);
+    int claim(@Param("id") Long id, @Param("staleBefore") Date staleBefore,
+            @Param("maxRetry") int maxRetry);
 
     /**
      * 成功回写带 {@code publish_status='PROCESSING'} 前提：领取后卡死超过 stale 窗口的行会被

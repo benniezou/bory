@@ -18,4 +18,10 @@ public interface SalesDeliveryMapper extends BaseMapper<SalesDelivery>
      * 行锁读取发货单：过账/作废先锁单，防止并发重复出库。
      */
     SalesDelivery selectByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * 数据库条件更新红冲：仅当发货单仍为已出库且版本一致时置为已红冲，返回受影响行数。
+     */
+    int markReversedIfPosted(@Param("id") Long id, @Param("expectedVersion") String expectedVersion,
+            @Param("operator") String operator);
 }

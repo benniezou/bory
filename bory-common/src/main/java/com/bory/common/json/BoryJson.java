@@ -3,10 +3,9 @@ package com.bory.common.json;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@link BoryJsonCodec} 的静态门面，供不在 Spring 容器中的代码使用。
+ * {@link BoryJsonCodec} 的静态门面。
  *
- * <p>默认实例与 Spring 管理的实例使用同一个构造工厂，数据规则一致。
- * 能取得 Spring bean 时应优先注入 {@link BoryJsonCodec}。</p>
+ * <p>默认实例与 Web 层 mapper 使用同一个构造工厂，数据规则一致。</p>
  *
  * @author bory
  */

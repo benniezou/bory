@@ -71,6 +71,7 @@ public class ScmSupplierPortalServiceImpl implements IScmSupplierPortalService
         {
             throw new ServiceException("有效期结束时间必须晚于生效时间");
         }
+        requireBindableSupplier(request.supplierId());
         ScmSupplierPortalIdentity existing = identityMapper.selectByPortalUser(portalSystem,
                 externalUserId);
         if (existing == null)
@@ -126,6 +127,19 @@ public class ScmSupplierPortalServiceImpl implements IScmSupplierPortalService
         existing.setUpdatedAt(now);
         identityMapper.updateById(existing);
         return IdentityVO.from(existing);
+    }
+
+    private void requireBindableSupplier(Long supplierId)
+    {
+        ScmSupplier supplier = supplierMapper.selectById(supplierId);
+        if (supplier == null || Integer.valueOf(1).equals(supplier.getDeleted()))
+        {
+            throw new ServiceException("供应商不存在或已删除，禁止门户绑定");
+        }
+        if (!ScmSupplierConstants.COOPERATION_ACTIVE.equals(supplier.getCooperationStatus()))
+        {
+            throw new ServiceException("供应商非合作状态，禁止门户绑定");
+        }
     }
 
     @Override

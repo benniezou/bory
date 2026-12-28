@@ -141,13 +141,60 @@ class LoadPdfGuardTest
         }
     }
 
+    @Test
+    void validArchiveWithMatchingShaIsServed() throws Exception
+    {
+        Path dir = Files.createDirectories(storage.resolve("20261220"));
+        Path pdf = dir.resolve(JOB_NO + ".pdf");
+        byte[] bytes = "%PDF-1.4 stub".getBytes();
+        Files.write(pdf, bytes);
+        stubJob("20261220/" + JOB_NO + ".pdf", sha256Hex(bytes));
+
+        assertArrayEquals(bytes, service.loadPdf(JOB_ID, "tester"));
+        verifyNoInteractions(printTemplateService);
+    }
+
+    @Test
+    void tamperedArchiveIsRejectedWithoutRendering() throws Exception
+    {
+        Path dir = Files.createDirectories(storage.resolve("20261220"));
+        Path pdf = dir.resolve(JOB_NO + ".pdf");
+        byte[] stored = "%PDF-1.4 original".getBytes();
+        byte[] tampered = "%PDF-1.4 tampered".getBytes();
+        Files.write(pdf, tampered);
+        stubJob("20261220/" + JOB_NO + ".pdf", sha256Hex(stored));
+
+        ServiceException e = assertThrows(ServiceException.class, () -> service.loadPdf(JOB_ID, "tester"));
+        assertTrue(e.getMessage().contains("完整性校验失败"), "应为归档完整性校验错误：" + e.getMessage());
+        assertTrue(!e.getMessage().contains(storage.toString()) && !e.getMessage().contains(JOB_NO),
+                "校验失败消息不得外显路径：" + e.getMessage());
+        verifyNoInteractions(printTemplateService);
+    }
+
     private void stubJob(String pdfPath)
+    {
+        stubJob(pdfPath, null);
+    }
+
+    private void stubJob(String pdfPath, String pdfSha256)
     {
         Job job = new Job();
         job.setId(JOB_ID);
         job.setJobNo(JOB_NO);
         job.setStatus(Job.STAT_SUCCESS);
         job.setPdfPath(pdfPath);
+        job.setPdfSha256(pdfSha256);
         when(printJobMapper.selectById(JOB_ID)).thenReturn(job);
+    }
+
+    private static String sha256Hex(byte[] bytes) throws Exception
+    {
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+        StringBuilder hex = new StringBuilder(digest.length * 2);
+        for (byte b : digest)
+        {
+            hex.append(String.format("%02x", b));
+        }
+        return hex.toString();
     }
 }

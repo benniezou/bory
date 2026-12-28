@@ -27,6 +27,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bory.common.constant.HttpStatus;
 import com.bory.common.exception.ServiceException;
+import com.bory.scm.supplier.master.constants.ScmSupplierConstants;
 import com.bory.scm.supplier.master.domain.ScmSupplier;
 import com.bory.scm.supplier.master.mapper.ScmSupplierMapper;
 import com.bory.scm.supplier.portal.domain.ScmSupplierPortalIdentity;
@@ -112,6 +113,8 @@ class ScmSupplierPortalServiceImplTest
     void bindDisableAndRebindIncrementPermissionVersionAndKeepSingleIdentity()
     {
         when(identityMapper.selectByPortalUser("SUPPLIER_PORTAL", "ext-user-1")).thenReturn(null);
+        when(supplierMapper.selectById(10L))
+                .thenReturn(supplier(10L, ScmSupplierConstants.COOPERATION_ACTIVE));
         IdentityBindRequest bind = new IdentityBindRequest("SUPPLIER_PORTAL", "ext-user-1",
                 "supplier-user", 10L, 800L, 1L, LocalDateTime.of(2026, 12, 1, 0, 0), null);
         IdentityVO created = service.bindIdentity(bind);
@@ -161,6 +164,8 @@ class ScmSupplierPortalServiceImplTest
         disabled.setExpireAt(LocalDateTime.of(2026, 12, 20, 0, 0));
         when(identityMapper.selectByPortalUser("SUPPLIER_PORTAL", "ext-user-1"))
                 .thenReturn(disabled);
+        when(supplierMapper.selectById(10L))
+                .thenReturn(supplier(10L, ScmSupplierConstants.COOPERATION_ACTIVE));
         LocalDateTime effectiveAt = LocalDateTime.of(2026, 12, 10, 0, 0);
         LocalDateTime expireAt = LocalDateTime.of(2027, 1, 1, 0, 0);
 
@@ -192,6 +197,8 @@ class ScmSupplierPortalServiceImplTest
         active.setSupplierContactId(800L);
         when(identityMapper.selectByPortalUser("SUPPLIER_PORTAL", "ext-user-1"))
                 .thenReturn(active);
+        when(supplierMapper.selectById(20L))
+                .thenReturn(supplier(20L, ScmSupplierConstants.COOPERATION_ACTIVE));
         IdentityBindRequest crossSupplier = new IdentityBindRequest("SUPPLIER_PORTAL",
                 "ext-user-1", "other-user", 20L, 900L, 9L,
                 LocalDateTime.of(2026, 12, 10, 0, 0), null);
@@ -232,6 +239,65 @@ class ScmSupplierPortalServiceImplTest
         assertEquals("联系人离职", disabled.getDisabledReason());
         verify(identityMapper, never()).updateById(any(ScmSupplierPortalIdentity.class));
         verify(identityMapper, never()).insert(any(ScmSupplierPortalIdentity.class));
+    }
+
+    @Test
+    void bindIdentityRejectsMissingOrDeletedSupplier()
+    {
+        when(supplierMapper.selectById(30L)).thenReturn(null);
+        IdentityBindRequest missingSupplier = new IdentityBindRequest("SUPPLIER_PORTAL",
+                "ext-user-1", "supplier-user", 30L, 800L, 1L,
+                LocalDateTime.of(2026, 12, 1, 0, 0), null);
+        ServiceException missing = assertThrows(ServiceException.class,
+                () -> service.bindIdentity(missingSupplier));
+        assertEquals("供应商不存在或已删除，禁止门户绑定", missing.getMessage());
+
+        ScmSupplier deletedSupplier = supplier(31L, ScmSupplierConstants.COOPERATION_ACTIVE);
+        deletedSupplier.setDeleted(1);
+        when(supplierMapper.selectById(31L)).thenReturn(deletedSupplier);
+        IdentityBindRequest deletedRequest = new IdentityBindRequest("SUPPLIER_PORTAL",
+                "ext-user-1", "supplier-user", 31L, 800L, 1L,
+                LocalDateTime.of(2026, 12, 1, 0, 0), null);
+        ServiceException deleted = assertThrows(ServiceException.class,
+                () -> service.bindIdentity(deletedRequest));
+        assertEquals("供应商不存在或已删除，禁止门户绑定", deleted.getMessage());
+
+        verify(supplierMapper).selectById(30L);
+        verify(supplierMapper).selectById(31L);
+        verify(identityMapper, never()).insert(any(ScmSupplierPortalIdentity.class));
+        verify(identityMapper, never()).updateById(any(ScmSupplierPortalIdentity.class));
+    }
+
+    @Test
+    void bindIdentityRejectsNonActiveSupplier()
+    {
+        when(supplierMapper.selectById(10L))
+                .thenReturn(supplier(10L, ScmSupplierConstants.COOPERATION_SUSPENDED));
+        IdentityBindRequest suspendedRequest = new IdentityBindRequest("SUPPLIER_PORTAL",
+                "ext-user-1", "supplier-user", 10L, 800L, 1L,
+                LocalDateTime.of(2026, 12, 1, 0, 0), null);
+        ServiceException suspended = assertThrows(ServiceException.class,
+                () -> service.bindIdentity(suspendedRequest));
+        assertEquals("供应商非合作状态，禁止门户绑定", suspended.getMessage());
+
+        when(supplierMapper.selectById(20L))
+                .thenReturn(supplier(20L, ScmSupplierConstants.COOPERATION_TERMINATED));
+        IdentityBindRequest terminatedRequest = new IdentityBindRequest("SUPPLIER_PORTAL",
+                "ext-user-2", "supplier-user", 20L, 800L, 1L,
+                LocalDateTime.of(2026, 12, 1, 0, 0), null);
+        ServiceException terminated = assertThrows(ServiceException.class,
+                () -> service.bindIdentity(terminatedRequest));
+        assertEquals("供应商非合作状态，禁止门户绑定", terminated.getMessage());
+
+        when(supplierMapper.selectById(20L)).thenReturn(supplier(20L, null));
+        ServiceException missingStatus = assertThrows(ServiceException.class,
+                () -> service.bindIdentity(terminatedRequest));
+        assertEquals("供应商非合作状态，禁止门户绑定", missingStatus.getMessage());
+
+        verify(supplierMapper).selectById(10L);
+        verify(supplierMapper, times(2)).selectById(20L);
+        verify(identityMapper, never()).insert(any(ScmSupplierPortalIdentity.class));
+        verify(identityMapper, never()).updateById(any(ScmSupplierPortalIdentity.class));
     }
 
     @Test

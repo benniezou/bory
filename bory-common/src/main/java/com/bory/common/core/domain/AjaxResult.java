@@ -23,6 +23,9 @@ public class AjaxResult extends HashMap<String, Object>
     /** 数据对象 */
     public static final String DATA_TAG = "data";
 
+    /** 机器可读业务错误码（如 BIZ_CONFLICT / STATE_INVALID） */
+    public static final String BIZ_CODE_TAG = "bizCode";
+
     /**
      * 初始化一个新创建的 AjaxResult 对象，使其表示一个空消息。
      */

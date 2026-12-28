@@ -35,6 +35,7 @@ public class ProductionConfigGuard
                 environment.acceptsProfiles(Profiles.of(DEV_PROFILE)),
                 environment.getProperty("bory.security.public-docs-enabled", Boolean.class, false),
                 environment.getProperty("spring.datasource.druid.statViewServlet.enabled", Boolean.class, false),
+                environment.getProperty("spring.datasource.druid.webStatFilter.enabled", Boolean.class, false),
                 environment.getProperty("springdoc.api-docs.enabled", Boolean.class, false)
                         || environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class, false),
                 environment.getProperty("spring.devtools.restart.enabled", Boolean.class, false));
@@ -44,7 +45,8 @@ public class ProductionConfigGuard
      * 纯逻辑入口，供单测直接调用。
      */
     static void validate(boolean prodActive, boolean devActive, boolean publicDocsEnabled,
-            boolean druidConsoleEnabled, boolean springdocEnabled, boolean devtoolsRestartEnabled)
+            boolean druidConsoleEnabled, boolean druidWebStatFilterEnabled, boolean springdocEnabled,
+            boolean devtoolsRestartEnabled)
     {
         if (!prodActive)
         {
@@ -63,6 +65,12 @@ public class ProductionConfigGuard
         {
             throw new IllegalStateException(
                     "生产档配置非法：spring.datasource.druid.statViewServlet.enabled 必须为 false，Druid 监控台不得暴露");
+        }
+        if (druidWebStatFilterEnabled)
+        {
+            throw new IllegalStateException(
+                    "生产档配置非法：spring.datasource.druid.webStatFilter.enabled 必须为 false，"
+                            + "Druid Web 监控过滤器不得在生产开启");
         }
         if (springdocEnabled)
         {

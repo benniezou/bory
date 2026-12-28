@@ -115,7 +115,7 @@ public class OutboxConsumeTask
         List<OutboxEvent> events = outboxMapper.selectConsumable(MAX_RETRY, staleBefore, BATCH_SIZE);
         for (OutboxEvent event : events)
         {
-            if (outboxMapper.claim(event.getId(), staleBefore) == 0)
+            if (outboxMapper.claim(event.getId(), staleBefore, MAX_RETRY) == 0)
             {
                 continue;
             }

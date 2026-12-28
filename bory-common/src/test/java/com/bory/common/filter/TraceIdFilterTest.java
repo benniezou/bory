@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
 
@@ -44,6 +46,27 @@ class TraceIdFilterTest
         filter.doFilter(request, response, chainCapturing(seen));
 
         assertEquals("trace-abc_1", seen.get(), "请求头 traceId 未写进 MDC，%X{traceId} 与 DMS 审计都会拿到 null");
+    }
+
+    @Test
+    void writesResolvedTraceIdToResponseHeaderBeforeChain() throws Exception
+    {
+        whenHeader("X-Trace-Id", "trace-resp_1");
+        AtomicReference<String> seen = new AtomicReference<>();
+        AtomicReference<String> headerDuringChain = new AtomicReference<>();
+        doAnswer(invocation -> {
+            if (TraceIdFilter.TRACE_ID_HEADER.equals(invocation.getArgument(0)))
+            {
+                headerDuringChain.set(invocation.getArgument(1));
+            }
+            return null;
+        }).when(response).setHeader(anyString(), anyString());
+
+        filter.doFilter(request, response, chainCapturing(seen));
+
+        assertEquals("trace-resp_1", headerDuringChain.get(),
+                "响应头必须在链路执行前写入，保证异常/超时响应也能带 traceId");
+        assertEquals(seen.get(), headerDuringChain.get(), "响应头 traceId 必须与 MDC 同值");
     }
 
     @Test

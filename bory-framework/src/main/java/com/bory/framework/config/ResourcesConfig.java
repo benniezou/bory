@@ -14,6 +14,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import com.bory.common.config.BoryConfig;
 import com.bory.common.constant.Constants;
 import com.bory.common.utils.StringUtils;
+import com.bory.framework.interceptor.IdempotencyInterceptor;
 import com.bory.framework.interceptor.RepeatSubmitInterceptor;
 
 /**
@@ -24,6 +25,9 @@ import com.bory.framework.interceptor.RepeatSubmitInterceptor;
 @Configuration
 public class ResourcesConfig implements WebMvcConfigurer
 {
+    @Autowired
+    private IdempotencyInterceptor idempotencyInterceptor;
+
     @Autowired
     private RepeatSubmitInterceptor repeatSubmitInterceptor;
 
@@ -58,6 +62,7 @@ public class ResourcesConfig implements WebMvcConfigurer
     @Override
     public void addInterceptors(InterceptorRegistry registry)
     {
+        registry.addInterceptor(idempotencyInterceptor).addPathPatterns("/**");
         registry.addInterceptor(repeatSubmitInterceptor).addPathPatterns("/**");
     }
 

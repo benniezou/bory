@@ -13,6 +13,8 @@ import com.bory.material.domain.Material;
 import com.bory.material.service.MaterialInfoFiller;
 import com.bory.purchase.domain.PurchaseOrder;
 import com.bory.purchase.domain.PurchaseOrderItem;
+import com.bory.scm.supplier.control.ScmSupplierControlDecision;
+import com.bory.scm.supplier.control.ScmSupplierControlResult;
 import com.bory.scm.supplier.control.service.IScmSupplierControlGuard;
 import com.bory.scm.supplier.control.support.ScmSupplierControlModeSupport;
 import com.bory.system.service.IConfigService;
@@ -25,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -38,6 +41,10 @@ class PurchaseOrderSupplierValidationTest
 
     private MaterialInfoFiller materialInfoFiller;
 
+    private IScmSupplierControlGuard controlGuard;
+
+    private IConfigService configService;
+
     private PurchaseOrderServiceImpl service;
 
     @BeforeEach
@@ -45,12 +52,13 @@ class PurchaseOrderSupplierValidationTest
     {
         supplierService = mock(ISupplierService.class);
         materialInfoFiller = mock(MaterialInfoFiller.class);
-        IScmSupplierControlGuard controlGuard = mock(IScmSupplierControlGuard.class);
+        controlGuard = mock(IScmSupplierControlGuard.class);
+        configService = mock(IConfigService.class);
         service = new PurchaseOrderServiceImpl();
         inject("supplierService", supplierService);
         inject("materialInfoFiller", materialInfoFiller);
         inject("supplierControlGuard", controlGuard);
-        inject("controlModeSupport", new ScmSupplierControlModeSupport(mock(IConfigService.class)));
+        inject("controlModeSupport", new ScmSupplierControlModeSupport(configService));
     }
 
     private void inject(String field, Object value)
@@ -151,5 +159,27 @@ class PurchaseOrderSupplierValidationTest
         List<PurchaseOrderItem> items = invokeNormalize(order(9L));
         assertEquals(1, items.size());
         assertEquals(new BigDecimal("50.00"), items.get(0).getTotalAmount());
+    }
+
+    @Test
+    void enforceModeBlockedSupplierRejectedInNormalize()
+    {
+        when(configService.selectConfigByKey(ScmSupplierControlModeSupport.CONFIG_KEY)).thenReturn("ENFORCE");
+        when(controlGuard.decide(anyLong(), any()))
+                .thenReturn(ScmSupplierControlResult.of(ScmSupplierControlDecision.BLOCKED, "暂停合作"));
+        when(supplierService.selectSupplierById(9L)).thenReturn(supplier(9L, "正常供应商", "0"));
+        ServiceException ex = assertThrows(ServiceException.class, () -> invokeNormalize(order(9L)));
+        assertTrue(ex.getMessage().contains("SCM 管控拦截"), ex.getMessage());
+    }
+
+    @Test
+    void observeModeMissingMappingNeverRejectsEnabledSupplierInNormalize()
+    {
+        when(controlGuard.decide(anyLong(), any()))
+                .thenReturn(ScmSupplierControlResult.of(ScmSupplierControlDecision.MAPPING_MISSING, "查无映射"));
+        when(supplierService.selectSupplierById(9L)).thenReturn(supplier(9L, "正常供应商", "0"));
+        when(materialInfoFiller.loadMaterials(any())).thenReturn(Map.of(500L, normalMaterial()));
+        List<PurchaseOrderItem> items = invokeNormalize(order(9L));
+        assertEquals(1, items.size());
     }
 }

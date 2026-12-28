@@ -53,6 +53,11 @@ public class CacheConstants
     public static final String REPEAT_SUBMIT_KEY = "repeat_submit:";
 
     /**
+     * 业务幂等状态键前缀（单键承载 IN_PROGRESS 处理中锁与 COMPLETED 成功响应快照；单机为进程内 Map 键前缀）
+     */
+    public static final String IDEMPOTENCY_STATE_KEY = "idempotency_state:";
+
+    /**
      * 限流 redis key
      */
     public static final String RATE_LIMIT_KEY = "rate_limit:";

@@ -6,9 +6,9 @@ import java.math.RoundingMode;
 /**
  * 订货批量圆整规则（M-02）。
  * <p>
- * MOQ/MPQ 落在 {@code supplier_material} 与 {@code supplier_capability} 上，不在物料主数据：
+ * MOQ/MPQ 只落在供货资格表 {@code supplier_capability} 上，不在物料主数据：
  * 同一物料换个供应商，起订量与倍数就不同，圆整结果是"选商之后"才能确定的量。物料主数据里再建一套
- * moq/mpq 会形成双头口径（MRP 建议按物料、请购按供应商），因此本类只从供货资格取值。
+ * moq/mpq 会形成双头口径（MRP 建议按物料、请购按供应商），因此本类只从供货资格（{@code supplier_capability}）取值。
  * </p>
  * <p>
  * 规则顺序不可颠倒：先抬到 MOQ 再按倍数上取整。反过来（先取整再抬底）会得到不是倍数整数倍的量，

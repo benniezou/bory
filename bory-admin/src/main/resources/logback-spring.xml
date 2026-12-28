@@ -95,26 +95,6 @@
         </encoder>
     </appender>
 
-    <!-- 异步包装：业务线程只入队，落盘与压缩由 appender 线程承担 -->
-    <appender name="async_info" class="ch.qos.logback.classic.AsyncAppender">
-        <queueSize>1024</queueSize>
-        <discardingThreshold>0</discardingThreshold>
-        <includeCallerData>true</includeCallerData>
-        <appender-ref ref="file_info" />
-    </appender>
-    <appender name="async_error" class="ch.qos.logback.classic.AsyncAppender">
-        <queueSize>1024</queueSize>
-        <discardingThreshold>0</discardingThreshold>
-        <includeCallerData>true</includeCallerData>
-        <appender-ref ref="file_error" />
-    </appender>
-    <appender name="async_user" class="ch.qos.logback.classic.AsyncAppender">
-        <queueSize>1024</queueSize>
-        <discardingThreshold>0</discardingThreshold>
-        <includeCallerData>true</includeCallerData>
-        <appender-ref ref="sys-user" />
-    </appender>
-
     <!-- ============ 档位装配：每个 springProfile 块自带 root，未命中块整份跳过 ============ -->
     <springProfile name="dev">
         <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
@@ -135,6 +115,26 @@
     </springProfile>
 
     <springProfile name="!dev">
+        <!-- 异步包装：业务线程只入队，落盘与压缩由 appender 线程承担 -->
+        <appender name="async_info" class="ch.qos.logback.classic.AsyncAppender">
+            <queueSize>1024</queueSize>
+            <discardingThreshold>0</discardingThreshold>
+            <includeCallerData>true</includeCallerData>
+            <appender-ref ref="file_info" />
+        </appender>
+        <appender name="async_error" class="ch.qos.logback.classic.AsyncAppender">
+            <queueSize>1024</queueSize>
+            <discardingThreshold>0</discardingThreshold>
+            <includeCallerData>true</includeCallerData>
+            <appender-ref ref="file_error" />
+        </appender>
+        <appender name="async_user" class="ch.qos.logback.classic.AsyncAppender">
+            <queueSize>1024</queueSize>
+            <discardingThreshold>0</discardingThreshold>
+            <includeCallerData>true</includeCallerData>
+            <appender-ref ref="sys-user" />
+        </appender>
+
         <root level="info">
             <appender-ref ref="async_info" />
             <appender-ref ref="async_error" />

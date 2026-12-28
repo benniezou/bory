@@ -18,6 +18,7 @@ import com.bory.web.core.audit.SensitiveDataAudit;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -125,7 +126,7 @@ public class CustomerAddressController extends BaseController
     @Log(title = "客户地址", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PutMapping
-    public AjaxResult edit(@Valid @RequestBody CustomerAddress address)
+    public AjaxResult edit(@Validated(CustomerAddress.PartialUpdate.class) @RequestBody CustomerAddress address)
     {
         return toAjax(addressService.updateAddress(address));
     }

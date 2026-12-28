@@ -41,6 +41,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -52,6 +53,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -525,10 +527,47 @@ class SealApplicationGuardTest extends Affair2BGuardTestBase {
 
     @Test
     @SuppressWarnings("unchecked")
+    void update_writesSealHistoryWithBeforeAfterDiff() {
+        SealApplication draft = application(20L, SealApplicationConstants.APP_DRAFT);
+        when(applicationMapper.selectOne(any())).thenReturn(draft);
+        when(sealMapper.selectById(50L)).thenReturn(seal(50L, SealConstants.STATUS_ACTIVE));
+        when(detailMapper.selectList(any())).thenReturn(Collections.singletonList(existingDetail(7L)));
+
+        SealApplicationDetailInput kept = detailInput("USD", LocalDate.of(2026, 1, 1), 1, "YEAR");
+        kept.setId(7L);
+        kept.setDocumentFileRelationId(900L);
+        SealApplicationUpsertRequest updateRequest = requestWith(kept);
+        updateRequest.setId(20L);
+        updateRequest.setReason("变更后的事由");
+        updateRequest.setRemark("变更备注");
+        service.update(updateRequest, "k");
+
+        ArgumentCaptor<String> before = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> after = ArgumentCaptor.forClass(String.class);
+        verify(historyService).record(eq(AffairHistoryConstants.BUSINESS_SEAL), eq(20L),
+                eq(AffairHistoryConstants.CHANGE_UPDATE), before.capture(), after.capture(),
+                isNull(), eq(2L));
+        assertTrue(before.getValue().contains("\"reason\":\"合同用印\""), before.getValue());
+        assertTrue(before.getValue().contains("\"applicationStatus\":\"DRAFT\""), before.getValue());
+        assertFalse(before.getValue().contains("变更后的事由"), before.getValue());
+        assertFalse(before.getValue().contains("变更备注"), before.getValue());
+        assertTrue(after.getValue().contains("\"reason\":\"变更后的事由\""), after.getValue());
+        assertTrue(after.getValue().contains("\"remark\":\"变更备注\""), after.getValue());
+        assertTrue(after.getValue().contains("\"applicationNo\":\"ADM-SA-000001\""), after.getValue());
+        assertTrue(after.getValue().contains("\"applicationStatus\":\"DRAFT\""), after.getValue());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void create_writesSealHistoryWithCreatedId() {
         when(sealMapper.selectById(50L)).thenReturn(seal(50L, SealConstants.STATUS_ACTIVE));
         when(txService.create(any(SealApplication.class), any(List.class), eq(operator), eq("k"), anyString()))
-                .thenReturn(88L);
+                .thenAnswer(invocation -> {
+                    SealApplication saved = invocation.getArgument(0);
+                    saved.setApplicationNo("ADM-SA-000001");
+                    saved.setApplicationStatus(SealApplicationConstants.APP_DRAFT);
+                    return 88L;
+                });
         service.create(requestWith(detailInput("USD", LocalDate.of(2026, 1, 1), 1, "YEAR")), "k");
 
         ArgumentCaptor<String> after = ArgumentCaptor.forClass(String.class);
@@ -536,6 +575,28 @@ class SealApplicationGuardTest extends Affair2BGuardTestBase {
                 eq(AffairHistoryConstants.CHANGE_CREATE), isNull(), after.capture(), isNull(), eq(2L));
         assertTrue(after.getValue().contains("\"sealId\":\"50\""), after.getValue());
         assertTrue(after.getValue().contains("\"reason\":\"合同用印\""), after.getValue());
+        assertTrue(after.getValue().contains("\"applicationNo\":\"ADM-SA-000001\""), after.getValue());
+        assertTrue(after.getValue().contains("\"applicationStatus\":\"DRAFT\""), after.getValue());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void historyFailureThenIdempotentReplayDoesNotBackfillHistory() {
+        when(sealMapper.selectById(50L)).thenReturn(seal(50L, SealConstants.STATUS_ACTIVE));
+        when(txService.create(any(SealApplication.class), any(List.class), eq(operator), eq("k"), anyString()))
+                .thenReturn(88L);
+        when(idempotencyGuard.findReplayResult(anyString(), anyString(), anyString())).thenReturn(null, 88L);
+        doThrow(new IllegalStateException("历史表不可用")).when(historyService).record(any(), any(), any(),
+                any(), any(), any(), any());
+
+        SealApplicationUpsertRequest request = requestWith(detailInput("USD", LocalDate.of(2026, 1, 1), 1, "YEAR"));
+        assertEquals("88", service.create(request, "k"));
+        assertEquals("88", service.create(request, "k"));
+
+        verify(txService, times(1)).create(any(SealApplication.class), any(List.class), eq(operator), eq("k"),
+                anyString());
+        verify(historyService, times(1)).record(eq(AffairHistoryConstants.BUSINESS_SEAL), eq(88L),
+                eq(AffairHistoryConstants.CHANGE_CREATE), isNull(), anyString(), isNull(), eq(2L));
     }
 
     @Test

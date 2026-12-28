@@ -4,6 +4,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BindException;
@@ -24,6 +27,7 @@ import com.bory.dms.exception.FileException;
 /**
  * 统一文件模块局部异常处理：对外只返回错误码与业务说明，不暴露磁盘路径、堆栈或存储凭据。
  */
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(basePackages = "com.bory.dms.controller")
 public class FileExceptionAdvice
 {
@@ -60,6 +64,13 @@ public class FileExceptionAdvice
     {
         log.warn("请求地址'{}'，权限校验失败：{}", request.getRequestURI(), e.getMessage());
         return AjaxResult.error(HttpStatus.FORBIDDEN, "没有权限，请联系管理员授权");
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    public AjaxResult handleDataAccessException(DataAccessException e, HttpServletRequest request)
+    {
+        log.error("请求地址'{}'，文件接口发生数据异常", request.getRequestURI(), e);
+        return AjaxResult.error("数据处理失败，请联系管理员");
     }
 
     @ExceptionHandler(ServiceException.class)

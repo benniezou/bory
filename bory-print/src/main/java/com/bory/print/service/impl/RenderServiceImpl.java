@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
@@ -128,6 +129,18 @@ public class RenderServiceImpl implements IRenderService
     public Job renderJob(Long id, String operator)
     {
         Job job = requireJob(id);
+        String existingRelative = StringUtils.isNotEmpty(job.getPdfPath()) ? job.getPdfPath() : archiveRelative(job);
+        Path existing = ArchivePaths.resolveWithin(properties.getStoragePath(), existingRelative);
+        if (Files.isRegularFile(existing))
+        {
+            byte[] archived = readArchive(job, existing);
+            verifyArchiveSha(job, archived);
+            if (StringUtils.isEmpty(job.getPdfPath()))
+            {
+                fillArchive(job, existingRelative, sha256(archived), operator);
+            }
+            return job;
+        }
         byte[] pdf = renderToBytes(job);
         String relativePath = archive(job, pdf);
         fillArchive(job, relativePath, sha256(pdf), operator);
@@ -145,22 +158,44 @@ public class RenderServiceImpl implements IRenderService
             Path archived = ArchivePaths.resolveWithin(properties.getStoragePath(), job.getPdfPath());
             if (Files.isRegularFile(archived))
             {
-                try
-                {
-                    return Files.readAllBytes(archived);
-                }
-                catch (Exception e)
-                {
-                    // 底层 IOException 消息含服务器绝对路径，只落日志不外显（BORY-12-0324）
-                    log.warn("归档 PDF 读取失败 jobId={}", job.getId(), e);
-                    throw new ServiceException("归档 PDF 读取失败，请重新生成渲染");
-                }
+                byte[] bytes = readArchive(job, archived);
+                verifyArchiveSha(job, bytes);
+                return bytes;
             }
         }
         byte[] pdf = renderToBytes(job);
         String relativePath = archive(job, pdf);
         fillArchive(job, relativePath, sha256(pdf), operator);
         return pdf;
+    }
+
+    private byte[] readArchive(Job job, Path archived)
+    {
+        try
+        {
+            return Files.readAllBytes(archived);
+        }
+        catch (Exception e)
+        {
+            // 底层 IOException 消息含服务器绝对路径，只落日志不外显（BORY-12-0324）
+            log.warn("归档 PDF 读取失败 jobId={}", job.getId(), e);
+            throw new ServiceException("归档 PDF 读取失败，请重新生成渲染");
+        }
+    }
+
+    private void verifyArchiveSha(Job job, byte[] bytes)
+    {
+        if (StringUtils.isNotEmpty(job.getPdfSha256()) && !job.getPdfSha256().equalsIgnoreCase(sha256(bytes)))
+        {
+            log.warn("归档 PDF 完整性校验失败 jobId={}", job.getId());
+            throw new ServiceException("归档 PDF 完整性校验失败，请重新生成渲染");
+        }
+    }
+
+    private String archiveRelative(Job job)
+    {
+        Date basis = job.getGmtCreate() != null ? job.getGmtCreate() : new Date();
+        return new SimpleDateFormat("yyyyMMdd").format(basis) + "/" + job.getJobNo() + ".pdf";
     }
 
     /**
@@ -172,6 +207,17 @@ public class RenderServiceImpl implements IRenderService
         if (template == null)
         {
             throw new ServiceException("打印模板不存在或已删除，无法渲染");
+        }
+        if ((job.getTemplateVersion() != null && !Objects.equals(template.getVersion(), job.getTemplateVersion()))
+                || (StringUtils.isNotEmpty(job.getTemplateCode())
+                        && !job.getTemplateCode().equals(template.getTemplateCode())))
+        {
+            throw new ServiceException("任务模板快照不一致，禁止渲染（任务 v" + job.getTemplateVersion()
+                    + " / 当前模板 v" + template.getVersion() + "）");
+        }
+        if (Template.TYPE_DOCX.equals(Template.normalizeType(template.getTemplateType())))
+        {
+            throw new ServiceException("Word(DOCX) 模板渲染引擎尚未接入，无法渲染");
         }
         if (StringUtils.isEmpty(template.getHtmlContent()))
         {
@@ -306,7 +352,8 @@ public class RenderServiceImpl implements IRenderService
     private Map<String, String> paramValues(Job job, Map<String, Object> params)
     {
         Map<String, String> values = new LinkedHashMap<>();
-        values.put("printDate", new SimpleDateFormat("yyyy-MM-dd").format(new Date()));
+        Date basis = job.getGmtCreate() != null ? job.getGmtCreate() : new Date();
+        values.put("printDate", new SimpleDateFormat("yyyy-MM-dd").format(basis));
         values.put("printUser", StringUtils.trimToEmpty(job.getCreateBy()));
         for (Map.Entry<String, Object> entry : params.entrySet())
         {
@@ -875,6 +922,7 @@ public class RenderServiceImpl implements IRenderService
      */
     private String archive(Job job, byte[] pdf)
     {
+        Path tmp = null;
         try
         {
             Date basis = job.getGmtCreate() != null ? job.getGmtCreate() : new Date();
@@ -882,16 +930,38 @@ public class RenderServiceImpl implements IRenderService
             Path dir = Paths.get(properties.getStoragePath()).resolve(day);
             Files.createDirectories(dir);
             Path target = dir.resolve(job.getJobNo() + ".pdf");
-            Path tmp = Files.createTempFile(dir, job.getJobNo(), ".tmp");
+            if (Files.exists(target))
+            {
+                throw new ServiceException("归档 PDF 已存在，拒绝覆盖历史文件");
+            }
+            tmp = Files.createTempFile(dir, job.getJobNo(), ".tmp");
             Files.write(tmp, pdf);
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
             return day + "/" + job.getJobNo() + ".pdf";
+        }
+        catch (ServiceException e)
+        {
+            throw e;
         }
         catch (Exception e)
         {
             // 磁盘异常消息含归档绝对路径，只落日志不外显（BORY-12-0324）
             log.warn("PDF 归档失败 jobId={}", job.getId(), e);
             throw new ServiceException("PDF 归档失败，请稍后重试");
+        }
+        finally
+        {
+            if (tmp != null)
+            {
+                try
+                {
+                    Files.deleteIfExists(tmp);
+                }
+                catch (Exception e)
+                {
+                    log.warn("PDF 归档临时文件清理失败 jobId={}", job.getId(), e);
+                }
+            }
         }
     }
 
