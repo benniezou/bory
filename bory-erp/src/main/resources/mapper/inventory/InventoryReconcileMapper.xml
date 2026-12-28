@@ -1,0 +1,535 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.inventory.mapper.InventoryReconcileMapper">
+
+    <!--
+      库存台账对账（只读 inv_transaction / inv_balance / gad_site / gad_site_usage）。
+      窗口参数统一为 [startTime, endTime)，与调用方 Instant 参数对应。
+      单机部署按 warehouseId 分片查询，另以 findWarehouseAnomalies 兜底窗口内无仓/无效仓/
+      未归属启用仓库的脏流水；所有查询加 MAX_EXECUTION_TIME 防拖库。
+      MySQL 9.7.1 不支持 FULL OUTER JOIN，差异均以派生表 + LEFT JOIN / NOT EXISTS / UNION ALL 表达。
+    -->
+
+    <resultMap id="reconcileDiffItemMap" type="com.bory.inventory.domain.dto.ReconcileDiffItem">
+        <constructor>
+            <arg column="diffType" javaType="java.lang.String"/>
+            <arg column="sourceDocType" javaType="java.lang.String"/>
+            <arg column="sourceDocId" javaType="java.lang.Long"/>
+            <arg column="materialId" javaType="java.lang.Long"/>
+            <arg column="warehouseId" javaType="java.lang.Long"/>
+            <arg column="expectedQty" javaType="java.math.BigDecimal"/>
+            <arg column="actualQty" javaType="java.math.BigDecimal"/>
+            <arg column="diffQty" javaType="java.math.BigDecimal"/>
+            <arg column="detail" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <!--
+      分片键来源：启用、可选、非系统根的 WHSE 站点，且用途包含 WAREHOUSE；
+      与前端仓库选择器 domainCode=WHSE / usageCode=WAREHOUSE 口径一致。
+    -->
+    <select id="listWarehouseIds" resultType="java.lang.Long">
+        SELECT s.id
+        FROM gad_site s
+        WHERE s.domain_code = 'WHSE'
+          AND s.status = 'ENABLED'
+          AND s.del_flag = '0'
+          AND s.is_selectable &lt;&gt; 0
+          AND NOT (s.parent_id = 0 AND s.primary_usage = 'SYSTEM')
+          AND EXISTS (
+              SELECT 1
+              FROM gad_site_usage u
+              WHERE u.site_id = s.id
+                AND u.usage_code = 'WAREHOUSE'
+                AND u.status = 'ENABLED'
+                AND u.del_flag = '0'
+          )
+        ORDER BY s.id ASC
+    </select>
+
+    <!--
+      指定仓库余额差异：
+      1) 窗口内该仓触及的余额行，取该余额在该仓的最新流水 after_qty 与 inv_balance.on_hand_qty 比较；
+      2) 窗口内该仓流水自身前后数量不守恒（IN: before + change = after；OUT: before - change = after）。
+      不直接用当前余额对比窗口内净额，避免跨窗口历史流水被误判。
+    -->
+    <select id="findBalanceDiffsByWarehouse" resultMap="reconcileDiffItemMap">
+        SELECT /*+ MAX_EXECUTION_TIME(60000) */
+               diffs.diffType,
+               diffs.sourceDocType,
+               diffs.sourceDocId,
+               diffs.materialId,
+               diffs.warehouseId,
+               diffs.expectedQty,
+               diffs.actualQty,
+               diffs.diffQty,
+               diffs.detail
+        FROM (
+            SELECT 'BALANCE_MISMATCH' AS diffType,
+                   lt.doc_type AS sourceDocType,
+                   lt.doc_id AS sourceDocId,
+                   b.material_id AS materialId,
+                   b.warehouse_site_id AS warehouseId,
+                   lt.after_qty AS expectedQty,
+                   b.on_hand_qty AS actualQty,
+                   b.on_hand_qty - lt.after_qty AS diffQty,
+                   CONCAT('库存余额与最新流水不一致: balanceId=', b.id,
+                          ', txNo=', COALESCE(lt.tx_no, ''),
+                          ', ledgerAfterQty=', COALESCE(lt.after_qty, 0),
+                          ', balanceOnHandQty=', COALESCE(b.on_hand_qty, 0)) AS detail
+            FROM inv_balance b
+            JOIN (
+                SELECT ranked.balance_id, ranked.doc_type, ranked.doc_id, ranked.tx_no,
+                       ranked.after_qty, ranked.tx_time
+                FROM (
+                    SELECT t.balance_id, t.doc_type, t.doc_id, t.tx_no, t.after_qty, t.tx_time,
+                           ROW_NUMBER() OVER (PARTITION BY t.balance_id
+                                              ORDER BY t.tx_time DESC, t.id DESC) AS rn
+                    FROM inv_transaction t
+                    WHERE t.warehouse_site_id = #{warehouseId}
+                      AND t.balance_id IN (
+                          SELECT w.balance_id
+                          FROM inv_transaction w
+                          WHERE w.warehouse_site_id = #{warehouseId}
+                            AND w.tx_time &gt;= #{startTime}
+                            AND w.tx_time &lt; #{endTime}
+                      )
+                ) ranked
+                WHERE ranked.rn = 1
+            ) lt ON lt.balance_id = b.id
+            WHERE b.warehouse_site_id = #{warehouseId}
+              AND ABS(b.on_hand_qty - lt.after_qty) &gt; 0.0001
+
+            UNION ALL
+
+            SELECT 'BALANCE_MISMATCH' AS diffType,
+                   t.doc_type AS sourceDocType,
+                   t.doc_id AS sourceDocId,
+                   t.material_id AS materialId,
+                   t.warehouse_site_id AS warehouseId,
+                   CASE WHEN t.direction = 'IN'
+                        THEN t.before_qty + t.change_qty
+                        ELSE t.before_qty - t.change_qty END AS expectedQty,
+                   t.after_qty AS actualQty,
+                   t.after_qty - CASE WHEN t.direction = 'IN'
+                                      THEN t.before_qty + t.change_qty
+                                      ELSE t.before_qty - t.change_qty END AS diffQty,
+                   CONCAT('流水前后数量不守恒: txNo=', COALESCE(t.tx_no, ''),
+                          ', direction=', COALESCE(t.direction, ''),
+                          ', beforeQty=', COALESCE(t.before_qty, 0),
+                          ', changeQty=', COALESCE(t.change_qty, 0),
+                          ', afterQty=', COALESCE(t.after_qty, 0)) AS detail
+            FROM inv_transaction t
+            WHERE t.warehouse_site_id = #{warehouseId}
+              AND t.tx_time &gt;= #{startTime}
+              AND t.tx_time &lt; #{endTime}
+              AND t.direction IN ('IN', 'OUT')
+              AND ABS(t.after_qty - CASE WHEN t.direction = 'IN'
+                                        THEN t.before_qty + t.change_qty
+                                        ELSE t.before_qty - t.change_qty END) &gt; 0.0001
+        ) diffs
+        ORDER BY ABS(diffs.diffQty) DESC, diffs.materialId, diffs.warehouseId,
+                 diffs.sourceDocType, diffs.sourceDocId, diffs.detail
+    </select>
+
+    <!--
+      指定仓库红冲配对：
+      1) 窗口内该仓每条 REVERSAL 流水解析 REVERSE:<原txNo> / REVERSE_OUT:<原txNo>，核对原流水存在、
+         非红冲、方向相反、数量一致、成本单价与金额一致、单据与六维余额字段一致；
+      2) 窗口内发生过红冲的单据（按单据维度跨仓），按当前分片扫描其非红冲原流水，
+         用 idempotent_key 精确探测红冲引用，捕获漏冲行且避免全表扫描红冲表。
+    -->
+    <select id="findUnbalancedReversalsByWarehouse" resultMap="reconcileDiffItemMap">
+        SELECT /*+ MAX_EXECUTION_TIME(60000) */
+               diffs.diffType,
+               diffs.sourceDocType,
+               diffs.sourceDocId,
+               diffs.materialId,
+               diffs.warehouseId,
+               diffs.expectedQty,
+               diffs.actualQty,
+               diffs.diffQty,
+               diffs.detail
+        FROM (
+            SELECT 'REVERSAL_UNBALANCED' AS diffType,
+                   rev.doc_type AS sourceDocType,
+                   rev.doc_id AS sourceDocId,
+                   rev.material_id AS materialId,
+                   rev.warehouse_site_id AS warehouseId,
+                   COALESCE(o.change_qty, 0) AS expectedQty,
+                   COALESCE(rev.change_qty, 0) AS actualQty,
+                   COALESCE(rev.change_qty, 0) - COALESCE(o.change_qty, 0) AS diffQty,
+                   CONCAT_WS('; ',
+                       CASE WHEN rev.reverse_kind IS NULL
+                            THEN '红冲幂等键缺少 REVERSE:/REVERSE_OUT: 前缀' END,
+                       CASE WHEN rev.reverse_kind IS NOT NULL AND o.id IS NULL
+                            THEN CONCAT('原流水不存在(originalTxNo=',
+                                        COALESCE(rev.original_tx_no, ''), ')') END,
+                       CASE WHEN o.id IS NOT NULL AND o.biz_type = 'REVERSAL'
+                            THEN '原流水本身仍为红冲流水' END,
+                       CASE WHEN o.id IS NOT NULL
+                                 AND (NOT (o.direction &lt;=&gt; CASE WHEN rev.reverse_kind = 'REVERSE'
+                                                                   THEN 'IN' ELSE 'OUT' END)
+                                      OR NOT (rev.direction &lt;=&gt; CASE WHEN rev.reverse_kind = 'REVERSE'
+                                                                       THEN 'OUT' ELSE 'IN' END))
+                            THEN CONCAT('红冲方向不匹配(原=', COALESCE(o.direction, 'NULL'),
+                                        ', 红=', COALESCE(rev.direction, 'NULL'), ')') END,
+                       CASE WHEN o.id IS NOT NULL
+                                 AND (rev.change_qty IS NULL OR o.change_qty IS NULL
+                                      OR ABS(rev.change_qty - o.change_qty) &gt; 0.0001)
+                            THEN CONCAT('红冲数量不一致(原=', COALESCE(o.change_qty, 0),
+                                        ', 红=', COALESCE(rev.change_qty, 0), ')') END,
+                       CASE WHEN o.id IS NOT NULL
+                                 AND NOT (o.doc_type &lt;=&gt; rev.doc_type
+                                          AND o.doc_id &lt;=&gt; rev.doc_id
+                                          AND o.doc_no &lt;=&gt; rev.doc_no
+                                          AND o.doc_line_id &lt;=&gt; rev.doc_line_id
+                                          AND o.source_doc_no &lt;=&gt; rev.source_doc_no
+                                          AND o.balance_id &lt;=&gt; rev.balance_id
+                                          AND o.material_id &lt;=&gt; rev.material_id
+                                          AND o.warehouse_site_id &lt;=&gt; rev.warehouse_site_id
+                                          AND o.zone_site_id &lt;=&gt; rev.zone_site_id
+                                          AND o.location_site_id &lt;=&gt; rev.location_site_id
+                                          AND o.lot_no &lt;=&gt; rev.lot_no
+                                          AND o.stock_status &lt;=&gt; rev.stock_status)
+                            THEN '红冲与原流水的单据/余额维度字段不一致' END,
+                       CASE WHEN o.id IS NOT NULL
+                                 AND NOT (rev.unit_cost &lt;=&gt; o.unit_cost)
+                            THEN CONCAT('红冲成本单价与原流水不一致(原=', COALESCE(o.unit_cost, 0),
+                                        ', 红=', COALESCE(rev.unit_cost, 0), ')') END,
+                       CASE WHEN rev.unit_cost IS NOT NULL AND rev.change_qty IS NOT NULL
+                                 AND (rev.change_amount IS NULL
+                                      OR ABS(rev.change_amount
+                                             - ROUND(rev.change_qty * rev.unit_cost, 2)) &gt; 0.01)
+                            THEN CONCAT('红冲金额与数量×单价不一致(amount=',
+                                        COALESCE(rev.change_amount, 0), ', qty=', rev.change_qty,
+                                        ', unitCost=', rev.unit_cost, ')') END
+                   ) AS detail
+            FROM (
+                SELECT r.id, r.tx_no, r.idempotent_key, r.biz_type, r.doc_type, r.doc_id, r.doc_no,
+                       r.doc_line_id, r.source_doc_no, r.balance_id, r.material_id, r.material_code,
+                       r.warehouse_site_id, r.zone_site_id, r.location_site_id, r.lot_no, r.stock_status,
+                       r.direction, r.before_qty, r.change_qty, r.after_qty, r.unit_cost, r.change_amount,
+                       r.tx_time,
+                       CASE WHEN LEFT(r.idempotent_key, 8) = 'REVERSE:'
+                            THEN SUBSTRING(r.idempotent_key, 9)
+                            WHEN LEFT(r.idempotent_key, 12) = 'REVERSE_OUT:'
+                            THEN SUBSTRING(r.idempotent_key, 13) END AS original_tx_no,
+                       CASE WHEN LEFT(r.idempotent_key, 8) = 'REVERSE:' THEN 'REVERSE'
+                            WHEN LEFT(r.idempotent_key, 12) = 'REVERSE_OUT:' THEN 'REVERSE_OUT'
+                       END AS reverse_kind
+                FROM inv_transaction r
+                WHERE r.warehouse_site_id = #{warehouseId}
+                  AND r.tx_time &gt;= #{startTime}
+                  AND r.tx_time &lt; #{endTime}
+                  AND r.biz_type = 'REVERSAL'
+            ) rev
+            LEFT JOIN inv_transaction o ON o.tx_no = rev.original_tx_no
+            WHERE rev.reverse_kind IS NULL
+               OR o.id IS NULL
+               OR o.biz_type = 'REVERSAL'
+               OR NOT (o.direction &lt;=&gt; CASE WHEN rev.reverse_kind = 'REVERSE' THEN 'IN' ELSE 'OUT' END)
+               OR NOT (rev.direction &lt;=&gt; CASE WHEN rev.reverse_kind = 'REVERSE' THEN 'OUT' ELSE 'IN' END)
+               OR rev.change_qty IS NULL
+               OR o.change_qty IS NULL
+               OR ABS(rev.change_qty - o.change_qty) &gt; 0.0001
+               OR NOT (o.doc_type &lt;=&gt; rev.doc_type
+                       AND o.doc_id &lt;=&gt; rev.doc_id
+                       AND o.doc_no &lt;=&gt; rev.doc_no
+                       AND o.doc_line_id &lt;=&gt; rev.doc_line_id
+                       AND o.source_doc_no &lt;=&gt; rev.source_doc_no
+                       AND o.balance_id &lt;=&gt; rev.balance_id
+                       AND o.material_id &lt;=&gt; rev.material_id
+                       AND o.warehouse_site_id &lt;=&gt; rev.warehouse_site_id
+                       AND o.zone_site_id &lt;=&gt; rev.zone_site_id
+                       AND o.location_site_id &lt;=&gt; rev.location_site_id
+                       AND o.lot_no &lt;=&gt; rev.lot_no
+                       AND o.stock_status &lt;=&gt; rev.stock_status)
+               OR NOT (rev.unit_cost &lt;=&gt; o.unit_cost)
+               OR (rev.unit_cost IS NOT NULL AND rev.change_qty IS NOT NULL
+                   AND (rev.change_amount IS NULL
+                        OR ABS(rev.change_amount
+                               - ROUND(rev.change_qty * rev.unit_cost, 2)) &gt; 0.01))
+
+            UNION ALL
+
+            SELECT 'REVERSAL_UNBALANCED' AS diffType,
+                   o.doc_type AS sourceDocType,
+                   o.doc_id AS sourceDocId,
+                   o.material_id AS materialId,
+                   o.warehouse_site_id AS warehouseId,
+                   o.change_qty AS expectedQty,
+                   0 AS actualQty,
+                   -o.change_qty AS diffQty,
+                   CONCAT('单据已红冲但原流水未被红冲配对: txNo=', COALESCE(o.tx_no, ''),
+                          ', docNo=', COALESCE(o.doc_no, ''),
+                          ', direction=', COALESCE(o.direction, ''),
+                          ', beforeQty=', COALESCE(o.before_qty, 0),
+                          ', changeQty=', COALESCE(o.change_qty, 0)) AS detail
+            FROM inv_transaction o
+            JOIN (
+                SELECT DISTINCT r.doc_type, r.doc_id
+                FROM inv_transaction r
+                WHERE r.tx_time &gt;= #{startTime}
+                  AND r.tx_time &lt; #{endTime}
+                  AND r.biz_type = 'REVERSAL'
+                  AND r.doc_type IS NOT NULL
+                  AND r.doc_id IS NOT NULL
+            ) reversed_docs ON reversed_docs.doc_type = o.doc_type
+                          AND reversed_docs.doc_id = o.doc_id
+            WHERE o.warehouse_site_id = #{warehouseId}
+              AND o.biz_type &lt;&gt; 'REVERSAL'
+              AND o.change_qty &gt; 0
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM inv_transaction r
+                  WHERE r.biz_type = 'REVERSAL'
+                    AND (r.idempotent_key = CONCAT('REVERSE:', o.tx_no)
+                         OR r.idempotent_key = CONCAT('REVERSE_OUT:', o.tx_no))
+              )
+        ) diffs
+        ORDER BY diffs.sourceDocType, diffs.sourceDocId, diffs.materialId, diffs.warehouseId, diffs.detail
+    </select>
+
+    <!--
+      指定仓库重复流水：
+      1) 重复 tx_no；
+      2) 重复 idempotent_key；
+      3) 非红冲流水在 (doc_type, doc_id, balance_id, direction, biz_type, before_qty, change_qty, after_qty)
+         完全一致但幂等键不同；
+      4) 多条红冲流水引用同一原 tx_no。
+      所有分组限定在当前仓库分片内，且要求组内至少有一条记录落在 [startTime, endTime) 窗口内。
+    -->
+    <select id="findDuplicateLedgerEntriesByWarehouse" resultMap="reconcileDiffItemMap">
+        SELECT /*+ MAX_EXECUTION_TIME(60000) */
+               diffs.diffType,
+               diffs.sourceDocType,
+               diffs.sourceDocId,
+               diffs.materialId,
+               diffs.warehouseId,
+               diffs.expectedQty,
+               diffs.actualQty,
+               diffs.diffQty,
+               diffs.detail
+        FROM (
+            SELECT 'DUPLICATE_LEDGER' AS diffType,
+                   MIN(d.doc_type) AS sourceDocType,
+                   MIN(d.doc_id) AS sourceDocId,
+                   MIN(d.material_id) AS materialId,
+                   MIN(d.warehouse_site_id) AS warehouseId,
+                   MIN(d.change_qty) AS expectedQty,
+                   SUM(d.change_qty) AS actualQty,
+                   SUM(d.change_qty) - MIN(d.change_qty) AS diffQty,
+                   CONCAT('重复 tx_no: txNo=', MIN(d.tx_no),
+                          ', count=', COUNT(*),
+                          ', txIds=', GROUP_CONCAT(d.id ORDER BY d.id SEPARATOR ',')) AS detail
+            FROM inv_transaction d
+            WHERE d.warehouse_site_id = #{warehouseId}
+            GROUP BY d.tx_no
+            HAVING COUNT(*) &gt; 1
+               AND SUM(CASE WHEN d.tx_time &gt;= #{startTime} AND d.tx_time &lt; #{endTime}
+                            THEN 1 ELSE 0 END) &gt; 0
+
+            UNION ALL
+
+            SELECT 'DUPLICATE_LEDGER' AS diffType,
+                   MIN(d.doc_type) AS sourceDocType,
+                   MIN(d.doc_id) AS sourceDocId,
+                   MIN(d.material_id) AS materialId,
+                   MIN(d.warehouse_site_id) AS warehouseId,
+                   MIN(d.change_qty) AS expectedQty,
+                   SUM(d.change_qty) AS actualQty,
+                   SUM(d.change_qty) - MIN(d.change_qty) AS diffQty,
+                   CONCAT('重复幂等键: idempotentKey=', MIN(d.idempotent_key),
+                          ', count=', COUNT(*),
+                          ', txIds=', GROUP_CONCAT(d.id ORDER BY d.id SEPARATOR ',')) AS detail
+            FROM inv_transaction d
+            WHERE d.idempotent_key IS NOT NULL
+              AND d.warehouse_site_id = #{warehouseId}
+            GROUP BY d.idempotent_key
+            HAVING COUNT(*) &gt; 1
+               AND SUM(CASE WHEN d.tx_time &gt;= #{startTime} AND d.tx_time &lt; #{endTime}
+                            THEN 1 ELSE 0 END) &gt; 0
+
+            UNION ALL
+
+            SELECT 'DUPLICATE_LEDGER' AS diffType,
+                   MIN(d.doc_type) AS sourceDocType,
+                   MIN(d.doc_id) AS sourceDocId,
+                   MIN(d.material_id) AS materialId,
+                   MIN(d.warehouse_site_id) AS warehouseId,
+                   MIN(d.change_qty) AS expectedQty,
+                   SUM(d.change_qty) AS actualQty,
+                   SUM(d.change_qty) - MIN(d.change_qty) AS diffQty,
+                   CONCAT('同签名流水重复: docType=', COALESCE(MIN(d.doc_type), ''),
+                          ', docId=', COALESCE(MIN(d.doc_id), 0),
+                          ', balanceId=', COALESCE(MIN(d.balance_id), 0),
+                          ', direction=', COALESCE(MIN(d.direction), ''),
+                          ', bizType=', COALESCE(MIN(d.biz_type), ''),
+                          ', beforeQty=', COALESCE(MIN(d.before_qty), 0),
+                          ', changeQty=', COALESCE(MIN(d.change_qty), 0),
+                          ', afterQty=', COALESCE(MIN(d.after_qty), 0),
+                          ', count=', COUNT(*),
+                          ', txIds=', GROUP_CONCAT(d.id ORDER BY d.id SEPARATOR ','),
+                          ', idempotentKeys=', GROUP_CONCAT(DISTINCT d.idempotent_key
+                                                              ORDER BY d.idempotent_key SEPARATOR ',')) AS detail
+            FROM inv_transaction d
+            WHERE d.biz_type &lt;&gt; 'REVERSAL'
+              AND d.warehouse_site_id = #{warehouseId}
+            GROUP BY d.doc_type, d.doc_id, d.balance_id, d.direction, d.biz_type,
+                     d.before_qty, d.change_qty, d.after_qty
+            HAVING COUNT(*) &gt; 1
+               AND COUNT(DISTINCT d.idempotent_key) &gt; 1
+               AND SUM(CASE WHEN d.tx_time &gt;= #{startTime} AND d.tx_time &lt; #{endTime}
+                            THEN 1 ELSE 0 END) &gt; 0
+
+            UNION ALL
+
+            SELECT 'DUPLICATE_LEDGER' AS diffType,
+                   MIN(x.doc_type) AS sourceDocType,
+                   MIN(x.doc_id) AS sourceDocId,
+                   MIN(x.material_id) AS materialId,
+                   MIN(x.warehouse_site_id) AS warehouseId,
+                   MIN(x.change_qty) AS expectedQty,
+                   SUM(x.change_qty) AS actualQty,
+                   SUM(x.change_qty) - MIN(x.change_qty) AS diffQty,
+                   CONCAT('同一原流水被重复红冲: originalTxNo=', MIN(x.original_tx_no),
+                          ', count=', COUNT(*),
+                          ', txIds=', GROUP_CONCAT(x.id ORDER BY x.id SEPARATOR ','),
+                          ', idempotentKeys=', GROUP_CONCAT(DISTINCT x.idempotent_key
+                                                              ORDER BY x.idempotent_key SEPARATOR ',')) AS detail
+            FROM (
+                SELECT r.id, r.tx_no, r.idempotent_key, r.biz_type, r.doc_type, r.doc_id,
+                       r.material_id, r.warehouse_site_id, r.change_qty, r.tx_time,
+                       CASE WHEN LEFT(r.idempotent_key, 8) = 'REVERSE:'
+                            THEN SUBSTRING(r.idempotent_key, 9)
+                            WHEN LEFT(r.idempotent_key, 12) = 'REVERSE_OUT:'
+                            THEN SUBSTRING(r.idempotent_key, 13) END AS original_tx_no
+                FROM inv_transaction r
+                WHERE r.biz_type = 'REVERSAL'
+                  AND r.warehouse_site_id = #{warehouseId}
+                  AND (LEFT(r.idempotent_key, 8) = 'REVERSE:'
+                       OR LEFT(r.idempotent_key, 12) = 'REVERSE_OUT:')
+            ) x
+            WHERE x.original_tx_no IS NOT NULL
+              AND x.original_tx_no &lt;&gt; ''
+            GROUP BY x.original_tx_no
+            HAVING COUNT(*) &gt; 1
+               AND SUM(CASE WHEN x.tx_time &gt;= #{startTime} AND x.tx_time &lt; #{endTime}
+                            THEN 1 ELSE 0 END) &gt; 0
+        ) diffs
+        ORDER BY diffs.diffType, diffs.sourceDocType, diffs.sourceDocId,
+                 diffs.materialId, diffs.warehouseId, diffs.detail
+    </select>
+
+    <!--
+      无仓/异常仓兜底：
+      1) 窗口内 inv_transaction 仓库维度为空、无效（0/-1）或不在启用可选仓库主档；
+      2) inv_balance 侧仓库维度为空、无效或不在启用可选仓库主档（窗口兜底不依赖流水时间，
+         余额表行数按仓+物料+批次维度收敛，全表扫描受 MAX_EXECUTION_TIME 限制）。
+      异常数量按记录条数如实上报，避免有余额却无合法仓归属的账实漏检。
+    -->
+    <select id="findWarehouseAnomalies" resultMap="reconcileDiffItemMap">
+        SELECT /*+ MAX_EXECUTION_TIME(60000) */
+               diffs.diffType,
+               diffs.sourceDocType,
+               diffs.sourceDocId,
+               diffs.materialId,
+               diffs.warehouseId,
+               diffs.expectedQty,
+               diffs.actualQty,
+               diffs.diffQty,
+               diffs.detail
+        FROM (
+            SELECT 'WAREHOUSE_ANOMALY' AS diffType,
+                   t.doc_type AS sourceDocType,
+                   t.doc_id AS sourceDocId,
+                   t.material_id AS materialId,
+                   t.warehouse_site_id AS warehouseId,
+                   0 AS expectedQty,
+                   t.change_qty AS actualQty,
+                   t.change_qty AS diffQty,
+                   CONCAT('流水仓库维度异常: txNo=', COALESCE(t.tx_no, ''),
+                          ', docNo=', COALESCE(t.doc_no, ''),
+                          ', warehouseSiteId=', COALESCE(CAST(t.warehouse_site_id AS CHAR), 'NULL'),
+                          ', reason=', CASE
+                              WHEN t.warehouse_site_id IS NULL THEN '仓库维度为空'
+                              WHEN t.warehouse_site_id &lt;= 0 THEN '仓库维度无效'
+                              ELSE '仓库不在启用仓库主档'
+                          END) AS detail
+            FROM inv_transaction t
+            WHERE t.tx_time &gt;= #{startTime}
+              AND t.tx_time &lt; #{endTime}
+              AND (
+                  t.warehouse_site_id IS NULL
+                  OR t.warehouse_site_id &lt;= 0
+                  OR NOT EXISTS (
+                      SELECT 1
+                      FROM gad_site s
+                      WHERE s.id = t.warehouse_site_id
+                        AND s.domain_code = 'WHSE'
+                        AND s.status = 'ENABLED'
+                        AND s.del_flag = '0'
+                        AND s.is_selectable &lt;&gt; 0
+                        AND NOT (s.parent_id = 0 AND s.primary_usage = 'SYSTEM')
+                        AND EXISTS (
+                            SELECT 1
+                            FROM gad_site_usage u
+                            WHERE u.site_id = s.id
+                              AND u.usage_code = 'WAREHOUSE'
+                              AND u.status = 'ENABLED'
+                              AND u.del_flag = '0'
+                        )
+                  )
+              )
+
+            UNION ALL
+
+            SELECT 'WAREHOUSE_ANOMALY' AS diffType,
+                   'INV_BALANCE' AS sourceDocType,
+                   b.id AS sourceDocId,
+                   b.material_id AS materialId,
+                   b.warehouse_site_id AS warehouseId,
+                   0 AS expectedQty,
+                   b.on_hand_qty AS actualQty,
+                   b.on_hand_qty AS diffQty,
+                   CONCAT('余额仓库维度异常: balanceId=', b.id,
+                          ', materialCode=', COALESCE(b.material_code, ''),
+                          ', onHandQty=', COALESCE(b.on_hand_qty, 0),
+                          ', reservedQty=', COALESCE(b.reserved_qty, 0),
+                          ', frozenQty=', COALESCE(b.frozen_qty, 0),
+                          ', warehouseSiteId=', COALESCE(CAST(b.warehouse_site_id AS CHAR), 'NULL'),
+                          ', reason=', CASE
+                              WHEN b.warehouse_site_id IS NULL THEN '仓库维度为空'
+                              WHEN b.warehouse_site_id &lt;= 0 THEN '仓库维度无效'
+                              ELSE '仓库不在启用仓库主档'
+                          END) AS detail
+            FROM inv_balance b
+            WHERE (
+                b.warehouse_site_id IS NULL
+                OR b.warehouse_site_id &lt;= 0
+                OR NOT EXISTS (
+                    SELECT 1
+                    FROM gad_site s
+                    WHERE s.id = b.warehouse_site_id
+                      AND s.domain_code = 'WHSE'
+                      AND s.status = 'ENABLED'
+                      AND s.del_flag = '0'
+                      AND s.is_selectable &lt;&gt; 0
+                      AND NOT (s.parent_id = 0 AND s.primary_usage = 'SYSTEM')
+                      AND EXISTS (
+                          SELECT 1
+                          FROM gad_site_usage u
+                          WHERE u.site_id = s.id
+                            AND u.usage_code = 'WAREHOUSE'
+                            AND u.status = 'ENABLED'
+                            AND u.del_flag = '0'
+                      )
+                )
+            )
+        ) diffs
+        ORDER BY diffs.sourceDocType, diffs.sourceDocId, diffs.materialId, diffs.detail
+    </select>
+</mapper>

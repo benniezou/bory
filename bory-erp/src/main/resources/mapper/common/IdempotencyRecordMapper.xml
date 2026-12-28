@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.erp.common.idempotency.IdempotencyRecordMapper">
+
+    <resultMap id="IdempotencyRecordMap" type="com.bory.erp.common.idempotency.IdempotencyRecord">
+        <constructor>
+            <arg column="idem_key" javaType="java.lang.String"/>
+            <arg column="biz_type" javaType="java.lang.String"/>
+            <arg column="biz_id" javaType="java.lang.Long"/>
+            <arg column="request_hash" javaType="java.lang.String"/>
+            <arg column="status" javaType="java.lang.String"/>
+            <arg column="response_code" javaType="java.lang.String"/>
+            <arg column="response_summary" javaType="java.lang.String"/>
+            <arg column="locked_until" javaType="java.time.Instant" jdbcType="TIMESTAMP"/>
+            <arg column="expires_at" javaType="java.time.Instant" jdbcType="TIMESTAMP"/>
+        </constructor>
+    </resultMap>
+
+    <select id="findByKey" resultMap="IdempotencyRecordMap">
+        SELECT idem_key,
+               biz_type,
+               biz_id,
+               request_hash,
+               status,
+               response_code,
+               response_summary,
+               locked_until,
+               expires_at
+          FROM erp_idempotency_record
+         WHERE idem_key = #{idemKey}
+    </select>
+
+    <insert id="insertInProgress">
+        INSERT INTO erp_idempotency_record
+            (idem_key, biz_type, biz_id, request_hash, status, token, http_status,
+             response_code, response_summary, response_json, locked_until, expires_at,
+             created_by, created_time, updated_time)
+        VALUES
+            (#{idemKey},
+             #{bizType},
+             COALESCE(#{bizId,jdbcType=BIGINT}, 0),
+             #{requestHash},
+             'IN_PROGRESS',
+             '',
+             NULL,
+             NULL,
+             NULL,
+             NULL,
+             #{lockedUntil,jdbcType=TIMESTAMP},
+             #{expiresAt,jdbcType=TIMESTAMP},
+             COALESCE(#{operatorId,jdbcType=BIGINT}, 0),
+             #{now,jdbcType=TIMESTAMP},
+             #{now,jdbcType=TIMESTAMP})
+    </insert>
+
+    <update id="takeoverRecord">
+        UPDATE erp_idempotency_record
+           SET status = 'IN_PROGRESS',
+               token = '',
+               http_status = NULL,
+               response_code = NULL,
+               response_summary = NULL,
+               response_json = NULL,
+               locked_until = #{newLockedUntil,jdbcType=TIMESTAMP},
+               expires_at = #{newExpiresAt,jdbcType=TIMESTAMP},
+               created_by = COALESCE(#{operatorId,jdbcType=BIGINT}, created_by),
+               updated_time = #{now,jdbcType=TIMESTAMP}
+         WHERE idem_key = #{idemKey}
+           AND request_hash = #{requestHash}
+           AND (
+                (status = 'FAILED' AND #{expectedStatus} = 'FAILED')
+                OR (status = 'IN_PROGRESS'
+                    AND #{expectedStatus} = 'IN_PROGRESS'
+                    AND locked_until &lt;= #{lockedBefore,jdbcType=TIMESTAMP})
+           )
+    </update>
+
+    <update id="markCompleted">
+        UPDATE erp_idempotency_record
+           SET status = 'COMPLETED',
+               response_code = #{responseCode},
+               response_summary = #{responseSummary,jdbcType=VARCHAR},
+               locked_until = #{now,jdbcType=TIMESTAMP},
+               updated_time = #{now,jdbcType=TIMESTAMP}
+         WHERE idem_key = #{idemKey}
+           AND status = 'IN_PROGRESS'
+    </update>
+
+    <update id="markFailed">
+        UPDATE erp_idempotency_record
+           SET status = 'FAILED',
+               response_code = #{responseCode},
+               response_summary = #{responseSummary,jdbcType=VARCHAR},
+               locked_until = #{now,jdbcType=TIMESTAMP},
+               updated_time = #{now,jdbcType=TIMESTAMP}
+         WHERE idem_key = #{idemKey}
+           AND status = 'IN_PROGRESS'
+    </update>
+
+</mapper>
