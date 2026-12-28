@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.bory.mes.production.mapper.MesEsopDashboardMapper">
+
+    <!--
+      FE-08 追溯看板统计 SQL（只读本模块 mes_esop_* 表；SOP 侧数据走端口不 JOIN sop_ 表）。
+      BI03 排除模拟：mes_esop_match.match_mode 三值 FORMAL/TEST/REPLAY，TEST 挂接执行不入任何统计；
+      补录执行（match_item_id IS NULL）无匹配挂接、视为正式执行（口径在服务层 caliberNote 复述）。
+      BI01 时间轴：执行域=start_time（执行发生时间）；异常域=create_time（上报发生时间）；覆盖=asOf 时点。
+    -->
+
+    <sql id="execFilter">
+        and e.is_deleted = 0
+        and (e.match_item_id is null or coalesce(m.match_mode, 'FORMAL') != 'TEST')
+        <if test="q.dateFrom != null"> and e.start_time &gt;= #{q.dateFrom} </if>
+        <if test="q.dateTo != null"> and e.start_time &lt; date_add(#{q.dateTo}, interval 1 day) </if>
+        <if test="q.productId != null"> and m.product_id = #{q.productId} </if>
+        <if test="q.operationSeq != null"> and e.operation_seq = #{q.operationSeq} </if>
+        <if test="q.equipmentCode != null and q.equipmentCode != ''"> and e.equipment_code = #{q.equipmentCode} </if>
+        <if test="q.moldId != null"> and e.mold_id = #{q.moldId} </if>
+        <if test="q.stationSiteId != null"> and e.workstation_site_id = #{q.stationSiteId} </if>
+    </sql>
+
+    <sql id="execJoins">
+        from mes_esop_execution e
+        left join mes_esop_match_item mi on mi.id = e.match_item_id and mi.is_deleted = 0
+        left join mes_esop_match m on m.id = mi.match_id and m.is_deleted = 0
+    </sql>
+
+    <sql id="execStepJoins">
+        from mes_esop_execution_step s
+        join mes_esop_execution e on e.id = s.execution_id
+        left join mes_esop_match_item mi on mi.id = e.match_item_id and mi.is_deleted = 0
+        left join mes_esop_match m on m.id = mi.match_id and m.is_deleted = 0
+    </sql>
+
+    <!-- 发生异常的执行：步骤终判 FAIL / 参数判定 FAIL / 挂有异常单（两层结构 FE-G47 的 SOP 族载体） -->
+    <sql id="execExceptionExists">
+        (
+            exists (select 1 from mes_esop_execution_step sx
+                     where sx.execution_id = e.id and sx.is_deleted = 0
+                       and (sx.result_status = 'FAIL' or sx.param_check_result = 'FAIL'))
+            or exists (select 1 from mes_esop_issue i
+                        join mes_esop_execution_step sy on sy.id = i.execution_step_id
+                       where i.is_deleted = 0 and sy.execution_id = e.id)
+        )
+    </sql>
+
+    <!-- 分组维度白名单（team 不进 SQL：FE-G74 班组主数据无权威表，服务层直接 UNSUPPORTED） -->
+    <sql id="dimExpr">
+        <choose>
+            <when test="q.dimension == 'product'">m.product_id</when>
+            <when test="q.dimension == 'operation'">e.operation_seq</when>
+            <when test="q.dimension == 'equipment'">e.equipment_code</when>
+            <when test="q.dimension == 'mold'">e.mold_id</when>
+            <!-- BI05：sopVersion 维度按执行记录冻结的 sop_version_id 归属，非当前版本 -->
+            <when test="q.dimension == 'sopVersion'">e.sop_version_id</when>
+            <otherwise>e.sop_version_id</otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectExecStatusCounts" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$ExecStatusCountRow">
+        select e.exec_status as statusCode, count(*) as cnt
+        <include refid="execJoins"/>
+        where 1 = 1
+        <include refid="execFilter"/>
+        group by e.exec_status
+    </select>
+
+    <select id="countExceptionExecutions" resultType="java.lang.Long">
+        select count(*)
+        <include refid="execJoins"/>
+        where 1 = 1
+        <include refid="execFilter"/>
+        and <include refid="execExceptionExists"/>
+    </select>
+
+    <select id="selectRequiredStepStats" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$RequiredStepRow">
+        select count(*) as requiredTotal,
+               coalesce(sum(case when s.progress_status = 'SUBMITTED' then 1 else 0 end), 0) as requiredDone
+        <include refid="execStepJoins"/>
+        where s.is_deleted = 0
+          and s.required_flag = 1
+        <include refid="execFilter"/>
+    </select>
+
+    <select id="selectDimExecStats" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$DimExecRow">
+        select <include refid="dimExpr"/> as dimValue,
+               count(*) as execCount,
+               coalesce(sum(case when e.exec_status = 'COMPLETED' then 1 else 0 end), 0) as completedCount,
+               coalesce(sum(case when <include refid="execExceptionExists"/> then 1 else 0 end), 0) as exceptionCount
+        <include refid="execJoins"/>
+        where 1 = 1
+        <include refid="execFilter"/>
+        group by <include refid="dimExpr"/>
+    </select>
+
+    <select id="selectDimRequiredStepStats" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$DimStepReqRow">
+        select <include refid="dimExpr"/> as dimValue,
+               count(*) as requiredTotal,
+               coalesce(sum(case when s.progress_status = 'SUBMITTED' then 1 else 0 end), 0) as requiredDone
+        <include refid="execStepJoins"/>
+        where s.is_deleted = 0
+          and s.required_flag = 1
+        <include refid="execFilter"/>
+        group by <include refid="dimExpr"/>
+    </select>
+
+    <!-- 分母口径（J03 补强）：executed=SUBMITTED；abnormal=SUBMITTED 且 FAIL/WARN_ACK/参数FAIL；
+         not_executed=未 SUBMITTED（PENDING/IN_PROGRESS，应执行而未执行，漏做不得从 R_m 蒸发） -->
+    <select id="selectSafetyStepAgg" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$SafetyStepAggRow">
+        select <include refid="dimExpr"/> as dimValue,
+               e.sop_version_id as sopVersionId,
+               s.sop_step_id as sopStepId,
+               coalesce(sum(case when s.progress_status = 'SUBMITTED' then 1 else 0 end), 0) as executedCount,
+               coalesce(sum(case when s.progress_status = 'SUBMITTED'
+                                  and (s.result_status in ('FAIL', 'WARN_ACK') or s.param_check_result = 'FAIL')
+                            then 1 else 0 end), 0) as abnormalCount,
+               coalesce(sum(case when s.progress_status != 'SUBMITTED' then 1 else 0 end), 0) as notExecutedCount
+        <include refid="execStepJoins"/>
+        where s.is_deleted = 0
+          and s.required_flag = 1
+        <include refid="execFilter"/>
+        group by <include refid="dimExpr"/>, e.sop_version_id, s.sop_step_id
+    </select>
+
+    <select id="selectDailyTrend" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$TrendDayRow">
+        select date(e.start_time) as statDate,
+               count(*) as executionCount,
+               coalesce(sum(case when e.exec_status = 'COMPLETED' then 1 else 0 end), 0) as completedCount,
+               coalesce(sum(case when <include refid="execExceptionExists"/> then 1 else 0 end), 0) as exceptionCount
+        <include refid="execJoins"/>
+        where 1 = 1
+        <include refid="execFilter"/>
+        group by date(e.start_time)
+        order by statDate asc
+    </select>
+
+    <sql id="issueWindow">
+        and i.is_deleted = 0
+        <if test="q.dateFrom != null"> and i.create_time &gt;= #{q.dateFrom} </if>
+        <if test="q.dateTo != null"> and i.create_time &lt; date_add(#{q.dateTo}, interval 1 day) </if>
+        <if test="q.productId != null"> and m.product_id = #{q.productId} </if>
+        <if test="q.operationSeq != null"> and coalesce(e.operation_seq, i.operation_seq) = #{q.operationSeq} </if>
+        <if test="q.equipmentCode != null and q.equipmentCode != ''"> and e.equipment_code = #{q.equipmentCode} </if>
+        <if test="q.moldId != null"> and e.mold_id = #{q.moldId} </if>
+    </sql>
+
+    <sql id="issueContextJoins">
+        from mes_esop_issue i
+        left join mes_esop_execution_step s on s.id = i.execution_step_id and s.is_deleted = 0
+        left join mes_esop_execution e on e.id = s.execution_id and e.is_deleted = 0
+        left join mes_esop_match_item mi on mi.id = e.match_item_id and mi.is_deleted = 0
+        left join mes_esop_match m on m.id = mi.match_id and m.is_deleted = 0
+    </sql>
+
+    <select id="countUnclosedIssues" resultType="java.lang.Long">
+        select count(*)
+        from mes_esop_issue i
+        where i.is_deleted = 0
+          and i.issue_status != 'CLOSED'
+    </select>
+
+    <select id="selectIssueSummary" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$IssueSummaryRow">
+        select count(*) as issueTotal,
+               coalesce(sum(case when i.severity in ('HIGH', 'CRITICAL') then 1 else 0 end), 0) as seriousCount,
+               coalesce(sum(case when i.blocking_level in ('L1', 'L2') then 1 else 0 end), 0) as blockCount,
+               coalesce(sum(case when i.sub_status = 'PENDING_RESUME' then 1 else 0 end), 0) as pendingResumeCount,
+               coalesce(sum(case when i.issue_status != 'CLOSED'
+                                  and i.create_time &lt; date_sub(#{q.asOf}, interval #{q.overdueHours} hour)
+                            then 1 else 0 end), 0) as overdueUnclosedCount,
+               coalesce(sum(case when i.handled_time is not null then 1 else 0 end), 0) as handledCount,
+               coalesce(sum(case when i.handled_time is not null
+                            then timestampdiff(second, i.create_time, i.handled_time) else 0 end), 0) as totalHandleSeconds,
+               coalesce(sum(case when i.handled_time is not null
+                                  and timestampdiff(second, i.create_time, i.handled_time) &lt; 4 * 3600
+                            then 1 else 0 end), 0) as bucket0To4h,
+               coalesce(sum(case when i.handled_time is not null
+                                  and timestampdiff(second, i.create_time, i.handled_time) &gt;= 4 * 3600
+                                  and timestampdiff(second, i.create_time, i.handled_time) &lt; 24 * 3600
+                            then 1 else 0 end), 0) as bucket4To24h,
+               coalesce(sum(case when i.handled_time is not null
+                                  and timestampdiff(second, i.create_time, i.handled_time) &gt;= 24 * 3600
+                                  and timestampdiff(second, i.create_time, i.handled_time) &lt; 72 * 3600
+                            then 1 else 0 end), 0) as bucket1To3d,
+               coalesce(sum(case when i.handled_time is not null
+                                  and timestampdiff(second, i.create_time, i.handled_time) &gt;= 72 * 3600
+                            then 1 else 0 end), 0) as bucketOver3d
+        <include refid="issueContextJoins"/>
+        where 1 = 1
+        <include refid="issueWindow"/>
+    </select>
+
+    <select id="selectIssueTypeCounts" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$IssueTypeCountRow">
+        select i.issue_type as issueType, count(*) as cnt
+        <include refid="issueContextJoins"/>
+        where 1 = 1
+        <if test="q.dateFrom != null"> and i.create_time &gt;= #{q.dateFrom} </if>
+        <if test="q.dateTo != null"> and i.create_time &lt; date_add(#{q.dateTo}, interval 1 day) </if>
+        group by i.issue_type
+    </select>
+
+    <!-- 复发两步序的输入（本查询只取行，不在 SQL 判重）：
+         第一步（服务层 dedupByIssueIdempotentKey）按幂等键 execution_step_id+issue_type 去重
+         ——对齐 uk_mes_esop_issue_same_source(execution_step_id, issue_type, open_flag) 的
+         EsopIssueServiceImpl.register 同源拒绝逻辑；无步骤挂接的单每单即一事件。
+         第二步（服务层 countRecurrencesBySixFactors）按 产品+工序+设备+模具+异常分类+原因 六要素分组，
+         组内事件数 &gt;1 记复发——两步绝不可合并成一个判重（J05/FE-G73）。 -->
+    <select id="selectIssueEvents" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$IssueEventRow">
+        select i.id as issueId,
+               i.execution_step_id as executionStepId,
+               i.issue_type as issueType,
+               i.root_cause as rootCause,
+               i.create_time as createTime,
+               m.product_id as productId,
+               coalesce(e.operation_seq, i.operation_seq) as operationSeq,
+               e.equipment_code as equipmentCode,
+               e.mold_id as moldId
+        <include refid="issueContextJoins"/>
+        where 1 = 1
+        <include refid="issueWindow"/>
+        order by i.create_time asc, i.id asc
+    </select>
+
+    <select id="selectCoverageActiveRules" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$CoverageRuleRow">
+        select distinct a.product_id as productId,
+               a.operation_seq as operationSeq,
+               a.equipment_code as equipmentCode,
+               a.sop_id as sopId,
+               a.sop_version_id as sopVersionId
+        from mes_esop_applicability a
+        where a.is_deleted = 0
+          and a.rule_status = 'ACTIVE'
+          and a.effective_time &lt;= #{q.asOf}
+          and (a.expire_time is null or a.expire_time &gt; #{q.asOf})
+        <if test="q.productId != null"> and (a.product_match_mode = 'ANY' or a.product_id = #{q.productId}) </if>
+        <if test="q.operationSeq != null"> and (a.operation_match_mode = 'ANY' or a.operation_seq = #{q.operationSeq}) </if>
+        <if test="q.equipmentCode != null and q.equipmentCode != ''"> and (a.equipment_match_mode = 'ANY' or a.equipment_code = #{q.equipmentCode}) </if>
+    </select>
+
+    <select id="selectConflictScenarios" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$ScenarioKeyRow">
+        select distinct m.product_id as productId,
+               m.operation_seq as operationSeq,
+               m.equipment_code as equipmentCode
+        from mes_esop_match m
+        join mes_esop_match_item mi on mi.match_id = m.id and mi.is_deleted = 0
+        where m.is_deleted = 0
+          and m.match_mode = 'FORMAL'
+          and mi.candidate_status = 'VERSION_CONFLICT'
+        <if test="q.productId != null"> and m.product_id = #{q.productId} </if>
+        <if test="q.operationSeq != null"> and m.operation_seq = #{q.operationSeq} </if>
+        <if test="q.equipmentCode != null and q.equipmentCode != ''"> and m.equipment_code = #{q.equipmentCode} </if>
+    </select>
+
+    <select id="selectExecutedScenarios" resultType="com.bory.mes.production.domain.dto.EsopDashboardRows$ScenarioKeyRow">
+        select distinct m.product_id as productId,
+               m.operation_seq as operationSeq,
+               m.equipment_code as equipmentCode
+        from mes_esop_match m
+        where m.is_deleted = 0
+          and m.match_mode = 'FORMAL'
+          and m.match_status = 'SUCCESS'
+        <if test="q.dateFrom != null"> and m.context_time &gt;= #{q.dateFrom} </if>
+        <if test="q.dateTo != null"> and m.context_time &lt; date_add(#{q.dateTo}, interval 1 day) </if>
+        <if test="q.productId != null"> and m.product_id = #{q.productId} </if>
+        <if test="q.operationSeq != null"> and m.operation_seq = #{q.operationSeq} </if>
+        <if test="q.equipmentCode != null and q.equipmentCode != ''"> and m.equipment_code = #{q.equipmentCode} </if>
+    </select>
+
+</mapper>
