@@ -204,6 +204,18 @@ class EsopApplicabilityChainGuardTest
         assertNotNullExpire(cap.getValue());
     }
 
+    @Test
+    void listBySopReturnsReadOnlyRowsAndRequiresSopId()
+    {
+        MesEsopApplicability row = draft(1, 1, EsopConstants.RULE_ACTIVE);
+        when(applicabilityMapper.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of(row));
+        List<MesEsopApplicability> rows = service.listBySop(11L);
+        assertEquals(1, rows.size());
+        assertEquals("ESOP-RULE-000001", rows.get(0).getApplicabilityCode());
+        assertEquals(11L, rows.get(0).getSopId());
+        assertThrows(ServiceException.class, () -> service.listBySop(null));
+    }
+
     private static void assertNotNullExpire(MesEsopApplicability r)
     {
         assertTrue(r.getExpireTime() != null, "停用即刻失效：段尾收敛留痕");

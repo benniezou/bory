@@ -197,6 +197,18 @@ public class EsopApplicabilityServiceImpl implements IEsopApplicabilityService
     }
 
     @Override
+    public List<MesEsopApplicability> listBySop(Long sopId)
+    {
+        if (sopId == null)
+        {
+            throw new ServiceException("sopId 必填");
+        }
+        return applicabilityMapper.selectList(new LambdaQueryWrapper<MesEsopApplicability>()
+                .eq(MesEsopApplicability::getSopId, sopId)
+                .orderByAsc(MesEsopApplicability::getId));
+    }
+
+    @Override
     public List<MesEsopApplicability> versions(String applicabilityCode)
     {
         return applicabilityMapper.selectList(new LambdaQueryWrapper<MesEsopApplicability>()

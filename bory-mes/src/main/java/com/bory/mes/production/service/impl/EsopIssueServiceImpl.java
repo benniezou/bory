@@ -108,7 +108,8 @@ public class EsopIssueServiceImpl implements IEsopIssueService
         issue.setIssueType(dto.getIssueType());
         issue.setIssueStatus(EsopConstants.ISSUE_OPEN);
         issue.setSubStatus("REPORTED");
-        issue.setSeverity("MEDIUM");
+        // FE-06 §二：SOP 缺陷四值 issue_type 默认严重程度均为「高」（U08 仅默认，不推导权限/阻断）
+        issue.setSeverity("HIGH");
         issue.setSopId(dto.getSopId());
         issue.setSopVersionId(dto.getSopVersionId());
         issue.setReportId(dto.getReportId());

@@ -139,6 +139,18 @@ public class EsopMatchServiceImpl implements IEsopMatchService
         return replay(matchId);
     }
 
+    @Override
+    public List<EsopMatchResultVO.CandidateVO> candidates(Long matchId)
+    {
+        return replay(matchId).getCandidates();
+    }
+
+    @Override
+    public EsopMatchResultVO snapshot(Long matchId)
+    {
+        return replay(matchId);
+    }
+
     /**
      * 匹配解释（只读）：按已落库快照重渲染逐维度结构化判定——dimensionResults 自
      * match_item_rule.rule_snapshot 的 evaluation 段回读，绝不重算、零写（Z06 恒等口径）；

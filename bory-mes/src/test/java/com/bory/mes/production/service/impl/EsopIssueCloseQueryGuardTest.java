@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -257,6 +258,25 @@ class EsopIssueCloseQueryGuardTest
 
         when(portProvider.getIfAvailable()).thenReturn(null); // 端口缺席（sop 未装配）
         assertNull(service.selectById(100L).getOwnerUserId());
+    }
+
+    @Test
+    void registerDefaultsAllSopDefectTypesToHighSeverity()
+    {
+        List<String> types = List.of(EsopConstants.ISSUE_TYPE_CONTENT_ERROR,
+                EsopConstants.ISSUE_TYPE_NOT_MATCH_REALITY, EsopConstants.ISSUE_TYPE_MISSING_STEP,
+                EsopConstants.ISSUE_TYPE_UNCLEAR);
+        for (String type : types)
+        {
+            EsopIssueDTO dto = new EsopIssueDTO();
+            dto.setIssueType(type);
+            dto.setSopId(11L);
+            dto.setIssueDesc("SOP 内容与现场不符");
+            service.register(dto);
+        }
+        ArgumentCaptor<MesEsopIssue> cap = ArgumentCaptor.forClass(MesEsopIssue.class);
+        verify(issueMapper, times(4)).insert(cap.capture());
+        assertTrue(cap.getAllValues().stream().allMatch(i -> "HIGH".equals(i.getSeverity())));
     }
 
     @Test

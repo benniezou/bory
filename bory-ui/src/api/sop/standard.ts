@@ -27,6 +27,39 @@ import type {
  * 命令端点（后端二次校验），PUT 仅承接 DRAFT 内容编辑。前端按钮显隐只是体验，不构成安全控制。
  */
 
+/** 某 SOP 的适用关系只读视图（跨域只读 mes_esop_applicability，X04；写路径在 ESOP 规则管理） */
+export interface SopApplicabilityRow {
+  id?: string
+  applicabilityCode?: string
+  versionSeq?: number
+  ruleStatus?: string
+  ruleName?: string
+  sopVersionId?: string
+  productId?: string
+  productMatchMode?: string
+  operationSeq?: number
+  operationName?: string
+  operationMatchMode?: string
+  bomVersion?: string
+  bomMatchMode?: string
+  equipmentTypeCode?: string
+  equipmentTypeMatchMode?: string
+  equipmentCode?: string
+  equipmentMatchMode?: string
+  moldTypeCode?: string
+  moldTypeMatchMode?: string
+  workstationSiteId?: string
+  workstationMatchMode?: string
+  effectiveTime?: string
+  expireTime?: string
+  priority?: number
+}
+
+/** 某 SOP 的适用关系只读列表（GET /mes/esop/applicability?sopId=；sop:standard:query or mes:esop:rule:list） */
+export function listApplicabilityBySop(sopId: string): Promise<AjaxResult<SopApplicabilityRow[]>> {
+  return request({ url: '/mes/esop/applicability', method: 'get', params: { sopId } })
+}
+
 /** 分页列表（TableDataInfo<SopStandardVO>：主档状态与当前有效版本状态分列，X09） */
 export function listStandard(query: SopStandardQuery): Promise<TableDataInfo<SopStandardRow>> {
   return request({ url: '/sop/standard/list', method: 'get', params: query })

@@ -348,7 +348,7 @@ CREATE TABLE IF NOT EXISTS `mes_esop_issue` (
   `issue_type` varchar(32) NOT NULL COMMENT '四值：CONTENT_ERROR/NOT_MATCH_REALITY/MISSING_STEP/UNCLEAR；异常九类中 SOP 族显式映射至此，其余族走登记层引用（FE-G47 两层结构）',
   `issue_status` varchar(16) NOT NULL DEFAULT 'OPEN' COMMENT '主状态四态：OPEN/ACKED/FIXING/CLOSED（U02/FE-G48 主+子两列，不建九值互斥枚举）',
   `sub_status` varchar(24) DEFAULT NULL COMMENT '九态细化子状态：REPORTED/PENDING_ASSIGNMENT/ASSIGNED/PROCESSING/PENDING_REVIEW/RESOLVED/PENDING_RESUME/REJECTED 等',
-  `severity` varchar(16) NOT NULL DEFAULT 'MEDIUM' COMMENT '严重程度（规则默认生成）；不得由严重程度推导处理权限/阻断范围（U08 硬规则）',
+  `severity` varchar(16) NOT NULL DEFAULT 'HIGH' COMMENT '严重程度（规则默认生成，SOP 类默认高 FE-06 §二）；不得由严重程度推导处理权限/阻断范围（U08 硬规则）',
   `sop_id` bigint DEFAULT NULL COMMENT '关联 SOP（引用列，无 FK）',
   `sop_version_id` bigint DEFAULT NULL COMMENT '关联版本',
   `report_id` bigint DEFAULT NULL COMMENT '现场上下文（MES 关联追溯）',

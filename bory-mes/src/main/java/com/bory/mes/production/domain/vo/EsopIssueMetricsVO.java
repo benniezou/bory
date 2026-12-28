@@ -15,7 +15,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
  * 第一步幂等去重——同一事件重复上报只计一次，键=uk_mes_esop_issue_same_source 的
  * (execution_step_id, issue_type)（无步骤挂接的单每单即一事件）；
  * 第二步复发识别——去重后的事件按 产品+工序+设备+模具+异常分类+原因 六要素分组，组内&gt;1 记复发。
- * severity 枚举 DDL 实况为 LOW/MEDIUM/HIGH/CRITICAL（默认 MEDIUM），seriousCount=HIGH+CRITICAL。
+ * severity 枚举 DDL 实况为 LOW/MEDIUM/HIGH/CRITICAL（默认 HIGH，FE-06 §二 SOP 类默认高），seriousCount=HIGH+CRITICAL。
  * </p>
  *
  * @author bory

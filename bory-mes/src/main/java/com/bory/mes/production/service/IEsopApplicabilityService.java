@@ -33,6 +33,9 @@ public interface IEsopApplicabilityService
     /** 停用（ACTIVE→INACTIVE） */
     int disable(Long ruleId);
 
+    /** 某 SOP 的适用关系只读列表（FE-01 X04 跨域只读，写路径仍在规则管理） */
+    List<MesEsopApplicability> listBySop(Long sopId);
+
     /** 行链历史（同 code 全版本，versionSeq 倒序） */
     List<MesEsopApplicability> versions(String applicabilityCode);
 

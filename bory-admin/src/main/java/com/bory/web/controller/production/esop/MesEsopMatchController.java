@@ -68,6 +68,22 @@ public class MesEsopMatchController extends BaseController
         return success(matchService.explanation(matchId));
     }
 
+    /** 全部候选（含未入选；只读快照回放，FE-03 §七） */
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:match:replay')")
+    @GetMapping("/{matchId}/candidates")
+    public AjaxResult candidates(@PathVariable Long matchId)
+    {
+        return success(matchService.candidates(matchId));
+    }
+
+    /** 匹配快照（只读回放，FE-03 §七） */
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:query') or @ss.hasPermi('mes:esop:match:replay')")
+    @GetMapping("/{matchId}/snapshot")
+    public AjaxResult snapshot(@PathVariable Long matchId)
+    {
+        return success(matchService.snapshot(matchId));
+    }
+
     @PreAuthorize("@ss.hasPermi('mes:esop:match:query')")
     @GetMapping("/{matchId}")
     public AjaxResult detail(@PathVariable Long matchId)

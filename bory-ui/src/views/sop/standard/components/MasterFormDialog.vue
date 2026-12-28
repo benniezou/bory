@@ -11,7 +11,8 @@
  * - 编辑需回传 version 乐观锁；他人并发在审/发布时后端拒绝，前端提示刷新重载。
  */
 import type { SopCategory, SopMaster } from '@/api/sop/types'
-import { addStandard, updateStandard } from '@/api/sop/standard'
+import type { SopApplicabilityRow } from '@/api/sop/standard'
+import { addStandard, listApplicabilityBySop, updateStandard } from '@/api/sop/standard'
 import { buildCategoryTree } from '../../shared'
 
 const props = defineProps<{
@@ -51,6 +52,51 @@ const form = reactive<SopMaster>({
 
 const categoryTree = computed(() => buildCategoryTree(props.categories))
 
+const applicabilityRows = ref<SopApplicabilityRow[]>([])
+const applicabilityLoading = ref(false)
+const applicabilityFailed = ref(false)
+const applicabilityEmptyTitle = computed(() => {
+  if (applicabilityLoading.value) return '正在加载适用关系…'
+  if (applicabilityFailed.value) return '适用关系加载失败（可能无查看权限），请到 ESOP 规则管理查看'
+  return '暂无 ESOP 适用规则引用本 SOP'
+})
+
+async function loadApplicability(sopId?: string) {
+  applicabilityRows.value = []
+  applicabilityFailed.value = false
+  if (!sopId) return
+  applicabilityLoading.value = true
+  try {
+    const res = await listApplicabilityBySop(sopId)
+    applicabilityRows.value = res.data || []
+  } catch {
+    applicabilityFailed.value = true
+  } finally {
+    applicabilityLoading.value = false
+  }
+}
+
+const ruleStatusLabel: Record<string, string> = { DRAFT: '草稿', ACTIVE: '生效', INACTIVE: '停用', STALE: '失效(STALE)' }
+function productText(row: SopApplicabilityRow) {
+  return row.productMatchMode === 'EXACT' ? `产品#${row.productId ?? '—'}` : '不限'
+}
+function operationText(row: SopApplicabilityRow) {
+  if (row.operationMatchMode !== 'EXACT') return '不限'
+  return [row.operationSeq, row.operationName].filter((v) => v !== undefined && v !== null && v !== '').join(' ') || '—'
+}
+function resourceText(row: SopApplicabilityRow) {
+  const parts: string[] = []
+  if (row.equipmentTypeMatchMode === 'EXACT') parts.push('设备类型:' + (row.equipmentTypeCode || '—'))
+  if (row.equipmentMatchMode === 'EXACT') parts.push('设备:' + (row.equipmentCode || '—'))
+  if (row.moldTypeMatchMode === 'EXACT') parts.push('模具类型:' + (row.moldTypeCode || '—'))
+  if (row.workstationMatchMode === 'EXACT') parts.push('工位:' + (row.workstationSiteId || '—'))
+  return parts.length ? parts.join(' / ') : '不限'
+}
+function intervalText(row: SopApplicabilityRow) {
+  if (!row.effectiveTime) return '未设置'
+  return `${row.effectiveTime} ~ ${row.expireTime || '无预设结束'}`
+}
+
 const rules = {
   sopName: [{ required: true, message: 'SOP 名称不能为空', trigger: 'blur' }],
   categoryId: [{ required: true, message: '请选择 SOP 分类', trigger: 'change' }],
@@ -76,6 +122,7 @@ watch(
       remark: props.master?.remark,
     })
     nextTick(() => formRef.value?.clearValidate())
+    loadApplicability(props.master?.id ? String(props.master.id) : undefined)
   },
 )
 
@@ -168,6 +215,44 @@ async function submitForm() {
           show-icon
           title="适用关系由 ESOP 规则管理（mes_esop_applicability，MES 域）维护；SOP 页只读展示、不跨域写入。"
         />
+      </el-form-item>
+      <el-form-item v-if="isEdit" label="适用关系">
+        <div style="width: 100%">
+          <el-table
+            v-if="applicabilityRows.length"
+            v-loading="applicabilityLoading"
+            :data="applicabilityRows"
+            size="small"
+            border
+            max-height="220"
+          >
+            <el-table-column label="规则编号 / 版本" min-width="150">
+              <template #default="{ row }">
+                <div>{{ row.applicabilityCode || '—' }}</div>
+                <div class="field-tip">v{{ row.versionSeq ?? '—' }} · {{ row.ruleName || '未命名' }}</div>
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">{{ ruleStatusLabel[row.ruleStatus || ''] || row.ruleStatus || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="条件（只读）" min-width="220">
+              <template #default="{ row }">
+                <div>产品：{{ productText(row) }}；工序：{{ operationText(row) }}</div>
+                <div>资源：{{ resourceText(row) }}</div>
+              </template>
+            </el-table-column>
+            <el-table-column label="生效区间" min-width="170">
+              <template #default="{ row }">{{ intervalText(row) }}</template>
+            </el-table-column>
+          </el-table>
+          <el-alert
+            v-else
+            :type="applicabilityFailed ? 'warning' : 'info'"
+            :closable="false"
+            show-icon
+            :title="applicabilityEmptyTitle"
+          />
+        </div>
       </el-form-item>
       <el-form-item label="工艺路线">
         <el-input placeholder="一期禁用：路线维度待裁决（routing 表已归档，X05）" disabled />

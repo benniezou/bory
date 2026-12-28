@@ -199,7 +199,7 @@ function handleMasterStatus(row: SopStandardRow, status: string) {
             <el-button icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
-        <el-alert type="info" :closable="false" show-icon style="margin-bottom: 8px" title="筛选口径：版本状态=当前最新版本（DRAFT…RETIRED，与主档状态分列 X10）；生效区间为「相交」语义——存在版本的 [effective_time, expire_time) 与所选 [from, to) 相交即命中（I2 左闭右开）。适用产品/工序摘要属跨域只读聚合（FE-G10），接口未提供。" />
+        <el-alert type="info" :closable="false" show-icon style="margin-bottom: 8px" title="筛选口径：版本状态=当前最新版本（DRAFT…RETIRED，与主档状态分列 X10）；生效区间为「相交」语义——存在版本的 [effective_time, expire_time) 与所选 [from, to) 相交即命中（I2 左闭右开）。适用产品/工序摘要属跨域只读聚合（摘要口径待 FE-G10 冻结），列表暂不展示；主档编辑页按 sopId 只读展示适用关系。" />
 
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">

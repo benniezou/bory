@@ -48,7 +48,7 @@ import com.bory.mes.production.service.IEsopDashboardService;
  *       执行经 match_item 挂接；SQL 排除 TEST 挂接行，补录执行（match_item_id NULL）计正式；</li>
  *   <li>幂等去重键：uk_mes_esop_issue_same_source(execution_step_id, issue_type, open_flag)，
  *       统计第一步取 (execution_step_id, issue_type)（无步骤挂接每单自成一事件）；</li>
- *   <li>severity 枚举：LOW/MEDIUM/HIGH/CRITICAL（默认 MEDIUM，CHECK 未锁死但服务校验四值），
+ *   <li>severity 枚举：LOW/MEDIUM/HIGH/CRITICAL（默认 HIGH，FE-06 §二 SOP 类默认高；CHECK 未锁死但服务校验四值），
  *       seriousCount=HIGH+CRITICAL；</li>
  *   <li>安全关键步骤识别：mes_esop_execution_step 只有 required_flag（confirm/evidence/safety
  *       三者派生合并，无独立 safety 列），故安全关键子集经 SopContentQueryPort 按执行冻结的

@@ -193,6 +193,16 @@ export function getMatchDetail(matchId: string): Promise<AjaxResult<EsopMatchRes
   return request({ url: '/mes/esop/match/' + matchId, method: 'get' })
 }
 
+/** 全部候选（含未入选；mes:esop:match:query or replay；FE-03 §七） */
+export function getMatchCandidates(matchId: string): Promise<AjaxResult<EsopMatchCandidate[]>> {
+  return request({ url: '/mes/esop/match/' + matchId + '/candidates', method: 'get' })
+}
+
+/** 匹配快照只读回放（mes:esop:match:query or replay；FE-03 §七） */
+export function getMatchSnapshot(matchId: string): Promise<AjaxResult<EsopMatchResult>> {
+  return request({ url: '/mes/esop/match/' + matchId + '/snapshot', method: 'get' })
+}
+
 /** 匹配历史分页（mes:esop:match:history；只读，不 join 现行规则） */
 export function listMatchHistory(query: EsopMatchHistoryQuery): Promise<TableDataInfo<EsopMatchRecord>> {
   return request({ url: '/mes/esop/match/history', method: 'get', params: query })

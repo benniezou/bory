@@ -33,6 +33,12 @@ public interface IEsopMatchService
     /** 匹配明细（候选 + 命中规则引用） */
     EsopMatchResultVO detail(Long matchId);
 
+    /** 全部候选列表（含未入选；只读快照回放，FE-03 §七） */
+    List<EsopMatchResultVO.CandidateVO> candidates(Long matchId);
+
+    /** 匹配快照只读回放（恒等当时，FE-03 §七） */
+    EsopMatchResultVO snapshot(Long matchId);
+
     /** 历史分页查询 */
     com.baomidou.mybatisplus.core.metadata.IPage<MesEsopMatch> selectPage(
             com.baomidou.mybatisplus.extension.plugins.pagination.Page<MesEsopMatch> page, MesEsopMatch query);

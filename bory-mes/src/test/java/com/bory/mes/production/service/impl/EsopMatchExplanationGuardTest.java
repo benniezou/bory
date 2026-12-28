@@ -320,6 +320,67 @@ class EsopMatchExplanationGuardTest
         verify(applicabilityMapper, never()).selectById(55L);
     }
 
+    /** FE-03 §七 契约端点：/candidates 返回全部候选（含未入选），只读零写、不重算 */
+    @Test
+    void candidatesEndpointReturnsAllCandidatesReadOnly()
+    {
+        MesEsopMatch stored = new MesEsopMatch();
+        stored.setId(881L);
+        stored.setMatchStatus(EsopConstants.MATCH_SUCCESS);
+        stored.setCandidateCount(2);
+        stored.setSelectedCount(1);
+        MesEsopMatchItem selected = new MesEsopMatchItem();
+        selected.setId(882L);
+        selected.setMatchId(881L);
+        selected.setSopCode("SOP-11");
+        selected.setCandidateStatus(EsopConstants.CANDIDATE_SELECTED);
+        MesEsopMatchItem missing = new MesEsopMatchItem();
+        missing.setId(883L);
+        missing.setMatchId(881L);
+        missing.setSopCode("SOP-12");
+        missing.setCandidateStatus(EsopConstants.CANDIDATE_MISSING);
+        when(matchMapper.selectById(881L)).thenReturn(stored);
+        when(matchItemMapper.selectList(any())).thenReturn(List.of(selected, missing));
+        when(matchItemRuleMapper.selectList(any())).thenReturn(List.of());
+
+        List<EsopMatchResultVO.CandidateVO> candidates = service.candidates(881L);
+        assertEquals(2, candidates.size());
+        assertEquals(List.of("SELECTED", "MISSING"),
+                candidates.stream().map(EsopMatchResultVO.CandidateVO::getCandidateStatus).toList());
+        verify(matchMapper, never()).insert(any(MesEsopMatch.class));
+        verify(matchItemMapper, never()).insert(any(MesEsopMatchItem.class));
+        verify(matchItemRuleMapper, never()).insert(any(MesEsopMatchItemRule.class));
+        verify(applicabilityMapper, never()).selectMatchCandidates(anyLong(), any(), any());
+    }
+
+    /** FE-03 §七 契约端点：/snapshot 与 /replay 恒等（只读快照回放，不 join 现行规则） */
+    @Test
+    void snapshotEndpointReplaysIdenticallyReadOnly()
+    {
+        MesEsopMatch stored = new MesEsopMatch();
+        stored.setId(884L);
+        stored.setMatchStatus(EsopConstants.MATCH_SUCCESS);
+        stored.setSnapshotHash("HASH-1");
+        stored.setContextSnapshot("{\"productId\":7}");
+        MesEsopMatchItem item = new MesEsopMatchItem();
+        item.setId(885L);
+        item.setMatchId(884L);
+        item.setSopCode("SOP-11");
+        item.setCandidateStatus(EsopConstants.CANDIDATE_SELECTED);
+        when(matchMapper.selectById(884L)).thenReturn(stored);
+        when(matchItemMapper.selectList(any())).thenReturn(List.of(item));
+        when(matchItemRuleMapper.selectList(any())).thenReturn(List.of());
+
+        EsopMatchResultVO snapshot = service.snapshot(884L);
+        EsopMatchResultVO replay = service.replay(884L);
+        assertEquals(snapshot.getMatchId(), replay.getMatchId());
+        assertEquals("HASH-1", snapshot.getSnapshotHash());
+        assertEquals(snapshot.getCandidates().size(), replay.getCandidates().size());
+        verify(matchMapper, never()).insert(any(MesEsopMatch.class));
+        verify(matchMapper, never()).updateById(any(MesEsopMatch.class));
+        verify(applicabilityMapper, never()).selectMatchCandidates(anyLong(), any(), any());
+    }
+
     private static EsopMatchContext ctxWithProductAndOp()
     {
         EsopMatchContext ctx = new EsopMatchContext();
