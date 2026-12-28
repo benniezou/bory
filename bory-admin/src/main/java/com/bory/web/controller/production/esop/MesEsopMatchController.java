@@ -106,7 +106,7 @@ public class MesEsopMatchController extends BaseController
     }
 
     /** 匹配历史分页（按报工/产品/状态过滤） */
-    @PreAuthorize("@ss.hasPermi('mes:esop:match:history') or @ss.hasPermi('mes:esop:replay:query')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:history') or @ss.hasPermi('mes:esop:replay:query') or @ss.hasPermi('mes:esop:dashboard:query')")
     @GetMapping("/history")
     public TableDataInfo history(MesEsopMatch query)
     {

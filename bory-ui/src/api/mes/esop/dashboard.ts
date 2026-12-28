@@ -28,7 +28,7 @@ function countByTotal<T>(url: string, params: Record<string, unknown>): Promise<
   )
 }
 
-/** 执行记录数（可按执行状态过滤）。口径=正式 ESOP 执行主记录数 */
+/** 执行记录数（可按执行状态过滤）。口径=正式 ESOP 执行主记录数；后端兼容 dashboard:query 计数别名 */
 export function dashCountExecutions(execStatus?: string): Promise<number> {
   return countByTotal<EsopExecutionRow>('/mes/esop/execution/list', execStatus ? { execStatus } : {})
 }
@@ -38,17 +38,17 @@ export function dashCountExecutionsBySop(sopId: string): Promise<number> {
   return countByTotal<EsopExecutionRow>('/mes/esop/execution/list', { sopId })
 }
 
-/** 正式匹配请求数（matchMode=FORMAL，模拟/回放零进入；BI03） */
+/** 正式匹配请求数（matchMode=FORMAL，模拟/回放零进入；BI03；后端兼容 dashboard:query 计数别名） */
 export function dashCountFormalMatches(): Promise<number> {
   return countByTotal<EsopMatchRow>('/mes/esop/match/history', { matchMode: 'FORMAL' })
 }
 
-/** 模拟匹配请求数（用于口径核对行，不进正式统计） */
+/** 模拟匹配请求数（用于口径核对行，不进正式统计；后端兼容 dashboard:query 计数别名） */
 export function dashCountTestMatches(): Promise<number> {
   return countByTotal<EsopMatchRow>('/mes/esop/match/history', { matchMode: 'TEST' })
 }
 
-/** 异常单数（可按主状态/类型过滤）。口径=异常单条数，非"发生异常的执行记录数" */
+/** 异常单数（可按主状态/类型过滤）。口径=异常单条数，非"发生异常的执行记录数"；后端兼容 dashboard:query 计数别名 */
 export function dashCountIssues(filter: { issueStatus?: string; issueType?: string; sopId?: string }): Promise<number> {
   return countByTotal<EsopIssueRow>('/mes/esop/exception/list', filter)
 }

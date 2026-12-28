@@ -17,7 +17,7 @@
 --     mes:esop:replay:query     追溯查询（13 条件列表 + 六 Tab 详情入口）
 --     mes:esop:replay:simulate  视图 B 近似重算（诊断专用；审计一律以视图 A 为准，K02/FE-G59）
 --     mes:esop:replay:export    只读导出（导出件须含水印与审计留痕，FE-G66；后端导出端点未建，UI 占位）
---     mes:esop:dashboard:query  看板取数（服务端分页 total 计数）
+--     mes:esop:dashboard:query  看板取数（服务端分页 total 计数；兼容 execution/list、match/history、exception/list 的只读计数别名）
 --     mes:esop:dashboard:export 看板导出（同上占位纪律）
 --   追溯数据范围权限（组织/工位/专业范围，FE-G68/G79）留待裁定后另文件追加。
 --

@@ -33,7 +33,7 @@ public class MesEsopIssueController extends BaseController
     @Autowired
     private IEsopIssueService issueService;
 
-    @PreAuthorize("@ss.hasPermi('mes:esop:exception:list') or @ss.hasPermi('mes:esop:replay:query')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:exception:list') or @ss.hasPermi('mes:esop:replay:query') or @ss.hasPermi('mes:esop:dashboard:query')")
     @GetMapping("/list")
     public TableDataInfo list(MesEsopIssue query)
     {

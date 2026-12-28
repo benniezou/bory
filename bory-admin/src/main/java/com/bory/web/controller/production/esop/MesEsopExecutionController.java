@@ -58,7 +58,7 @@ public class MesEsopExecutionController extends BaseController
         return success(executionService.progress(executionId));
     }
 
-    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list') or @ss.hasPermi('mes:esop:replay:query')")
+    @PreAuthorize("@ss.hasPermi('mes:esop:execution:list') or @ss.hasPermi('mes:esop:replay:query') or @ss.hasPermi('mes:esop:dashboard:query')")
     @GetMapping("/list")
     public TableDataInfo list(MesEsopExecution query)
     {
