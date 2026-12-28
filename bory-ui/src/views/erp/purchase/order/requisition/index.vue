@@ -116,7 +116,7 @@ getList()
 
 <template>
   <div class="app-container">
-    <el-form :model="query" ref="queryRef" :inline="true" v-show="showSearch" label-width="80px">
+    <el-form :model="query" ref="queryRef" :inline="true" class="requisition-filter" v-show="showSearch" label-width="80px">
       <el-form-item label="申请单号" prop="prNo">
         <el-input v-model="query.prNo" placeholder="请输入申请单号" clearable style="width: 180px" @keyup.enter="handleQuery" />
       </el-form-item>
@@ -135,7 +135,7 @@ getList()
           <el-option v-for="item in erp_pr_status" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
-      <el-form-item>
+      <el-form-item class="requisition-filter__actions">
         <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
         <el-button icon="Refresh" @click="resetQuery">重置</el-button>
       </el-form-item>
@@ -227,3 +227,52 @@ getList()
     <ConvertDialog ref="convertDialogRef" @success="getList" />
   </div>
 </template>
+
+<style scoped lang="scss">
+@use '@/assets/styles/tokens.scss' as t;
+
+.app-container > .requisition-filter.el-form--inline {
+  grid-template-columns: repeat(4, minmax(160px, 1fr)) auto;
+  align-items: center;
+  gap: 8px 12px;
+
+  > .el-form-item.requisition-filter__actions {
+    grid-column: auto;
+    justify-content: flex-end;
+    justify-self: end;
+    flex-shrink: 0;
+    margin-top: 0;
+    white-space: nowrap;
+
+    :deep(.el-form-item__content) {
+      flex: 0 0 auto;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    :deep(.el-button) {
+      margin-left: 0;
+      height: t.$h-compact;
+      padding: 0 14px;
+      font-size: t.$font-sm;
+    }
+  }
+}
+
+@media (max-width: 1080px) {
+  .app-container > .requisition-filter.el-form--inline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    > .el-form-item.requisition-filter__actions {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  .app-container > .requisition-filter.el-form--inline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>
