@@ -50,6 +50,8 @@ import {
 import { listProject } from '@/api/plm/project'
 import { checkPermi } from '@/utils/permission'
 import ProjectSelect from '@/views/plm/shared/ProjectSelect.vue'
+import TaskSopBindingPanel from './components/TaskSopBindingPanel.vue'
+import TaskDeliverablePanel from './components/TaskDeliverablePanel.vue'
 
 const { proxy } = getCurrentInstance() as any
 const route = useRoute()
@@ -1580,6 +1582,15 @@ getTaskList()
               </template>
             </el-table-column>
           </el-table>
+
+          <TaskSopBindingPanel v-if="detailId" :key="`sop-${detailId}`" :task-id="detailId" />
+
+          <TaskDeliverablePanel
+            v-if="detailId"
+            :key="`deliv-${detailId}`"
+            :task-id="detailId"
+            :project-id="detailTask.projectId"
+          />
 
           <div class="section-title">执行履历</div>
           <el-table :data="detail.logs || []" border size="small" empty-text="暂无执行履历">

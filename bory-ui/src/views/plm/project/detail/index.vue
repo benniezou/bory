@@ -20,6 +20,7 @@ import RequirementPanel from './components/RequirementPanel.vue'
 import DeliverablePanel from './components/DeliverablePanel.vue'
 import BomPanel from './components/BomPanel.vue'
 import ChangePanel from './components/ChangePanel.vue'
+import ProjectLinkPanel from './components/ProjectLinkPanel.vue'
 import FilePanel from './components/FilePanel.vue'
 import ClosurePanel from './components/ClosurePanel.vue'
 
@@ -141,6 +142,9 @@ loadProject()
         </el-tab-pane>
         <el-tab-pane label="项目变更" name="change" lazy>
           <ChangePanel :project-id="projectId" />
+        </el-tab-pane>
+        <el-tab-pane label="关联变更" name="link-change" lazy>
+          <ProjectLinkPanel :project-id="projectId" />
         </el-tab-pane>
         <el-tab-pane label="文件中心" name="file" lazy>
           <FilePanel :project-id="projectId" />

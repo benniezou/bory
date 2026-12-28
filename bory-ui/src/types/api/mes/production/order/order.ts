@@ -130,6 +130,10 @@ export interface ProductionOrder extends BaseEntity {
   voidReason?: string
   voidTime?: string
   voidBy?: string
+  /** 项目ID（A04 可空；建单可携带并留痕，MRP 下推继承父工单，改单入口不修改） */
+  projectId?: string
+  /** 项目变更审批号（ON_HOLD 项目改绑必填，由后端校验） */
+  projectApprovalNo?: string
   /** 优先级 1-10，缺省 5 */
   priority?: number
   delFlag?: string
@@ -208,6 +212,8 @@ export interface ProductionOrderQueryParams extends PageDomain {
   productCode?: string
   productName?: string
   workshopSiteId?: string
+  /** 按项目过滤（A04） */
+  projectId?: string
 }
 
 /** 工单状态流转日志（表 production_order_state_log，只追加不修改） */

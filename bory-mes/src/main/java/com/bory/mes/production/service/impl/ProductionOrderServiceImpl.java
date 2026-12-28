@@ -304,6 +304,7 @@ public class ProductionOrderServiceImpl implements IProductionOrderService
                 .like(StringUtils.hasText(q.getProductCode()), ProductionOrder::getProductCode, q.getProductCode())
                 .like(StringUtils.hasText(q.getProductName()), ProductionOrder::getProductName, q.getProductName())
                 .eq(q.getWorkshopSiteId() != null, ProductionOrder::getWorkshopSiteId, q.getWorkshopSiteId())
+                .eq(q.getProjectId() != null, ProductionOrder::getProjectId, q.getProjectId())
                 .orderByDesc(ProductionOrder::getGmtCreate)
                 .orderByDesc(ProductionOrder::getId);
         return moMapper.selectPage(page, wrapper);

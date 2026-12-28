@@ -8,6 +8,10 @@ import type {
   ProjectTaskDetail,
   ProjectTaskForm,
   ProjectTaskQuery,
+  TaskSopBindForm,
+  TaskSopBinding,
+  TaskSopFreezeForm,
+  TaskSopSupersedeForm,
 } from '@/types/api/plm/task'
 
 /** 任务分页列表 */
@@ -72,4 +76,29 @@ export function updateTaskMemberStatus(
     method: 'put',
     params: { memberStatus, remark },
   })
+}
+
+/** 任务-SOP 绑定列表（默认 ACTIVE；includeHistory=true 含 RELEASED/SUPERSEDED 留痕） */
+export function listTaskSopBindings(taskId: string, includeHistory = false): Promise<AjaxResult<TaskSopBinding[]>> {
+  return request({ url: `/pm/task/${taskId}/sop-bindings`, method: 'get', params: { includeHistory } })
+}
+
+/** 绑定 SOP（返回绑定ID） */
+export function bindTaskSop(taskId: string, data: TaskSopBindForm): Promise<AjaxResult<string>> {
+  return request({ url: `/pm/task/${taskId}/sop-bindings`, method: 'post', data })
+}
+
+/** 释放 SOP 绑定（ACTIVE→RELEASED 留痕） */
+export function releaseTaskSop(taskId: string, bindingId: string, reason?: string): Promise<AjaxResult> {
+  return request({ url: `/pm/task/${taskId}/sop-bindings/${bindingId}`, method: 'delete', params: { reason } })
+}
+
+/** 换版（旧行 SUPERSEDED + 新 ACTIVE 行，返回新绑定ID） */
+export function supersedeTaskSop(taskId: string, bindingId: string, data: TaskSopSupersedeForm): Promise<AjaxResult<string>> {
+  return request({ url: `/pm/task/${taskId}/sop-bindings/${bindingId}/supersede`, method: 'post', data })
+}
+
+/** 基线冻结（写冻版信息，返回冻结条数） */
+export function freezeTaskSop(taskId: string, data?: TaskSopFreezeForm): Promise<AjaxResult<number>> {
+  return request({ url: `/pm/task/${taskId}/sop-bindings/freeze`, method: 'post', data })
 }

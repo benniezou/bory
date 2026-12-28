@@ -274,6 +274,10 @@ public class AssetRepairServiceImpl implements IAssetRepairService
             {
                 wrapper.eq(AssetRepairRecord::getSourceType, query.getSourceType());
             }
+            if (query.getProjectId() != null)
+            {
+                wrapper.eq(AssetRepairRecord::getProjectId, query.getProjectId());
+            }
             // 日期范围沿用 beginTime/endTime 键名，按创建时间过滤；结束日按次日零点开区间
             Map<String, Object> params = query.getParams();
             Date begin = toDateSafely(params.get("beginTime"));

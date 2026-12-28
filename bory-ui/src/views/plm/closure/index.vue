@@ -2,12 +2,13 @@
 /**
  * 项目结项
  *
- * - 结项检查是 5 条硬门禁：交付物齐套 / 无未关闭高严重问题 / 成本全部确认 / 预算平衡 / BOM 关联一致
+ * - 结项检查以后端实时返回的全部门禁项为准（当前 8 项：交付物齐套 / 必需交付物存在已验收版本 /
+ *   无未关闭高严重问题 / 成本全部确认 / 预算平衡 / BOM 关联一致 / 阶段与任务完成 / 成本不超预算）
  * - 检查通过才能执行结项；提交时后端会在事务内重新检查，检查页与提交之间的数据漂移以后端为准，
  *   被后端拒绝时同样会落一条 REJECTED 记录，失败文案由全局响应拦截器弹出，页面不重复提示
  * - 结项记录不返回项目名称快照，按项目档案批量解析（无 pm:project:list 权限或解析失败时回退展示项目ID）
  * - 重新打开仅对已关闭项目有效（后端校验 status=CLOSED），原因必填
- * - 列表「检查通过」由记录冻结的 5 项门禁快照还原（三个 0/1 标记 + 两个未清数量）
+ * - 列表「检查通过」优先由记录冻结的 checklist_snapshot 全部 PASS 还原，无快照的存量记录回退旧 5 项字段口径
  */
 import type {
   ProjectClosureCheck,
@@ -64,8 +65,12 @@ function countText(value?: number | null): string {
   return value == null ? '-' : String(value)
 }
 
-/** 由记录冻结的门禁快照还原「检查是否通过」 */
+/** 由记录冻结的门禁快照还原「检查是否通过」：新记录以 checklist_snapshot 全部 PASS 为准 */
 function checkPassed(row: ProjectClosureRecord): boolean {
+  const snapshotItems = parseSnapshot(row.checklistSnapshot)
+  if (snapshotItems.length > 0) {
+    return snapshotItems.every((item: ProjectClosureCheckItem) => item.result === 'PASS')
+  }
   return (
     row.deliverableComplete === 1 &&
     row.budgetReconciled === 1 &&
@@ -472,7 +477,7 @@ getList()
           >
             {{ checkResult.passed ? '检查通过，可以结项' : '存在未通过项，无法结项' }}
           </el-tag>
-          <span v-else class="form-tip" style="margin-left: 8px">未运行检查，结项前必须通过 5 条硬门禁</span>
+          <span v-else class="form-tip" style="margin-left: 8px">未运行检查，结项前必须通过全部硬门禁</span>
         </el-form-item>
         <el-form-item v-if="checkResult.items" label="检查明细">
           <el-table :data="checkResult.items || []" size="small" border :row-class-name="checkRowClass">
@@ -574,12 +579,16 @@ getList()
           </el-descriptions-item>
           <el-descriptions-item label="申请时间">{{ formatTime(latestRecord.requestedAt) }}</el-descriptions-item>
           <el-descriptions-item label="结项时间">{{ formatTime(latestRecord.closedAt) }}</el-descriptions-item>
+          <el-descriptions-item label="结项冻结标记" :span="2">
+            交付物齐套={{ latestRecord.deliverableComplete ?? '-' }} · 预算平衡={{ latestRecord.budgetReconciled ?? '-' }} ·
+            BOM 一致={{ latestRecord.bomConsistent ?? '-' }}
+          </el-descriptions-item>
           <el-descriptions-item label="项目总结" :span="2">{{ latestRecord.summary || '-' }}</el-descriptions-item>
           <el-descriptions-item label="经验教训" :span="2">{{ latestRecord.lessonsLearned || '-' }}</el-descriptions-item>
           <el-descriptions-item label="遗留风险" :span="2">{{ latestRecord.residualRisk || '-' }}</el-descriptions-item>
         </el-descriptions>
         <template v-if="latestItems.length > 0">
-          <div class="block-title">检查项快照</div>
+          <div class="block-title">检查项快照（结项时点冻结，共 {{ latestItems.length }} 项）</div>
           <el-table :data="latestItems" size="small" border :row-class-name="checkRowClass">
             <el-table-column label="检查项" prop="label" min-width="150" />
             <el-table-column label="编码" prop="code" width="190" />
@@ -592,6 +601,13 @@ getList()
             </el-table-column>
             <el-table-column label="详情" prop="detail" min-width="220" show-overflow-tooltip />
           </el-table>
+          <el-alert
+            type="info"
+            :closable="false"
+            show-icon
+            class="snapshot-tip"
+            title="结项记录仅冻结检查项快照，不包含交付物版本明细清单；验收版本请前往交付物详情查看（实时数据，非结项时点冻结快照）。"
+          />
         </template>
         <el-empty v-else-if="!latestLoading" description="本记录没有检查项快照" :image-size="60" />
       </div>
@@ -617,6 +633,10 @@ getList()
   margin: 16px 0 8px;
   font-weight: 600;
   color: #303133;
+}
+
+.snapshot-tip {
+  margin-top: 8px;
 }
 
 .el-table :deep(.check-fail) {

@@ -6,12 +6,24 @@
  * - 开始检验自动创建执行单（同任务复检为新一轮 attemptNo）
  */
 import type { InspectionTask, TaskCreateDTO, TaskDetail, TaskQueryParams } from '@/types/api/qms'
-import { addTask, assignTask, cancelTask, getTask, listTask } from '@/api/qms/inspection/task'
+import {
+  addTask,
+  assignTask,
+  cancelTask,
+  getTask,
+  inheritTaskProject,
+  linkTaskProject,
+  listTask,
+  unlinkTaskProject
+} from '@/api/qms/inspection/task'
 import { startOrder } from '@/api/qms/inspection/order'
 import { listMaterialOptions } from '@/api/plm/material/info'
 import type { MaterialOption } from '@/types/api/plm/material/info'
 import { listUser } from '@/api/system/access/user'
 import type { User } from '@/types/api/system/access/user'
+import ProjectSelect from '@/views/plm/shared/ProjectSelect.vue'
+import ProjectLinkDialog from '@/views/plm/shared/ProjectLinkDialog.vue'
+import { checkPermi } from '@/utils/permission'
 
 const router = useRouter()
 const route = useRoute()
@@ -47,7 +59,8 @@ const query = reactive({
   taskStatus: undefined,
   materialCodeSnapshot: undefined,
   batchNo: undefined,
-  priority: undefined
+  priority: undefined,
+  projectId: undefined
 } as TaskQueryParams)
 
 /* ---------- 新建任务 ---------- */
@@ -122,15 +135,86 @@ const detailVisible = ref(false)
 const detailLoading = ref(false)
 const detail = ref<TaskDetail>()
 
+function loadDetail(id: string) {
+  detailLoading.value = true
+  getTask(id)
+    .then((res) => {
+      detail.value = res.data
+    })
+    .catch(() => {})
+    .finally(() => {
+      detailLoading.value = false
+    })
+}
+
 function openDetail(row: InspectionTask) {
   detailVisible.value = true
-  detailLoading.value = true
-  getTask(row.id!).then((res) => {
-    detail.value = res.data
-    detailLoading.value = false
-  }).catch(() => {
-    detailLoading.value = false
-  })
+  loadDetail(row.id!)
+}
+
+/* ---------- 项目关联（A04：显式关联/改绑/解绑 + 仅继承 upstream） ---------- */
+const hasBindPermi = checkPermi(['qms:task:project:bind'])
+const hasRebindPermi = checkPermi(['qms:task:project:rebind'])
+const hasUnbindPermi = checkPermi(['qms:task:project:unbind'])
+const linkDialogVisible = ref(false)
+const linkDialogMode = ref<'link' | 'unbind' | 'inherit'>('link')
+const linkDialogSubmitting = ref(false)
+const linkTarget = ref<InspectionTask>({})
+
+function canLinkProject(row: InspectionTask): boolean {
+  return !row.projectId && hasBindPermi
+}
+function canRebindProject(row: InspectionTask): boolean {
+  return !!row.projectId && hasRebindPermi
+}
+function canInheritProject(): boolean {
+  return hasBindPermi
+}
+function canUnbindProject(row: InspectionTask): boolean {
+  return !!row.projectId && hasUnbindPermi
+}
+function hasProjectOps(row: InspectionTask): boolean {
+  return canLinkProject(row) || canRebindProject(row) || canInheritProject() || canUnbindProject(row)
+}
+
+function openLinkDialog(row: InspectionTask, mode: 'link' | 'unbind' | 'inherit') {
+  linkTarget.value = row
+  linkDialogMode.value = mode
+  linkDialogVisible.value = true
+}
+
+function submitProjectLink(payload: { projectId?: string; changeReason: string; approvalNo?: string }) {
+  const row = linkTarget.value
+  if (!row.id) return
+  linkDialogSubmitting.value = true
+  const req =
+    linkDialogMode.value === 'inherit'
+      ? inheritTaskProject(row.id, payload.changeReason)
+      : linkDialogMode.value === 'unbind'
+        ? unlinkTaskProject(row.id, payload.changeReason)
+        : linkTaskProject(row.id, {
+            projectId: payload.projectId!,
+            changeReason: payload.changeReason,
+            approvalNo: payload.approvalNo
+          })
+  req
+    .then((res) => {
+      const fallback =
+        linkDialogMode.value === 'inherit'
+          ? '已继承上游项目关联'
+          : linkDialogMode.value === 'unbind'
+            ? '已解除项目关联'
+            : '关联变更完成'
+      proxy.$modal.msgSuccess(res.msg || fallback)
+      linkDialogVisible.value = false
+      getList()
+      if (detailVisible.value && detail.value?.task.id === row.id) {
+        loadDetail(row.id)
+      }
+    })
+    .finally(() => {
+      linkDialogSubmitting.value = false
+    })
 }
 
 /* ---------- 开始检验 ---------- */
@@ -240,6 +324,11 @@ if (route.query.taskId) {
       <el-form-item label="批次号" prop="batchNo">
         <el-input v-model="query.batchNo" placeholder="批次号" clearable style="width: 140px" @keyup.enter="handleQuery" />
       </el-form-item>
+      <el-form-item label="项目" prop="projectId">
+        <div style="width: 160px">
+          <ProjectSelect v-model="query.projectId" placeholder="全部项目" />
+        </div>
+      </el-form-item>
       <el-form-item label="优先级" prop="priority">
         <el-select v-model="query.priority" placeholder="全部" clearable style="width: 100px">
           <el-option v-for="d in qms_priority" :key="d.value" :label="d.label" :value="d.value" />
@@ -278,6 +367,9 @@ if (route.query.taskId) {
           <dict-tag :options="qms_source_type" :value="row.sourceType" />
         </template>
       </el-table-column>
+      <el-table-column label="项目" width="110" align="center">
+        <template #default="{ row }">{{ row.projectId || '-' }}</template>
+      </el-table-column>
       <el-table-column label="优先级" width="85" align="center">
         <template #default="{ row }">
           <dict-tag :options="qms_priority" :value="row.priority" />
@@ -289,9 +381,33 @@ if (route.query.taskId) {
         </template>
       </el-table-column>
       <el-table-column prop="dueAt" label="到期时间" width="155" />
-      <el-table-column label="操作" width="200" fixed="right" align="center">
+      <el-table-column label="操作" width="250" fixed="right" align="center">
         <template #default="{ row }">
           <el-button link type="primary" icon="View" @click="openDetail(row)">详情</el-button>
+          <el-dropdown v-if="hasProjectOps(row)" trigger="click" class="qm-more">
+            <el-button link type="primary" icon="Link">项目</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-if="canLinkProject(row)" icon="Link" @click="openLinkDialog(row, 'link')">
+                  关联项目
+                </el-dropdown-item>
+                <el-dropdown-item v-if="canRebindProject(row)" icon="Connection" @click="openLinkDialog(row, 'link')">
+                  改绑项目
+                </el-dropdown-item>
+                <el-dropdown-item
+                  v-if="canInheritProject()"
+                  icon="Download"
+                  :disabled="!row.productionOrderId"
+                  @click="openLinkDialog(row, 'inherit')"
+                >
+                  继承上游项目
+                </el-dropdown-item>
+                <el-dropdown-item v-if="canUnbindProject(row)" icon="Unlock" @click="openLinkDialog(row, 'unbind')">
+                  解绑项目
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <el-button
             v-if="canStart(row)"
             link
@@ -414,6 +530,9 @@ if (route.query.taskId) {
             <el-descriptions-item label="计划时间">{{ detail.task.plannedAt || '-' }}</el-descriptions-item>
             <el-descriptions-item label="到期时间">{{ detail.task.dueAt || '-' }}</el-descriptions-item>
             <el-descriptions-item label="指派">{{ detail.task.assignedTo || '未指派' }}</el-descriptions-item>
+            <el-descriptions-item label="来源单号">{{ detail.task.sourceNoSnapshot || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="上游生产工单">{{ detail.task.productionOrderId || '-' }}</el-descriptions-item>
+            <el-descriptions-item label="关联项目">{{ detail.task.projectId || '-' }}</el-descriptions-item>
           </el-descriptions>
 
           <div class="qm-section-title">检验项目快照（{{ detail.items.length }}）</div>
@@ -454,6 +573,31 @@ if (route.query.taskId) {
           <div class="qm-drawer-actions">
             <el-button v-if="canStart(detail.task)" type="primary" @click="startFromDetail">开始检验</el-button>
             <el-button @click="openAssign(detail.task)">指派</el-button>
+            <el-button
+              v-if="canLinkProject(detail.task)"
+              type="primary"
+              plain
+              @click="openLinkDialog(detail.task, 'link')"
+            >关联项目</el-button>
+            <el-button
+              v-if="canRebindProject(detail.task)"
+              type="primary"
+              plain
+              @click="openLinkDialog(detail.task, 'link')"
+            >改绑项目</el-button>
+            <el-button
+              v-if="canInheritProject()"
+              type="warning"
+              plain
+              :disabled="!detail.task.productionOrderId"
+              @click="openLinkDialog(detail.task, 'inherit')"
+            >继承上游项目</el-button>
+            <el-button
+              v-if="canUnbindProject(detail.task)"
+              type="warning"
+              plain
+              @click="openLinkDialog(detail.task, 'unbind')"
+            >解绑项目</el-button>
           </div>
         </template>
       </div>
@@ -474,6 +618,16 @@ if (route.query.taskId) {
         <el-button type="primary" @click="submitAssign">确 定</el-button>
       </template>
     </el-dialog>
+
+    <ProjectLinkDialog
+      v-model="linkDialogVisible"
+      :mode="linkDialogMode"
+      biz-name="检验任务"
+      :biz-no="linkTarget.taskNo || ''"
+      :current-project-id="linkTarget.projectId"
+      :submitting="linkDialogSubmitting"
+      @confirm="submitProjectLink"
+    />
   </div>
 </template>
 

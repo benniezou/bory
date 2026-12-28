@@ -8,9 +8,11 @@
  * - 任何操作成功后重新拉取详情并通知列表刷新
  */
 import type { ProductionOrder, ProductionOrderStateLog, ProductionOrderMrpTrace, ProductionWorkReport } from '@/types/api/mes/production/order/order'
-import { getMo, getMoStateLogs, getMoTrace, reportMo } from '@/api/mes/production/order/order'
+import { getMo, getMoStateLogs, getMoTrace, linkMoProject, reportMo, unlinkMoProject } from '@/api/mes/production/order/order'
 import MoPickDialog from './MoPickDialog.vue'
 import MoCompleteDialog from './MoCompleteDialog.vue'
+import ProjectLinkDialog from '@/views/plm/shared/ProjectLinkDialog.vue'
+import { checkPermi } from '@/utils/permission'
 
 const { proxy } = getCurrentInstance()
 const { erp_mo_status, erp_mo_reserve_status, erp_mo_type } = useDict('erp_mo_status', 'erp_mo_reserve_status', 'erp_mo_type')
@@ -48,6 +50,54 @@ const reportForm = reactive<ProductionWorkReport>({
 
 const pickDialogRef = ref()
 const completeDialogRef = ref()
+
+/* ---------- 项目关联（A04 受控动作） ---------- */
+const hasBindPermi = checkPermi(['production:order:project:bind'])
+const hasRebindPermi = checkPermi(['production:order:project:rebind'])
+const hasUnbindPermi = checkPermi(['production:order:project:unbind'])
+const linkDialogVisible = ref(false)
+const linkDialogMode = ref<'link' | 'unbind'>('link')
+const linkDialogSubmitting = ref(false)
+const linkTarget = ref<ProductionOrder>({})
+
+function openLinkDialog(mode: 'link' | 'unbind') {
+  linkTarget.value = detail.value
+  linkDialogMode.value = mode
+  linkDialogVisible.value = true
+}
+
+function submitProjectLink(payload: { projectId?: string; changeReason: string; approvalNo?: string }) {
+  const row = linkTarget.value
+  if (!row.id) return
+  const doRequest = () => {
+    linkDialogSubmitting.value = true
+    const req =
+      linkDialogMode.value === 'link'
+        ? linkMoProject(row.id!, {
+            projectId: payload.projectId!,
+            changeReason: payload.changeReason,
+            approvalNo: payload.approvalNo,
+          })
+        : unlinkMoProject(row.id!, payload.changeReason)
+    req
+      .then((res) => {
+        proxy.$modal.msgSuccess(res.msg || (linkDialogMode.value === 'link' ? '关联变更完成' : '已解除项目关联'))
+        linkDialogVisible.value = false
+        refresh()
+      })
+      .finally(() => {
+        linkDialogSubmitting.value = false
+      })
+  }
+  if (linkDialogMode.value === 'link' && row.projectId) {
+    proxy.$modal
+      .confirm(`改绑工单「${row.moNo}」的项目归属将级联更新其子工单树（最多 500 个节点），并逐单留痕，是否继续？`)
+      .then(doRequest)
+      .catch(() => {})
+  } else {
+    doRequest()
+  }
+}
 
 function inProduction(): boolean {
   const s = detail.value.moStatus
@@ -188,6 +238,33 @@ defineExpose({ open })
           >
             完工入库
           </el-button>
+          <el-button
+            v-if="detail.id && !detail.projectId && hasBindPermi"
+            type="primary"
+            plain
+            icon="Link"
+            @click="openLinkDialog('link')"
+          >
+            关联项目
+          </el-button>
+          <el-button
+            v-if="detail.id && detail.projectId && hasRebindPermi"
+            type="primary"
+            plain
+            icon="Connection"
+            @click="openLinkDialog('link')"
+          >
+            改绑项目
+          </el-button>
+          <el-button
+            v-if="detail.id && detail.projectId && hasUnbindPermi"
+            type="warning"
+            plain
+            icon="Unlock"
+            @click="openLinkDialog('unbind')"
+          >
+            解绑项目
+          </el-button>
         </el-space>
       </el-row>
 
@@ -206,6 +283,8 @@ defineExpose({ open })
         <el-descriptions-item label="BOM版本">{{ detail.bomVersion || '-' }}</el-descriptions-item>
         <el-descriptions-item label="基本单位">{{ detail.baseUom || '-' }}</el-descriptions-item>
         <el-descriptions-item label="生产车间">{{ detail.workshopSiteName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="关联项目">{{ detail.projectId || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="项目审批号">{{ detail.projectApprovalNo || '-' }}</el-descriptions-item>
         <el-descriptions-item label="计划数量">{{ detail.planQty ?? '-' }}</el-descriptions-item>
         <el-descriptions-item label="完工数量">{{ detail.completedQty ?? '-' }}</el-descriptions-item>
         <el-descriptions-item label="报废数量">{{ detail.scrapQty ?? '-' }}</el-descriptions-item>
@@ -375,6 +454,15 @@ defineExpose({ open })
 
     <MoPickDialog ref="pickDialogRef" @success="refresh" />
     <MoCompleteDialog ref="completeDialogRef" @success="refresh" />
+    <ProjectLinkDialog
+      v-model="linkDialogVisible"
+      :mode="linkDialogMode"
+      biz-name="生产工单"
+      :biz-no="linkTarget.moNo || ''"
+      :current-project-id="linkTarget.projectId"
+      :submitting="linkDialogSubmitting"
+      @confirm="submitProjectLink"
+    />
   </el-drawer>
 </template>
 

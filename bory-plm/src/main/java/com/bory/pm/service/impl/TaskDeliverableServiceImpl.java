@@ -67,6 +67,21 @@ public class TaskDeliverableServiceImpl implements ITaskDeliverableService
     }
 
     @Override
+    public List<TaskDeliverable> listByDeliverable(Long deliverableId)
+    {
+        ProjectDeliverable deliverable = deliverableMapper.selectById(deliverableId);
+        if (deliverable == null)
+        {
+            throw new ServiceException("交付物不存在或已删除");
+        }
+        projectService.requireProjectReadAccess(deliverable.getProjectId());
+        LambdaQueryWrapper<TaskDeliverable> wrapper = Wrappers.lambdaQuery();
+        wrapper.eq(TaskDeliverable::getDeliverableId, deliverableId)
+                .orderByDesc(TaskDeliverable::getLinkedAt);
+        return linkMapper.selectList(wrapper);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public Long link(Long taskId, TaskDeliverableLinkDTO dto)
     {
@@ -147,6 +162,22 @@ public class TaskDeliverableServiceImpl implements ITaskDeliverableService
         int rows = linkMapper.deleteById(id);
         OptimisticLockUtils.checkUpdated(rows, "任务-交付物关系");
         return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean unlink(Long taskId, Long id)
+    {
+        TaskDeliverable link = linkMapper.selectById(id);
+        if (link == null)
+        {
+            throw new ServiceException("任务-交付物关系不存在或已删除");
+        }
+        if (!Objects.equals(link.getTaskId(), taskId))
+        {
+            throw new ServiceException("任务-交付物关系不属于指定任务");
+        }
+        return unlink(id);
     }
 
     @Override

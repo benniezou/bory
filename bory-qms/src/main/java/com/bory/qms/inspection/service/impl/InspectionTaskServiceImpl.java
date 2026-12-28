@@ -86,6 +86,7 @@ public class InspectionTaskServiceImpl implements IInspectionTaskService
                 .eq(q.getMaterialId() != null, InspectionTask::getMaterialId, q.getMaterialId())
                 .eq(q.getSupplierId() != null, InspectionTask::getSupplierId, q.getSupplierId())
                 .eq(q.getAssignedTo() != null, InspectionTask::getAssignedTo, q.getAssignedTo())
+                .eq(q.getProjectId() != null, InspectionTask::getProjectId, q.getProjectId())
                 .orderByDesc(InspectionTask::getCreatedAt)
                 .orderByDesc(InspectionTask::getId));
     }

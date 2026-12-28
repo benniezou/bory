@@ -26,3 +26,25 @@ export function assignTask(id: string, assigneeId: string): Promise<AjaxResult> 
 export function cancelTask(id: string, reason?: string): Promise<AjaxResult> {
   return request({ url: '/qms/task/' + id + '/cancel', method: 'post', params: { reason } })
 }
+
+/** 项目关联/改绑请求（A04：changeReason 必填 ≤500，approvalNo 可选） */
+export interface TaskProjectLinkRequest {
+  projectId: string
+  changeReason: string
+  approvalNo?: string
+}
+
+/** 关联/改绑检验任务到项目（bind/rebind 任一权限） */
+export function linkTaskProject(id: string, data: TaskProjectLinkRequest): Promise<AjaxResult<string>> {
+  return request({ url: `/qms/task/${id}/project`, method: 'put', data })
+}
+
+/** 解除检验任务项目关联（reason 必填） */
+export function unlinkTaskProject(id: string, reason: string): Promise<AjaxResult> {
+  return request({ url: `/qms/task/${id}/project`, method: 'delete', params: { reason } })
+}
+
+/** 从上游生产工单继承项目（仅 productionOrderId 上游，不接受项目ID；changeReason 必填） */
+export function inheritTaskProject(id: string, changeReason: string): Promise<AjaxResult<string>> {
+  return request({ url: `/qms/task/${id}/project/inherit`, method: 'post', data: { changeReason } })
+}

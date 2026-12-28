@@ -96,3 +96,20 @@ export function getMoTrace(id: string): Promise<AjaxResult<ProductionOrderMrpTra
 export function getMoStateLogs(id: string): Promise<AjaxResult<ProductionOrderStateLog[]>> {
   return request({ url: `/production/order/${id}/state-logs`, method: 'get' })
 }
+
+/** 项目关联/改绑请求（A04：changeReason 必填 ≤500，approvalNo 可选；ON_HOLD 项目改绑须带审批号） */
+export interface ProjectLinkChangeRequest {
+  projectId: string
+  changeReason: string
+  approvalNo?: string
+}
+
+/** 关联/改绑生产工单到项目（bind/rebind 任一权限；REBIND 级联子工单树） */
+export function linkMoProject(id: string, data: ProjectLinkChangeRequest): Promise<AjaxResult<string>> {
+  return request({ url: `/production/order/${id}/project`, method: 'put', data })
+}
+
+/** 解除生产工单项目关联（reason 必填；子工单不联动） */
+export function unlinkMoProject(id: string, reason: string): Promise<AjaxResult> {
+  return request({ url: `/production/order/${id}/project`, method: 'delete', params: { reason } })
+}

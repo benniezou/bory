@@ -10,6 +10,7 @@ import type { ProductionOrder, ProductionOrderMaterial } from '@/types/api/mes/p
 import type { MaterialOption } from '@/types/api/plm/material/info'
 import { addMo, getMo, updateMo } from '@/api/mes/production/order/order'
 import { listMaterialOptions } from '@/api/plm/material/info'
+import ProjectSelect from '@/views/plm/shared/ProjectSelect.vue'
 
 const { proxy } = getCurrentInstance()
 const { erp_mo_type } = useDict('erp_mo_type')
@@ -36,6 +37,8 @@ const form = reactive<ProductionOrder>({
   targetLocationSiteId: undefined,
   planStartDate: undefined,
   planEndDate: undefined,
+  projectId: undefined,
+  projectApprovalNo: undefined,
   remark: undefined,
   materials: [],
 })
@@ -57,6 +60,8 @@ function resetForm() {
   form.targetLocationSiteId = undefined
   form.planStartDate = undefined
   form.planEndDate = undefined
+  form.projectId = undefined
+  form.projectApprovalNo = undefined
   form.remark = undefined
   form.materials = []
   lineMode.value = 'auto'
@@ -84,6 +89,8 @@ function open(id?: string) {
         targetLocationSiteId: data.targetLocationSiteId,
         planStartDate: data.planStartDate,
         planEndDate: data.planEndDate,
+        projectId: data.projectId,
+        projectApprovalNo: data.projectApprovalNo,
         remark: data.remark,
       })
       // 已有用料行则默认切到手工模式回填
@@ -118,6 +125,18 @@ function removeLine(index: number) {
 function handleSubmit() {
   proxy.$refs.moFormRef.validate((valid: boolean) => {
     if (!valid) return
+    if (!form.id && form.projectId) {
+      const trimmed = String(form.projectId).trim()
+      if (!/^\d+$/.test(trimmed) || Number(trimmed) <= 0) {
+        proxy.$modal.msgError('项目ID必须为正整数')
+        return
+      }
+      form.projectId = trimmed
+      form.projectApprovalNo = form.projectApprovalNo?.trim() || undefined
+    } else if (!form.id) {
+      form.projectId = undefined
+      form.projectApprovalNo = undefined
+    }
     if (lineMode.value === 'manual') {
       const lines = (form.materials as ProductionOrderMaterial[]).filter((line: ProductionOrderMaterial) => !!line.materialId)
       if (!lines.length) {
@@ -130,6 +149,11 @@ function handleSubmit() {
     }
     submitting.value = true
     const payload: ProductionOrder = { ...form }
+    if (payload.id) {
+      // 后端 updateMo 强制保留原 project_id 并清空 project_approval_no，改项目走受控关联端点
+      delete payload.projectId
+      delete payload.projectApprovalNo
+    }
     const req = payload.id ? updateMo(payload) : addMo(payload)
     req
       .then(() => {
@@ -227,6 +251,34 @@ defineExpose({ open })
             />
           </el-form-item>
         </el-col>
+        <el-col :span="12">
+          <el-form-item label="关联项目" prop="projectId">
+            <template v-if="form.id">
+              <el-input :model-value="form.projectId || '未关联项目'" disabled />
+              <div class="form-tip">项目归属需通过工单列表/详情的关联、改绑、解绑受控操作变更，普通改单入口不修改关联。</div>
+            </template>
+            <template v-else>
+              <ProjectSelect v-model="form.projectId" placeholder="可选：搜索项目；留空可建单后再关联" />
+              <div class="form-tip">建单携带项目按状态矩阵校验：DRAFT/ACTIVE 可关联；ON_HOLD 仅补关联且须填写例外审批单号；CANCELLED/CLOSED 拒绝。</div>
+            </template>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="项目审批号" prop="projectApprovalNo">
+            <el-input
+              v-if="form.id"
+              :model-value="form.projectApprovalNo || '-'"
+              disabled
+            />
+            <el-input
+              v-else
+              v-model="form.projectApprovalNo"
+              :disabled="!form.projectId"
+              placeholder="仅目标项目为 ON_HOLD 且补关联时必填"
+              maxlength="64"
+            />
+          </el-form-item>
+        </el-col>
         <el-col :span="24">
           <el-form-item label="备注" prop="remark">
             <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="500" show-word-limit placeholder="选填" />
@@ -298,5 +350,11 @@ defineExpose({ open })
 <style scoped>
 .mt8 {
   margin-top: 8px;
+}
+.form-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--el-text-color-secondary);
 }
 </style>

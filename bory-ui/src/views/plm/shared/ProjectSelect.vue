@@ -5,6 +5,7 @@
  */
 import type { Project } from '@/types/api/plm/project'
 import { listProject } from '@/api/plm/project'
+import { checkPermi } from '@/utils/permission'
 
 const props = withDefaults(
   defineProps<{
@@ -29,6 +30,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ (e: 'update:modelValue', value?: string): void }>()
 
+const canList = computed(() => checkPermi(['pm:project:list']))
 const options = ref<Project[]>([])
 const loading = ref(false)
 
@@ -37,6 +39,10 @@ function label(item: Project): string {
 }
 
 function load(keyword?: string) {
+  if (!canList.value) {
+    options.value = []
+    return
+  }
   loading.value = true
   listProject({ pageNum: 1, pageSize: 50, projectName: keyword || undefined, status: props.status })
     .then((res) => {
@@ -53,11 +59,26 @@ function onChange(value?: string) {
 
 if (props.autoLoad) load()
 
+function onInput(value: string) {
+  emit('update:modelValue', value || undefined)
+}
+
 defineExpose({ load, reload: load })
 </script>
 
 <template>
+  <el-input
+    v-if="!canList"
+    :model-value="modelValue"
+    :placeholder="'无项目列表权限（pm:project:list），手工输入项目ID'"
+    :disabled="disabled"
+    :clearable="clearable"
+    maxlength="20"
+    style="width: 100%"
+    @update:model-value="onInput"
+  />
   <el-select
+    v-else
     :model-value="modelValue"
     filterable
     remote

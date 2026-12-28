@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,6 +52,7 @@ class TaskDeliverableGuardTest
     private ProjectTaskMapper taskMapper;
     private ProjectDeliverableMapper deliverableMapper;
     private DeliverableVersionMapper versionMapper;
+    private IProjectService projectService;
     private TaskDeliverableServiceImpl service;
 
     @BeforeEach
@@ -66,8 +68,9 @@ class TaskDeliverableGuardTest
         taskMapper = mock(ProjectTaskMapper.class);
         deliverableMapper = mock(ProjectDeliverableMapper.class);
         versionMapper = mock(DeliverableVersionMapper.class);
+        projectService = mock(IProjectService.class);
         service = new TaskDeliverableServiceImpl(linkMapper, taskMapper, deliverableMapper,
-                versionMapper, mock(IProjectService.class));
+                versionMapper, projectService);
 
         ProjectTask task = new ProjectTask();
         task.setId(TASK_ID);
@@ -212,5 +215,40 @@ class TaskDeliverableGuardTest
     {
         when(linkMapper.selectById(99L)).thenReturn(null);
         assertThrows(ServiceException.class, () -> service.unlink(99L));
+    }
+
+    @Test
+    void unlinkFromTaskRejectsMismatchedTask()
+    {
+        TaskDeliverable link = new TaskDeliverable();
+        link.setId(99L);
+        link.setTaskId(88L);
+        when(linkMapper.selectById(99L)).thenReturn(link);
+
+        ServiceException e = assertThrows(ServiceException.class, () -> service.unlink(TASK_ID, 99L));
+        assertTrue(e.getMessage().contains("不属于指定任务"));
+        verify(linkMapper, never()).deleteById(99L);
+    }
+
+    /* ================= 交付物侧任务关系列表 ================= */
+
+    @Test
+    void listByDeliverableChecksReadAccess()
+    {
+        TaskDeliverable link = new TaskDeliverable();
+        link.setTaskId(TASK_ID);
+        link.setDeliverableId(DELIVERABLE_ID);
+        when(linkMapper.selectList(any(Wrapper.class))).thenReturn(List.of(link));
+
+        List<TaskDeliverable> rows = service.listByDeliverable(DELIVERABLE_ID);
+        assertEquals(1, rows.size());
+        verify(projectService).requireProjectReadAccess(PROJECT_ID);
+    }
+
+    @Test
+    void listByDeliverableRejectsMissingDeliverable()
+    {
+        when(deliverableMapper.selectById(98L)).thenReturn(null);
+        assertThrows(ServiceException.class, () -> service.listByDeliverable(98L));
     }
 }

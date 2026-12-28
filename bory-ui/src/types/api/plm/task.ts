@@ -139,3 +139,48 @@ export interface ProjectTaskDetail {
   dependencies?: ProjectTaskDependency[]
   logs?: ProjectTaskLog[]
 }
+
+/** 任务-SOP 版本绑定（表 pm_task_sop_binding，换版/释放留痕不物理删） */
+export interface TaskSopBinding extends BaseEntity {
+  id?: string
+  taskId?: string
+  sopId?: string
+  sopVersionId?: string
+  /** 绑定用途 */
+  bindingPurpose?: string
+  /** 是否必需：0/1 */
+  requiredFlag?: number
+  /** 是否需确认：0/1 */
+  ackRequired?: number
+  bindingReason?: string
+  /** ACTIVE / RELEASED / SUPERSEDED */
+  bindingStatus?: string
+  frozenAt?: string
+  frozenBy?: string
+  updateByName?: string
+  remark?: string
+  version?: number
+}
+
+/** 任务-SOP 绑定表单 */
+export interface TaskSopBindForm {
+  sopId: string
+  sopVersionId?: string
+  bindingPurpose?: string
+  requiredFlag?: number
+  ackRequired?: number
+  bindingReason?: string
+}
+
+/** 任务-SOP 换版表单 */
+export interface TaskSopSupersedeForm {
+  newSopVersionId: string
+  newSopId?: string
+  reason: string
+}
+
+/** 任务-SOP 基线冻结表单 */
+export interface TaskSopFreezeForm {
+  sopVersionId?: string
+  remark?: string
+}

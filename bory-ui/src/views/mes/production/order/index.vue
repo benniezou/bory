@@ -8,7 +8,10 @@
  */
 import type { AjaxResult } from '@/types/api/common'
 import type { MoReleaseResult, ProductionOrder, ProductionOrderQueryParams } from '@/types/api/mes/production/order/order'
-import { cancelMo, delMo, listMo, releaseMo } from '@/api/mes/production/order/order'
+import { cancelMo, delMo, linkMoProject, listMo, releaseMo, unlinkMoProject } from '@/api/mes/production/order/order'
+import ProjectSelect from '@/views/plm/shared/ProjectSelect.vue'
+import ProjectLinkDialog from '@/views/plm/shared/ProjectLinkDialog.vue'
+import { checkPermi } from '@/utils/permission'
 import MoFormDialog from './MoFormDialog.vue'
 import MoDetailDrawer from './MoDetailDrawer.vue'
 import MoPickDialog from './MoPickDialog.vue'
@@ -34,12 +37,74 @@ const query = reactive({
   moStatus: undefined,
   materialReserveStatus: undefined,
   workshopSiteId: undefined,
+  projectId: undefined,
 } as ProductionOrderQueryParams)
 
 const formDialogRef = ref()
 const detailDrawerRef = ref()
 const pickDialogRef = ref()
 const completeDialogRef = ref()
+
+/* ---------- 项目关联（A04：与建单/改单入口分离，受控动作 + 留痕） ---------- */
+const hasBindPermi = checkPermi(['production:order:project:bind'])
+const hasRebindPermi = checkPermi(['production:order:project:rebind'])
+const hasUnbindPermi = checkPermi(['production:order:project:unbind'])
+const linkDialogVisible = ref(false)
+const linkDialogMode = ref<'link' | 'unbind'>('link')
+const linkDialogSubmitting = ref(false)
+const linkTarget = ref<ProductionOrder>({})
+
+function canLinkProject(row: ProductionOrder): boolean {
+  return !row.projectId && hasBindPermi
+}
+function canRebindProject(row: ProductionOrder): boolean {
+  return !!row.projectId && hasRebindPermi
+}
+function canUnbindProject(row: ProductionOrder): boolean {
+  return !!row.projectId && hasUnbindPermi
+}
+function hasProjectOps(row: ProductionOrder): boolean {
+  return canLinkProject(row) || canRebindProject(row) || canUnbindProject(row)
+}
+
+function openLinkDialog(row: ProductionOrder, mode: 'link' | 'unbind') {
+  linkTarget.value = row
+  linkDialogMode.value = mode
+  linkDialogVisible.value = true
+}
+
+function submitProjectLink(payload: { projectId?: string; changeReason: string; approvalNo?: string }) {
+  if (!linkTarget.value.id) return
+  const row = linkTarget.value
+  const doRequest = () => {
+    linkDialogSubmitting.value = true
+    const req =
+      linkDialogMode.value === 'link'
+        ? linkMoProject(row.id!, {
+            projectId: payload.projectId!,
+            changeReason: payload.changeReason,
+            approvalNo: payload.approvalNo,
+          })
+        : unlinkMoProject(row.id!, payload.changeReason)
+    req
+      .then((res) => {
+        proxy.$modal.msgSuccess(res.msg || (linkDialogMode.value === 'link' ? '关联变更完成' : '已解除项目关联'))
+        linkDialogVisible.value = false
+        getList()
+      })
+      .finally(() => {
+        linkDialogSubmitting.value = false
+      })
+  }
+  if (linkDialogMode.value === 'link' && row.projectId) {
+    proxy.$modal
+      .confirm(`改绑工单「${row.moNo}」的项目归属将级联更新其子工单树（最多 500 个节点），并逐单留痕，是否继续？`)
+      .then(doRequest)
+      .catch(() => {})
+  } else {
+    doRequest()
+  }
+}
 
 /** 是否生产中及以后的可操作状态（领料/报工/完工入口） */
 function inProduction(row: ProductionOrder): boolean {
@@ -172,6 +237,11 @@ getList()
       <el-form-item label="生产车间" prop="workshopSiteId">
         <site-selector v-model="query.workshopSiteId" domain-code="PROD" usage-code="PRODUCTION" placeholder="全部车间" style="width: 180px" />
       </el-form-item>
+      <el-form-item label="项目" prop="projectId">
+        <div style="width: 180px">
+          <ProjectSelect v-model="query.projectId" placeholder="全部项目" />
+        </div>
+      </el-form-item>
       <el-form-item>
         <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
         <el-button icon="Refresh" @click="resetQuery">重置</el-button>
@@ -205,6 +275,9 @@ getList()
       <el-table-column label="计划数量" prop="planQty" width="100" align="right" />
       <el-table-column label="完工数量" prop="completedQty" width="100" align="right" />
       <el-table-column label="车间" prop="workshopSiteName" width="120" show-overflow-tooltip />
+      <el-table-column label="项目" width="120" align="center">
+        <template #default="scope">{{ scope.row.projectId || '-' }}</template>
+      </el-table-column>
       <el-table-column label="工单状态" width="110" align="center">
         <template #default="scope">
           <dict-tag :options="erp_mo_status" :value="scope.row.moStatus" />
@@ -217,9 +290,25 @@ getList()
       </el-table-column>
       <el-table-column label="计划开工" prop="planStartDate" width="110" align="center" />
       <el-table-column label="计划完工" prop="planEndDate" width="110" align="center" />
-      <el-table-column label="操作" align="center" width="320" fixed="right" class-name="small-padding fixed-width">
+      <el-table-column label="操作" align="center" width="360" fixed="right" class-name="small-padding fixed-width">
         <template #default="scope">
           <el-button link type="primary" icon="View" @click="handleDetail(scope.row)" v-hasPermi="['production:order:query']">详情</el-button>
+          <el-dropdown v-if="hasProjectOps(scope.row)" trigger="click" class="mo-more">
+            <el-button link type="primary" icon="Link">项目</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-if="canLinkProject(scope.row)" icon="Link" @click="openLinkDialog(scope.row, 'link')">
+                  关联项目
+                </el-dropdown-item>
+                <el-dropdown-item v-if="canRebindProject(scope.row)" icon="Connection" @click="openLinkDialog(scope.row, 'link')">
+                  改绑项目
+                </el-dropdown-item>
+                <el-dropdown-item v-if="canUnbindProject(scope.row)" icon="Unlock" @click="openLinkDialog(scope.row, 'unbind')">
+                  解绑项目
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <el-button
             v-if="editable(scope.row)"
             link
@@ -290,6 +379,16 @@ getList()
     <MoDetailDrawer ref="detailDrawerRef" @success="getList" />
     <MoPickDialog ref="pickDialogRef" @success="getList" />
     <MoCompleteDialog ref="completeDialogRef" @success="getList" />
+
+    <ProjectLinkDialog
+      v-model="linkDialogVisible"
+      :mode="linkDialogMode"
+      biz-name="生产工单"
+      :biz-no="linkTarget.moNo || ''"
+      :current-project-id="linkTarget.projectId"
+      :submitting="linkDialogSubmitting"
+      @confirm="submitProjectLink"
+    />
   </div>
 </template>
 
@@ -297,5 +396,9 @@ getList()
 .mo-product-name {
   margin-left: 8px;
   color: var(--el-text-color-secondary);
+}
+.mo-more {
+  margin-left: 8px;
+  vertical-align: middle;
 }
 </style>
