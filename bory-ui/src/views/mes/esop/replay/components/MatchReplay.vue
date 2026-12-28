@@ -14,9 +14,14 @@ import { replayMatchSnapshot, replaySimulateMatch } from '@/api/mes/esop/replay'
 import { getMatchExplanation, type EsopMatchResult } from '@/api/mes/esop/esopMatch'
 import MatchResultPanel from '../../match/MatchResultPanel.vue'
 import GapCard from './GapCard.vue'
+import { checkPermi } from '@/utils/permission'
 
 const props = defineProps<{ matchId: string }>()
 const emit = defineEmits<{ (e: 'pickVersion', versionId: string): void }>()
+
+const canReplaySnapshot = computed(() => checkPermi(['mes:esop:match:replay', 'mes:esop:replay:query']))
+const canExplain = computed(() => checkPermi(['mes:esop:match:query', 'mes:esop:match:replay', 'mes:esop:replay:query']))
+const canSimulate = computed(() => checkPermi(['mes:esop:replay:simulate', 'mes:esop:match:test']))
 
 const view = ref<'A' | 'B'>('A')
 const loading = ref(false)
@@ -65,6 +70,10 @@ function pick(obj: Record<string, unknown>, keys: string[]): string {
 
 async function loadSnapshot() {
   if (!props.matchId) return
+  if (!canReplaySnapshot.value) {
+    snap.value = undefined
+    return
+  }
   loading.value = true
   try {
     const res = await replayMatchSnapshot(props.matchId)
@@ -76,6 +85,7 @@ async function loadSnapshot() {
 
 /** 视图 B：以快照输入调用 TEST 重算（现行规则），结果只进诊断面板 */
 async function runSimulate() {
+  if (!canSimulate.value) return
   const input = snapshotInput.value
   if (!Object.keys(input).length) {
     ElMessage.warning('快照输入不可解析，视图 B 拒绝重算（不得用空输入冒充重算）')
@@ -112,7 +122,7 @@ const explainVisible = ref(false)
 const explainLoading = ref(false)
 const explainResult = ref<EsopMatchResult | null>(null)
 function openExplanation() {
-  if (!props.matchId) return
+  if (!props.matchId || !canExplain.value) return
   explainVisible.value = true
   explainLoading.value = true
   getMatchExplanation(props.matchId)
@@ -139,6 +149,9 @@ watch(() => props.matchId, loadSnapshot, { immediate: true })
 
 <template>
   <div>
+    <el-alert v-if="!canReplaySnapshot" type="warning" :closable="false" class="mb8">
+      <template #title>当前账号缺少匹配快照回放权限（mes:esop:match:replay / mes:esop:replay:query），未发起视图 A 快照请求。</template>
+    </el-alert>
     <el-radio-group v-model="view" class="mb8">
       <el-radio-button value="A">视图 A · 历史结果（只读快照举证）</el-radio-button>
       <el-radio-button value="B">视图 B · 历史规则模拟（近似重算诊断）</el-radio-button>

@@ -10,6 +10,7 @@
 import type { EsopIssueRow } from '@/api/mes/esop/replay'
 import { replayGetIssue, replayListIssues } from '@/api/mes/esop/replay'
 import GapCard from './GapCard.vue'
+import { checkPermi } from '@/utils/permission'
 
 const props = defineProps<{ reportId?: string }>()
 
@@ -19,6 +20,11 @@ const { mes_esop_issue_type, mes_esop_issue_status, mes_esop_issue_severity, mes
   'mes_esop_issue_severity',
   'mes_esop_blocking_level',
 )
+
+const canQueryIssues = computed(() =>
+  checkPermi(['mes:esop:exception:list', 'mes:esop:replay:query', 'mes:esop:dashboard:query']),
+)
+const canOpenIssueDetail = computed(() => checkPermi(['mes:esop:exception:list', 'mes:esop:replay:query']))
 
 const loading = ref(false)
 const rows = ref<EsopIssueRow[]>([])
@@ -31,6 +37,12 @@ const filterStatus = ref('')
 const current = ref<EsopIssueRow>()
 
 async function load() {
+  if (!canQueryIssues.value) {
+    rows.value = []
+    total.value = 0
+    current.value = undefined
+    return
+  }
   loading.value = true
   try {
     const res = await replayListIssues({
@@ -48,6 +60,7 @@ async function load() {
 }
 
 async function openDetail(row: EsopIssueRow) {
+  if (!canOpenIssueDetail.value) return
   const res = await replayGetIssue(row.id)
   current.value = res.data || row
 }
@@ -86,7 +99,16 @@ onMounted(load)
       </template>
     </el-alert>
 
-    <el-form :inline="true" class="mb8">
+    <el-alert v-if="!canQueryIssues" type="warning" :closable="false" class="mb8">
+      <template #title>
+        当前账号缺少异常追溯查询权限（mes:esop:exception:list / mes:esop:replay:query / mes:esop:dashboard:query），未发起异常列表请求。
+      </template>
+    </el-alert>
+    <el-alert v-else-if="!canOpenIssueDetail" type="warning" :closable="false" class="mb8">
+      <template #title>当前账号仅有异常列表权限，缺少处置轨迹详情权限（mes:esop:exception:list / mes:esop:replay:query），详情入口已隐藏。</template>
+    </el-alert>
+
+    <el-form v-if="canQueryIssues" :inline="true" class="mb8">
       <el-form-item label="报工 ID">
         <el-tag v-if="props.reportId" size="small">{{ props.reportId }}</el-tag>
         <el-text v-else type="info">未选择（留空则查全部）</el-text>
@@ -106,7 +128,7 @@ onMounted(load)
       </el-form-item>
     </el-form>
 
-    <el-table v-loading="loading" :data="rows" border size="small" @row-click="openDetail">
+    <el-table v-if="canQueryIssues" v-loading="loading" :data="rows" border size="small" @row-click="openDetail">
       <el-table-column label="异常单号" prop="issueNo" width="150" show-overflow-tooltip />
       <el-table-column label="类型" width="140">
         <template #default="scope"><dict-tag :options="mes_esop_issue_type" :value="scope.row.issueType" /></template>
@@ -130,13 +152,14 @@ onMounted(load)
       <el-table-column label="重开" width="70">
         <template #default="scope">{{ scope.row.reopenCount || 0 }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="90" fixed="right">
+      <el-table-column v-if="canOpenIssueDetail" label="操作" width="90" fixed="right">
         <template #default="scope">
           <el-button link type="primary" @click.stop="openDetail(scope.row)">处置轨迹</el-button>
         </template>
       </el-table-column>
     </el-table>
-    <pagination v-show="total > 0" :total="total" v-model:page="pageNum" v-model:limit="pageSize" @pagination="load" />
+    <el-empty v-else description="当前账号缺少异常列表查询权限（未发起请求）" :image-size="60" />
+    <pagination v-if="canQueryIssues" v-show="total > 0" :total="total" v-model:page="pageNum" v-model:limit="pageSize" @pagination="load" />
 
     <div v-if="current" class="detail">
       <div class="sec-title">处置轨迹（最近一轮） · {{ current.issueNo }}</div>

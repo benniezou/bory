@@ -34,6 +34,7 @@ import {
 } from '@/api/mes/esop/dashboard'
 import MetricCard from './components/MetricCard.vue'
 import GapCard from '../replay/components/GapCard.vue'
+import { checkPermi } from '@/utils/permission'
 
 const router = useRouter()
 const { proxy } = getCurrentInstance() ?? { proxy: undefined }
@@ -45,6 +46,8 @@ const EFFECTIVE_RANGE = '2026-12-28 起（统计端点版口径；历史数据�
 const activeLayer = ref('overview')
 const loading = ref(false)
 const metricsLoading = ref(false)
+/** 页面菜单权限为 dashboard:view（仅 summary）；其余统计端点需 dashboard:query，无权限时不发起请求 */
+const canQueryDashboard = computed(() => checkPermi(['mes:esop:dashboard:query']))
 
 // ---------- 筛选（一期载体核对：productId/operationSeq/equipmentCode/moldId/stationSiteId 可生效；
 // productSeriesId/operationCode/sopCategory 无落值载体 → 灰显，summary.unsupportedFilterNotes 透传上屏） ----------
@@ -150,6 +153,7 @@ async function loadSummary() {
   summary.value = res.data
 }
 async function loadTrend() {
+  if (!canQueryDashboard.value) return
   const p = baseParams()
   // trend 端点仅支持 dateFrom/dateTo/productId/operationSeq/equipmentCode/moldId/stationSiteId
   const res = await getEsopExecutionTrend({
@@ -164,6 +168,7 @@ async function loadTrend() {
   trend.value = res.data
 }
 async function loadIssue() {
+  if (!canQueryDashboard.value) return
   const p = baseParams()
   // issue/metrics 端点无 stationSiteId 载体；overdueHours 不传则后端默认 72h 临时口径
   const res = await getEsopIssueMetrics({
@@ -178,6 +183,7 @@ async function loadIssue() {
   issue.value = res.data
 }
 async function loadMetrics() {
+  if (!canQueryDashboard.value) return
   if (metricsDimension.value === 'team') {
     // FE-G74 前端双保险：班组维度不发请求，本地置 UNSUPPORTED 注记（与后端响应同文案）
     metrics.value = {
@@ -199,6 +205,7 @@ async function loadMetrics() {
   }
 }
 async function loadCoverage(pageNum?: number) {
+  if (!canQueryDashboard.value) return
   if (pageNum) coverageQuery.pageNum = pageNum
   const p = baseParams()
   // coverage 端点支持 dateFrom/dateTo/productId/operationSeq/equipmentCode + 分页
@@ -214,6 +221,7 @@ async function loadCoverage(pageNum?: number) {
   coverage.value = res.data
 }
 async function loadMatchCounts() {
+  if (!canQueryDashboard.value) return
   const [formal, test] = await Promise.all([dashCountFormalMatches(), dashCountTestMatches()])
   matchCounts.value = { formal, test, fetchedAt: new Date().toISOString() }
 }
@@ -221,7 +229,11 @@ async function loadMatchCounts() {
 async function refresh() {
   loading.value = true
   try {
-    await Promise.all([loadSummary(), loadTrend(), loadIssue(), loadMetrics(), loadCoverage(1), loadMatchCounts()])
+    if (canQueryDashboard.value) {
+      await Promise.all([loadSummary(), loadTrend(), loadIssue(), loadMetrics(), loadCoverage(1), loadMatchCounts()])
+    } else {
+      await loadSummary()
+    }
     await nextTick()
     renderCharts()
   } finally {
@@ -230,6 +242,7 @@ async function refresh() {
 }
 
 function onDimensionChange() {
+  if (!canQueryDashboard.value) return
   loadMetrics().then(() => nextTick())
 }
 
@@ -403,6 +416,13 @@ const comparable = computed(() => premises.value.every((p: { s: PremiseState }) 
       </template>
     </el-alert>
 
+    <el-alert v-if="!canQueryDashboard" type="warning" :closable="false" class="mb10">
+      <template #title>
+        当前账号仅有看板页面权限（mes:esop:dashboard:view），仅展示 summary 摘要卡与执行状态分布；
+        趋势、四率、异常统计、覆盖缺口与匹配次数需 mes:esop:dashboard:query 权限，未授权区块不发起取数。
+      </template>
+    </el-alert>
+
     <!-- 筛选栏：可生效载体 + 无载体三项灰显注记 -->
     <el-form :inline="true" class="filter-bar" @submit.prevent>
       <el-form-item label="统计日期">
@@ -477,13 +497,13 @@ const comparable = computed(() => premises.value.every((p: { s: PremiseState }) 
           <!-- 仍无端点支撑的声明卡（J01）：正式覆盖率继续拒绝出数 -->
           <MetricCard title="SOP 覆盖率（正式口径）" gap gap-no="J01/FE-G69：已批准应覆盖清单无载体 → 分母未定义，拒绝出数"
             :caliber="'上方「已配规则场景覆盖」不是正式覆盖率，不得混用。' + (summary?.coverageLimitationNote || '')" />
-          <MetricCard title="正式匹配请求数（对照）" :value="fmtNum(matchCounts?.formal)" unit="次"
+          <MetricCard v-if="canQueryDashboard" title="正式匹配请求数（对照）" :value="fmtNum(matchCounts?.formal)" unit="次"
             :caliber="'FORMAL 模式匹配主记录数（列表 total 服务端计数，无统计端点）；同刷 TEST 模拟 ' + fmtNum(matchCounts?.test) + ' 次仅列账不进统计（BI03）'" />
         </div>
 
         <div class="charts">
           <div class="chart-box"><div ref="statusChartRef" class="chart" /></div>
-          <div class="chart-box">
+          <div v-if="canQueryDashboard" class="chart-box">
             <div ref="trendChartRef" class="chart" />
             <div v-if="!(trend?.days && trend.days.length)" class="chart-empty">
               trend 端点该窗口无按日数据（{{ trend?.statAxisNote || '时间轴=执行发生时间 BI01' }}）——空序列不出假线。
@@ -493,7 +513,7 @@ const comparable = computed(() => premises.value.every((p: { s: PremiseState }) 
         </div>
 
         <!-- 覆盖缺口清单（GET /coverage 分页） + 状态图例 -->
-        <div class="cov">
+        <div v-if="canQueryDashboard" class="cov">
           <div class="cov-title">覆盖缺口清单（场景=产品×工序×设备，FE-G78；GET /coverage 分页）</div>
           <div class="caliber-strip">
             <span>粒度口径：{{ coverage?.caliberNote || '待取数' }}</span>
@@ -553,7 +573,7 @@ const comparable = computed(() => premises.value.every((p: { s: PremiseState }) 
       </el-tab-pane>
 
       <!-- ===================== 第二层 · 现场执行（四率同屏） ===================== -->
-      <el-tab-pane label="② 现场执行分析" name="execution">
+      <el-tab-pane label="② 现场执行分析" name="execution" :disabled="!canQueryDashboard">
         <div class="caliber-strip">
           <span>时间轴：{{ metrics?.statAxisNote || '待取数（BI01）' }}</span>
           <span>口径：{{ metrics?.caliberNote || '-' }}</span>
@@ -635,7 +655,7 @@ const comparable = computed(() => premises.value.every((p: { s: PremiseState }) 
       </el-tab-pane>
 
       <!-- ===================== 第三层 · 异常与风险 ===================== -->
-      <el-tab-pane label="③ 异常与风险" name="risk">
+      <el-tab-pane label="③ 异常与风险" name="risk" :disabled="!canQueryDashboard">
         <div class="caliber-strip">
           <span>时间轴：{{ issue?.statAxisNote || '待取数（BI01=异常上报发生时间 create_time）' }}</span>
           <span>as-of：{{ fmtNum(issue?.asOfTime) }}</span>
@@ -682,7 +702,7 @@ const comparable = computed(() => premises.value.every((p: { s: PremiseState }) 
       </el-tab-pane>
 
       <!-- ===================== 第四层 · 标准改善（版本对比） ===================== -->
-      <el-tab-pane label="④ 改善与复发" name="improve">
+      <el-tab-pane label="④ 改善与复发" name="improve" :disabled="!canQueryDashboard">
         <div class="sec-title">五项可比性前提（J11：任一不成立 → 拒绝给出「更好/更差」结论）</div>
         <el-table :data="premises" border size="small">
           <el-table-column label="前提" prop="k" width="260" />

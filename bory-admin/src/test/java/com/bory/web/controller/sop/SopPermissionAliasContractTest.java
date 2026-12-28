@@ -22,6 +22,7 @@ class SopPermissionAliasContractTest
     private static final String QUERY = "sop:standard:query";
     private static final String EDIT = "sop:standard:edit";
     private static final String SUBMIT = "sop:standard:submit";
+    private static final String APPROVE = "sop:standard:approve";
     private static final String PRINT = "sop:print:issue";
     private static final String RULE_LIST = "mes:esop:rule:list";
     private static final String REPLAY_QUERY = "mes:esop:replay:query";
@@ -31,7 +32,7 @@ class SopPermissionAliasContractTest
     {
         allows(SopStandardController.class, "list", "sop:standard:list", RULE_LIST, PRINT);
         allows(SopStandardController.class, "detail", QUERY, EDIT, RULE_LIST, REPLAY_QUERY);
-        allows(SopStandardController.class, "versionDetail", QUERY, EDIT, REPLAY_QUERY);
+        allows(SopStandardController.class, "versionDetail", QUERY, EDIT, APPROVE, REPLAY_QUERY);
         allows(SopPolicyController.class, "detail", QUERY, EDIT, SUBMIT);
         allows(MesEsopApplicabilityController.class, "listBySop", QUERY, EDIT, RULE_LIST);
     }
@@ -53,6 +54,10 @@ class SopPermissionAliasContractTest
         noPerm(SopPolicyController.class, SUBMIT, "add", "edit");
         noPerm(MesEsopApplicabilityController.class, SUBMIT, "listBySop");
         noPerm(MesEsopApplicabilityController.class, PRINT, "listBySop");
+        noPerm(SopStandardController.class, APPROVE,
+                "list", "detail", "versions", "content", "reviews", "add", "edit", "changeStatus",
+                "createVersion", "saveSteps", "saveMedias", "updateVersionAttrs", "submit",
+                "publish", "suspend", "resume", "retire");
     }
 
     private static PreAuthorize auth(Class<?> type, String methodName)

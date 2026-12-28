@@ -34,6 +34,7 @@ import StepExecutionPanel from './components/StepExecutionPanel.vue'
 import EvidencePanel from './components/EvidencePanel.vue'
 import SopIssueDialog from './components/SopIssueDialog.vue'
 import { listEmployeeSkills, listProdEmployeeOptions, type ProdEmployeeOption, type ProdEmployeeSkill } from '@/api/mes/esop/employeeSkill'
+import { checkPermi } from '@/utils/permission'
 import useUserStore from '@/store/modules/user'
 
 const { proxy } = getCurrentInstance() as any
@@ -165,8 +166,10 @@ function handleRematch() {
 }
 
 /** 查看历史匹配快照（只读回放口径，detail 端点） */
+const canViewHistory = computed(() => checkPermi(['mes:esop:match:query', 'mes:esop:replay:query']))
+
 function viewHistory(row: { matchId?: string }) {
-  if (!row.matchId) return
+  if (!row.matchId || !canViewHistory.value) return
   getEsopMatchDetail(row.matchId).then((res) => {
     matchResult.value = res.data
     resetFocus()
@@ -429,12 +432,15 @@ onMounted(() => {
             <dict-tag :options="mes_esop_match_status" :value="scope.row.matchStatus" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="110">
+        <el-table-column v-if="canViewHistory" label="操作" width="110">
           <template #default="scope">
             <el-button link type="primary" @click="viewHistory(scope.row)">查看历史快照</el-button>
           </template>
         </el-table-column>
       </el-table>
+      <div v-if="matchHistory.length && !canViewHistory" class="meta-text history-table">
+        当前账号缺少 mes:esop:match:query / mes:esop:replay:query 权限，历史快照查看入口已隐藏（不影响本次匹配与现场执行）。
+      </div>
     </el-card>
 
     <el-row :gutter="12">

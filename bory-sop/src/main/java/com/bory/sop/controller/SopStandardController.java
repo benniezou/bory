@@ -140,7 +140,7 @@ public class SopStandardController extends BaseController
         return AjaxResult.success(versionService.createDraft(id, request, SecurityUtils.getUserId()));
     }
 
-    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('sop:standard:edit') or @ss.hasPermi('mes:esop:replay:query')")
+    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('sop:standard:edit') or @ss.hasPermi('sop:standard:approve') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/version/{versionId}")
     public AjaxResult versionDetail(@PathVariable("versionId") Long versionId)
     {

@@ -8,6 +8,7 @@
  *   列表展示快照哈希/快照时间，快照原文弹层只读。
  */
 import { listRuleHits, listRuleVersions, type EsopRule, type EsopRuleHitRef } from '@/api/mes/esop/rule'
+import { checkPermi } from '@/utils/permission'
 
 const props = defineProps<{ modelValue: boolean; applicabilityCode?: string }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: boolean): void }>()
@@ -23,6 +24,7 @@ const loading = ref(false)
 const versions = ref<EsopRule[]>([])
 const hitsMap = reactive<Record<string, EsopRuleHitRef[]>>({})
 const hitsLoading = reactive<Record<string, boolean>>({})
+const canQueryHits = computed(() => checkPermi(['mes:esop:rule:query']))
 
 function getList() {
   if (!props.applicabilityCode) return
@@ -43,6 +45,7 @@ watch(visible, (open: boolean) => {
 
 /** 展开行时懒加载该规则行的历史命中引用 */
 function onExpand(row: EsopRule, expandedRows: EsopRule[]) {
+  if (!canQueryHits.value) return
   if (!expandedRows.includes(row) || !row.id || hitsMap[row.id]) return
   hitsLoading[row.id] = true
   listRuleHits(row.id)
@@ -68,8 +71,16 @@ function rangeText(row: EsopRule): string {
       title="规则不可变（Y10）：调整=关旧区间+新草稿+发布，同编码多行即版本时间线；历史行只读、不回溯改写既有匹配结果。"
       style="margin-bottom: 12px"
     />
+    <el-alert
+      v-if="!canQueryHits"
+      type="warning"
+      :closable="false"
+      show-icon
+      title="当前账号缺少 mes:esop:rule:query（规则查询/历史命中）权限，历史命中子表不发起查询、展开列已隐藏；版本时间线仍可查看。"
+      style="margin-bottom: 12px"
+    />
     <el-table v-loading="loading" :data="versions" border row-key="id" @expand-change="onExpand">
-      <el-table-column type="expand">
+      <el-table-column v-if="canQueryHits" type="expand">
         <template #default="scope">
           <div style="padding: 8px 24px">
             <div style="margin-bottom: 6px; font-weight: 600">历史命中（match_item_rule 追加引用，只读反查）</div>

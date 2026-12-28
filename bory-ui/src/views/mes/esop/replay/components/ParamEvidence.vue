@@ -14,8 +14,12 @@ import type { EsopEvidenceRow, EsopStepRow } from '@/api/mes/esop/replay'
 import { replayGetExecution, replayGetSopVersionContent, replayListEvidence, replayListSteps } from '@/api/mes/esop/replay'
 import type { HistoricalParamStd } from './types'
 import GapCard from './GapCard.vue'
+import { checkPermi } from '@/utils/permission'
 
 const props = defineProps<{ executionId: string; focusStepId?: string }>()
+
+const canTrace = computed(() => checkPermi(['mes:esop:execution:list', 'mes:esop:replay:query']))
+const canReadContent = computed(() => checkPermi(['sop:standard:version', 'mes:esop:replay:query']))
 
 const loading = ref(false)
 const steps = ref<EsopStepRow[]>([])
@@ -24,13 +28,19 @@ const stdMap = ref<Record<string, HistoricalParamStd>>({})
 
 async function load() {
   if (!props.executionId) return
+  if (!canTrace.value) {
+    steps.value = []
+    evidence.value = []
+    stdMap.value = {}
+    return
+  }
   loading.value = true
   try {
     const [p, s, e] = await Promise.all([replayGetExecution(props.executionId), replayListSteps(props.executionId), replayListEvidence(props.executionId)])
     steps.value = (s.data || []).filter((x) => x.paramCode)
     evidence.value = e.data || []
     const versionId = p.data?.sopVersionId
-    if (versionId) {
+    if (versionId && canReadContent.value) {
       const c = await replayGetSopVersionContent(String(versionId))
       const data: any = c.data || {}
       const m: Record<string, HistoricalParamStd> = {}
@@ -39,6 +49,8 @@ async function load() {
           m[String(st.paramCode)] = { paramCode: st.paramCode, paramName: st.paramName, lowerLimit: st.lowerLimit, upperLimit: st.upperLimit, unit: st.unit }
       }
       stdMap.value = m
+    } else {
+      stdMap.value = {}
     }
   } finally {
     loading.value = false
@@ -90,9 +102,18 @@ watch(() => props.executionId, load, { immediate: true })
     <el-alert type="info" :closable="false" class="mb8">
       <template #title>标准上下限来自<b>当时使用的 SOP 版本快照</b>（K08）；本页不对历史参数做重判，校验结果列为当时判定原样。</template>
     </el-alert>
+    <el-alert v-if="!canTrace" type="warning" :closable="false" class="mb8">
+      <template #title>当前账号缺少参数与证据追溯权限（mes:esop:execution:list / mes:esop:replay:query），未发起执行、步骤与证据请求。</template>
+    </el-alert>
+    <el-alert v-else-if="!canReadContent" type="warning" :closable="false" class="mb8">
+      <template #title>
+        当前账号缺少 SOP 版本内容快照权限（sop:standard:version / mes:esop:replay:query），当时标准上下限无法取数（不以现行标准代替）；未发起内容快照请求。
+      </template>
+    </el-alert>
 
-    <div class="sec-title">历史参数（九字段）</div>
-    <el-table :data="paramRows" border size="small" :row-class-name="rowClass">
+    <template v-if="canTrace">
+      <div class="sec-title">历史参数（九字段）</div>
+      <el-table :data="paramRows" border size="small" :row-class-name="rowClass">
       <el-table-column label="步骤" prop="stepNo" width="60" />
       <el-table-column label="参数编号" prop="paramCode" width="130" show-overflow-tooltip />
       <el-table-column label="参数名称" prop="paramName" min-width="140" show-overflow-tooltip />
@@ -155,6 +176,8 @@ watch(() => props.executionId, load, { immediate: true })
       detail="文件已删 / 无权限 / 物理对象缺失 / 版本不可解析四类原因，后端证据表当前只能给出 bindStatus、voidedFlag、fileId 三元组，细分原因未落。预览依赖 DMS 文件访问端点，不在本阶段引用清单内。"
       pending="FE-G65 冻结 + DMS 预览端点引用"
     />
+    </template>
+    <el-empty v-else description="当前账号缺少参数与证据追溯权限（未发起请求）" :image-size="60" />
   </div>
 </template>
 

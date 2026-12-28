@@ -8,8 +8,14 @@
 import type { EsopSnapshotContent } from './types'
 import { replayGetSopVersion, replayGetSopVersionContent } from '@/api/mes/esop/replay'
 import GapCard from './GapCard.vue'
+import { checkPermi } from '@/utils/permission'
 
 const props = defineProps<{ versionId: string }>()
+
+const canReadVersion = computed(() =>
+  checkPermi(['sop:standard:query', 'sop:standard:edit', 'sop:standard:approve', 'mes:esop:replay:query']),
+)
+const canReadContent = computed(() => checkPermi(['sop:standard:version', 'mes:esop:replay:query']))
 
 const loading = ref(false)
 const version = ref<Record<string, unknown>>()
@@ -17,15 +23,27 @@ const content = ref<EsopSnapshotContent>()
 
 async function load() {
   if (!props.versionId) return
+  if (!canReadVersion.value && !canReadContent.value) {
+    version.value = undefined
+    content.value = undefined
+    return
+  }
   loading.value = true
   try {
-    const [v, c] = await Promise.all([replayGetSopVersion(props.versionId), replayGetSopVersionContent(props.versionId)])
-    version.value = v.data
-    const data: any = c.data || {}
-    content.value = {
-      version: data.version,
-      steps: Array.isArray(data.steps) ? data.steps : [],
-      medias: Array.isArray(data.medias) ? data.medias : [],
+    const [v, c] = await Promise.all([
+      canReadVersion.value ? replayGetSopVersion(props.versionId) : Promise.resolve(null),
+      canReadContent.value ? replayGetSopVersionContent(props.versionId) : Promise.resolve(null),
+    ])
+    version.value = v?.data
+    if (c) {
+      const data: any = c.data || {}
+      content.value = {
+        version: data.version,
+        steps: Array.isArray(data.steps) ? data.steps : [],
+        medias: Array.isArray(data.medias) ? data.medias : [],
+      }
+    } else {
+      content.value = undefined
     }
   } finally {
     loading.value = false
@@ -46,6 +64,17 @@ function limitsText(row: Record<string, any>): string {
   <div v-loading="loading">
     <el-alert type="info" :closable="false" class="mb8">
       <template #title>本回放锁定 <b>versionId={{ versionId }}</b> 的不可变内容快照（H02）；即使该 SOP 已发新版或已废止（RETIRED 不物理删，H04 派生纪律），此处仍还原当时内容。</template>
+    </el-alert>
+    <el-alert v-if="!canReadVersion && !canReadContent" type="warning" :closable="false" class="mb8">
+      <template #title>
+        当前账号缺少 SOP 版本追溯权限（需 mes:esop:replay:query，或 sop:standard:query/edit/approve 与 sop:standard:version 组合），未发起版本与内容请求。
+      </template>
+    </el-alert>
+    <el-alert v-else-if="!canReadVersion || !canReadContent" type="warning" :closable="false" class="mb8">
+      <template #title>
+        <template v-if="!canReadVersion">缺少版本档案查询权限，仅展示内容快照；</template>
+        <template v-if="!canReadContent">缺少 SOP 版本内容快照权限，仅展示版本档案；</template>
+      </template>
     </el-alert>
 
     <el-descriptions :column="4" border size="small">

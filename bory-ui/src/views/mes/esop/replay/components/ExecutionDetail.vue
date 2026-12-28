@@ -12,6 +12,7 @@ import StepTrace from './StepTrace.vue'
 import ParamEvidence from './ParamEvidence.vue'
 import IssueTrace from './IssueTrace.vue'
 import GapCard from './GapCard.vue'
+import { checkPermi } from '@/utils/permission'
 
 const props = defineProps<{ executionId: string }>()
 const emit = defineEmits<{
@@ -25,6 +26,12 @@ const loading = ref(false)
 const detail = ref<EsopProgress>()
 const innerTab = ref('ctx')
 
+const canLoadExecution = computed(() => checkPermi(['mes:esop:execution:list', 'mes:esop:replay:query']))
+const canLoadMatchHistory = computed(() =>
+  checkPermi(['mes:esop:match:history', 'mes:esop:replay:query', 'mes:esop:dashboard:query']),
+)
+const canReplayMatch = computed(() => checkPermi(['mes:esop:match:replay', 'mes:esop:replay:query']))
+
 /** contextSnapshot 九要素（订单/产品/工序/路线/设备/模具/工位…）来自匹配段快照，JSON 字符串 */
 /**
  * execution.matchItemId 是候选项 id，非匹配主记录 id；execution→match 直连查询无端点。
@@ -37,7 +44,7 @@ const pickedMatchId = ref<string>()
 async function loadMatches() {
   pickedMatchId.value = undefined
   matchRows.value = []
-  if (!reportId.value) return
+  if (!canLoadMatchHistory.value || !reportId.value) return
   const res = await replayListMatchHistory({ pageNum: 1, pageSize: 20, reportId: String(reportId.value), matchMode: 'FORMAL' })
   matchRows.value = res.rows || []
   if (matchRows.value.length) pickedMatchId.value = matchRows.value[0].id
@@ -62,6 +69,12 @@ const ctxRows = computed(() => {
 
 async function load() {
   if (!props.executionId) return
+  if (!canLoadExecution.value) {
+    detail.value = undefined
+    matchRows.value = []
+    pickedMatchId.value = undefined
+    return
+  }
   loading.value = true
   try {
     const res = await replayGetExecution(props.executionId)
@@ -84,7 +97,11 @@ function fmtTime(t?: string) {
     <!-- 只读水印占位（H08/FE-G66：回放只读 + 水印） -->
     <div class="ro-watermark">只 读 回 放 · 不 产 生 正 式 执 行 记 录</div>
 
-    <el-descriptions :column="4" border size="small" class="mb12">
+    <el-alert v-if="!canLoadExecution" type="warning" :closable="false" class="mb12">
+      <template #title>当前账号缺少执行详情查询权限（mes:esop:execution:list / mes:esop:replay:query），未发起详情请求。</template>
+    </el-alert>
+
+    <el-descriptions v-if="canLoadExecution" :column="4" border size="small" class="mb12">
       <el-descriptions-item label="执行记录">{{ detail?.executionId }}</el-descriptions-item>
       <el-descriptions-item label="执行状态">
         <el-tag size="small">{{ detail?.execStatus || '-' }}</el-tag>
@@ -101,7 +118,7 @@ function fmtTime(t?: string) {
       <el-descriptions-item label="可完成判定(canFinish)">{{ detail?.canFinish == null ? '-' : String(detail.canFinish) }}</el-descriptions-item>
     </el-descriptions>
 
-    <el-tabs v-model="innerTab">
+    <el-tabs v-if="canLoadExecution" v-model="innerTab">
       <el-tab-pane label="生产上下文" name="ctx">
         <el-table :data="ctxRows" border size="small">
           <el-table-column label="要素" prop="k" width="220" />
@@ -115,20 +132,30 @@ function fmtTime(t?: string) {
         />
       </el-tab-pane>
       <el-tab-pane label="匹配历史" name="match">
-        <div class="match-picker">
-          <span class="match-picker__label">当次匹配主记录（按报工 ID 经 match/history 找回，FORMAL）：</span>
-          <el-select v-model="pickedMatchId" placeholder="选择要回放的匹配记录" style="width: 320px" size="small">
-            <el-option
-              v-for="m in matchRows"
-              :key="m.id"
-              :label="`match ${m.id} · ${m.matchStatus} · ${fmtTime(m.snapshotTime)} · 快照 ${m.snapshotHash ? m.snapshotHash.slice(0, 10) + '…' : '-'}`"
-              :value="m.id"
-            />
-          </el-select>
-          <el-button v-if="pickedMatchId" link type="primary" @click="emit('pickMatch', pickedMatchId!)">在独立页签打开回放</el-button>
-        </div>
-        <MatchReplay v-if="pickedMatchId" :key="pickedMatchId" :match-id="pickedMatchId" @pick-version="(v: string) => emit('pickVersion', v)" />
-        <el-empty v-else description="该报工未找到正式匹配记录（或 reportId 缺失）" />
+        <el-alert v-if="!canLoadMatchHistory" type="warning" :closable="false" class="mb8">
+          <template #title>
+            当前账号缺少匹配历史查询权限（mes:esop:match:history / mes:esop:replay:query / mes:esop:dashboard:query），未发起匹配列表请求。
+          </template>
+        </el-alert>
+        <template v-else>
+          <div class="match-picker">
+            <span class="match-picker__label">当次匹配主记录（按报工 ID 经 match/history 找回，FORMAL）：</span>
+            <el-select v-model="pickedMatchId" placeholder="选择要回放的匹配记录" style="width: 320px" size="small">
+              <el-option
+                v-for="m in matchRows"
+                :key="m.id"
+                :label="`match ${m.id} · ${m.matchStatus} · ${fmtTime(m.snapshotTime)} · 快照 ${m.snapshotHash ? m.snapshotHash.slice(0, 10) + '…' : '-'}`"
+                :value="m.id"
+              />
+            </el-select>
+            <el-button v-if="pickedMatchId && canReplayMatch" link type="primary" @click="emit('pickMatch', pickedMatchId!)">在独立页签打开回放</el-button>
+          </div>
+          <el-alert v-if="pickedMatchId && !canReplayMatch" type="warning" :closable="false" class="mb8">
+            <template #title>当前账号缺少匹配快照回放权限（mes:esop:match:replay / mes:esop:replay:query），未加载视图 A 快照。</template>
+          </el-alert>
+          <MatchReplay v-if="pickedMatchId && canReplayMatch" :key="pickedMatchId" :match-id="pickedMatchId" @pick-version="(v: string) => emit('pickVersion', v)" />
+          <el-empty v-else-if="!pickedMatchId" description="该报工未找到正式匹配记录（或 reportId 缺失）" />
+        </template>
       </el-tab-pane>
       <el-tab-pane label="SOP 版本" name="sop">
         <SopVersionReplay
@@ -169,6 +196,9 @@ function fmtTime(t?: string) {
 }
 .mb12 {
   margin-bottom: 12px;
+}
+.mb8 {
+  margin-bottom: 8px;
 }
 .match-picker {
   display: flex;

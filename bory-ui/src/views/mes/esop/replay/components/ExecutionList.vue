@@ -13,6 +13,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import type { EsopExecutionRow, EsopMatchRow, ReplayExecutionQuery } from '@/api/mes/esop/replay'
 import { replayListExecutions, replayListMatchHistory } from '@/api/mes/esop/replay'
 import GapCard from './GapCard.vue'
+import { checkPermi } from '@/utils/permission'
 
 const emit = defineEmits<{
   (e: 'pick', row: { id: string; matchItemId?: string; sopVersionId?: string; reportId?: string }): void
@@ -20,6 +21,17 @@ const emit = defineEmits<{
 }>()
 
 const { mes_esop_exec_status, mes_esop_match_status } = useDict('mes_esop_exec_status', 'mes_esop_match_status')
+
+const canQueryExecutions = computed(() =>
+  checkPermi(['mes:esop:execution:list', 'mes:esop:replay:query', 'mes:esop:dashboard:query']),
+)
+const canQueryMatchHistory = computed(() =>
+  checkPermi(['mes:esop:match:history', 'mes:esop:replay:query', 'mes:esop:dashboard:query']),
+)
+const canOpenExecutionDetail = computed(() => checkPermi(['mes:esop:execution:list', 'mes:esop:replay:query']))
+const canQueryIssues = computed(() =>
+  checkPermi(['mes:esop:exception:list', 'mes:esop:replay:query', 'mes:esop:dashboard:query']),
+)
 
 // 服务端生效条件
 const query = reactive({
@@ -56,6 +68,11 @@ const matchTotal = ref(0)
 const matchPageNum = ref(1)
 
 async function getList() {
+  if (!canQueryExecutions.value) {
+    rows.value = []
+    total.value = 0
+    return
+  }
   loading.value = true
   try {
     const params: ReplayExecutionQuery = {
@@ -77,6 +94,11 @@ async function getList() {
 
 /** 匹配历史段：按产品/工序维度补订单侧入口（mes:esop:match:history） */
 async function getMatchList() {
+  if (!canQueryMatchHistory.value) {
+    matchRows.value = []
+    matchTotal.value = 0
+    return
+  }
   matchLoading.value = true
   try {
     const res = await replayListMatchHistory({
@@ -129,13 +151,22 @@ function fmtTime(t?: string) {
 }
 
 onMounted(() => {
-  getList()
-  getMatchList()
+  if (canQueryExecutions.value) getList()
+  if (canQueryMatchHistory.value) getMatchList()
 })
 </script>
 
 <template>
   <div>
+    <el-alert v-if="!canQueryExecutions || !canQueryMatchHistory" type="warning" :closable="false" class="mb8">
+      <template #title>
+        当前账号缺少部分追溯查询权限：
+        <template v-if="!canQueryExecutions">执行记录列表需 mes:esop:execution:list / mes:esop:replay:query / mes:esop:dashboard:query；</template>
+        <template v-if="!canQueryMatchHistory">匹配历史需 mes:esop:match:history / mes:esop:replay:query / mes:esop:dashboard:query；</template>
+        未授权区块不发起请求。
+      </template>
+    </el-alert>
+
     <!-- 查询条件：生效项 -->
     <el-form :inline="true" class="cond-form">
       <el-form-item label="报工 ID（生产订单侧）">
@@ -164,7 +195,7 @@ onMounted(() => {
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" icon="Search" v-hasPermi="['mes:esop:replay:query', 'mes:esop:execution:list', 'mes:esop:match:history']" @click="onSearch">查询</el-button>
+        <el-button type="primary" icon="Search" v-hasPermi="['mes:esop:replay:query', 'mes:esop:execution:list', 'mes:esop:match:history', 'mes:esop:dashboard:query']" @click="onSearch">查询</el-button>
         <el-button icon="Refresh" @click="onReset">重置</el-button>
         <el-button icon="Download" v-hasPermi="['mes:esop:replay:export']" @click="onExport">只读导出（占位）</el-button>
       </el-form-item>
@@ -188,7 +219,7 @@ onMounted(() => {
     </el-alert>
 
     <!-- 列表：10 字段 -->
-    <el-table v-loading="loading" :data="rows" border size="small" class="mt8">
+    <el-table v-if="canQueryExecutions" v-loading="loading" :data="rows" border size="small" class="mt8">
       <el-table-column label="执行记录编号" prop="id" width="150" show-overflow-tooltip />
       <el-table-column label="生产订单（报工）" prop="reportId" width="130" show-overflow-tooltip />
       <el-table-column label="产品" width="90">
@@ -224,14 +255,16 @@ onMounted(() => {
           <el-tag type="info" effect="plain" size="small">待校验 FE-G60</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="140" fixed="right">
+      <el-table-column v-if="canOpenExecutionDetail || canQueryIssues" label="操作" width="140" fixed="right">
         <template #default="scope">
-          <el-button link type="primary" @click="emit('pick', scope.row)">回放详情</el-button>
-          <el-button link type="warning" @click="emit('pickIssue', scope.row.reportId)">异常</el-button>
+          <el-button v-if="canOpenExecutionDetail" link type="primary" @click="emit('pick', scope.row)">回放详情</el-button>
+          <el-button v-if="canQueryIssues" link type="warning" @click="emit('pickIssue', scope.row.reportId)">异常</el-button>
         </template>
       </el-table-column>
     </el-table>
+    <el-empty v-else description="当前账号缺少执行记录查询权限（未发起请求）" :image-size="60" />
     <pagination
+      v-if="canQueryExecutions"
       v-show="total > 0"
       :total="total"
       v-model:page="pageNum"
@@ -242,7 +275,7 @@ onMounted(() => {
     <!-- 匹配历史入口（产品/工序维度） -->
     <div class="match-block">
       <div class="match-block__title">按产品 / 工序维度的匹配历史入口（matchMode=FORMAL，模拟与回放零进入）</div>
-      <el-table v-loading="matchLoading" :data="matchRows" border size="small">
+      <el-table v-if="canQueryMatchHistory" v-loading="matchLoading" :data="matchRows" border size="small">
         <el-table-column label="匹配记录" prop="id" width="140" />
         <el-table-column label="报工" prop="reportId" width="120" />
         <el-table-column label="工序" prop="operationSeq" width="70" />
@@ -264,7 +297,8 @@ onMounted(() => {
           <template #default="scope">{{ fmtTime(scope.row.snapshotTime) }}</template>
         </el-table-column>
       </el-table>
-      <pagination v-show="matchTotal > 0" :total="matchTotal" v-model:page="matchPageNum" :page-sizes="[10]" :limit="10" @pagination="getMatchList" />
+      <el-empty v-else description="当前账号缺少匹配历史查询权限（未发起请求）" :image-size="60" />
+      <pagination v-if="canQueryMatchHistory" v-show="matchTotal > 0" :total="matchTotal" v-model:page="matchPageNum" :page-sizes="[10]" :limit="10" @pagination="getMatchList" />
     </div>
 
     <GapCard
@@ -279,6 +313,9 @@ onMounted(() => {
 
 <style scoped>
 .cond-form :deep(.el-form-item) {
+  margin-bottom: 8px;
+}
+.mb8 {
   margin-bottom: 8px;
 }
 .cond-form--gap :deep(.el-input__wrapper) {

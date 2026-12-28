@@ -406,7 +406,7 @@ watch(compareSel, async (id: string) => {
             查看快照
           </el-button>
           <el-button
-            v-hasPermi="['sop:standard:query', 'sop:standard:edit', 'mes:esop:replay:query']"
+            v-hasPermi="['sop:standard:query', 'sop:standard:edit', 'sop:standard:approve', 'mes:esop:replay:query']"
             link
             type="primary"
             @click="openAudit(scope.row)"

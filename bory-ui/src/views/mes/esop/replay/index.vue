@@ -20,8 +20,10 @@ import SopVersionReplay from './components/SopVersionReplay.vue'
 import StepTrace from './components/StepTrace.vue'
 import ParamEvidence from './components/ParamEvidence.vue'
 import IssueTrace from './components/IssueTrace.vue'
+import { checkPermi } from '@/utils/permission'
 
 const activeTab = ref('list')
+const canReplayMatch = computed(() => checkPermi(['mes:esop:match:replay', 'mes:esop:replay:query']))
 
 /** 跨页签选中的追溯对象（列表→详情→子页签联动） */
 const selectedExecutionId = ref<string>()
@@ -43,7 +45,7 @@ function onPickExecution(row: { id: string; matchItemId?: string; sopVersionId?:
 /** 独立入口：手工指定匹配主记录 id 进入视图 A */
 const manualMatchId = ref('')
 function openManualMatch() {
-  if (!manualMatchId.value.trim()) return
+  if (!manualMatchId.value.trim() || !canReplayMatch.value) return
   selectedMatchId.value = manualMatchId.value.trim()
   activeTab.value = 'match'
 }
@@ -103,10 +105,14 @@ function onPickIssueReport(reportId?: string) {
       <el-tab-pane label="匹配历史回放" name="match">
         <div v-if="!selectedMatchId" class="manual-entry">
           <span>输入匹配主记录 ID（可从「执行记录列表」页签的匹配历史入口表获取）：</span>
-          <el-input v-model="manualMatchId" placeholder="matchId" style="width: 200px" @keyup.enter="openManualMatch" />
-          <el-button type="primary" v-hasPermi="['mes:esop:match:replay', 'mes:esop:replay:query']" @click="openManualMatch">进入视图 A</el-button>
+          <template v-if="canReplayMatch">
+            <el-input v-model="manualMatchId" placeholder="matchId" style="width: 200px" @keyup.enter="openManualMatch" />
+            <el-button type="primary" v-hasPermi="['mes:esop:match:replay', 'mes:esop:replay:query']" @click="openManualMatch">进入视图 A</el-button>
+          </template>
+          <el-alert v-else type="warning" :closable="false" title="当前账号缺少匹配回放权限（mes:esop:match:replay / mes:esop:replay:query），不提供手工入口。" />
         </div>
-        <MatchReplay v-else :match-id="selectedMatchId" @pick-version="onPickVersion" />
+        <MatchReplay v-else-if="canReplayMatch" :match-id="selectedMatchId" @pick-version="onPickVersion" />
+        <el-alert v-else type="warning" :closable="false" title="当前账号缺少匹配快照回放权限（mes:esop:match:replay / mes:esop:replay:query），未加载视图 A 快照。" />
       </el-tab-pane>
 
       <!-- FE-07-04 -->
