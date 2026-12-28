@@ -2,7 +2,7 @@
 /**
  * FE-07-03 匹配历史回放 —— 视图 A / 视图 B 严格分离（K02/K03）
  *
- * 视图 A（举证）：GET /mes/esop/match/replay/{matchId} 只读原始快照，不重算、不 join 现行表，恒等于当时；审计追责以此为准。
+ * 视图 A（举证）：POST /mes/esop/match/replay（matchId 只读原始快照，不重算、不 join 现行表，恒等于当时）；审计追责以此为准。
  * 视图 B（诊断）：POST /mes/esop/match/test 以快照输入近似重算（TEST 模式不落正式记录，模拟不覆盖原始）。
  *   警示（必须同屏）：主数据无历史版本——产品/设备/模具/工位若已停用或改属性，重算结果可能与当时不同；
  *   且现有端点按【现行规则行链】重算，「按当时 match_rule_version 重算」尚无端点（FE-G59）。

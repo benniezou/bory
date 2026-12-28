@@ -15,7 +15,9 @@ import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
 import com.bory.common.core.page.TableDataInfo;
 import com.bory.common.enums.BusinessType;
+import com.bory.common.exception.ServiceException;
 import com.bory.mes.production.domain.MesEsopMatch;
+import com.bory.mes.production.domain.dto.EsopMatchReplayDTO;
 import com.bory.mes.production.domain.dto.EsopMatchRequestDTO;
 import com.bory.mes.production.service.IEsopMatchService;
 
@@ -58,6 +60,18 @@ public class MesEsopMatchController extends BaseController
     public AjaxResult replay(@PathVariable Long matchId)
     {
         return success(matchService.replay(matchId));
+    }
+
+    /** 历史回放（FE-03 §七契约路径 POST /mes/esop/match/replay；只读快照恒等，绝不重算 Z06） */
+    @PreAuthorize("@ss.hasPermi('mes:esop:match:replay')")
+    @PostMapping("/replay")
+    public AjaxResult replayByBody(@RequestBody EsopMatchReplayDTO request)
+    {
+        if (request == null || request.getMatchId() == null)
+        {
+            throw new ServiceException("matchId 必填");
+        }
+        return success(matchService.replay(request.getMatchId()));
     }
 
     /** 匹配解释（只读）：按已落库快照重渲染逐维度结构化判定，权限复用 query/replay 码 */

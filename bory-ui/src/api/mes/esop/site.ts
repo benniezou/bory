@@ -231,9 +231,9 @@ export function getEsopMatchDetail(matchId: string): Promise<AjaxResult<EsopMatc
   return request({ url: '/mes/esop/match/' + matchId, method: 'get' })
 }
 
-/** 历史回放（只读快照恒等，绝不重算 Z06；权限 mes:esop:match:replay） */
+/** 历史回放（FE-03 §七 POST /mes/esop/match/replay；只读快照恒等，绝不重算 Z06；权限 mes:esop:match:replay） */
 export function replayEsopMatch(matchId: string): Promise<AjaxResult<EsopMatchResult>> {
-  return request({ url: '/mes/esop/match/replay/' + matchId, method: 'get' })
+  return request({ url: '/mes/esop/match/replay', method: 'post', data: { matchId } })
 }
 
 /**

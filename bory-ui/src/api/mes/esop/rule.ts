@@ -169,9 +169,9 @@ export function disableRule(ruleId: string): Promise<AjaxResult> {
   return request({ url: '/mes/esop/rule/' + ruleId + '/disable', method: 'post' })
 }
 
-/** 行链版本历史：同 applicabilityCode 全版本（非独立版本表 Y10）（mes:esop:rule:version） */
+/** 行链版本历史：同 applicabilityCode 全版本（FE-02 §八路径；非独立版本表 Y10）（mes:esop:rule:version） */
 export function listRuleVersions(applicabilityCode: string): Promise<AjaxResult<EsopRule[]>> {
-  return request({ url: '/mes/esop/rule/versions', method: 'get', params: { applicabilityCode } })
+  return request({ url: '/mes/esop/rule/' + encodeURIComponent(applicabilityCode) + '/versions', method: 'get' })
 }
 
 /** 规则历史命中反查（match_item_rule 追加引用，只读）（mes:esop:rule:query） */

@@ -7,7 +7,7 @@
  * - GET  /mes/esop/execution/{id}/steps  #steps                             MesEsopExecutionStep 列表（一步一行=最终裁决）
  * - GET  /mes/esop/evidence/execution/{id} MesEsopEvidenceController#listByExecution 证据关联（含绑定失败/作废）
  * - GET  /mes/esop/match/history         MesEsopMatchController#history     服务端生效过滤：reportId/operationSeq/productId/matchStatus/matchMode/requestKey
- * - GET  /mes/esop/match/replay/{id}     #replay                            视图 A：只读原始快照，恒等于当时（Z06）
+ * - POST /mes/esop/match/replay          #replay                            视图 A：只读原始快照，恒等于当时（Z06，FE-03 §七）
  * - GET  /mes/esop/match/{id}/explanation #explanation                       逐维解释（权限 query or replay，快照重渲染不重算）
  * - GET  /mes/esop/execution/{id}/steps/{stepId}/submits #stepSubmits        步骤追加式提交明细（只读，execution:list 复用）
  * - POST /mes/esop/match/test            #test                              视图 B 近似重算载体（现行规则行+快照输入，TEST 模式不落正式记录）
@@ -284,9 +284,9 @@ export function replayListMatchHistory(
   return request({ url: '/mes/esop/match/history', method: 'get', params: query })
 }
 
-/** 视图 A：只读原始快照回放（不重算，恒等于当时） */
+/** 视图 A：只读原始快照回放（FE-03 §七 POST /mes/esop/match/replay；不重算，恒等于当时） */
 export function replayMatchSnapshot(matchId: string): Promise<AjaxResult<EsopReplayResult>> {
-  return request({ url: '/mes/esop/match/replay/' + matchId, method: 'get' })
+  return request({ url: '/mes/esop/match/replay', method: 'post', data: { matchId } })
 }
 
 /** 匹配详情（同快照读，用于六 Tab 内嵌） */

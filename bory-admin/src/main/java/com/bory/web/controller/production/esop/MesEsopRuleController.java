@@ -101,6 +101,14 @@ public class MesEsopRuleController extends BaseController
         return success(ruleService.versions(applicabilityCode));
     }
 
+    /** 行链版本历史（FE-02 §八契约路径 GET /mes/esop/rule/{code}/versions，与 ?applicabilityCode= 等价只读） */
+    @PreAuthorize("@ss.hasPermi('mes:esop:rule:version')")
+    @GetMapping("/{applicabilityCode}/versions")
+    public AjaxResult versionsByCode(@PathVariable String applicabilityCode)
+    {
+        return success(ruleService.versions(applicabilityCode));
+    }
+
     /** 规则历史命中（match_item_rule 追加引用，解释不重查当前规则 M12） */
     @PreAuthorize("@ss.hasPermi('mes:esop:rule:query')")
     @GetMapping("/{ruleId}/hits")

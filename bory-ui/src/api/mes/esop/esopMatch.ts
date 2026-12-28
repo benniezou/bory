@@ -175,9 +175,9 @@ export function executeMatch(data: EsopMatchRequest): Promise<AjaxResult<EsopMat
   return request({ url: '/mes/esop/match/execute', method: 'post', data })
 }
 
-/** 历史回放（mes:esop:match:replay；只读 rule_snapshot 恒等重建，绝不重算——与"重算"严格区分 Z06） */
+/** 历史回放（FE-03 §七 POST /mes/esop/match/replay；mes:esop:match:replay；只读 rule_snapshot 恒等重建，绝不重算——与"重算"严格区分 Z06） */
 export function replayMatch(matchId: string): Promise<AjaxResult<EsopMatchResult>> {
-  return request({ url: '/mes/esop/match/replay/' + matchId, method: 'get' })
+  return request({ url: '/mes/esop/match/replay', method: 'post', data: { matchId } })
 }
 
 /**
