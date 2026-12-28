@@ -1,8 +1,8 @@
 <template>
   <div class="login-page">
     <!-- ==================== 左侧：制造现场品牌区 ==================== -->
-    <section class="login-brand">
-      <div class="brand-photo" :class="{ 'is-loaded': bgLoaded }">
+    <section class="brand-panel">
+      <div class="brand-bg" :class="{ 'is-loaded': bgLoaded }">
         <img
           src="@/assets/images/login-bg.jpg"
           alt=""
@@ -11,52 +11,106 @@
           @load="bgLoaded = true"
         />
       </div>
-      <div class="brand-scrim" />
-      <div class="brand-grid" />
+      <div class="brand-overlay" />
 
-      <div class="brand-inner">
-        <div class="brand-lockup">
-          <div class="brand-mark">
+      <div class="brand-content">
+        <div class="brand-logo">
+          <div class="logo-mark">
             <img src="@/assets/images/logo.svg" alt="BORY" />
           </div>
-          <div class="brand-name">BORY · AERPS</div>
+          <span class="brand-code">BORY · AREMS</span>
         </div>
 
-        <h1 class="brand-title">{{ title }}</h1>
-        <p class="brand-slogan">汽车制造 · 管理生产</p>
-        <p class="brand-desc">
+        <h1 class="system-title">{{ title }}</h1>
+        <p class="system-subtitle">汽车制造一体化协同平台</p>
+        <p class="system-desc">
           物料、采购、仓储、生产、设备与项目<br />
           一体化协同管理
         </p>
-        <div class="brand-rule" />
+        <div class="accent-bar" />
 
-        <ul class="cap-grid">
-          <li>物料管理</li>
-          <li>BOM 管理</li>
-          <li>采购管理</li>
-          <li>生产管理</li>
-          <li>设备管理</li>
-          <li>项目管理</li>
-        </ul>
+        <div class="module-panel" :class="{ 'is-expanded': modulesExpanded }">
+          <div class="module-panel__head">
+            <div class="module-panel__heading">
+              <span class="module-panel__label">全部模块</span>
+              <span class="module-panel__count">{{ LOGIN_MODULES.length }}</span>
+            </div>
+            <button
+              type="button"
+              class="module-toggle"
+              :aria-expanded="modulesExpanded"
+              aria-controls="login-module-grid"
+              @click="toggleModules"
+            >
+              {{ modulesExpanded ? '收起模块' : '展开全部模块' }}
+            </button>
+          </div>
+
+          <div v-if="modulesExpanded" class="module-tabs" role="tablist" aria-label="模块分组">
+            <button
+              type="button"
+              role="tab"
+              class="module-tab"
+              :class="{ 'is-active': activeGroup === 'all' }"
+              :aria-selected="activeGroup === 'all'"
+              @click="activeGroup = 'all'"
+            >
+              全部
+            </button>
+            <button
+              v-for="group in LOGIN_MODULE_GROUPS"
+              :key="group.key"
+              type="button"
+              role="tab"
+              class="module-tab"
+              :class="{ 'is-active': activeGroup === group.key }"
+              :aria-selected="activeGroup === group.key"
+              @click="activeGroup = group.key"
+            >
+              {{ group.label }}
+            </button>
+          </div>
+
+          <div id="login-module-grid" class="module-grid" role="group" aria-label="系统模块导览">
+            <button
+              v-for="item in visibleModules"
+              :key="item.key"
+              type="button"
+              class="module-chip"
+              :class="{ 'is-selected': selectedRedirect === item.redirect }"
+              :aria-pressed="selectedRedirect === item.redirect"
+              :data-module-key="item.key"
+              :data-redirect="item.redirect"
+              :title="`登录后前往${item.label}`"
+              @click="handleModuleSelect(item)"
+            >
+              <span class="dot" />
+              <span class="module-chip__label">{{ item.label }}</span>
+            </button>
+          </div>
+        </div>
       </div>
 
-      <div class="brand-foot">
-        © {{ year }} BORY Manufacturing Systems · 内部网络访问
-      </div>
+      <footer class="brand-footer">
+        <span class="status-dot" />
+        <span>内网环境 · 授权账号访问</span>
+      </footer>
     </section>
 
-    <!-- ==================== 右侧：登录面板 ==================== -->
-    <section class="login-panel">
-      <div class="login-card">
-        <h2>用户登录</h2>
-        <p class="sub">请输入您的系统账号信息</p>
-        <div class="divider" />
+    <!-- ==================== 右侧：登录表单区 ==================== -->
+    <section class="form-panel">
+      <div class="form-card">
+        <header class="form-header">
+          <h2>用户登录</h2>
+          <p>请输入您的系统账号信息</p>
+        </header>
 
         <el-form
           ref="loginRef"
           :model="loginForm"
           :rules="loginRules"
           label-position="top"
+          :hide-required-asterisk="true"
           class="login-form"
           @submit.prevent
         >
@@ -64,8 +118,10 @@
             <el-input
               v-model="loginForm.username"
               size="large"
-              auto-complete="off"
+              autocomplete="username"
+              clearable
               placeholder="请输入用户名"
+              @keyup.enter="handleLogin"
             >
               <template #prefix><svg-icon icon-class="user" class="input-icon" /></template>
             </el-input>
@@ -76,7 +132,8 @@
               v-model="loginForm.password"
               type="password"
               size="large"
-              auto-complete="off"
+              autocomplete="current-password"
+              show-password
               placeholder="请输入密码"
               @keyup.enter="handleLogin"
             >
@@ -89,29 +146,39 @@
               <el-input
                 v-model="loginForm.code"
                 size="large"
-                auto-complete="off"
+                autocomplete="one-time-code"
                 placeholder="请输入验证码"
                 maxlength="4"
                 @keyup.enter="handleLogin"
               >
                 <template #prefix><svg-icon icon-class="validCode" class="input-icon" /></template>
               </el-input>
-              <div class="captcha-img" title="点击刷新" @click="getCode">
-                <img v-if="codeUrl" :src="codeUrl" alt="验证码" />
-                <span v-else>点击获取</span>
-              </div>
+              <button
+                type="button"
+                class="captcha-box"
+                title="点击刷新验证码"
+                aria-label="验证码，点击刷新"
+                aria-describedby="captcha-refresh-tip"
+                :aria-busy="captchaLoading"
+                :disabled="captchaLoading"
+                @click="getCode"
+              >
+                <img v-if="codeUrl" :src="codeUrl" alt="算术验证码，点击刷新" />
+                <span v-else>{{ captchaLoading ? '加载中…' : '点击获取' }}</span>
+              </button>
             </div>
+            <p id="captcha-refresh-tip" class="captcha-hint">看不清？点击刷新验证码</p>
           </el-form-item>
 
           <div class="form-meta">
             <el-checkbox v-model="loginForm.rememberMe">记住密码</el-checkbox>
             <router-link v-if="register" class="link" to="/register">立即注册</router-link>
-            <span v-else class="link link--muted">忘记密码请联系管理员</span>
+            <span v-else class="help-text">忘记密码请联系管理员</span>
           </div>
 
           <el-button
             type="primary"
-            class="btn-login"
+            class="submit-btn"
             :loading="loading"
             :disabled="loading"
             @click.prevent="handleLogin"
@@ -119,12 +186,12 @@
             {{ loading ? '正在登录' : '登录系统' }}
           </el-button>
         </el-form>
-
-        <div class="login-foot">
-          <span>{{ footerContent }}</span>
-          <span>v1.0.0</span>
-        </div>
       </div>
+
+      <footer class="form-footer">
+        <span>{{ footerContent }}</span>
+        <span class="version">v1.0.0</span>
+      </footer>
     </section>
   </div>
 </template>
@@ -135,8 +202,15 @@ import Cookies from "js-cookie"
 import { encrypt, decrypt } from "@/utils/jsencrypt"
 import useUserStore from '@/store/modules/user'
 import defaultSettings from '@/settings'
-import type { CaptchaInfoResult } from '@/types/api/login'
 import type { LoginForm } from '@/types/api/login'
+import {
+  LOGIN_MODULES,
+  LOGIN_MODULE_GROUPS,
+  DEFAULT_LOGIN_MODULES,
+  resolveLoginRedirect,
+  type LoginModuleGroupFilter,
+  type LoginModuleItem
+} from '@/views/loginModules'
 
 const title = import.meta.env.VITE_APP_TITLE
 const footerContent = defaultSettings.footerContent
@@ -145,13 +219,35 @@ const route = useRoute()
 const router = useRouter()
 const { proxy } = getCurrentInstance()
 
-const year = new Date().getFullYear()
+const modulesExpanded = ref(false)
+const activeGroup = ref<LoginModuleGroupFilter>('all')
+const selectedRedirect = ref<string | undefined>(undefined)
+
+const visibleModules = computed<LoginModuleItem[]>(() => {
+  if (!modulesExpanded.value) {
+    return DEFAULT_LOGIN_MODULES
+  }
+  if (activeGroup.value === 'all') {
+    return LOGIN_MODULES
+  }
+  return LOGIN_MODULES.filter((item) => item.group === activeGroup.value)
+})
+
+function toggleModules(): void {
+  modulesExpanded.value = !modulesExpanded.value
+  activeGroup.value = 'all'
+}
+
+function handleModuleSelect(item: LoginModuleItem): void {
+  selectedRedirect.value = item.redirect
+}
+
 // 背景图加载完成后再淡入，弱网下先显示纯色底
 const bgLoaded = ref(false)
 
 const loginForm = ref<LoginForm>({
   username: "admin",
-  password: "5fe2394296670282e75a",
+  password: "",
   rememberMe: false,
   code: "",
   uuid: ""
@@ -165,6 +261,7 @@ const loginRules = {
 
 const codeUrl = ref("")
 const loading = ref(false)
+const captchaLoading = ref(false)
 // 验证码开关
 const captchaEnabled = ref(true)
 // 注册开关
@@ -176,6 +273,7 @@ watch(route, (newRoute: any) => {
 }, { immediate: true })
 
 function handleLogin(): void {
+  if (loading.value) return
   proxy.$refs.loginRef.validate((valid: boolean) => {
     if (valid) {
       loading.value = true
@@ -199,15 +297,17 @@ function handleLogin(): void {
           }
           return acc
         }, {})
-        const redirectTarget = redirect.value ? router.resolve(redirect.value) : null
+        const targetPath = resolveLoginRedirect(selectedRedirect.value, redirect.value)
+        const redirectTarget = router.resolve(targetPath)
         router.push({
-          path: redirectTarget?.path || "/",
-          query: redirectTarget ? { ...otherQueryParams, ...redirectTarget.query } : otherQueryParams,
-          hash: redirectTarget?.hash
+          path: redirectTarget.path || "/index",
+          query: { ...otherQueryParams, ...redirectTarget.query },
+          hash: redirectTarget.hash
         })
       }).catch(() => {
         loading.value = false
-        // 重新获取验证码
+        // 登录失败后旧验证码已失效：立即清空输入并换一张
+        clearCaptchaInput()
         if (captchaEnabled.value) {
           getCode()
         }
@@ -216,24 +316,47 @@ function handleLogin(): void {
   })
 }
 
+function clearCaptchaInput(): void {
+  loginForm.value.code = ""
+  const form = proxy.$refs.loginRef as { clearValidate?: (props?: string | string[]) => void } | undefined
+  form?.clearValidate?.("code")
+}
+
 function getCode(): void {
-  getCodeImg().then(res => {
-    captchaEnabled.value = res.captchaEnabled === undefined ? true : res.captchaEnabled
-    if (captchaEnabled.value) {
-      codeUrl.value = "data:image/gif;base64," + res.img
-      loginForm.value.uuid = res.uuid
-    }
-  })
+  if (captchaLoading.value) return
+  captchaLoading.value = true
+  getCodeImg()
+    .then((res) => {
+      captchaEnabled.value = res.captchaEnabled === undefined ? true : res.captchaEnabled
+      if (captchaEnabled.value) {
+        codeUrl.value = `data:image/jpeg;base64,${res.img}`
+        loginForm.value.uuid = res.uuid
+      } else {
+        codeUrl.value = ""
+        loginForm.value.uuid = ""
+      }
+      clearCaptchaInput()
+    })
+    .catch(() => {
+      // 请求拦截器已提示错误；清空旧 uuid，用户点击验证码区域即可重试
+      loginForm.value.uuid = ""
+      clearCaptchaInput()
+    })
+    .finally(() => {
+      captchaLoading.value = false
+    })
 }
 
 function getCookie(): void {
   const username = Cookies.get("username")
   const password = Cookies.get("password")
   const rememberMe = Cookies.get("rememberMe")
+  const decrypted = password === undefined ? undefined : decrypt(password)
   loginForm.value = {
+    ...loginForm.value,
     username: username === undefined ? loginForm.value.username : username,
-    password: password === undefined ? loginForm.value.password : decrypt(password),
-    rememberMe: rememberMe === undefined ? false : Boolean(rememberMe)
+    password: decrypted === undefined || decrypted === false ? loginForm.value.password : decrypted,
+    rememberMe: rememberMe === undefined ? false : rememberMe === "true"
   }
 }
 
@@ -244,311 +367,626 @@ getCookie()
 <style lang="scss" scoped>
 @use '@/assets/styles/tokens.scss' as t;
 
+$field-height: 40px;
+$field-radius: 6px;
+$surface-input: #0f172a;
+$surface-input-focus: #111c33;
+$input-text: #f8fafc;
+
 .login-page {
   display: grid;
-  grid-template-columns: 55fr 45fr;
-  height: 100vh;
+  grid-template-columns: 1.35fr 1fr;
+  min-height: 100vh;
   background: t.$brand-800;
+  color: t.$white;
 }
 
-/* -------- 左侧品牌区 -------- */
-.login-brand {
+/* -------- 左侧品牌与工业背景区 -------- */
+.brand-panel {
   position: relative;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 56px 64px 40px;
-}
+  min-width: 0;
+  padding: 48px 64px 32px;
+  overflow: hidden;
 
-.brand-photo {
-  position: absolute;
-  inset: 0;
-  background: t.$brand-800;      // 图片未就绪前先给色底
-  opacity: 0;
-  transition: opacity .5s ease;
+  .brand-bg {
+    position: absolute;
+    inset: 0;
+    background: t.$brand-800;
+    opacity: 0;
+    transition: opacity .5s ease;
 
-  &.is-loaded { opacity: 1; }
+    &.is-loaded { opacity: 1; }
 
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center 62%;
-    filter: saturate(.72) contrast(.96) brightness(.86);
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 62%;
+      filter: saturate(.72) contrast(.96) brightness(.86);
+      transform: scale(1.02);
+    }
   }
-}
 
-.brand-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    rgba(19, 36, 52, .94) 0%,
-    rgba(23, 43, 64, .78) 52%,
-    rgba(23, 43, 64, .62) 100%
-  );
-}
+  .brand-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(11, 19, 36, .88) 0%,
+      rgba(15, 23, 42, .72) 55%,
+      rgba(15, 23, 42, .86) 100%
+    );
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
 
-/* 工业网格纹理：纯 CSS，不增加图片请求 */
-.brand-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
-  background-size: 52px 52px;
-  -webkit-mask-image: linear-gradient(165deg, #000 8%, rgba(0, 0, 0, .35) 46%, transparent 78%);
-  mask-image: linear-gradient(165deg, #000 8%, rgba(0, 0, 0, .35) 46%, transparent 78%);
-}
+  .brand-content,
+  .brand-footer {
+    position: relative;
+    z-index: 1;
+  }
 
-.brand-inner {
-  position: relative;
-  z-index: 2;
-  margin-block: auto;
-}
+  .brand-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
 
-.brand-lockup {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
+  .brand-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 36px;
 
-.brand-mark {
-  width: 42px;
-  height: 42px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(255, 255, 255, .30);
-  border-radius: t.$radius-sm;
-  background: rgba(255, 255, 255, .05);
+    .logo-mark {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(37, 99, 235, .16);
+      border: 1px solid rgba(147, 197, 253, .28);
 
-  img { width: 22px; height: 22px; object-fit: contain; }
-}
+      img {
+        width: 22px;
+        height: 22px;
+        object-fit: contain;
+      }
+    }
 
-.brand-name {
-  font-size: 13px;
-  letter-spacing: 2.4px;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, .58);
-}
+    .brand-code {
+      font-size: 13px;
+      letter-spacing: .14em;
+      color: rgba(203, 213, 225, .82);
+    }
+  }
 
-.brand-title {
-  margin-top: 38px;
-  font-size: 30px;
-  font-weight: 600;
-  letter-spacing: 1.5px;
-  line-height: 1.3;
-  color: #fff;
-}
+  .system-title {
+    margin: 0 0 10px;
+    font-size: 36px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    line-height: 1.3;
+    color: t.$white;
+  }
 
-.brand-slogan {
-  margin-top: 14px;
-  font-size: 15px;
-  letter-spacing: .6px;
-  color: rgba(255, 255, 255, .80);
-}
+  .system-subtitle {
+    margin: 0 0 12px;
+    font-size: 16px;
+    letter-spacing: .5px;
+    color: t.$accent-100;
+  }
 
-.brand-desc {
-  margin-top: 8px;
-  font-size: 13px;
-  line-height: 1.7;
-  color: rgba(255, 255, 255, .50);
-}
+  .system-desc {
+    max-width: 460px;
+    margin: 0 0 24px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: rgba(203, 213, 225, .78);
+  }
 
-.brand-rule {
-  width: 56px;
-  height: 2px;
-  margin-top: 26px;
-  background: t.$accent-500;
-}
+  .accent-bar {
+    width: 44px;
+    height: 3px;
+    margin-bottom: 28px;
+    border-radius: 999px;
+    background: t.$accent-500;
+  }
 
-.cap-grid {
-  margin-top: 44px;
-  max-width: 420px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  list-style: none;
-  padding: 0;
+  .module-panel {
+    width: 100%;
+    max-width: 540px;
+  }
 
-  li {
-    height: 38px;
+  .module-panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .module-panel__heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .module-panel__label {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: .4px;
+    color: rgba(226, 232, 240, .9);
+  }
+
+  .module-panel__count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(147, 197, 253, .24);
+    background: rgba(59, 130, 246, .18);
+    font-size: 11px;
+    line-height: 1;
+    color: rgba(191, 219, 254, .95);
+  }
+
+  .module-toggle {
+    flex-shrink: 0;
+    padding: 2px 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    color: rgba(147, 197, 253, .92);
+    cursor: pointer;
+    transition: color .15s ease;
+
+    &:hover {
+      color: t.$white;
+    }
+
+    &:focus-visible {
+      outline: 2px solid t.$accent-500;
+      outline-offset: 2px;
+    }
+  }
+
+  .module-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .module-tab {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, .2);
+    background: rgba(255, 255, 255, .04);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1.4;
+    color: rgba(203, 213, 225, .78);
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+
+    &:hover {
+      border-color: rgba(96, 165, 250, .5);
+      color: t.$white;
+    }
+
+    &.is-active {
+      border-color: rgba(96, 165, 250, .7);
+      background: rgba(37, 99, 235, .22);
+      color: t.$white;
+    }
+
+    &:focus-visible {
+      outline: 2px solid t.$accent-500;
+      outline-offset: 2px;
+    }
+  }
+
+  .module-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-width: 540px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, .35) transparent;
+  }
+
+  .module-panel.is-expanded .module-grid {
+    max-height: 212px;
+    padding-right: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
+  .module-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, .18);
+    background: rgba(255, 255, 255, .05);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: rgba(226, 232, 240, .92);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease, color .15s ease, box-shadow .15s ease;
+
+    &:hover {
+      border-color: rgba(96, 165, 250, .5);
+      background: rgba(59, 130, 246, .12);
+      color: t.$white;
+    }
+
+    &.is-selected {
+      border-color: rgba(96, 165, 250, .82);
+      background: rgba(37, 99, 235, .24);
+      color: t.$white;
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, .22), inset 0 1px 0 rgba(255, 255, 255, .08);
+    }
+
+    &:focus-visible {
+      outline: 2px solid t.$accent-500;
+      outline-offset: 2px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: t.$accent-500;
+      box-shadow: 0 0 6px rgba(59, 130, 246, .55);
+    }
+
+    &.is-selected .dot {
+      background: t.$accent-100;
+    }
+  }
+
+  .module-chip__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .brand-footer {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 0 12px;
-    border: 1px solid rgba(255, 255, 255, .13);
-    border-radius: t.$radius-sm;
-    background: rgba(255, 255, 255, .035);
     font-size: 12px;
-    letter-spacing: .3px;
-    color: rgba(255, 255, 255, .66);
+    color: rgba(148, 163, 184, .82);
 
-    &::before {
-      content: '';
-      width: 5px;
-      height: 5px;
-      flex: none;
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      flex-shrink: 0;
+      border-radius: 50%;
       background: t.$accent-500;
+      box-shadow: 0 0 8px rgba(43, 115, 168, .45);
     }
   }
 }
 
-.brand-foot {
-  position: relative;
-  z-index: 2;
-  font-size: 11.5px;
-  letter-spacing: .4px;
-  color: rgba(255, 255, 255, .34);
-}
-
-/* -------- 右侧登录面板 -------- */
-.login-panel {
+/* -------- 右侧登录表单区 -------- */
+.form-panel {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: t.$surface;
-}
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 48px 40px 32px;
+  background: t.$brand-900;
+  border-left: 1px solid rgba(148, 163, 184, .12);
 
-.login-card {
-  width: 420px;
-  max-width: calc(100% - 64px);
-
-  h2 {
-    font-size: 22px;
-    font-weight: 600;
-    letter-spacing: .5px;
-    color: t.$heading;
-  }
-
-  .sub {
-    margin-top: 8px;
-    font-size: 13px;
-    color: t.$text-3;
-  }
-
-  .divider {
-    height: 1px;
-    margin: 24px 0 26px;
-    background: t.$border;
-  }
-}
-
-/* Element 表单外观对齐工业风 */
-.login-form {
-  :deep(.el-form-item) {
-    display: block;
-    margin-bottom: 16px;
-  }
-
-  :deep(.el-form-item__label) {
-    display: block;
-    margin-bottom: 7px;
-    padding: 0;
-    font-size: 12.5px;
-    line-height: 1.4;
-    letter-spacing: .2px;
-    color: t.$text-2;
-  }
-
-  :deep(.el-form-item__content) {
-    display: block;
-    line-height: normal;
-  }
-
-  :deep(.el-form-item__error) {
-    padding-top: 3px;
-    font-size: 11.5px;
-  }
-
-  :deep(.el-input) {
+  .form-card {
     width: 100%;
+    max-width: 380px;
+    margin: auto;
   }
 
-  :deep(.input-icon) {
-    width: 14px;
-    height: 14px;
-    color: t.$text-3;
+  .form-header {
+    margin-bottom: 28px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(148, 163, 184, .14);
+
+    h2 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: .5px;
+      color: t.$white;
+    }
+
+    p {
+      margin: 0;
+      font-size: 13px;
+      color: rgba(148, 163, 184, .82);
+    }
+  }
+
+  .login-form {
+    :deep(.el-form-item) {
+      display: block;
+      margin-bottom: 18px;
+    }
+
+    :deep(.el-form-item__label) {
+      display: block;
+      height: auto;
+      margin-bottom: 6px;
+      padding: 0;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.4;
+      letter-spacing: .2px;
+      color: rgba(203, 213, 225, .88);
+    }
+
+    :deep(.el-form-item__content) {
+      display: block;
+      line-height: normal;
+    }
+
+    :deep(.el-form-item__error) {
+      padding-top: 3px;
+      font-size: 11.5px;
+    }
+
+    :deep(.el-input) {
+      width: 100%;
+      --el-input-height: #{$field-height};
+      --el-input-inner-height: #{$field-height - 2px};
+    }
+
+    :deep(.el-input__wrapper) {
+      height: $field-height;
+      padding: 1px 12px;
+      border-radius: $field-radius;
+      background-color: $surface-input;
+      box-shadow: 0 0 0 1px rgba(148, 163, 184, .24) inset;
+      transition: box-shadow .18s ease, background-color .18s ease;
+
+      &:hover {
+        box-shadow: 0 0 0 1px rgba(148, 163, 184, .42) inset;
+      }
+
+      &.is-focus {
+        background-color: $surface-input-focus;
+        box-shadow:
+          0 0 0 1px t.$accent-500 inset,
+          0 0 0 3px rgba(59, 130, 246, .14);
+      }
+    }
+
+    :deep(.el-input__wrapper:has(input:-webkit-autofill).is-focus) {
+      box-shadow:
+        0 0 0 1px t.$accent-500 inset,
+        0 0 0 3px rgba(59, 130, 246, .14);
+    }
+
+    :deep(.el-input__inner) {
+      color: $input-text;
+      caret-color: #7cc4fa;
+
+      &::placeholder {
+        color: rgba(148, 163, 184, .68);
+      }
+
+      &:-webkit-autofill,
+      &:-webkit-autofill:hover,
+      &:-webkit-autofill:focus,
+      &:-webkit-autofill:active {
+        -webkit-text-fill-color: $input-text !important;
+        caret-color: #7cc4fa;
+        border-radius: 4px;
+        -webkit-box-shadow: 0 0 0 1000px $surface-input inset !important;
+        box-shadow: 0 0 0 1000px $surface-input inset !important;
+        transition: background-color 99999s ease-in-out 0s, color 99999s ease-in-out 0s;
+      }
+    }
+
+    :deep(.el-input__prefix),
+    :deep(.el-input__suffix) {
+      color: rgba(148, 163, 184, .82);
+    }
+
+    :deep(.input-icon) {
+      width: 15px;
+      height: 15px;
+    }
+
+    :deep(.el-checkbox__label) {
+      font-size: 12px;
+      color: rgba(226, 232, 240, .74);
+    }
+
+    :deep(.el-checkbox__inner) {
+      border-radius: 3px;
+      background: rgba(15, 23, 42, .9);
+      border-color: rgba(148, 163, 184, .4);
+    }
+
+    :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
+      background-color: t.$accent-600;
+      border-color: t.$accent-600;
+    }
+
+    :deep(.el-checkbox__input.is-checked + .el-checkbox__label) {
+      color: rgba(241, 245, 249, .88);
+    }
+  }
+
+  .captcha-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+
+    :deep(.el-input) {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  .captcha-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 112px;
+    height: $field-height;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, .28);
+    border-radius: $field-radius;
+    background: $surface-input;
+    cursor: pointer;
+    transition: border-color .18s ease, box-shadow .18s ease;
+
+    &:hover:not(:disabled) {
+      border-color: t.$accent-500;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, .12);
+    }
+
+    &:disabled {
+      cursor: progress;
+      opacity: .82;
+    }
+
+    &:focus-visible {
+      outline: 2px solid t.$accent-500;
+      outline-offset: 2px;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    span {
+      font-size: 12px;
+      color: rgba(241, 245, 249, .86);
+    }
+  }
+
+  .captcha-hint {
+    margin: 4px 0 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: rgba(148, 163, 184, .75);
+    text-align: right;
+  }
+
+  .form-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 4px 0 22px;
+    font-size: 12px;
+
+    .link {
+      color: t.$accent-500;
+      transition: color .15s ease;
+
+      &:hover { color: t.$accent-100; }
+    }
+
+    .help-text {
+      color: rgba(148, 163, 184, .78);
+    }
+  }
+
+  .submit-btn {
+    width: 100%;
+    height: 42px;
+    border: none;
+    border-radius: $field-radius;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    color: t.$white;
+    background: linear-gradient(135deg, t.$accent-500 0%, t.$accent-600 100%);
+    box-shadow: 0 8px 20px rgba(37, 99, 235, .28);
+    transition: filter .18s ease, box-shadow .18s ease, transform .18s ease;
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.08);
+      box-shadow: 0 10px 24px rgba(37, 99, 235, .36);
+    }
+
+    &:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    &:focus-visible {
+      outline: 2px solid t.$accent-100;
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: .72;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+  }
+
+  .form-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(148, 163, 184, .62);
+
+    .version {
+      flex-shrink: 0;
+      white-space: nowrap;
+      color: rgba(148, 163, 184, .72);
+    }
   }
 }
 
-.captcha-row {
-  display: flex;
-  gap: 10px;
-
-  :deep(.el-input) { flex: 1; }
-}
-
-.captcha-img {
-  width: 104px;
-  height: t.$h-control;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border: 1px solid t.$border;
-  border-radius: t.$radius;
-  background: t.$surface-2;
-  font-size: 12px;
-  color: t.$text-4;
-  cursor: pointer;
-  transition: border-color .15s;
-
-  &:hover { border-color: t.$accent-600; }
-
-  img { width: 100%; height: 100%; object-fit: contain; }
-}
-
-.form-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 4px 0 22px;
-
-  .link {
-    font-size: 12.5px;
-    color: t.$accent-600;
-  }
-
-  .link--muted {
-    color: t.$text-4;
-  }
-}
-
-.btn-login {
-  width: 100%;
-  height: 40px;
-  font-size: 14px;
-  letter-spacing: 2px;
-}
-
-.login-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 30px;
-  padding-top: 18px;
-  border-top: 1px solid t.$border;
-  font-size: 11.5px;
-  color: t.$text-4;
-}
-
-/* 窄屏：左右分栏改为上下，品牌区压缩为顶部条 */
 @media (max-width: 960px) {
-  .login-page { grid-template-columns: 1fr; }
-
-  .login-brand {
-    padding: 32px 32px 24px;
-
-    .brand-title { margin-top: 20px; font-size: 22px; }
-    .cap-grid { margin-top: 20px; }
-    .brand-foot { margin-top: 24px; }
+  .login-page {
+    grid-template-columns: 1fr;
   }
 
-  .login-panel { padding: 40px 0 56px; }
+  .brand-panel {
+    display: none;
+  }
+
+  .form-panel {
+    min-height: 100vh;
+    padding: 40px 24px 28px;
+    border-left: none;
+  }
 }
 </style>
