@@ -29,6 +29,7 @@ import { listMaterialOptions } from '@/api/material/info'
 import type { MaterialOption } from '@/types/api/material/info'
 import { querySelectableSites } from '@/api/site'
 import type { SiteNode } from '@/types/api/site'
+import { checkPermi } from '@/utils/permission'
 import MatchResultPanel from './MatchResultPanel.vue'
 
 const { proxy } = getCurrentInstance() as any
@@ -272,6 +273,8 @@ function removeCase(name: string) {
 }
 
 // ==================== 匹配历史（只读，不 join 现行规则） ====================
+/** 后端匹配历史端点权限：v1 match:history 或 FE-07/FE-08 只读别名；无权限时不自动请求避免 403 */
+const canQueryHistory = checkPermi(['mes:esop:match:history', 'mes:esop:replay:query', 'mes:esop:dashboard:query'])
 const historyLoading = ref(false)
 const historyList = ref<EsopMatchRecord[]>([])
 const historyTotal = ref(0)
@@ -286,6 +289,7 @@ const historyQuery = reactive<EsopMatchHistoryQuery>({
 })
 
 function loadHistory() {
+  if (!canQueryHistory) return
   historyLoading.value = true
   listMatchHistory({ ...historyQuery })
     .then((res) => {
@@ -580,8 +584,8 @@ loadHistory()
         </el-row>
       </el-tab-pane>
 
-      <!-- ============ 匹配历史（FE-03-05 只读） ============ -->
-      <el-tab-pane label="匹配历史" name="history">
+      <!-- ============ 匹配历史（FE-03-05 只读；无 match:history 等权限时隐藏且不请求） ============ -->
+      <el-tab-pane v-if="canQueryHistory" label="匹配历史" name="history">
         <el-form ref="historyQueryRef" v-show="true" :model="historyQuery" inline>
           <el-form-item label="工单号" prop="moNo">
             <el-input v-model="historyQuery.moNo" placeholder="工单号" clearable style="width: 150px" @keyup.enter="handleHistoryQuery" />

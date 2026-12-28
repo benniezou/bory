@@ -40,9 +40,10 @@ public class ProdEmployeeController extends BaseController
     private IProdEmployeeService employeeService;
 
     /**
-     * 人员档案分页列表（编码/姓名/工种模糊，用户/状态精确）
+     * 人员档案分页列表（编码/姓名/工种模糊，用户/状态精确）；
+     * mes:esop:execution:list 为 FE-04 现场工作台选择作业员工的只读别名
      */
-    @PreAuthorize("@ss.hasPermi('production:employee:list')")
+    @PreAuthorize("@ss.hasPermi('production:employee:list') or @ss.hasPermi('mes:esop:execution:list')")
     @GetMapping("/list")
     public TableDataInfo list(ProdEmployee query)
     {
@@ -107,9 +108,10 @@ public class ProdEmployeeController extends BaseController
 
     /**
      * 员工资格只读查询（FE-04 四表分离中"资格"回显载体）：按人员档案 ID 平铺查询技能/资质行，
-     * 与 /{id}/skills 同服务同权限（production:employee:query），供无档案上下文的页面按 employeeId 直查。
+     * 与 /{id}/skills 同服务，保留 production:employee:query 并接受 FE-04 页面只读别名
+     * mes:esop:execution:list。
      */
-    @PreAuthorize("@ss.hasPermi('production:employee:query')")
+    @PreAuthorize("@ss.hasPermi('production:employee:query') or @ss.hasPermi('mes:esop:execution:list')")
     @GetMapping("/skill/list")
     public AjaxResult skillList(@RequestParam Long employeeId,
                                 @RequestParam(defaultValue = "false") boolean activeOnly)

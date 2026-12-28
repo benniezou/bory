@@ -33,9 +33,7 @@ import {
 import StepExecutionPanel from './components/StepExecutionPanel.vue'
 import EvidencePanel from './components/EvidencePanel.vue'
 import SopIssueDialog from './components/SopIssueDialog.vue'
-import { listEmployeeSkills, type ProdEmployeeSkill } from '@/api/mes/esop/employeeSkill'
-import { listUser } from '@/api/system/access/user'
-import type { User } from '@/types/api/system/access/user'
+import { listEmployeeSkills, listProdEmployeeOptions, type ProdEmployeeOption, type ProdEmployeeSkill } from '@/api/mes/esop/employeeSkill'
 import useUserStore from '@/store/modules/user'
 
 const { proxy } = getCurrentInstance() as any
@@ -44,15 +42,15 @@ const { mes_esop_match_status } = useDict('mes_esop_match_status')
 const userStore = useUserStore()
 
 // ---------------- 区域一：身份矩阵 ----------------
-/** 工号/员工选择：仅作业务标识（为谁记录查看、由谁开执行），不构成身份凭证（W02） */
+/** 作业员工：仅作业务标识（为谁记录查看、由谁开执行），不构成身份凭证（W02）；取 prod_employee.id 而非 sys_user.user_id */
 const employeeId = ref<string>()
 const employeeNo = ref('')
-const employeeOptions = ref<User[]>([])
+const employeeOptions = ref<ProdEmployeeOption[]>([])
 const employeeLoading = ref(false)
 /** 第二因素（PIN/扫码）形式服从 MES 冻结契约，FE-G29 未裁定前本页不自定义、不伪造通过 */
 const secondFactorConfirmed = ref(false)
 
-/** 资格/技能只读回显（GET /production/employee/skill/list，perm production:employee:query；四表分离之"资格"表，仅展示不参与身份判定） */
+/** 资格/技能只读回显（GET /production/employee/skill/list，employeeId 为 prod_employee.id；四表分离之"资格"表，仅展示不参与身份判定） */
 const skillRows = ref<ProdEmployeeSkill[]>([])
 const skillsLoading = ref(false)
 const skillsLoadedFor = ref<string>()
@@ -85,9 +83,12 @@ function skillExpired(row: ProdEmployeeSkill): boolean {
 
 function loadEmployees() {
   employeeLoading.value = true
-  listUser({ pageNum: 1, pageSize: 200, status: '0' })
+  return listProdEmployeeOptions({ pageNum: 1, pageSize: 200, status: 'ENABLED' })
     .then((res: any) => {
       employeeOptions.value = res.rows || []
+    })
+    .catch(() => {
+      employeeOptions.value = []
     })
     .finally(() => {
       employeeLoading.value = false
@@ -95,8 +96,8 @@ function loadEmployees() {
 }
 
 function onEmployeeChange(id?: string) {
-  const hit = employeeOptions.value.find((u: User) => String(u.userId) === String(id))
-  employeeNo.value = hit ? hit.userName || '' : ''
+  const hit = employeeOptions.value.find((u: ProdEmployeeOption) => String(u.id) === String(id))
+  employeeNo.value = hit ? hit.empCode || '' : ''
   secondFactorConfirmed.value = false
   loadSkills(id)
 }
@@ -280,13 +281,15 @@ function onExecutionChanged() {
 }
 
 onMounted(() => {
-  loadEmployees()
-  // 默认带入当前登录人（服务端登录态才是凭证，这里仅预填标识）
-  const uid = String(userStore.id || '')
-  if (uid && uid !== 'undefined') {
-    employeeId.value = uid
-    loadSkills(uid)
-  }
+  loadEmployees().then(() => {
+    // 默认带入当前登录人对应的人员档案（服务端登录态才是凭证，这里仅预填标识）
+    const uid = String(userStore.id || '')
+    const mine = employeeOptions.value.find((u: ProdEmployeeOption) => String(u.userId) === uid)
+    if (!uid || uid === 'undefined' || !mine?.id) return
+    employeeId.value = String(mine.id)
+    employeeNo.value = mine.empCode || ''
+    loadSkills(employeeId.value)
+  })
 })
 </script>
 
@@ -314,9 +317,9 @@ onMounted(() => {
           >
             <el-option
               v-for="u in employeeOptions"
-              :key="String(u.userId)"
-              :label="[u.userName, u.cnName].filter(Boolean).join(' / ')"
-              :value="String(u.userId)"
+              :key="String(u.id)"
+              :label="[u.empName, u.empCode].filter(Boolean).join(' / ')"
+              :value="String(u.id)"
             />
           </el-select>
         </el-form-item>
