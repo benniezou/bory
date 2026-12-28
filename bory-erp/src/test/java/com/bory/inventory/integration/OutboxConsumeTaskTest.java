@@ -83,7 +83,7 @@ class OutboxConsumeTaskTest
     {
         OutboxEvent event = event(1L, "QUALITY_HOLD", payload("30"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(1L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(1L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), eq("QH-2026-001"), eq("1"))).thenReturn(0L);
         when(balanceMapper.selectList(any())).thenReturn(List.of(balance(900L, "100.000000")));
 
@@ -106,7 +106,7 @@ class OutboxConsumeTaskTest
     {
         OutboxEvent event = event(2L, "QUALITY_HOLD", payload("30"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(2L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(2L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), anyString(), eq("2"))).thenReturn(0L);
         when(balanceMapper.selectList(any()))
                 .thenReturn(List.of(balance(901L, "10.000000")))
@@ -131,7 +131,7 @@ class OutboxConsumeTaskTest
     {
         OutboxEvent event = event(3L, "QUALITY_RELEASE", payload("30"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(3L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(3L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), anyString(), eq("3"))).thenReturn(0L);
         when(outboxMapper.selectSuccessByHoldId(eq(10L)))
                 .thenReturn(List.of(event(13L, "QUALITY_HOLD", payload("30"))));
@@ -148,7 +148,7 @@ class OutboxConsumeTaskTest
     {
         OutboxEvent event = event(6L, "QUALITY_RELEASE", payload("30"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(6L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(6L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), anyString(), eq("6"))).thenReturn(0L);
         when(outboxMapper.selectSuccessByHoldId(eq(10L)))
                 .thenReturn(List.of(event(13L, "QUALITY_HOLD", "{bad-json")));
@@ -168,7 +168,7 @@ class OutboxConsumeTaskTest
     {
         OutboxEvent event = event(4L, "QUALITY_HOLD", payload("30"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(4L), any(Date.class))).thenReturn(1);
+        when(outboxMapper.claim(eq(4L), any(Date.class), anyInt())).thenReturn(1);
         when(outboxMapper.countAppliedTransition(eq(10L), anyString(), eq("4"))).thenReturn(2L);
 
         task.consume();
@@ -183,7 +183,7 @@ class OutboxConsumeTaskTest
     {
         OutboxEvent event = event(5L, "QUALITY_HOLD", payload("30"));
         when(outboxMapper.selectConsumable(anyInt(), any(Date.class), anyInt())).thenReturn(List.of(event));
-        when(outboxMapper.claim(eq(5L), any(Date.class))).thenReturn(0);
+        when(outboxMapper.claim(eq(5L), any(Date.class), anyInt())).thenReturn(0);
 
         task.consume();
 

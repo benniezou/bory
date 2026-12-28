@@ -100,10 +100,11 @@ class WecomCallbackHandlerTest
         String cipher = crypto().encrypt(PLAIN_XML);
         String sig = WecomCallbackSignature.sign(TOKEN, ts, nonce, cipher);
         String body = "<xml><Encrypt><![CDATA[" + cipher + "]]></Encrypt></xml>";
+        String badSig = (sig.charAt(0) == '0' ? "1" : "0") + sig.substring(1);
         WecomCallbackHandler handler = new WecomCallbackHandler(props(), RESOLVER, List.of());
 
         assertEquals("SIGNATURE_MISMATCH", assertThrows(WecomCallbackException.class,
-                () -> handler.handlePost(new WecomCallbackRequest("0" + sig.substring(1), ts, nonce, null, body, "1.2.3.4"))).code());
+                () -> handler.handlePost(new WecomCallbackRequest(badSig, ts, nonce, null, body, "1.2.3.4"))).code());
         assertEquals("success", handler.handlePost(new WecomCallbackRequest(sig, ts, nonce, null, body, "1.2.3.4")));
         assertEquals("REPLAY_DETECTED", assertThrows(WecomCallbackException.class,
                 () -> handler.handlePost(new WecomCallbackRequest(sig, ts, nonce, null, body, "1.2.3.4"))).code());
