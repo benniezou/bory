@@ -17,6 +17,7 @@ import com.bory.sop.domain.SopCategory;
 import com.bory.sop.domain.SopMaster;
 import com.bory.sop.domain.SopVersion;
 import com.bory.sop.domain.enums.SopVersionStatus;
+import com.bory.sop.domain.vo.SopReadStandardVO;
 import com.bory.sop.domain.vo.SopStandardVO;
 import com.bory.sop.mapper.SopCategoryMapper;
 import com.bory.sop.mapper.SopMasterMapper;
@@ -51,6 +52,12 @@ public class SopMasterServiceImpl implements ISopMasterService
         List<SopStandardVO> rows = masterMapper.selectStandardPage(page, query);
         page.setRecords(rows);
         return page;
+    }
+
+    @Override
+    public List<SopReadStandardVO> listActiveEffectiveStandards()
+    {
+        return masterMapper.selectActiveEffectiveStandards();
     }
 
     @Override

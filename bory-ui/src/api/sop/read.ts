@@ -1,11 +1,29 @@
 import type { AjaxResult, TableDataInfo } from '@/types'
 import request from '@/utils/request'
-import type { SopAckRequest, SopReadAck, SopReadRecord, SopViewRequest } from './types'
+import type { SopAckRequest, SopContentSnapshot, SopReadAck, SopReadRecord, SopViewRequest } from './types'
 
 /**
  * 员工阅读与签收（对齐 SopReadController，/sop/read）
  * W04：员工身份一律取服务端登录态，请求体自报无效。
  */
+
+/** 员工侧可选生效版本（sop:read:ack；仅 ACTIVE 主档 + EFFECTIVE 当前有效版本） */
+export interface SopReadStandardOption {
+  id?: string
+  sopCode?: string
+  sopName?: string
+  currentEffectiveVersionId?: string
+  currentVersionNo?: string
+}
+
+export function listReadStandards(): Promise<AjaxResult<SopReadStandardOption[]>> {
+  return request({ url: '/sop/read/standards', method: 'get' })
+}
+
+/** 员工侧版本内容快照（sop:read:ack；仅当前生效版本可读） */
+export function getReadVersionContent(versionId: string): Promise<AjaxResult<SopContentSnapshot>> {
+  return request({ url: '/sop/read/version/' + versionId + '/content', method: 'get' })
+}
 
 /** 阅读上报（isAuthenticated 即可；仅 EFFECTIVE 版本可记录；返回阅读记录） */
 export function reportView(data: SopViewRequest): Promise<AjaxResult<SopReadRecord>> {

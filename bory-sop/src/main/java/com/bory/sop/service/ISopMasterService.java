@@ -1,7 +1,10 @@
 package com.bory.sop.service;
 
+import java.util.List;
+
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.bory.sop.domain.SopMaster;
+import com.bory.sop.domain.vo.SopReadStandardVO;
 import com.bory.sop.domain.vo.SopStandardVO;
 
 /**
@@ -10,6 +13,9 @@ import com.bory.sop.domain.vo.SopStandardVO;
 public interface ISopMasterService
 {
     IPage<SopStandardVO> page(SopMaster query, int pageNum, int pageSize);
+
+    /** 员工侧阅读签收候选：主档 ACTIVE 且当前有效版本 EFFECTIVE（最小字段）。 */
+    List<SopReadStandardVO> listActiveEffectiveStandards();
 
     SopMaster getInfo(Long id);
 

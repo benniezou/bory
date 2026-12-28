@@ -21,12 +21,15 @@ import com.bory.sop.domain.SopReadRecord;
 import com.bory.sop.domain.dto.SopAckRequest;
 import com.bory.sop.domain.dto.SopViewRequest;
 import com.bory.sop.service.ISopAckService;
+import com.bory.sop.service.ISopMasterService;
 import com.bory.sop.service.ISopReadService;
+import com.bory.sop.service.ISopVersionService;
 
 /**
  * 员工阅读与签收（§3.1.11/§3.1.12，W04：员工身份一律取服务端登录态，请求体自报无效）。
  * <p>阅读上报 isAuthenticated 即可（工作台侧另有 mes:esop:* 线）；签收动作保留员工侧动作码
- * sop:read:ack（§10.1 归并口径）。</p>
+ * sop:read:ack（§10.1 归并口径）；阅读页候选版本与当前生效版本内容快照同样以 sop:read:ack
+ * 提供最小只读入口（仅 ACTIVE+EFFECTIVE，不放开管理列表/历史快照权限）。</p>
  */
 @RestController
 @RequestMapping("/sop/read")
@@ -36,10 +39,33 @@ public class SopReadController extends BaseController
 
     private final ISopAckService ackService;
 
-    public SopReadController(ISopReadService readService, ISopAckService ackService)
+    private final ISopMasterService masterService;
+
+    private final ISopVersionService versionService;
+
+    public SopReadController(ISopReadService readService, ISopAckService ackService,
+            ISopMasterService masterService, ISopVersionService versionService)
     {
         this.readService = readService;
         this.ackService = ackService;
+        this.masterService = masterService;
+        this.versionService = versionService;
+    }
+
+    /** 员工侧可选生效版本（仅 ACTIVE 主档 + 当前有效版本 EFFECTIVE，最小字段）。 */
+    @PreAuthorize("@ss.hasPermi('sop:read:ack')")
+    @GetMapping("/standards")
+    public AjaxResult standards()
+    {
+        return AjaxResult.success(masterService.listActiveEffectiveStandards());
+    }
+
+    /** 员工侧版本内容快照（仅当前生效版本可读，不暴露历史/草稿快照）。 */
+    @PreAuthorize("@ss.hasPermi('sop:read:ack')")
+    @GetMapping("/version/{versionId}/content")
+    public AjaxResult content(@PathVariable("versionId") Long versionId)
+    {
+        return AjaxResult.success(versionService.getEffectiveSnapshot(versionId));
     }
 
     @PreAuthorize("isAuthenticated()")

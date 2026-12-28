@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Param;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.bory.sop.domain.SopMaster;
+import com.bory.sop.domain.vo.SopReadStandardVO;
 import com.bory.sop.domain.vo.SopStandardVO;
 
 /**
@@ -28,4 +29,9 @@ public interface SopMasterMapper extends BaseMapper<SopMaster>
      * 标准列表分页（join 分类名 + 当前有效/草稿版本摘要；X10 状态分列）。
      */
     List<SopStandardVO> selectStandardPage(IPage<SopStandardVO> page, @Param("query") SopMaster query);
+
+    /**
+     * 员工侧阅读签收候选：仅 ACTIVE 主档且当前有效版本 EFFECTIVE（最小字段）。
+     */
+    List<SopReadStandardVO> selectActiveEffectiveStandards();
 }

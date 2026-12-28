@@ -52,6 +52,9 @@ public interface ISopVersionService
     /** 快照回放读取（sop:standard:version：只读原始快照，FE-07 视图 A）。 */
     SopContentSnapshot getSnapshot(Long versionId);
 
+    /** 员工侧阅读：仅当前生效版本返回内容快照（非 EFFECTIVE 拒绝）。 */
+    SopContentSnapshot getEffectiveSnapshot(Long versionId);
+
     List<SopStep> listSteps(Long versionId);
 
     List<SopMedia> listMedias(Long versionId);

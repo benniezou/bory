@@ -10,11 +10,11 @@
  *
  * 支持 URL 参数直达：?versionId=xxx（ESOP 现场页跳转场景）。
  */
-import type { SopReadAck, SopReadRecord, SopStandardRow } from '@/api/sop/types'
-import { getVersionContent, listStandard } from '@/api/sop/standard'
-import { ackVersion, listMyAcks, listPendingAcks, listReadRecords, reportView } from '@/api/sop/read'
+import type { SopReadAck, SopReadRecord } from '@/api/sop/types'
+import { ackVersion, getReadVersionContent, listMyAcks, listPendingAcks, listReadRecords, listReadStandards, reportView, type SopReadStandardOption } from '@/api/sop/read'
 import { parseContentSnapshot } from '../shared'
 import SnapshotViewer from '../components/SnapshotViewer.vue'
+import { checkPermi } from '@/utils/permission'
 import { useRoute } from 'vue-router'
 
 const { proxy } = getCurrentInstance() as any
@@ -22,25 +22,30 @@ const route = useRoute()
 const { sop_ack_status, sop_read_channel, sop_ack_expire_reason } = useDict('sop_ack_status', 'sop_read_channel', 'sop_ack_expire_reason')
 
 const activeTab = ref('view')
+const canManageRead = computed(() => checkPermi(['sop:standard:list']))
 
-// ===== 版本选择（员工侧读取接口缺失，复用 sop:standard:list 的生效指针；见缺口报告） =====
-const candidates = ref<SopStandardRow[]>([])
+// ===== 版本选择（员工侧只读接口：仅 ACTIVE 主档 + EFFECTIVE 当前有效版本） =====
+const candidates = ref<SopReadStandardOption[]>([])
 const pickedVersionId = ref<string>('')
 const versionLabel = computed(() => {
-  const hit = candidates.value.find((c: SopStandardRow) => c.currentEffectiveVersionId === pickedVersionId.value)
+  const hit = candidates.value.find((c: SopReadStandardOption) => c.currentEffectiveVersionId === pickedVersionId.value)
   return hit ? `${hit.sopCode} ${hit.sopName || ''}（${hit.currentVersionNo || ''}）` : pickedVersionId.value
 })
 const channel = ref('PC')
 
 function loadCandidates() {
-  listStandard({ pageNum: 1, pageSize: 200, status: 'ACTIVE' }).then((res) => {
-    candidates.value = (res.rows || []).filter((r: SopStandardRow) => r.currentVersionStatus === 'EFFECTIVE' && r.currentEffectiveVersionId)
-    if (!pickedVersionId.value) {
-      const fromQuery = typeof route.query.versionId === 'string' ? route.query.versionId : ''
-      pickedVersionId.value = fromQuery || candidates.value[0]?.currentEffectiveVersionId || ''
-      if (pickedVersionId.value) openVersion()
-    }
-  })
+  listReadStandards()
+    .then((res) => {
+      candidates.value = res.data || []
+      if (!pickedVersionId.value) {
+        const fromQuery = typeof route.query.versionId === 'string' ? route.query.versionId : ''
+        pickedVersionId.value = fromQuery || candidates.value[0]?.currentEffectiveVersionId || ''
+        if (pickedVersionId.value) openVersion()
+      }
+    })
+    .catch(() => {
+      candidates.value = []
+    })
 }
 
 // ===== 内容查看 + 阅读上报 =====
@@ -55,15 +60,14 @@ async function openVersion() {
   snapshot.value = null
   ackState.value = null
   try {
-    const res = await getVersionContent(pickedVersionId.value)
+    const res = await getReadVersionContent(pickedVersionId.value)
     snapshot.value = res.data || null
     // 阅读上报（isAuthenticated 即可；仅 EFFECTIVE 可上报，失败不打断查看）
     await reportView({ versionId: pickedVersionId.value, channel: channel.value }).catch(() => null)
     const ackRes = await listMyAcks({ pageNum: 1, pageSize: 100 })
     ackState.value = (ackRes.rows || []).find((a: SopReadAck) => a.sopVersionId === pickedVersionId.value) || null
   } catch {
-    // 无 sop:standard:version 权限时给出指引（员工侧只读端点为后端缺口）
-    proxy?.$modal.msgWarning('无法加载版本内容快照：需要 sop:standard:version 权限（员工侧只读接口为后端缺口，见交付报告）。')
+    proxy?.$modal.msgWarning('无法加载版本内容快照：仅当前生效版本可查看，或该版本尚未生成快照。')
   } finally {
     contentLoading.value = false
   }
@@ -214,7 +218,7 @@ loadCandidates()
         <pagination v-show="acksTotal > 0" v-model:page="acksQuery.pageNum" v-model:limit="acksQuery.pageSize" :total="acksTotal" @pagination="loadAcks" />
       </el-tab-pane>
 
-      <el-tab-pane label="阅读记录" name="records">
+      <el-tab-pane v-if="canManageRead" label="阅读记录" name="records">
         <el-form inline>
           <el-form-item label="版本ID">
             <el-input v-model="recQuery.sopVersionId" placeholder="可选" clearable style="width: 180px" @keyup.enter="((recQuery.pageNum = 1), loadRecords())" />
@@ -242,7 +246,7 @@ loadCandidates()
         <pagination v-show="recTotal > 0" v-model:page="recQuery.pageNum" v-model:limit="recQuery.pageSize" :total="recTotal" @pagination="loadRecords" />
       </el-tab-pane>
 
-      <el-tab-pane label="未签收监控" name="pending">
+      <el-tab-pane v-if="canManageRead" label="未签收监控" name="pending">
         <el-form inline>
           <el-form-item label="生效版本">
             <el-select v-model="pendVersion" filterable placeholder="选择版本" style="width: 320px" @change="((pendQuery.pageNum = 1), loadPending())">

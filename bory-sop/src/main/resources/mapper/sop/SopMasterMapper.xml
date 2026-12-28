@@ -63,4 +63,16 @@
         </if>
         ORDER BY m.id DESC
     </select>
+
+    <!-- 员工侧阅读签收候选：仅 ACTIVE 主档 + 当前有效版本 EFFECTIVE；最小字段，不暴露草稿/审计口径 -->
+    <select id="selectActiveEffectiveStandards" resultType="com.bory.sop.domain.vo.SopReadStandardVO">
+        SELECT m.id, m.sop_code AS sopCode, m.sop_name AS sopName,
+               m.current_effective_version_id AS currentEffectiveVersionId,
+               ev.version_no AS currentVersionNo
+        FROM sop_master m
+        JOIN sop_version ev ON ev.id = m.current_effective_version_id
+            AND ev.sop_id = m.id AND ev.is_deleted = 0 AND ev.version_status = 'EFFECTIVE'
+        WHERE m.is_deleted = 0 AND m.status = 'ACTIVE'
+        ORDER BY m.id DESC
+    </select>
 </mapper>

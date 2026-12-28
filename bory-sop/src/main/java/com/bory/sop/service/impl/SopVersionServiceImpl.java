@@ -445,6 +445,17 @@ public class SopVersionServiceImpl implements ISopVersionService
     }
 
     @Override
+    public SopContentSnapshot getEffectiveSnapshot(Long versionId)
+    {
+        SopVersion version = get(versionId);
+        if (!SopVersionStatus.EFFECTIVE.name().equals(version.getVersionStatus()))
+        {
+            throw new ServiceException("仅当前生效版本可查看内容，当前状态: " + version.getVersionStatus());
+        }
+        return getSnapshot(versionId);
+    }
+
+    @Override
     public List<SopStep> listSteps(Long versionId)
     {
         return stepMapper.selectList(Wrappers.<SopStep>lambdaQuery()
