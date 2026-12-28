@@ -43,6 +43,13 @@ class DomainEventBusRatchetTest
      */
     private static final List<String> MIGRATED_MODULES = List.of("bory-gad", "bory-fms", "bory-sop", "bory-plm");
 
+    /**
+     * 尚未整模块迁移、但已登记的门面适配器发布点（只减不增）。
+     * bory-dataproc 仍有基线内的直发点，外呼 Outbox 适配器先行改走门面，不能把整模块误标为已迁移。
+     */
+    private static final List<String> FACADE_ADAPTER_SITES = List.of(
+            "bory-dataproc/src/main/java/com/bory/dataproc/outbound/event/SpringOutboxEventPublisher.java");
+
     private static Map<String, Integer> rawBaseline()
     {
         Map<String, Integer> map = new LinkedHashMap<>();
@@ -128,9 +135,10 @@ class DomainEventBusRatchetTest
         assertFalse(busSites.isEmpty(), "未采集到任何门面发布点，门面迁移断言将空转通过");
         List<String> facadesOutsideMigrated = busSites.stream()
                 .filter(site -> MIGRATED_MODULES.stream().noneMatch(module -> site.startsWith(module + "/")))
+                .filter(site -> !FACADE_ADAPTER_SITES.contains(site))
                 .toList();
         assertTrue(facadesOutsideMigrated.isEmpty(),
-                "门面发布点应全部位于已迁移模块，实际门面位置：" + busSites);
+                "门面发布点应全部位于已迁移模块或已登记适配器白名单，实际门面位置：" + busSites);
         int total = observed.values().stream().mapToInt(Integer::intValue).sum() + busSites.size();
         assertTrue(total >= 6, "仅识别到 " + total + " 个发布点，采集范围异常，本用例将空转通过");
     }
