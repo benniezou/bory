@@ -29,6 +29,7 @@ import {
 import { listPolicy, listPolicyStages } from '@/api/sop/policy'
 import { parsePolicySnapshot, newRequestKey, versionActions } from '../../shared'
 import SnapshotViewer from '../../components/SnapshotViewer.vue'
+import { checkPermi } from '@/utils/permission'
 
 const props = defineProps<{
   modelValue: boolean
@@ -120,7 +121,9 @@ const submitLoading = ref(false)
 async function openSubmit(v: SopVersion) {
   if (!v.effectiveTime) {
     proxy?.$modal.msgWarning('提交审核前必须设定生效时间（后端强校验），请先在「版本属性」填写。')
-    openMeta(v)
+    if (checkPermi(['sop:standard:edit'])) {
+      openMeta(v)
+    }
     return
   }
   submitTarget.value = v
@@ -394,13 +397,23 @@ watch(compareSel, async (id: string) => {
       </el-table-column>
       <el-table-column label="操作" width="330" align="left" fixed="right">
         <template #default="scope">
-          <el-button link type="primary" @click="openSnapshot(scope.row, compareSel ? versionById[compareSel] : undefined)">
+          <el-button
+            v-hasPermi="['sop:standard:version', 'mes:esop:replay:query']"
+            link
+            type="primary"
+            @click="openSnapshot(scope.row, compareSel ? versionById[compareSel] : undefined)"
+          >
             查看快照
           </el-button>
-          <el-button link type="primary" @click="openAudit(scope.row)">审核记录</el-button>
+          <el-button
+            v-hasPermi="['sop:standard:query', 'sop:standard:edit', 'mes:esop:replay:query']"
+            link
+            type="primary"
+            @click="openAudit(scope.row)"
+          >审核记录</el-button>
           <template v-if="versionActions(scope.row.versionStatus).editContent">
-            <el-button link type="primary" @click="emit('edit-content', scope.row.id!)">内容维护</el-button>
-            <el-button link type="primary" @click="openMeta(scope.row)">版本属性</el-button>
+            <el-button v-hasPermi="['sop:standard:edit']" link type="primary" @click="emit('edit-content', scope.row.id!)">内容维护</el-button>
+            <el-button v-hasPermi="['sop:standard:edit']" link type="primary" @click="openMeta(scope.row)">版本属性</el-button>
           </template>
           <el-button v-if="versionActions(scope.row.versionStatus).submit" v-hasPermi="['sop:standard:submit']" link type="success" @click="openSubmit(scope.row)">提交审核</el-button>
           <template v-if="versionActions(scope.row.versionStatus).review">

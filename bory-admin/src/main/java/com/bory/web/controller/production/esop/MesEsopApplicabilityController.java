@@ -25,7 +25,7 @@ public class MesEsopApplicabilityController extends BaseController
     @Autowired
     private IEsopApplicabilityService applicabilityService;
 
-    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('mes:esop:rule:list')")
+    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('sop:standard:edit') or @ss.hasPermi('mes:esop:rule:list')")
     @GetMapping
     public AjaxResult listBySop(@RequestParam("sopId") Long sopId)
     {

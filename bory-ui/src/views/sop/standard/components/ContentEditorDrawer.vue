@@ -13,6 +13,7 @@
 import type { SopMedia, SopStep, SopVersionDetailVO } from '@/api/sop/types'
 import { getVersionContent, getVersionDetail, saveMedias, saveSteps } from '@/api/sop/standard'
 import SnapshotViewer from '../../components/SnapshotViewer.vue'
+import { checkPermi } from '@/utils/permission'
 
 const props = defineProps<{
   modelValue: boolean
@@ -28,6 +29,7 @@ const { proxy } = getCurrentInstance() as any
 const { sop_step_type, sop_media_kind, sop_media_role } = useDict('sop_step_type', 'sop_media_kind', 'sop_media_role')
 
 const activeTab = ref('steps')
+const canViewSnapshot = computed(() => checkPermi(['sop:standard:version', 'mes:esop:replay:query']))
 const loading = ref(false)
 const saving = ref(false)
 const detail = ref<SopVersionDetailVO>({})
@@ -76,7 +78,7 @@ async function load() {
 }
 
 async function loadSnapshot() {
-  if (!props.versionId || snapshot.value) return
+  if (!props.versionId || snapshot.value || !canViewSnapshot.value) return
   snapshotLoading.value = true
   try {
     const res = await getVersionContent(props.versionId).catch(() => null)
@@ -234,7 +236,7 @@ watch(
   },
 )
 watch(activeTab, (tab: string) => {
-  if (tab === 'snapshot') loadSnapshot()
+  if (tab === 'snapshot' && canViewSnapshot.value) loadSnapshot()
 })
 </script>
 
@@ -407,7 +409,7 @@ watch(activeTab, (tab: string) => {
           </el-table>
         </el-tab-pane>
 
-        <el-tab-pane label="内容快照" name="snapshot">
+        <el-tab-pane v-if="canViewSnapshot" label="内容快照" name="snapshot">
           <SnapshotViewer :snapshot="snapshot" :loading="snapshotLoading" />
         </el-tab-pane>
       </el-tabs>

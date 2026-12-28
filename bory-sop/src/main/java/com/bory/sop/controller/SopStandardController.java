@@ -69,9 +69,10 @@ public class SopStandardController extends BaseController
     // ---------------- 主档 ----------------
 
     /**
-     * SOP 主档分页列表；mes:esop:rule:list 为 ESOP 规则表单（FE-02）SOP 下拉只读别名
+     * SOP 主档分页列表；mes:esop:rule:list 为 ESOP 规则表单（FE-02）SOP 下拉只读别名，
+     * sop:print:issue 为 SOP 打印页版本引用只读别名
      */
-    @PreAuthorize("@ss.hasPermi('sop:standard:list') or @ss.hasPermi('mes:esop:rule:list')")
+    @PreAuthorize("@ss.hasPermi('sop:standard:list') or @ss.hasPermi('mes:esop:rule:list') or @ss.hasPermi('sop:print:issue')")
     @GetMapping("/list")
     public TableDataInfo list(SopMaster query,
             @RequestParam(value = "pageNum", defaultValue = "1") int pageNum,
@@ -84,7 +85,7 @@ public class SopStandardController extends BaseController
         return table;
     }
 
-    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('mes:esop:rule:list') or @ss.hasPermi('mes:esop:replay:query')")
+    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('sop:standard:edit') or @ss.hasPermi('mes:esop:rule:list') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/{id}")
     public AjaxResult detail(@PathVariable("id") Long id)
     {
@@ -139,7 +140,7 @@ public class SopStandardController extends BaseController
         return AjaxResult.success(versionService.createDraft(id, request, SecurityUtils.getUserId()));
     }
 
-    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('mes:esop:replay:query')")
+    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('sop:standard:edit') or @ss.hasPermi('mes:esop:replay:query')")
     @GetMapping("/version/{versionId}")
     public AjaxResult versionDetail(@PathVariable("versionId") Long versionId)
     {

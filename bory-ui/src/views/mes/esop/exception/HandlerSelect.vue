@@ -2,12 +2,12 @@
 /**
  * 处理人选择（FE-06 通用）
  *
- * - 数据源：/system/user/list 远程模糊搜索（按账号）
+ * - 数据源：/system/user/options 远程模糊搜索（按账号，最小字段只读选项端点）
  * - v-model 为用户ID字符串（服务端 Long 序列化为字符串，避免精度丢失）
  * - U04 口径：SOP 类默认处理人应取 sop_master.owner_user_id；owner 查询接口无载体，
  *   调用方传入 defaultHandler 时作为初始值并展示来源提示
  */
-import { listUser } from '@/api/system/access/user'
+import { listUserOptions } from '@/api/system/access/user'
 import type { User } from '@/types/api/system/access/user'
 
 const props = defineProps<{
@@ -22,7 +22,7 @@ const loading = ref(false)
 
 function loadUsers(keyword?: string) {
   loading.value = true
-  listUser({ pageNum: 1, pageSize: 20, userName: keyword || undefined, status: '0' })
+  listUserOptions({ pageNum: 1, pageSize: 20, userName: keyword || undefined })
     .then((res) => {
       options.value = res.rows || []
     })

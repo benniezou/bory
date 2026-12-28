@@ -10,6 +10,14 @@ export function listDept(query?: DeptQueryParams): Promise<AjaxResult<Dept[]>> {
   })
 }
 
+// 查询部门下拉选项（最小字段；SOP 跨模块只读选择器使用）
+export function listDeptOptions(): Promise<AjaxResult<Dept[]>> {
+  return request({
+    url: '/system/dept/options',
+    method: 'get'
+  })
+}
+
 // 查询部门列表（排除节点）
 export function listDeptExcludeChild(deptId: number): Promise<AjaxResult<Dept[]>> {
   return request({

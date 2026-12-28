@@ -10,6 +10,15 @@ export function listRole(query: RoleQueryParams): Promise<TableDataInfo<Role[]>>
   })
 }
 
+// 查询角色下拉选项（最小字段；SOP 跨模块只读选择器使用）
+export function listRoleOptions(query?: { pageNum?: number; pageSize?: number }): Promise<TableDataInfo<Role[]>> {
+  return request({
+    url: '/system/role/options',
+    method: 'get',
+    params: query
+  })
+}
+
 // 查询角色详细
 export function getRole(roleId: number): Promise<AjaxResult<Role>> {
   return request({

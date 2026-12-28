@@ -11,7 +11,7 @@
 import type { SopPrintIssue, SopStandardRow } from '@/api/sop/types'
 import { listStandard } from '@/api/sop/standard'
 import { issuePrint, listPrintIssues, recoverPrint } from '@/api/sop/print'
-import { listUser } from '@/api/system/access/user'
+import { listUserOptions } from '@/api/system/access/user'
 
 const { proxy } = getCurrentInstance() as any
 const { sop_print_status } = useDict('sop_print_status')
@@ -35,7 +35,7 @@ function loadVersionRefs() {
 loadVersionRefs()
 
 const userOptions = ref<Array<Record<string, any>>>([])
-listUser({ pageNum: 1, pageSize: 300, status: '0' }).then((res) => (userOptions.value = (res as any).rows || []))
+listUserOptions({ pageNum: 1, pageSize: 300 }).then((res) => (userOptions.value = (res as any).rows || []))
 function userName(id?: string) {
   if (!id) return '-'
   const hit = userOptions.value.find((u: Record<string, any>) => String(u.userId) === String(id))

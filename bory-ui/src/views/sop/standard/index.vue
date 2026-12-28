@@ -11,9 +11,9 @@
 import type { SopCategory, SopMaster, SopStandardRow } from '@/api/sop/types'
 import { changeStandardStatus, getStandard, listStandard } from '@/api/sop/standard'
 import { listCategory } from '@/api/sop/category'
-import { listUser } from '@/api/system/access/user'
-import { listDept } from '@/api/system/dept'
-import { listRole } from '@/api/system/role'
+import { listUserOptions } from '@/api/system/access/user'
+import { listDeptOptions } from '@/api/system/dept'
+import { listRoleOptions } from '@/api/system/role'
 import { rowActions } from '../shared'
 import MasterFormDialog from './components/MasterFormDialog.vue'
 import ContentEditorDrawer from './components/ContentEditorDrawer.vue'
@@ -63,9 +63,9 @@ const userMap = computed(() => {
 
 function loadRefs() {
   listCategory().then((res) => (categories.value = res.data || []))
-  listUser({ pageNum: 1, pageSize: 300, status: '0' }).then((res) => (userOptions.value = (res as any).rows || []))
-  listDept().then((res) => (deptOptions.value = res.data || []))
-  listRole({ pageNum: 1, pageSize: 200 }).then((res) => (roleOptions.value = (res as any).rows || []))
+  listUserOptions({ pageNum: 1, pageSize: 300 }).then((res) => (userOptions.value = (res as any).rows || []))
+  listDeptOptions().then((res) => (deptOptions.value = res.data || []))
+  listRoleOptions({ pageNum: 1, pageSize: 200 }).then((res) => (roleOptions.value = (res as any).rows || []))
 }
 loadRefs()
 
@@ -277,7 +277,7 @@ function handleMasterStatus(row: SopStandardRow, status: string) {
                 :disabled="!rowActions(scope.row).canSubmit"
                 @click="handleSubmit(scope.row)"
               >提交审核</el-button>
-              <el-dropdown v-if="scope.row.status !== 'ARCHIVED'" trigger="click" @command="(cmd: string) => handleMasterStatus(scope.row, cmd)">
+              <el-dropdown v-if="scope.row.status !== 'ARCHIVED'" v-hasPermi="['sop:standard:edit']" trigger="click" @command="(cmd: string) => handleMasterStatus(scope.row, cmd)">
                 <el-button link type="warning" style="margin-left: 10px">启停<el-icon><arrow-down /></el-icon></el-button>
                 <template #dropdown>
                   <el-dropdown-menu>

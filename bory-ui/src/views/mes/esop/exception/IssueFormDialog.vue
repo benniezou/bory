@@ -12,6 +12,7 @@
  */
 import type { EsopIssueType, EsopIssueRegisterForm } from '@/api/mes/esop/issue'
 import { assignEsopIssue, registerEsopIssue } from '@/api/mes/esop/issue'
+import { checkPermi } from '@/utils/permission'
 import { ESOP_SOURCE_CATEGORIES, DEFAULT_HANDLER_NOTE, IDEMPOTENT_KEY_NOTE } from './constants'
 import HandlerSelect from './HandlerSelect.vue'
 
@@ -22,6 +23,7 @@ const visible = ref(false)
 const submitting = ref(false)
 const formRef = ref()
 
+const canAssign = computed(() => checkPermi(['mes:esop:exception:assign']))
 const sourceCode = ref<string>('SOP_CONTENT_ERROR')
 const form = reactive({
   sopId: undefined as string | undefined,
@@ -110,7 +112,7 @@ function handleSubmit() {
       .then((res) => {
         const issueId = res.data
         // U04：登记接口不收处理人，选了默认处理人则登记成功后补派
-        if (issueId && form.handlerUserId) {
+        if (issueId && form.handlerUserId && canAssign.value) {
           return assignEsopIssue({ issueId: String(issueId), handlerUserId: form.handlerUserId })
         }
         return null
@@ -177,7 +179,7 @@ defineExpose({ open })
           </el-radio-group>
           <div class="tip">一期阻断层级仅 L1/L2；L3/L4 属跨域门禁，基线无载体（FE-G49），须专业授权 + 影响面清单后另行落地。</div>
         </el-form-item>
-        <el-form-item label="默认处理人">
+        <el-form-item v-if="canAssign" label="默认处理人">
           <HandlerSelect v-model="form.handlerUserId" />
           <div class="tip">{{ DEFAULT_HANDLER_NOTE }}</div>
         </el-form-item>

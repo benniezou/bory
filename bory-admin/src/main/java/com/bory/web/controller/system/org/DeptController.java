@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.bory.common.annotation.Log;
 import com.bory.common.constant.UserConstants;
@@ -44,6 +45,54 @@ public class DeptController extends BaseController
     {
         List<Dept> depts = deptService.selectDeptList(dept);
         return success(depts);
+    }
+
+    /**
+     * 部门下拉选项（只返回最小字段；sop:standard:list 为 SOP 页面选择器只读别名，不扩展到部门管理端点）
+     */
+    @PreAuthorize("@ss.hasPermi('system:dept:list') or @ss.hasPermi('sop:standard:list')")
+    @GetMapping("/options")
+    public AjaxResult options()
+    {
+        List<DeptOption> rows = deptService.selectDeptList(new Dept()).stream()
+                .map(DeptOption::from)
+                .toList();
+        return success(rows);
+    }
+
+    /** 部门下拉最小字段集（不返回负责人/联系方式/审计字段）。 */
+    public static class DeptOption
+    {
+        private final Long deptId;
+        private final Long parentId;
+        private final String deptName;
+
+        private DeptOption(Long deptId, Long parentId, String deptName)
+        {
+            this.deptId = deptId;
+            this.parentId = parentId;
+            this.deptName = deptName;
+        }
+
+        static DeptOption from(Dept dept)
+        {
+            return new DeptOption(dept.getDeptId(), dept.getParentId(), dept.getDeptName());
+        }
+
+        public Long getDeptId()
+        {
+            return deptId;
+        }
+
+        public Long getParentId()
+        {
+            return parentId;
+        }
+
+        public String getDeptName()
+        {
+            return deptName;
+        }
     }
 
     /**

@@ -12,12 +12,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.bory.common.annotation.Log;
 import com.bory.common.annotation.RateLimiter;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.core.domain.entity.Dept;
 import com.bory.common.core.domain.entity.Role;
@@ -63,6 +65,60 @@ public class RoleController extends BaseController
     {
         Page<Role> page = startPage();
         return getDataTable(roleService.selectRolePage(page, role));
+    }
+
+    /**
+     * 角色下拉选项（只返回最小字段；sop:standard:list 为 SOP 页面选择器只读别名，不扩展到角色管理端点）
+     */
+    @PreAuthorize("@ss.hasPermi('system:role:list') or @ss.hasPermi('sop:standard:list')")
+    @GetMapping("/options")
+    public TableDataInfo options(
+            @RequestParam(value = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = "200") int pageSize)
+    {
+        int safePageNum = Math.max(1, pageNum);
+        int safePageSize = Math.max(1, Math.min(pageSize, 500));
+        IPage<Role> page = roleService.selectRolePage(new Page<>(safePageNum, safePageSize), new Role());
+        List<RoleOption> rows = page.getRecords().stream().map(RoleOption::from).toList();
+        TableDataInfo table = new TableDataInfo(rows, page.getTotal());
+        table.setCode(200);
+        table.setMsg("查询成功");
+        return table;
+    }
+
+    /** 角色下拉最小字段集（不返回数据范围/菜单树/审计字段）。 */
+    public static class RoleOption
+    {
+        private final Long roleId;
+        private final String roleKey;
+        private final String roleName;
+
+        private RoleOption(Long roleId, String roleKey, String roleName)
+        {
+            this.roleId = roleId;
+            this.roleKey = roleKey;
+            this.roleName = roleName;
+        }
+
+        static RoleOption from(Role role)
+        {
+            return new RoleOption(role.getRoleId(), role.getRoleKey(), role.getRoleName());
+        }
+
+        public Long getRoleId()
+        {
+            return roleId;
+        }
+
+        public String getRoleKey()
+        {
+            return roleKey;
+        }
+
+        public String getRoleName()
+        {
+            return roleName;
+        }
     }
 
     @Log(title = "角色管理", businessType = BusinessType.EXPORT)

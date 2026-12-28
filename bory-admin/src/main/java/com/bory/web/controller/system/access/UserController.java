@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import com.bory.common.annotation.Log;
@@ -24,6 +25,7 @@ import com.bory.common.annotation.RateLimiter;
 import com.bory.common.annotation.RepeatSubmit;
 import com.bory.common.core.controller.BaseController;
 import com.bory.common.core.domain.AjaxResult;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bory.common.core.domain.entity.Dept;
 import com.bory.common.core.domain.entity.Role;
@@ -79,6 +81,82 @@ public class UserController extends BaseController
     {
         Page<User> page = startPage();
         return getDataTable(userService.selectUserPage(page, user));
+    }
+
+    /**
+     * 用户下拉选项（只返回最小字段；sop:standard:list/sop:print:issue 为 SOP 页面选择器只读别名，
+     * mes:esop:exception:add/assign 为 ESOP 异常处理人选择器只读别名，不扩展到用户管理端点）
+     */
+    @PreAuthorize("@ss.hasPermi('system:user:list') or @ss.hasPermi('sop:standard:list') or @ss.hasPermi('sop:print:issue') or @ss.hasPermi('mes:esop:exception:add') or @ss.hasPermi('mes:esop:exception:assign')")
+    @GetMapping("/options")
+    public TableDataInfo options(
+            @RequestParam(value = "userName", required = false) String userName,
+            @RequestParam(value = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = "200") int pageSize)
+    {
+        User query = new User();
+        if (StringUtils.isNotEmpty(userName))
+        {
+            query.setUserName(userName.trim());
+        }
+        int safePageNum = Math.max(1, pageNum);
+        int safePageSize = Math.max(1, Math.min(pageSize, 500));
+        IPage<User> page = userService.selectUserPage(new Page<>(safePageNum, safePageSize), query);
+        List<UserOption> rows = page.getRecords().stream().map(UserOption::from).collect(Collectors.toList());
+        TableDataInfo table = new TableDataInfo(rows, page.getTotal());
+        table.setCode(200);
+        table.setMsg("查询成功");
+        return table;
+    }
+
+    /** 用户下拉最小字段集（不返回手机号/邮箱/密码等敏感或管理字段）。 */
+    public static class UserOption
+    {
+        private final Long userId;
+        private final String userName;
+        private final String cnName;
+        private final String jobCode;
+        private final Long deptId;
+
+        private UserOption(Long userId, String userName, String cnName, String jobCode, Long deptId)
+        {
+            this.userId = userId;
+            this.userName = userName;
+            this.cnName = cnName;
+            this.jobCode = jobCode;
+            this.deptId = deptId;
+        }
+
+        static UserOption from(User user)
+        {
+            return new UserOption(user.getUserId(), user.getUserName(), user.getCnName(),
+                    user.getJobCode(), user.getDeptId());
+        }
+
+        public Long getUserId()
+        {
+            return userId;
+        }
+
+        public String getUserName()
+        {
+            return userName;
+        }
+
+        public String getCnName()
+        {
+            return cnName;
+        }
+
+        public String getJobCode()
+        {
+            return jobCode;
+        }
+
+        public Long getDeptId()
+        {
+            return deptId;
+        }
     }
 
     @Log(title = "用户管理", businessType = BusinessType.EXPORT)

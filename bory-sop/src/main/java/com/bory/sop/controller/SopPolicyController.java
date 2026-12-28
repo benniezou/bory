@@ -50,7 +50,7 @@ public class SopPolicyController extends BaseController
         return table;
     }
 
-    @PreAuthorize("@ss.hasPermi('sop:standard:query')")
+    @PreAuthorize("@ss.hasPermi('sop:standard:query') or @ss.hasPermi('sop:standard:edit') or @ss.hasPermi('sop:standard:submit')")
     @GetMapping("/{id}")
     public AjaxResult detail(@PathVariable("id") Long id)
     {

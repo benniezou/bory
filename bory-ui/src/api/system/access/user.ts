@@ -11,6 +11,15 @@ export function listUser(query: UserQueryParams): Promise<TableDataInfo<User[]>>
   })
 }
 
+// 查询用户下拉选项（最小字段；SOP/ESOP 跨模块只读选择器使用）
+export function listUserOptions(query?: { pageNum?: number; pageSize?: number; userName?: string }): Promise<TableDataInfo<User[]>> {
+  return request({
+    url: '/system/user/options',
+    method: 'get',
+    params: query
+  })
+}
+
 // 查询用户详细
 export function getUser(userId?: number): Promise<UserFormDataResult> {
   return request({
