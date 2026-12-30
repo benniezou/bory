@@ -1,0 +1,11 @@
+// =============================================================
+// BZ Design System · Token 入口
+// 顺序即依赖方向：ref → semantic → component → business → density
+// 严禁在此引入 Element Plus 样式或 --el-* 变量
+// =============================================================
+
+@use './primitives.scss';
+@use './semantic.scss';
+@use './components.scss';
+@use './business.scss';
+@use './density.scss';

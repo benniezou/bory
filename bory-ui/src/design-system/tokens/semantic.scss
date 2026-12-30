@@ -1,0 +1,51 @@
+// =============================================================
+// BZ Design System · Layer 2 / Semantic — 与主题无关的语义令牌
+// 说明：颜色语义随主题变化，按本架构放在 themes/*.scss（Light 为第一主题）；
+//      本文件只放**跨主题稳定**的语义：间距、圆角、字体、层级、动效、描边。
+// 规则：只允许引用 Layer 1 的 --bz-ref-*，禁止字面值。
+// =============================================================
+
+:root {
+  // ---------- 间距语义 ----------
+  --bz-space-gap-tight: var(--bz-ref-space-2);
+  --bz-space-gap-base: var(--bz-ref-space-3);
+  --bz-space-gap-loose: var(--bz-ref-space-4);
+  --bz-space-page-pad: var(--bz-ref-space-4);
+  --bz-space-inline-xs: var(--bz-ref-space-1);
+  --bz-space-inline-sm: var(--bz-ref-space-2);
+  --bz-space-stack-sm: var(--bz-ref-space-2);
+  --bz-space-stack-base: var(--bz-ref-space-4);
+
+  // ---------- 圆角语义 ----------
+  --bz-radius-control: var(--bz-ref-radius-2);
+  --bz-radius-chip: var(--bz-ref-radius-1);
+  --bz-radius-panel: var(--bz-ref-radius-3);
+  --bz-radius-overlay: var(--bz-ref-radius-5);
+  --bz-radius-pill: var(--bz-ref-radius-pill);
+
+  // ---------- 字体语义 ----------
+  --bz-font-family-sans: var(--bz-ref-font-sans);
+  --bz-font-family-mono: var(--bz-ref-font-mono);
+  --bz-font-size-xs: var(--bz-ref-font-size-1);
+  --bz-font-size-sm: var(--bz-ref-font-size-2);
+  --bz-font-size-base: var(--bz-ref-font-size-3);
+  --bz-font-size-lg: var(--bz-ref-font-size-4);
+  --bz-font-size-title: var(--bz-ref-font-size-5);
+  --bz-line-height-tight: var(--bz-ref-line-height-tight);
+  --bz-line-height-base: var(--bz-ref-line-height-base);
+
+  // ---------- 层级语义 ----------
+  --bz-z-sticky: var(--bz-ref-z-sticky);
+  --bz-z-popover: var(--bz-ref-z-popover);
+  --bz-z-modal: var(--bz-ref-z-modal);
+
+  // ---------- 阴影语义 ----------
+  --bz-elevation-1: var(--bz-ref-shadow-1);
+  --bz-elevation-2: var(--bz-ref-shadow-2);
+
+  // ---------- 描边 / 动效语义 ----------
+  --bz-border-width: var(--bz-ref-border-width);
+  --bz-focus-width: var(--bz-ref-focus-width);
+  --bz-duration-fast: var(--bz-ref-duration-fast);
+  --bz-duration-base: var(--bz-ref-duration-base);
+}

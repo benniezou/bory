@@ -1,0 +1,25 @@
+// =============================================================
+// BZ Design System · Layer 4 / Business（业务语义别名层）
+// 严格边界：这里只做「语义别名」，**不放任何 ERP 业务规则**
+//   ✅ 允许：状态 → tone 的配色别名、表格/表单的业务化留白
+//   ❌ 禁止：状态机、权限、字典表、流程判断、接口字段
+// 规则：只允许引用 Layer 2/3 令牌（--bz-color-* / --bz-space-* / --bz-comp-*）
+// =============================================================
+
+:root {
+  // ---------- 单据状态（只取色，不定义状态本身） ----------
+  --bz-biz-status-draft: var(--bz-color-text-tertiary);
+  --bz-biz-status-pending: var(--bz-color-status-warning);
+  --bz-biz-status-posted: var(--bz-color-status-success);
+  --bz-biz-status-reversed: var(--bz-color-status-danger);
+
+  // ---------- 工作台表面 ----------
+  --bz-biz-shell-topbar-bg: var(--bz-color-surface-inverse);
+  --bz-biz-table-header-bg: var(--bz-color-surface-header);
+  --bz-biz-table-row-hover-bg: var(--bz-color-surface-hover);
+
+  // ---------- 表单/查询区留白 ----------
+  --bz-biz-form-gap: var(--bz-space-gap-base);
+  --bz-biz-filter-gap: var(--bz-space-gap-tight);
+  --bz-biz-page-pad: var(--bz-space-page-pad);
+}
