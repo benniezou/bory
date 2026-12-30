@@ -13,6 +13,7 @@ import { applyBzAppearance, clearBzDensity, getBzSnapshot, setBzDensity } from '
 const snapshot = ref(getBzSnapshot())
 const inputText = ref('MAT-0001')
 const dialogOpen = ref(false)
+const nestedOpen = ref(false)
 const lastAction = ref('启动态：未初始化')
 
 function refresh(): void {
@@ -127,8 +128,17 @@ const inputInvalid = computed(() => inputText.value.trim().length === 0)
         <p class="sc__body">这是一个真实可交互的对话框：打开时焦点进入面板，关闭后回到触发按钮。</p>
         <BzInput v-model="inputText" placeholder="在弹窗里继续输入" clearable />
         <template #footer>
+          <BzButton type="secondary" @click="nestedOpen = true">再开一层</BzButton>
           <BzButton type="secondary" @click="dialogOpen = false">取消</BzButton>
           <BzButton type="primary" @click="dialogOpen = false">确定</BzButton>
+        </template>
+      </BzDialog>
+      <BzDialog v-model="nestedOpen" title="第二层（嵌套）" :width="420">
+        <p class="sc__body">
+          多层验证：z-index 按栈深度递增；按一次 ESC 只关这一层，下层保持打开；关闭后焦点回到下层内的「再开一层」按钮。
+        </p>
+        <template #footer>
+          <BzButton type="primary" @click="nestedOpen = false">关闭本层</BzButton>
         </template>
       </BzDialog>
     </section>
