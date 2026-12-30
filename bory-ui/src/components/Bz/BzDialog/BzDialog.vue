@@ -9,10 +9,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { reportBzDiagnostics } from '../../../design-system/runtime/diagnostics.ts'
 import {
   getBzDialogDepth,
-  isTopBzDialog,
+  getBzDialogOrder,
   nextBzDialogId,
   popBzDialog,
   pushBzDialog,
+  updateBzDialogEscapePolicy,
 } from './dialog-stack.ts'
 import type { BzDialogCloseReason, BzDialogProps } from './BzDialog.types.ts'
 
@@ -39,8 +40,10 @@ const panelRef = ref<HTMLElement | null>(null)
 // ID 必须来自模块作用域，否则多层 Dialog 的 titleId 会撞车
 const dialogId = nextBzDialogId()
 const titleId = `bz-dialog-title-${dialogId}`
-/** 栈内深度（决定 z-index；仅栈顶响应 ESC） */
+/** 栈内深度下标（data-bz-dialog-depth，语义/测试用） */
 const depth = ref(0)
+/** 层级序号（z-index 计算用，单调不复用） */
+const order = ref(0)
 /**
  * 上下文外观（Scoped Density / 局部主题）：
  * 弹层 Teleport 到 body 后会脱离原来的业务容器，若主题/密度只挂在该容器上，
@@ -61,7 +64,6 @@ function captureAppearanceContext(): void {
   ctxDensity.value = densityHost?.dataset.bzDensity ?? null
   ctxTheme.value = themeHost?.dataset.bzTheme ?? null
 }
-let restoreTarget: HTMLElement | null = null
 let closing = false
 
 const dialogWidth = computed(() => (typeof props.width === 'number' ? `${props.width}px` : props.width))
@@ -134,42 +136,33 @@ function handleKeydown(event: KeyboardEvent): void {
   }
 }
 
-function handleGlobalKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || !props.modelValue) return
-  if (!props.closeOnPressEscape) return
-  // 多层弹层：只有栈顶响应 ESC，其余层必须忽略（否则一次 ESC 会连关多层）
-  if (!isTopBzDialog(dialogId)) return
-  event.stopImmediatePropagation()
-  void requestClose('escape')
-}
-
-function restoreFocus(): void {
-  const target = restoreTarget
-  restoreTarget = null
-  if (target && typeof target.focus === 'function' && document.contains(target)) {
-    target.focus()
-  }
-}
-
 watch(
   () => props.modelValue,
   (open: boolean) => {
     if (typeof document === 'undefined') return
     if (open) {
-      restoreTarget = (document.activeElement as HTMLElement | null) ?? null
       captureAppearanceContext()
-      depth.value = pushBzDialog(dialogId)
-      document.addEventListener('keydown', handleGlobalKeydown, true)
+      // 栈内记录触发点、按需挂全局监听、ESC 只派发给栈顶（全部收在 dialog-stack 里）
+      depth.value = pushBzDialog(dialogId, {
+        closeOnEsc: props.closeOnPressEscape,
+        onRequestClose: () => void requestClose('escape'),
+      })
+      order.value = getBzDialogOrder(dialogId)
       emit('open')
       void focusFirst()
     } else {
+      // 出栈时由栈校验触发点是否仍可用并恢复焦点
       popBzDialog(dialogId)
       depth.value = getBzDialogDepth(dialogId)
-      document.removeEventListener('keydown', handleGlobalKeydown, true)
-      restoreFocus()
+      order.value = getBzDialogOrder(dialogId)
     }
   },
   { immediate: true },
+)
+
+watch(
+  () => props.closeOnPressEscape,
+  (value: boolean) => updateBzDialogEscapePolicy(dialogId, value),
 )
 
 onMounted(() => {
@@ -178,9 +171,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (typeof document === 'undefined') return
-  popBzDialog(dialogId)
-  document.removeEventListener('keydown', handleGlobalKeydown, true)
-  restoreFocus()
+  // 卸载期不恢复焦点：避免父级整块销毁时把焦点抢到已被移除的元素上产生抖动
+  popBzDialog(dialogId, { restoreFocus: false })
 })
 
 defineExpose({ requestClose, focusFirst, getDepth: () => depth.value })
@@ -195,7 +187,8 @@ defineExpose({ requestClose, focusFirst, getDepth: () => depth.value })
       :data-bz-dialog-depth="depth"
       :data-bz-density="ctxDensity ?? undefined"
       :data-bz-theme="ctxTheme ?? undefined"
-      :style="{ zIndex: `calc(var(--bz-comp-overlay-z) + var(--bz-comp-overlay-z-step) * ${depth})` }"
+      :data-bz-dialog-order="order"
+      :style="{ zIndex: `calc(var(--bz-comp-overlay-z) + var(--bz-comp-overlay-z-step) * ${order})` }"
     >
       <div class="bz-dialog__mask" @click="handleMaskClick" />
       <div

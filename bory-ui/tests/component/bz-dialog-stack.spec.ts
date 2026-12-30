@@ -21,6 +21,11 @@ function roots(): HTMLElement[] {
   return Array.from(document.querySelectorAll('[data-bz-dialog-root]')) as HTMLElement[]
 }
 
+/** 焦点恢复在微任务里执行（消抖），断言前需要让它跑完 */
+async function flushFocus(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 function pressEscape(): void {
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
 }
@@ -138,6 +143,7 @@ describe('BzDialog · 多层弹层', () => {
 
     await upper.setProps({ modelValue: false })
     await nextTick()
+    await flushFocus()
     expect(document.activeElement).toBe(innerBtn)
 
     lower.unmount()
