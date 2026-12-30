@@ -4,6 +4,7 @@
 // 应用入口接入方式（后续批次）：assets/styles/index.scss 内 @use 本文件
 // =============================================================
 
+@use './styles/base.scss';
 @use './tokens/index.scss';
 @use './themes/light.scss';
 @use './styles/diagnostic.scss';
