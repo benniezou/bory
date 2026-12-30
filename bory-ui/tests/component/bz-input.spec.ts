@@ -26,6 +26,32 @@ describe('BzInput', () => {
     expect(wrapper.emitted('input')?.[0]?.[0]).toBe('MAT-01')
   })
 
+  it('受控闭环：输入 → 事件负载 → 宿主回写 → DOM 值跟随（v-model 真实链路）', async () => {
+    const wrapper = mount(BzInput, { props: { modelValue: 'A' } })
+    const input = wrapper.element.querySelector('input') as HTMLInputElement
+
+    input.value = 'AB'
+    input.dispatchEvent(new Event('input'))
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['AB'])
+
+    await wrapper.setProps({ modelValue: 'AB' })
+    expect(input.value, '宿主回写后 DOM 保持一致').toBe('AB')
+
+    await wrapper.setProps({ modelValue: 'ZZ' })
+    expect(input.value, '宿主反向赋值（联动/重置）也跟随').toBe('ZZ')
+  })
+
+  it('type=number 时事件负载仍是字符串（与 BzInputEmits 契约一致）', () => {
+    const wrapper = mount(BzInput, { props: { modelValue: '', type: 'number' } })
+    const input = wrapper.element.querySelector('input') as HTMLInputElement
+    expect(input.type).toBe('number')
+
+    input.value = '42'
+    input.dispatchEvent(new Event('input'))
+    // 浏览器对 number 输入也只给字符串；若 payload 转成 number，宿主侧比较/精度会分叉
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['42'])
+  })
+
   it('clearable：有值显示清空按钮，点击后回空并聚焦输入框', async () => {
     const wrapper = mount(BzInput, { props: { modelValue: 'x', clearable: true }, attachTo: document.body })
     const clearBtn = wrapper.element.querySelector('.bz-input__clear') as HTMLButtonElement

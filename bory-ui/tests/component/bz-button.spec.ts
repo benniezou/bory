@@ -57,6 +57,23 @@ describe('BzButton', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  it('loading 解除后恢复点击（防连点是 loading 期行为，不是永久限流）', async () => {
+    const onClick = vi.fn()
+    const wrapper = mount(BzButton, { props: { loading: true, onClick } })
+
+    await wrapper.trigger('click')
+    expect(onClick).not.toHaveBeenCalled()
+
+    await wrapper.setProps({ loading: false })
+    expect((wrapper.element as HTMLButtonElement).disabled).toBe(false)
+    expect(wrapper.find('.bz-button__spinner').exists()).toBe(false)
+    expect(wrapper.attributes('aria-busy')).toBeUndefined()
+
+    await wrapper.trigger('click')
+    await wrapper.trigger('click')
+    expect(onClick, '解除后每次点击都算，证明不是「只放行一次」').toHaveBeenCalledTimes(2)
+  })
+
   it('程序化 dispatch 的 click 也不能穿透 disabled（防冒泡绕过）', () => {
     const onClick = vi.fn()
     const wrapper = mount(BzButton, { props: { disabled: true, onClick } })

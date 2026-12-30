@@ -35,8 +35,10 @@ export function getBzDiagnostics(options: BzDiagnosticsOptions = {}): BzDiagnost
       code: 'missing-density',
       severity: 'error',
       message:
-        '[BZ] 密度未初始化：控件高度将使用 40px 诊断性兜底并描红虚线边框。' +
-        '接入方必须先调用 setBzDensity() 或 applyBzAppearance({ theme, density })。',
+        '[BZ] 密度未初始化（根节点与就近容器均未设置 data-bz-density）：' +
+        '控件高度将使用 40px 诊断性兜底并描红虚线边框。' +
+        '接入方必须先调用 setBzDensity() 或 applyBzAppearance({ theme, density })，' +
+        '或在局部容器上声明 [data-bz-density]。',
     })
   }
   const theme = getBzTheme()
