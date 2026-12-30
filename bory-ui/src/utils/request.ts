@@ -7,6 +7,46 @@ import cache from '@/plugins/cache'
 import { STORAGE_KEYS } from '@/utils/storage'
 import { saveAs } from 'file-saver'
 import useUserStore from '@/store/modules/user'
+import {
+  TRACE_ID_HEADER,
+  readTraceIdFromHeaders,
+  resolveRequestTraceId,
+  withTraceSuffix
+} from '@/utils/requestTrace'
+
+function setHeader(config: any, name: string, value: string): void {
+  if (!config.headers) config.headers = {}
+  const headers = config.headers
+  if (typeof headers.set === 'function') {
+    headers.set(name, value)
+    return
+  }
+  const lower = name.toLowerCase()
+  Object.keys(headers)
+    .filter((key) => key.toLowerCase() === lower && key !== name)
+    .forEach((key) => delete headers[key])
+  headers[name] = value
+}
+
+function resolveResponseTraceId(res: any, requestConfig?: any): string | undefined {
+  return readTraceIdFromHeaders(res?.headers) ||
+    readTraceIdFromHeaders(res?.request?.getResponseHeader?.(TRACE_ID_HEADER)) ||
+    readTraceIdFromHeaders(requestConfig?.headers) ||
+    requestConfig?.traceId
+}
+
+function buildResponseError(message: string, res: any, requestConfig: any, extra: Record<string, any> = {}): Error {
+  const traceId = resolveResponseTraceId(res, requestConfig)
+  return Object.assign(new Error(message), {
+    code: res?.data?.code ?? 500,
+    responseData: res?.data,
+    bizCode: res?.data?.bizCode,
+    httpStatus: res?.status,
+    traceId,
+    response: res,
+    ...extra
+  })
+}
 
 function isSilentAuth(config: any): boolean {
   return Boolean(config?.silentAuthDialog || config?.headers?.silentAuthDialog)
@@ -26,6 +66,26 @@ function isCanceledRequest(error: any): boolean {
 // 是否显示重新登录
 export let isRelogin = { show: false }
 
+// 业务 401 与 HTTP 401 共用单飞会话过期处理，避免并发请求重复弹窗
+function handleSessionExpired(requestConfig?: any): void {
+  if (isSilentAuth(requestConfig) || isRelogin.show) return
+  isRelogin.show = true
+  ElMessageBox.confirm('登录状态已过期，您可以继续留在该页面，或者重新登录', '系统提示', {
+    confirmButtonText: '重新登录',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(async () => {
+    try {
+      await useUserStore().logOut()
+    } finally {
+      isRelogin.show = false
+      location.href = import.meta.env.BASE_URL + 'index'
+    }
+  }).catch(() => {
+    isRelogin.show = false
+  })
+}
+
 // 创建axios实例
 const service = axios.create({
   // axios中请求配置有baseURL选项，表示请求URL公共部分
@@ -39,6 +99,10 @@ const service = axios.create({
 
 // request拦截器
 service.interceptors.request.use((config: any) => {
+  if (!config.headers) config.headers = {}
+  const traceId = resolveRequestTraceId(config.headers)
+  setHeader(config, TRACE_ID_HEADER, traceId)
+  config.traceId = traceId
   // 是否需要设置 token
   const isToken = (config.headers || {}).isToken === false
   // 是否需要防止数据重复提交
@@ -105,43 +169,34 @@ service.interceptors.response.use((res: any) => {
     // 获取错误信息
     const msg = errorCode[code] || res.data.msg || errorCode['default']
     const requestConfig = res.config || {}
+    const responseTraceId = resolveResponseTraceId(res, requestConfig)
     // 二进制数据则直接返回
     if (res.request.responseType ===  'blob' || res.request.responseType ===  'arraybuffer') {
       return res.data
     }
     if (code === 401) {
-      if (!isSilentAuth(requestConfig) && !isRelogin.show) {
-        isRelogin.show = true
-        ElMessageBox.confirm('登录状态已过期，您可以继续留在该页面，或者重新登录', '系统提示', { confirmButtonText: '重新登录', cancelButtonText: '取消', type: 'warning' }).then(async () => {
-          try {
-            await useUserStore().logOut()
-          } finally {
-            isRelogin.show = false
-            location.href = import.meta.env.BASE_URL + 'index'
-          }
-        }).catch(() => {
-          isRelogin.show = false
-        })
-      }
-      const sessionError = Object.assign(new Error('无效的会话，或者会话已过期，请重新登录。'), { code: 401, isSessionInvalid: true })
+      handleSessionExpired(requestConfig)
+      const sessionError = buildResponseError('无效的会话，或者会话已过期，请重新登录。', res, requestConfig, {
+        code: 401,
+        isSessionInvalid: true
+      })
       return Promise.reject(sessionError)
     } else if (code === 500) {
       if (!isSilentError(requestConfig)) {
-        ElMessage({ message: msg, type: 'error' })
+        ElMessage({ message: withTraceSuffix(msg, responseTraceId), type: 'error' })
       }
-      return Promise.reject(new Error(msg))
+      return Promise.reject(buildResponseError(msg, res, requestConfig, { code }))
     } else if (code === 601) {
       if (!isSilentError(requestConfig)) {
-        ElMessage({ message: msg, type: 'warning' })
+        ElMessage({ message: withTraceSuffix(msg, responseTraceId), type: 'warning' })
       }
-      return Promise.reject(new Error(msg))
+      return Promise.reject(buildResponseError(msg, res, requestConfig, { code }))
     } else if (code !== 200) {
       if (!isSilentError(requestConfig)) {
-        ElNotification.error({ title: msg })
+        ElNotification.error({ title: withTraceSuffix(msg, responseTraceId) })
       }
-      // 拒绝值带原始文案：此前 reject('error') 让调用方拿不到后端 msg（如乐观锁冲突、唯一性冲突），
-      // 页面只能显示兜底文案；仓库内无任何代码比较 'error' 字面量，改为 Error(msg) 不破坏既有分支。
-      return Promise.reject(new Error(msg))
+      // 拒绝值带原始文案、业务码、HTTP 状态与 traceId：调用方可识别 403/409/状态冲突并串联日志。
+      return Promise.reject(buildResponseError(msg, res, requestConfig, { code }))
     } else {
       return  Promise.resolve(res.data)
     }
@@ -151,12 +206,32 @@ service.interceptors.response.use((res: any) => {
       return Promise.reject(error)
     }
     const requestConfig = error?.config || {}
+    const traceId = readTraceIdFromHeaders(error?.response?.headers) ||
+      readTraceIdFromHeaders(requestConfig.headers) ||
+      requestConfig.traceId
+    const traceMeta = {
+      traceId,
+      httpStatus: error?.response?.status,
+      responseData: error?.response?.data,
+      bizCode: error?.response?.data?.bizCode
+    }
+    if (error && typeof error === 'object') Object.assign(error, traceMeta)
+    if (error?.response?.status === 401) {
+      handleSessionExpired(requestConfig)
+      return Promise.reject(Object.assign(new Error('无效的会话，或者会话已过期，请重新登录。'), {
+        code: 401,
+        isSessionInvalid: true,
+        response: error.response,
+        ...traceMeta
+      }))
+    }
     const silentError = isSilentError(requestConfig)
     if (silentError) {
       console.warn('[request] request failed', {
         url: requestConfig.url,
         status: error?.response?.status,
-        code: error?.code
+        code: error?.code,
+        traceId
       })
     } else {
       console.error(error)
@@ -171,7 +246,7 @@ service.interceptors.response.use((res: any) => {
       message = "系统接口" + message.slice(-3) + "异常"
     }
     if (!silentError) {
-      ElMessage({ message: message, type: 'error', duration: 5 * 1000 })
+      ElMessage({ message: withTraceSuffix(message, traceId), type: 'error', duration: 5 * 1000 })
     }
     return Promise.reject(error)
   }
