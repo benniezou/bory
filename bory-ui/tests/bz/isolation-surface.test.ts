@@ -33,6 +33,7 @@ const FORBIDDEN: Array<{ pattern: string; why: string }> = [
   { pattern: 'Bory', why: '替代前缀（Bory*/.bory-*/data-bory-*）：命名已冻结为 BZ，双前缀并存会做出两套契约' },
   { pattern: '.bory-', why: '替代类名前缀（冻结为 .bz-*，与登记表 selector-registry 不一致即门禁失效）' },
   { pattern: 'data-bory-', why: '替代属性前缀：属性契约与导出名必须整体切换，禁止长期双轨（半改名最危险）' },
+  { pattern: 'components/Erp', why: '业务组件层（Erp*）只能组合基础层；基础层反向依赖业务组件会让分层塌陷（2026-12-30 规则）' },
   { pattern: '--erp-', why: '存量 ERP 命名空间：BZ 只许 --bz-*，桥接层必须放应用侧（src/assets/styles），不得进 BZ 包' },
   { pattern: '@layer', why: 'CSS 分层会反转优先级：未分层样式胜过分层，BZ 若被包进 layer 会被存量 .el-* 压住' },
   { pattern: '$modal', why: '存量 ERP 的 EP 弹层封装（BZ 用自己的 BzDialog）' },
