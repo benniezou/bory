@@ -57,6 +57,12 @@ function handleInput(event: Event): void {
   emit('input', value, event)
 }
 
+/**
+ * 清空按钮：mousedown 必须 preventDefault。
+ * 原因：按钮虽 tabindex=-1 不参与 Tab 序列，但鼠标按下仍会把焦点移走 → input 先 blur
+ * （宿主通常在 blur 里跑校验/提交），随后 click 才把值清空，出现「校验看到旧值」的错序。
+ * 阻止默认焦点转移后，input 全程不失焦，blur 校验不会被无关操作打断。
+ */
 function handleClear(): void {
   if (!showClear.value) return
   emit('update:modelValue', '')
@@ -113,6 +119,7 @@ defineExpose({ focus, blur, isInteractive })
       class="bz-input__clear"
       aria-label="清空"
       tabindex="-1"
+      @mousedown.prevent
       @click="handleClear"
     >
       ×

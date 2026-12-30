@@ -37,6 +37,29 @@ describe('BzInput', () => {
     expect(document.activeElement).toBe(wrapper.element.querySelector('input'))
   })
 
+  it('清空按钮在 mousedown 阶段阻止焦点转移：input 不失焦，blur 校验不被误触发', async () => {
+    const wrapper = mount(BzInput, { props: { modelValue: 'x', clearable: true }, attachTo: document.body })
+    const input = wrapper.element.querySelector('input') as HTMLInputElement
+    const clearBtn = wrapper.element.querySelector('.bz-input__clear') as HTMLButtonElement
+
+    input.focus()
+    expect(document.activeElement).toBe(input)
+
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    clearBtn.dispatchEvent(down)
+
+    expect(down.defaultPrevented, '必须 preventDefault，否则浏览器会把焦点移到按钮').toBe(true)
+    expect(document.activeElement, '焦点仍留在输入框').toBe(input)
+    expect(wrapper.emitted('blur'), '未产生 blur，校验不会被清空动作误触发').toBeFalsy()
+
+    clearBtn.click()
+    await new Promise((r) => setTimeout(r, 0))
+    // 受控组件：清空通过事件交给宿主，DOM value 由下一次 props 更新决定，这里断言事件负载
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([''])
+    expect(wrapper.emitted('clear')).toBeTruthy()
+    expect(document.activeElement).toBe(input)
+  })
+
   it('clearable 在无值 / 禁用 / 只读时不显示清空按钮', async () => {
     const wrapper = mount(BzInput, { props: { modelValue: '', clearable: true } })
     expect(wrapper.element.querySelector('.bz-input__clear')).toBeNull()
