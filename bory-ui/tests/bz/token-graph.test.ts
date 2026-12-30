@@ -96,18 +96,30 @@ describe('BZ Token · 层级单向依赖', () => {
     assert.deepEqual(bad, [], `semantic 跨层引用：${bad.join('; ')}`)
   })
 
-  it('Component 只引用语义层/密度层，不允许直连 ref', () => {
+  it('Component 只允许依赖 Semantic / Theme / Density / Component（BZ-R01 分层规则）', () => {
+    const allowed = new Set(['semantic', 'theme', 'density', 'component'])
     const bad = decls
       .filter((d) => d.layer === 'component')
-      .flatMap((d) => refsOf(d.value).filter((r) => layerOf(r) === 'ref' || layerOf(r) === 'unknown'))
-    assert.deepEqual(bad, [], `component 直连 ref 或未知：${bad.join('; ')}`)
+      .flatMap((d) => refsOf(d.value).filter((r) => !allowed.has(layerOf(r))).map((r) => `${d.name} → ${r}(${layerOf(r)})`))
+    assert.deepEqual(bad, [], `component 越层引用：${bad.join('; ')}`)
   })
 
-  it('Business 只引用语义/组件层，不允许直连 ref', () => {
+  it('Business 只允许依赖 Semantic / Theme / Component / Business', () => {
+    const allowed = new Set(['semantic', 'theme', 'component', 'business'])
     const bad = decls
       .filter((d) => d.layer === 'business')
-      .flatMap((d) => refsOf(d.value).filter((r) => layerOf(r) === 'ref' || layerOf(r) === 'unknown'))
-    assert.deepEqual(bad, [], `business 跨层引用：${bad.join('; ')}`)
+      .flatMap((d) => refsOf(d.value).filter((r) => !allowed.has(layerOf(r))).map((r) => `${d.name} → ${r}(${layerOf(r)})`))
+    assert.deepEqual(bad, [], `business 越层引用：${bad.join('; ')}`)
+  })
+
+  it('Density 不依赖任何层，Theme 只依赖 Primitive（禁止反向依赖）', () => {
+    const densityRefs = decls.filter((d) => d.layer === 'density').flatMap((d) => refsOf(d.value))
+    assert.deepEqual(densityRefs, [], `density 出现引用：${densityRefs.join(',')}`)
+
+    const themeBad = decls
+      .filter((d) => d.layer === 'theme')
+      .flatMap((d) => refsOf(d.value).filter((r) => layerOf(r) !== 'ref').map((r) => `${d.name} → ${r}(${layerOf(r)})`))
+    assert.deepEqual(themeBad, [], `theme 反向依赖：${themeBad.join('; ')}`)
   })
 
   it('Theme（Light）只引用调色板 ref', () => {

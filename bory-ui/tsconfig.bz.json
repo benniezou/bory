@@ -5,6 +5,16 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["src/design-system/**/*.ts", "tests/bz/**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  "include": [
+    "src/design-system/**/*.ts",
+    "src/components/Bz/**/*.ts",
+    "src/components/Bz/**/*.vue",
+    "showcase/**/*.ts",
+    "showcase/**/*.vue",
+    "tests/bz/**/*.ts",
+    "tests/component/**/*.ts",
+    "vitest.bz.config.ts",
+    "vite.showcase.config.ts"
+  ],
+  "exclude": ["node_modules", "dist", "dist-showcase"]
 }

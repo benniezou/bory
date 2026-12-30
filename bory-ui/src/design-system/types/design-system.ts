@@ -37,6 +37,16 @@ export interface BzDensityScale {
   readonly layoutGap: string
 }
 
+/** 初始化诊断码 */
+export type BzDiagnosticCode = 'runtime-unsupported' | 'missing-density' | 'unknown-theme'
+
+/** 一条初始化诊断 */
+export interface BzDiagnostic {
+  readonly code: BzDiagnosticCode
+  readonly severity: 'error' | 'warn'
+  readonly message: string
+}
+
 /** 外观参数：两项都必须显式给出，BZ 不提供默认密度 */
 export interface BzAppearance {
   readonly theme: BzTheme
