@@ -112,3 +112,43 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
     )
   })
 })
+
+describe('BZ 组件 · Industrial Professional 微细节（静态契约）', () => {
+  const components = readComponents()
+  const byName = (name: string) => components.find((c) => c.name === name)!
+
+  it('BzButton：loading 为覆盖式，不得挤压文字导致宽度跳动', () => {
+    const button = byName('BzButton')
+    assert.equal(
+      /\.bz-button__spinner\s*{[^}]*position:\s*absolute/.test(button.style.replace(/\n/g, '')),
+      true,
+      'loading 指示器不是绝对定位，会出现「文字+图标」宽度跳变',
+    )
+    assert.equal(
+      /\.bz-button--loading\s+\.bz-button__label\s*{[^}]*visibility:\s*hidden/.test(
+        button.style.replace(/\n/g, ''),
+      ),
+      true,
+      'loading 时未隐藏 label 保留宽度，点击瞬间按钮宽度会变化',
+    )
+  })
+
+  it('BzInput：数字等宽（tabular-nums），便于物料编码/单号/金额纵向对齐', () => {
+    const input = byName('BzInput')
+    assert.equal(
+      /font-variant-numeric:\s*tabular-nums/.test(input.style),
+      true,
+      '输入框未启用等宽数字',
+    )
+  })
+
+  it('密度选择器容器无关：可在局部容器上覆盖（Scoped Density）', () => {
+    const density = readFileSync(join(BORY_UI_ROOT, 'src/design-system/tokens/density.scss'), 'utf8')
+    assert.equal(/\[data-bz-density='compact'\]/.test(density), true, '缺少容器无关的 compact 选择器')
+    assert.equal(
+      /:root\[data-bz-density/.test(density),
+      false,
+      '密度选择器仍绑定 :root，局部容器无法覆盖',
+    )
+  })
+})

@@ -75,3 +75,21 @@
   --bz-comp-table-row-height: var(--bz-table-row-height);
   --bz-comp-table-header-height: calc(var(--bz-table-row-height) + 4px);
 }
+
+// -------------------------------------------------------------
+// 局部密度覆盖（Scoped Density）
+// 为什么必须在密度作用域内再声明一次：
+//   --bz-comp-control-height: var(--bz-control-height, 40px) 声明在 :root，
+//   var() 会在「声明元素」上求值一次，之后以字面值继承给后代。
+//   因此仅在局部容器写 data-bz-density='compact' 时，后代拿到的仍是根上算出的 32px。
+//   做法：在三个密度属性选择器上重新声明依赖密度的组件令牌，让它在本元素求值。
+// -------------------------------------------------------------
+[data-bz-density='compact'],
+[data-bz-density='standard'],
+[data-bz-density='comfortable'] {
+  --bz-comp-control-height: var(--bz-control-height);
+  --bz-comp-control-height-sm: calc(var(--bz-control-height) - 4px);
+  --bz-comp-control-height-lg: calc(var(--bz-control-height) + 4px);
+  --bz-comp-table-row-height: var(--bz-table-row-height);
+  --bz-comp-table-header-height: calc(var(--bz-table-row-height) + 4px);
+}

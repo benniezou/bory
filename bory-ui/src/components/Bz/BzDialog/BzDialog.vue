@@ -25,6 +25,7 @@ const props = withDefaults(defineProps<BzDialogProps>(), {
   closeOnClickModal: true,
   closeOnPressEscape: true,
   teleported: true,
+  to: 'body',
   beforeClose: undefined,
 })
 
@@ -40,6 +41,26 @@ const dialogId = nextBzDialogId()
 const titleId = `bz-dialog-title-${dialogId}`
 /** 栈内深度（决定 z-index；仅栈顶响应 ESC） */
 const depth = ref(0)
+/**
+ * 上下文外观（Scoped Density / 局部主题）：
+ * 弹层 Teleport 到 body 后会脱离原来的业务容器，若主题/密度只挂在该容器上，
+ * 弹层就会丢样式。因此打开时读取触发点最近的外观容器，把属性**复制到弹层根节点**，
+ * 由 [data-bz-density='...'] 的容器无关选择器接管，令牌沿弹层子树下发。
+ */
+const ctxDensity = ref<string | null>(null)
+const ctxTheme = ref<string | null>(null)
+
+function captureAppearanceContext(): void {
+  ctxDensity.value = null
+  ctxTheme.value = null
+  if (typeof document === 'undefined') return
+  const active = document.activeElement as HTMLElement | null
+  if (!active || typeof active.closest !== 'function') return
+  const densityHost = active.closest('[data-bz-density]') as HTMLElement | null
+  const themeHost = active.closest('[data-bz-theme]') as HTMLElement | null
+  ctxDensity.value = densityHost?.dataset.bzDensity ?? null
+  ctxTheme.value = themeHost?.dataset.bzTheme ?? null
+}
 let restoreTarget: HTMLElement | null = null
 let closing = false
 
@@ -136,6 +157,7 @@ watch(
     if (typeof document === 'undefined') return
     if (open) {
       restoreTarget = (document.activeElement as HTMLElement | null) ?? null
+      captureAppearanceContext()
       depth.value = pushBzDialog(dialogId)
       document.addEventListener('keydown', handleGlobalKeydown, true)
       emit('open')
@@ -165,12 +187,14 @@ defineExpose({ requestClose, focusFirst, getDepth: () => depth.value })
 </script>
 
 <template>
-  <Teleport to="body" :disabled="!teleported">
+  <Teleport :to="to" :disabled="!teleported">
     <div
       v-if="modelValue"
       class="bz-dialog-root"
       data-bz-dialog-root
       :data-bz-dialog-depth="depth"
+      :data-bz-density="ctxDensity ?? undefined"
+      :data-bz-theme="ctxTheme ?? undefined"
       :style="{ zIndex: `calc(var(--bz-comp-overlay-z) + var(--bz-comp-overlay-z-step) * ${depth})` }"
     >
       <div class="bz-dialog__mask" @click="handleMaskClick" />

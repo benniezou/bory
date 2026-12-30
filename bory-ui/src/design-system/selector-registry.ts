@@ -31,10 +31,12 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
     'bz-button--block',
     'bz-button--danger',
     'bz-button--large',
+    'bz-button--loading',
     'bz-button--primary',
     'bz-button--secondary',
     'bz-button--small',
     'bz-button--text',
+    'bz-button__label',
     'bz-button__spinner',
   ],
   BzInput: [

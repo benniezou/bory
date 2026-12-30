@@ -72,6 +72,7 @@ defineExpose({ isDisabled })
 
 <style scoped>
 .bz-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -161,12 +162,21 @@ defineExpose({ isDisabled })
 }
 
 .bz-button__spinner {
+  /* 覆盖式加载态：spinner 绝对居中压在文字上，label 保留宽度（visibility 隐藏）
+     —— 点击瞬间按钮宽度不跳动，避免布局抖动 */
+  position: absolute;
+  inset: 0;
+  margin: auto;
   width: var(--bz-comp-button-spinner-size);
   height: var(--bz-comp-button-spinner-size);
   border: var(--bz-comp-spinner-ring-width) solid currentColor;
   border-top-color: transparent;
   border-radius: var(--bz-radius-pill);
   animation: bz-button-spin 0.8s linear infinite;
+}
+
+.bz-button--loading .bz-button__label {
+  visibility: hidden;
 }
 
 @keyframes bz-button-spin {

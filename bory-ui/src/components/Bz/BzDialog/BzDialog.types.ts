@@ -13,8 +13,14 @@ export interface BzDialogProps {
   closeOnClickModal?: boolean
   /** ESC 是否关闭，默认 true */
   closeOnPressEscape?: boolean
-  /** 是否 Teleport 到 body，默认 true（避免被父级 overflow/z-index 裁剪） */
+  /** 是否 Teleport，默认 true（避免被父级 overflow/z-index 裁剪） */
   teleported?: boolean
+  /**
+   * Teleport 目标选择器，默认 'body'。
+   * 当主题/密度挂在局部业务容器（而非 html）上时，可指定把弹层挂到该容器内，
+   * 或依赖 BzDialog 的「上下文外观继承」（见组件说明）。
+   */
+  to?: string
   /** 关闭前是否阻止（返回 true 表示拦截） */
   beforeClose?: (reason: BzDialogCloseReason) => boolean | Promise<boolean>
 }

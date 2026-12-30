@@ -12,7 +12,8 @@ const text = readTokenFile('tokens/density.scss')
 
 describe('BZ Density · 三档刻度', () => {
   it('恰好声明 compact / standard / comfortable 三档选择器', () => {
-    const selectors = text.match(/:root\[data-bz-density='[a-z]+'\]/g) ?? []
+    // 容器无关口径：选择器不得绑定 :root，必须能挂在任意容器（Scoped Density）
+    const selectors = text.match(/\[data-bz-density='[a-z]+'\]/g) ?? []
     assert.equal(selectors.length, 3, `密度选择器数量异常：${selectors.join(',')}`)
     for (const d of BZ_DENSITIES) {
       assert.ok(
@@ -22,10 +23,18 @@ describe('BZ Density · 三档刻度', () => {
     }
   })
 
+  it('密度选择器不绑定 :root（支持局部容器覆盖）', () => {
+    assert.equal(
+      /:root\[data-bz-density/.test(text),
+      false,
+      '密度选择器被锁在 :root 上，局部容器无法覆盖密度',
+    )
+  })
+
   it('每档精确给出控件高 / 行高 / 间距三个令牌', () => {
     const blocks = text
       .replace(/\/\/.*$/gm, '')
-      .split(/(?=:root\[data-bz-density)/)
+      .split(/(?=\[data-bz-density=')/)
       .filter((b) => b.includes('--bz-'))
     assert.equal(blocks.length, 3)
 
@@ -49,7 +58,7 @@ describe('BZ Density · 三档刻度', () => {
     for (const density of BZ_DENSITIES) {
       const scale = BZ_DENSITY_SCALE[density]
       assert.ok(scale, `TS 缺少 ${density} 刻度`)
-      const block = text.split(/(?=:root\[data-bz-density)/).find((b) => b.includes(`'${density}'`)) ?? ''
+      const block = text.split(/(?=\[data-bz-density=')/).find((b) => b.includes(`'${density}'`)) ?? ''
       const pick = (name: string) => new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(block)?.[1].trim()
       assert.equal(scale.controlHeight, pick('--bz-control-height'))
       assert.equal(scale.tableRowHeight, pick('--bz-table-row-height'))
@@ -59,8 +68,8 @@ describe('BZ Density · 三档刻度', () => {
 
   it('不写死默认档：三档令牌只出现在属性选择器内，且 TS 无默认密度常量', () => {
     const outside = text
-      .split(/(?=:root\[data-bz-density)/)
-      .filter((b) => !b.startsWith(':root[data-bz-density') && /--bz-(control-height|table-row-height|layout-gap)\s*:/.test(b))
+      .split(/(?=\[data-bz-density=')/)
+      .filter((b) => !b.startsWith("[data-bz-density='") && /--bz-(control-height|table-row-height|layout-gap)\s*:/.test(b))
     assert.deepEqual(outside, [], '存在不在属性选择器内的密度令牌定义（等于隐式默认档）')
 
     const src = readTokenFile('runtime/density.ts')

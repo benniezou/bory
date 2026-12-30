@@ -66,8 +66,14 @@ describe('BZ 组件 · 三档密度与 Light 主题', () => {
         attachTo: document.body,
       })
       await wrapper.vm.$nextTick()
-      // titleId 来自模块级自增 ID（保证多层不撞车），跨实例必然不同 → 归一化后再比对结构
-      snapshots.push(document.body.innerHTML.replace(/bz-dialog-title-\d+/g, 'bz-dialog-title-#'))
+      // titleId 来自模块级自增 ID；data-bz-density/theme 会被继承自当前外观上下文
+      // → 两者都要归一化，比较的是「结构是否随密度变化」
+      snapshots.push(
+        document.body.innerHTML
+          .replace(/bz-dialog-title-\d+/g, 'bz-dialog-title-#')
+          .replace(/data-bz-density="[a-z]+"/g, 'data-bz-density="#"')
+          .replace(/data-bz-theme="[a-z]+"/g, 'data-bz-theme="#"'),
+      )
       wrapper.unmount()
     }
     expect(new Set(snapshots).size).toBe(1)

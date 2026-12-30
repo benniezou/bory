@@ -15,6 +15,12 @@ const inputText = ref('MAT-0001')
 const dialogOpen = ref(false)
 const nestedOpen = ref(false)
 const lastAction = ref('启动态：未初始化')
+// 契约验证台：三层弹层、表单内回车/Tab、局部密度容器
+const layer1 = ref(false)
+const layer2 = ref(false)
+const layer3 = ref(false)
+const localDensityOpen = ref(false)
+const submitCount = ref(0)
 
 function refresh(): void {
   snapshot.value = getBzSnapshot()
@@ -39,6 +45,10 @@ function resetDensity(): void {
 const densityLabel = computed(() => snapshot.value.density ?? '未初始化（诊断态）')
 const diagnosticsVisible = computed(() => snapshot.value.density === null)
 const inputInvalid = computed(() => inputText.value.trim().length === 0)
+
+function onDemoSubmit(): void {
+  submitCount.value += 1
+}
 </script>
 
 <template>
@@ -139,6 +149,75 @@ const inputInvalid = computed(() => inputText.value.trim().length === 0)
         </p>
         <template #footer>
           <BzButton type="primary" @click="nestedOpen = false">关闭本层</BzButton>
+        </template>
+      </BzDialog>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">5. 契约验证台（每次重构后跑一遍）</h2>
+
+      <div class="sc__row">
+        <BzButton @click="layer1 = true">连续打开 3 层 Dialog</BzButton>
+        <BzButton type="secondary" @click="localDensityOpen = true">在 compact 容器内打开弹层</BzButton>
+      </div>
+      <p class="sc__hint">
+        三层：每层 z-index 递增；一次 ESC 只关栈顶；关闭后焦点回到上一层内的触发按钮。
+        compact 容器：弹层 Teleport 到 body 后会继承触发点所在容器的 data-bz-density（局部密度覆盖）。
+      </p>
+
+      <div class="sc__local" data-bz-density="compact">
+        <span class="sc__hint">这个容器自带 data-bz-density="compact"（全局密度不同也不受影响）</span>
+        <div class="sc__row">
+          <BzButton type="secondary" @click="localDensityOpen = true">容器内打开弹层</BzButton>
+          <BzInput v-model="inputText" placeholder="容器内输入（紧凑高度）" clearable />
+        </div>
+      </div>
+
+      <form class="sc__form" @submit.prevent="onDemoSubmit">
+        <BzInput v-model="inputText" placeholder="表单内输入，回车不应提交" clearable />
+        <BzButton>默认 type=button（点击不提交）</BzButton>
+        <BzButton type="text" @click="submitCount = 0">清零计数</BzButton>
+        <span class="sc__hint">submit 事件次数：{{ submitCount }}</span>
+      </form>
+      <p class="sc__hint">
+        判读口径（实测得出，勿混淆两个契约）：点击 BzButton 永不提交（原生 button，无 submit 语义）；
+        但在「表单内只有一个字段、且没有 submit 按钮」时，浏览器会做隐式提交（HTML 规范行为），
+        回车依然会触发 submit。表单场景的 Enter 语义属于业务决定，BZ 不代为决定。
+      </p>
+      <p class="sc__hint">
+        Tab 顺序：控制条 → 三个按钮 → 输入框 → 弹层内控件；弹层打开后焦点只在栈顶弹层内循环。
+      </p>
+
+      <!-- 三层栈 -->
+      <BzDialog v-model="layer1" title="第一层" :width="520">
+        <p class="sc__body">栈深 0。</p>
+        <template #footer>
+          <BzButton type="secondary" @click="layer2 = true">打开第二层</BzButton>
+          <BzButton type="primary" @click="layer1 = false">关闭第一层</BzButton>
+        </template>
+      </BzDialog>
+      <BzDialog v-model="layer2" title="第二层" :width="460">
+        <p class="sc__body">栈深 1：按 ESC 只会关掉这一层。</p>
+        <template #footer>
+          <BzButton type="secondary" @click="layer3 = true">打开第三层</BzButton>
+          <BzButton type="primary" @click="layer2 = false">关闭第二层</BzButton>
+        </template>
+      </BzDialog>
+      <BzDialog v-model="layer3" title="第三层" :width="400">
+        <p class="sc__body">栈深 2：栈顶。关闭后焦点回到第二层的「打开第三层」按钮。</p>
+        <template #footer>
+          <BzButton type="primary" @click="layer3 = false">关闭第三层</BzButton>
+        </template>
+      </BzDialog>
+
+      <!-- 局部密度容器内的弹层 -->
+      <BzDialog v-model="localDensityOpen" title="继承 compact 的弹层" :width="480">
+        <p class="sc__body">
+          本弹层挂在 body 上，但根节点被写入了 data-bz-density="compact"，因此控件走 28px 档。
+        </p>
+        <BzInput v-model="inputText" placeholder="紧凑输入" clearable />
+        <template #footer>
+          <BzButton type="primary" @click="localDensityOpen = false">关闭</BzButton>
         </template>
       </BzDialog>
     </section>
@@ -260,5 +339,22 @@ const inputInvalid = computed(() => inputText.value.trim().length === 0)
 :global(body) {
   margin: 0;
   background: var(--bz-color-surface-page);
+}
+
+/* 契约验证台：局部密度容器 + 表单 */
+.sc__local {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bz-layout-gap);
+  padding: var(--bz-comp-panel-padding);
+  border: var(--bz-border-width) dashed var(--bz-color-border-strong);
+  border-radius: var(--bz-comp-panel-radius);
+}
+
+.sc__form {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-inline-sm);
+  margin-top: var(--bz-space-stack-sm);
 }
 </style>

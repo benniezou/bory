@@ -7,24 +7,25 @@
 //        · --bz-density-state = missing（供 Showcase / 诊断逻辑读取）
 //        · styles/diagnostic.scss 对未初始化态描红虚线边框
 //        · components.scss 的组件令牌使用「40px 诊断性兜底」（40px 不在三档之列）
-// 命名：属性直接落在 :root 上（html 即 :root），与 runtime 写入 documentElement 一致。
+// 命名：属性可落在任意容器上 —— :root（html）是全局默认，局部容器（弹窗/明细表）
+//       用同一套选择器即可覆盖（Scoped Density）。runtime 仍只写 documentElement。
 // =============================================================
 
-:root[data-bz-density='compact'] {
+[data-bz-density='compact'] {
   --bz-control-height: 28px;
   --bz-table-row-height: 32px;
   --bz-layout-gap: 8px;
   --bz-density-state: compact;
 }
 
-:root[data-bz-density='standard'] {
+[data-bz-density='standard'] {
   --bz-control-height: 32px;
   --bz-table-row-height: 40px;
   --bz-layout-gap: 12px;
   --bz-density-state: standard;
 }
 
-:root[data-bz-density='comfortable'] {
+[data-bz-density='comfortable'] {
   --bz-control-height: 36px;
   --bz-table-row-height: 48px;
   --bz-layout-gap: 16px;

@@ -162,6 +162,8 @@ defineExpose({ focus, blur, isInteractive })
 }
 
 .bz-input__inner {
+  /* ERP 物料编码 / 单号 / 金额：等宽数字保证纵向对齐 */
+  font-variant-numeric: tabular-nums;
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
