@@ -1,0 +1,324 @@
+name: bz-merge-gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, master, develop]
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: 'Delivery SHA/ref to verify (default: da377a35)'
+        required: false
+        default: 'da377a35'
+        type: string
+      notify_policy:
+        description: 'Webhook policy: auto (debounced) | always (force send) | silent (never send)'
+        required: false
+        default: 'auto'
+        type: choice
+        options: [auto, always, silent]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: bz-merge-gate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+      ref: ${{ steps.check.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_ref || github.sha }}
+          fetch-depth: 0
+
+      - id: check
+        env:
+          TARGET_REF: ${{ inputs.target_ref }}
+        run: |
+          set -uo pipefail
+          REF="${TARGET_REF:-${GITHUB_SHA}}"
+          echo "ref=${REF}" >> "$GITHUB_OUTPUT"
+          if [ -d bory-ui/src/design-system ] && [ -d bory-ui/tests/bz ]; then
+            echo "ready=yes" >> "$GITHUB_OUTPUT"
+            echo "::notice::BZ 门禁前置条件满足（${REF}）"
+          else
+            echo "ready=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::跳过 BZ 门禁：${REF} 不含 bory-ui/src/design-system 或 bory-ui/tests/bz。BZ 分支尚未合并到 main 时属正常状态，不计为失败。"
+          fi
+
+  bz-gates:
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: bory-ui
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: bory-ui/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Contract tests (60 pass / 0 fail)
+        id: contract
+        run: node --test tests/bz/*.test.ts
+
+      - name: Component tests (11 files / 130 cases)
+        id: vitest
+        run: npx vitest run --config vitest.bz.config.ts
+
+      - name: BZ type check (exit 0)
+        id: tsc
+        run: npx vue-tsc -p tsconfig.bz.json
+
+      - name: Token & reference snapshot
+        id: audit
+        if: always()
+        run: |
+          set -uo pipefail
+          DS=$(grep -rhoE -- '--bz-[a-z0-9-]+:' src/design-system | sed 's/:$//' | sort -u | wc -l | tr -d ' ')
+          EN=$(grep -rhoE -- '--el-[a-z0-9-]+' src | sort -u | wc -l | tr -d ' ')
+          EF=$(grep -rlF -- '--el-' src | wc -l | tr -d ' ')
+          BIZ=$(grep -rlF -- 'components/Bz/' src/views src/layout 2>/dev/null | wc -l | tr -d ' ')
+          DUP=$(grep -rlF -- 'design-system/tokens/bz-' src/components 2>/dev/null | wc -l | tr -d ' ')
+          echo "BZ_TOKENS=${DS} | EL=${EN}/${EF} | BIZ_REFS=${BIZ} | DUP_REF=${DUP}"
+
+      - name: Docs & workspace isolation check
+        id: docscheck
+        if: always()
+        working-directory: .
+        run: |
+          set -uo pipefail
+          mkdir -p "${RUNNER_TEMP}/bz-gate"
+          LOG="${RUNNER_TEMP}/bz-gate/docs-check.log"
+          RC=0
+
+          BUI=bory-ui
+          DUP=-1; ARCH=-1; TK=-1
+          if [ ! -d "${BUI}/src/design-system" ]; then
+            echo "::error::找不到 ${BUI}/src/design-system（工作目录或子目录布局变更）"
+            RC=1
+          else
+            DUP=$(grep -rlF 'design-system/tokens/bz-' "${BUI}/src/components" | wc -l | tr -d ' ')
+            TK=$(grep -rhoE -- '--bz-[a-z0-9-]+:' "${BUI}/src/design-system" | sed 's/:$//' | sort -u | wc -l | tr -d ' ')
+          fi
+          ARCH=$(git ls-files | grep -c '^.archive/' || true)
+
+          {
+            echo "# docs-check $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+            echo
+            echo "## 1 文档口径自检（check-before-submit.sh）"
+            if [ -f docs/design/BORY-UI-INDEPENDENCE-00/gate/check-before-submit.sh ]; then
+              bash docs/design/BORY-UI-INDEPENDENCE-00/gate/check-before-submit.sh || { echo "outcome=FAIL(rc=$?)"; RC=1; }
+            else
+              echo "outcome=SKIPPED 原因=docs/ 未入库（.gitignore 第 35 行）"
+              echo "影响：197/202/205 口径与 197→204 残留仅能本地核对，CI 不覆盖。"
+              echo "本地命令：bash docs/design/BORY-UI-INDEPENDENCE-00/gate/check-before-submit.sh"
+            fi
+            echo
+            echo "## 2 组件层第二套实现引用"
+            echo "second_impl_refs=${DUP} 期望=0"
+            echo
+            echo "## 3 .archive 入库情况"
+            echo "archive_tracked=${ARCH} 期望=0"
+            echo
+            echo "## 4 令牌口径锚（唯一名，声明形态）"
+            echo "bz_tokens_unique=${TK} 基线=197"
+          } | tee "${LOG}"
+
+          [ "${DUP}" = "0" ] || { echo "::error::组件层第二套引用=${DUP}（期望 0）"; RC=1; }
+          [ "${ARCH}" = "0" ] || { echo "::error::.archive 已入库 ${ARCH} 个路径（应保持仓外）"; RC=1; }
+          if [ "${TK}" != "197" ]; then echo "::warning::令牌唯一名=${TK}，基线为 197（口径漂移需登记）"; fi
+          if [ "${TK}" = "0" ] || [ "${TK}" = "-1" ]; then echo "::error::令牌计数无效（${TK}）"; RC=1; fi
+          exit "${RC}"
+
+      - name: Send Webhook (failure or recovery)
+        id: webhook
+        if: always()
+        continue-on-error: true
+        env:
+          BZ_WEBHOOK_URL: ${{ secrets.BZ_WEBHOOK_URL }}
+          JOB_STATUS: ${{ job.status }}
+          SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          WF: bz-merge-gate.yml
+          EVENT_NAME: ${{ github.event_name }}
+          NOTIFY_POLICY: ${{ inputs.notify_policy || 'auto' }}
+          STATUS_FILE: ${{ runner.temp }}/bz-webhook-status.env
+        run: |
+          set -uo pipefail
+          emit() { printf 'WEBHOOK_STATE=%s\nWEBHOOK_REASON=%s\nWEBHOOK_HTTP=%s\nWEBHOOK_ATTEMPTS=%s\nWEBHOOK_PREV=%s\nWEBHOOK_LOOKUP=%s\nWEBHOOK_POLICY=%s\n' "$1" "$2" "$3" "$4" "${PREV:-unknown}" "${LOOKUP:-ok}" "${POLICY:-auto}" > "$STATUS_FILE"; }
+
+          POLICY="${NOTIFY_POLICY:-auto}"
+          LOOKUP="ok"
+          PREV="unknown"
+          mkdir -p "${RUNNER_TEMP}/bz-gate"
+          : > "${RUNNER_TEMP}/bz-gate/gh-prev.err"
+
+          if [ -z "${BZ_WEBHOOK_URL}" ]; then
+            emit disabled no-secret - 0
+            echo "webhook secret not configured, skip"
+            exit 0
+          fi
+
+          if [ "${POLICY}" = "silent" ]; then
+            emit skipped manual-silent - 0
+            echo "policy=silent, skip"
+            exit 0
+          fi
+
+          # 前序结论查询：手动通道只看 workflow_dispatch 基线，且失败显式留痕（不静默吞错）
+          EVENT_FILTER=""
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            EVENT_FILTER="&event=workflow_dispatch"
+          fi
+          RESP=$(curl -sS --connect-timeout 5 --max-time 15 \
+            -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPO}/actions/workflows/${WF}/runs?branch=${BRANCH}&status=completed&per_page=10${EVENT_FILTER}" \
+            2>>"${RUNNER_TEMP}/bz-gate/gh-prev.err") || LOOKUP="failed"
+          if [ "${LOOKUP}" = "ok" ]; then
+            PREV=$(printf '%s' "${RESP}" | jq -r --argjson cur "${RUN_ID}" '[.workflow_runs[]|select(.id!=$cur)|.conclusion][0] // "unknown"' 2>>"${RUNNER_TEMP}/bz-gate/gh-prev.err") \
+              || { PREV="unknown"; LOOKUP="failed"; }
+          fi
+          PREV="${PREV:-unknown}"
+
+          REASON=""
+          if [ "${POLICY}" = "always" ]; then
+            REASON="manual-forced"
+          elif [ "${JOB_STATUS}" != "success" ]; then
+            REASON="failure"
+          elif [ "${PREV}" != "unknown" ] && [ "${PREV}" != "${JOB_STATUS}" ]; then
+            REASON="recovery"
+          fi
+          if [ -z "${REASON}" ]; then
+            emit skipped unchanged-success - 0
+            echo "skip: unchanged success (prev=${PREV})"
+            exit 0
+          fi
+
+          MSG="[${REASON}] BZ gate ${REPO}@${SHA:0:7} (${BRANCH}) ${PREV} -> ${JOB_STATUS} ${RUN_URL}"
+          PAYLOAD=$(jq -n --arg t "${MSG}" '{text:$t, repo:"'"${REPO}"'", sha:"'"${SHA}"'", ref:"'"${BRANCH}"'", outcome:"'"${JOB_STATUS}"'", previous_outcome:"'"${PREV}"'", alert_reason:"'"${REASON}"'", run_url:"'"${RUN_URL}"'"}')
+
+          ATTEMPT=0
+          HTTP=-
+          OK=0
+          for i in 1 2 3; do
+            ATTEMPT=$i
+            HTTP=$(curl -sS -o "${RUNNER_TEMP}/bz-gate/webhook.resp" -w '%{http_code}' \
+              --connect-timeout 5 --max-time 20 \
+              -X POST "${BZ_WEBHOOK_URL}" -H 'Content-Type: application/json' -d "${PAYLOAD}" || echo 000)
+            case "${HTTP}" in
+              2??) OK=1; break ;;
+              429|5??) sleep $((2 ** i)) ;;
+              *) break ;;
+            esac
+          done
+
+          if [ "${OK}" = "1" ]; then
+            emit delivered "${REASON}" "${HTTP}" "${ATTEMPT}"
+          else
+            emit failed-non-blocking "${REASON}" "${HTTP}" "${ATTEMPT}"
+            echo "::warning::webhook failed http=${HTTP} after ${ATTEMPT} attempt(s) (non-blocking)"
+          fi
+
+      - name: Write Job Summary
+        if: always()
+        env:
+          CONTRACT_OUTCOME: ${{ steps.contract.outcome }}
+          VITEST_OUTCOME: ${{ steps.vitest.outcome }}
+          TSC_OUTCOME: ${{ steps.tsc.outcome }}
+          WEBHOOK_OUTCOME: ${{ steps.webhook.outcome }}
+          EVENT_NAME: ${{ github.event_name }}
+          NOTIFY_POLICY: ${{ inputs.notify_policy || 'auto' }}
+          PREV_ERR_FILE: ${{ runner.temp }}/bz-gate/gh-prev.err
+          STATUS_FILE: ${{ runner.temp }}/bz-webhook-status.env
+        run: |
+          set -uo pipefail
+          WEBHOOK_STATE="disabled"; WEBHOOK_REASON="no-secret"; WEBHOOK_HTTP="-"; WEBHOOK_ATTEMPTS="0"
+          if [ -f "${STATUS_FILE}" ]; then
+            # shellcheck disable=SC1090
+            . "${STATUS_FILE}"
+          else
+            WEBHOOK_STATE="unknown"; WEBHOOK_REASON="status-file-missing(${WEBHOOK_OUTCOME:-none})"
+          fi
+
+          case "${WEBHOOK_STATE}" in
+            delivered)           BADGE="SUCCESS"; DESC="已投递（HTTP ${WEBHOOK_HTTP}，第 ${WEBHOOK_ATTEMPTS} 次，原因 ${WEBHOOK_REASON}）" ;;
+            skipped)             BADGE="SKIPPED"; DESC="已跳过（原因 ${WEBHOOK_REASON}）" ;;
+            failed-non-blocking) BADGE="WARN";    DESC="投递失败但未阻断（HTTP ${WEBHOOK_HTTP}，尝试 ${WEBHOOK_ATTEMPTS} 次，原因 ${WEBHOOK_REASON}）" ;;
+            disabled)            BADGE="OFF";     DESC="未启用（未配置 BZ_WEBHOOK_URL）" ;;
+            *)                   BADGE="UNKNOWN"; DESC="状态未知（${WEBHOOK_REASON}）" ;;
+          esac
+
+          mkdir -p "${RUNNER_TEMP}/bz-gate-report"
+          REPORT="${RUNNER_TEMP}/bz-gate-report/acceptance-summary.md"
+
+          POLICY_DISPLAY="n/a (${EVENT_NAME})"
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            POLICY_DISPLAY="${NOTIFY_POLICY:-auto}"
+          fi
+          HAS_PREV_ERR="false"; PREV_ERR_EXCERPT=""
+          if [ -s "${PREV_ERR_FILE}" ]; then
+            HAS_PREV_ERR="true"
+            PREV_ERR_EXCERPT=$(head -c 300 "${PREV_ERR_FILE}" | tr -d '`' | tr '\r\n' '  ')
+          fi
+
+          {
+            echo "### BZ 合并门禁"
+            echo ""
+            echo "| 项 | 状态 | 说明 |"
+            echo "| :--- | :--- | :--- |"
+            echo "| 契约 | \`${CONTRACT_OUTCOME}\` | 期望 60 pass / 0 fail |"
+            echo "| 组件 | \`${VITEST_OUTCOME}\` | 期望 11 文件 / 130 例 |"
+            echo "| 类型 | \`${TSC_OUTCOME}\` | 期望 exit 0 |"
+            echo "| Notify Policy | \`${POLICY_DISPLAY}\` | 前序基线：\`${WEBHOOK_PREV:-unknown}\`（查询：\`${WEBHOOK_LOOKUP:-ok}\`） |"
+            echo "| Webhook | \`${BADGE}\` | ${DESC} |"
+            echo ""
+            echo "SHA \`${GITHUB_SHA::7}\` on \`${GITHUB_REF_NAME}\`（run ${GITHUB_RUN_ID}）"
+            echo ""
+            if [ "${WEBHOOK_STATE}" = "failed-non-blocking" ]; then
+              echo "> 告警投递未成功：查看 \`Send Webhook\` 步骤日志中的 HTTP ${WEBHOOK_HTTP} 与端点可用性；流水线结果不受影响。"
+            fi
+            if [ "${HAS_PREV_ERR}" = "true" ]; then
+              echo ""
+              echo "> 前序运行查询报错（fail-open，已按未知基线处理）。摘要：\`${PREV_ERR_EXCERPT}\`；完整内容见 artifact \`bz-gate/gh-prev.err\`。"
+            fi
+          } > "${REPORT}"
+          cat "${REPORT}" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload gate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bz-gate-report
+          path: |
+            ${{ runner.temp }}/bz-gate-report/acceptance-summary.md
+            ${{ runner.temp }}/bz-gate/gh-prev.err
+            ${{ runner.temp }}/bz-gate/docs-check.log
+            ${{ runner.temp }}/bz-gate/webhook.resp
+            ${{ runner.temp }}/bz-webhook-status.env
+          if-no-files-found: warn
+          retention-days: 30
