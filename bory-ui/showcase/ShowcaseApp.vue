@@ -233,7 +233,7 @@ function onDemoSubmit(): void {
     </section>
 
     <footer class="sc__footer">
-      <span>BZ 组件不使用 Element Plus：本页未引入任何 el-* 组件或 .el-* 样式。</span>
+      <span>BZ 组件零 Element Plus 依赖：本页未引入其组件、指令与样式（详见隔离扫描门禁）。</span>
       <span>当前外观：{{ snapshot.theme ?? '—' }} / {{ densityLabel }}</span>
     </footer>
   </main>
