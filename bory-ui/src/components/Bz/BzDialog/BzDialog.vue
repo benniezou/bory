@@ -7,6 +7,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { reportBzDiagnostics } from '../../../design-system/runtime/diagnostics.ts'
+import {
+  getBzDialogDepth,
+  isTopBzDialog,
+  nextBzDialogId,
+  popBzDialog,
+  pushBzDialog,
+} from './dialog-stack.ts'
 import type { BzDialogCloseReason, BzDialogProps } from './BzDialog.types.ts'
 
 defineOptions({ name: 'BzDialog', inheritAttrs: false })
@@ -28,8 +35,11 @@ const emit = defineEmits<{
 }>()
 
 const panelRef = ref<HTMLElement | null>(null)
-let dialogSeq = 0
-const titleId = `bz-dialog-title-${(dialogSeq += 1)}`
+// ID 必须来自模块作用域，否则多层 Dialog 的 titleId 会撞车
+const dialogId = nextBzDialogId()
+const titleId = `bz-dialog-title-${dialogId}`
+/** 栈内深度（决定 z-index；仅栈顶响应 ESC） */
+const depth = ref(0)
 let restoreTarget: HTMLElement | null = null
 let closing = false
 
@@ -106,7 +116,9 @@ function handleKeydown(event: KeyboardEvent): void {
 function handleGlobalKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || !props.modelValue) return
   if (!props.closeOnPressEscape) return
-  event.stopPropagation()
+  // 多层弹层：只有栈顶响应 ESC，其余层必须忽略（否则一次 ESC 会连关多层）
+  if (!isTopBzDialog(dialogId)) return
+  event.stopImmediatePropagation()
   void requestClose('escape')
 }
 
@@ -124,10 +136,13 @@ watch(
     if (typeof document === 'undefined') return
     if (open) {
       restoreTarget = (document.activeElement as HTMLElement | null) ?? null
+      depth.value = pushBzDialog(dialogId)
       document.addEventListener('keydown', handleGlobalKeydown, true)
       emit('open')
       void focusFirst()
     } else {
+      popBzDialog(dialogId)
+      depth.value = getBzDialogDepth(dialogId)
       document.removeEventListener('keydown', handleGlobalKeydown, true)
       restoreFocus()
     }
@@ -141,16 +156,23 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (typeof document === 'undefined') return
+  popBzDialog(dialogId)
   document.removeEventListener('keydown', handleGlobalKeydown, true)
   restoreFocus()
 })
 
-defineExpose({ requestClose, focusFirst })
+defineExpose({ requestClose, focusFirst, getDepth: () => depth.value })
 </script>
 
 <template>
   <Teleport to="body" :disabled="!teleported">
-    <div v-if="modelValue" class="bz-dialog-root" data-bz-dialog-root>
+    <div
+      v-if="modelValue"
+      class="bz-dialog-root"
+      data-bz-dialog-root
+      :data-bz-dialog-depth="depth"
+      :style="{ zIndex: `calc(var(--bz-comp-overlay-z) + var(--bz-comp-overlay-z-step) * ${depth})` }"
+    >
       <div class="bz-dialog__mask" @click="handleMaskClick" />
       <div
         ref="panelRef"
@@ -186,7 +208,7 @@ defineExpose({ requestClose, focusFirst })
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: var(--bz-comp-overlay-z);
+  /* z-index 由实例按栈深度注入（见 :style），此处不写死 */
 }
 
 .bz-dialog__mask {
@@ -200,7 +222,7 @@ defineExpose({ requestClose, focusFirst })
   display: flex;
   flex-direction: column;
   max-width: var(--bz-comp-dialog-max-width);
-  max-height: calc(100vh - 64px);
+  max-height: calc(100vh - var(--bz-comp-dialog-viewport-gutter) * 2);
   background: var(--bz-comp-panel-bg);
   color: var(--bz-comp-panel-text);
   border-radius: var(--bz-comp-overlay-radius);
@@ -232,8 +254,8 @@ defineExpose({ requestClose, focusFirst })
 
 .bz-dialog__close {
   flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
+  width: var(--bz-comp-dialog-close-size);
+  height: var(--bz-comp-dialog-close-size);
   padding: 0;
   border: 0;
   border-radius: var(--bz-radius-pill);

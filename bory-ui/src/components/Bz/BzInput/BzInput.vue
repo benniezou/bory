@@ -192,8 +192,8 @@ defineExpose({ focus, blur, isInteractive })
 
 .bz-input__clear {
   flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
+  width: var(--bz-comp-icon-size);
+  height: var(--bz-comp-icon-size);
   padding: 0;
   border: 0;
   border-radius: var(--bz-radius-pill);

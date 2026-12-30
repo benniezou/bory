@@ -94,7 +94,7 @@ defineExpose({ isDisabled })
 
 .bz-button:focus-visible {
   outline: var(--bz-comp-focus-ring-width) solid var(--bz-comp-focus-ring-color);
-  outline-offset: 1px;
+  outline-offset: var(--bz-comp-focus-ring-offset);
   border-color: var(--bz-comp-focus-border-color);
 }
 
@@ -163,7 +163,7 @@ defineExpose({ isDisabled })
 .bz-button__spinner {
   width: var(--bz-comp-button-spinner-size);
   height: var(--bz-comp-button-spinner-size);
-  border: 2px solid currentColor;
+  border: var(--bz-comp-spinner-ring-width) solid currentColor;
   border-top-color: transparent;
   border-radius: var(--bz-radius-pill);
   animation: bz-button-spin 0.8s linear infinite;

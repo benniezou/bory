@@ -2,7 +2,7 @@
  * BZ Design System · Token 字典（自动生成，勿手改）
  * 生成命令：node scripts/gen-bz-token-dictionary.mjs
  * 来源：src/design-system/tokens/*.scss + src/design-system/themes/light.scss
- * 条目数：191
+ * 条目数：197
  */
 import type { BzTokenDefinition } from '../types/design-system.ts'
 
@@ -73,13 +73,17 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-comp-control-height-sm', layer: 'component', themeScoped: false, references: ['--bz-comp-control-height'] },
   { name: '--bz-comp-control-padding-x', layer: 'component', themeScoped: false, references: ['--bz-space-gap-base'] },
   { name: '--bz-comp-control-radius', layer: 'component', themeScoped: false, references: ['--bz-radius-control'] },
-  { name: '--bz-comp-dialog-max-width', layer: 'component', themeScoped: false, references: [] },
+  { name: '--bz-comp-dialog-close-size', layer: 'component', themeScoped: false, references: [] },
+  { name: '--bz-comp-dialog-max-width', layer: 'component', themeScoped: false, references: ['--bz-comp-dialog-viewport-gutter'] },
+  { name: '--bz-comp-dialog-viewport-gutter', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-dialog-width', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-disable-cursor', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-disabled-opacity', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-focus-border-color', layer: 'component', themeScoped: false, references: ['--bz-color-focus-ring-border'] },
   { name: '--bz-comp-focus-ring-color', layer: 'component', themeScoped: false, references: ['--bz-color-focus-ring'] },
+  { name: '--bz-comp-focus-ring-offset', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-focus-ring-width', layer: 'component', themeScoped: false, references: ['--bz-focus-width'] },
+  { name: '--bz-comp-icon-size', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-input-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-card'] },
   { name: '--bz-comp-input-border', layer: 'component', themeScoped: false, references: ['--bz-color-border-default'] },
   { name: '--bz-comp-input-error-bg', layer: 'component', themeScoped: false, references: ['--bz-color-tone-bad-bg'] },
@@ -90,6 +94,7 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-comp-mask-color', layer: 'component', themeScoped: false, references: ['--bz-color-overlay'] },
   { name: '--bz-comp-overlay-radius', layer: 'component', themeScoped: false, references: ['--bz-radius-overlay'] },
   { name: '--bz-comp-overlay-z', layer: 'component', themeScoped: false, references: ['--bz-z-modal'] },
+  { name: '--bz-comp-overlay-z-step', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-panel-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-card'] },
   { name: '--bz-comp-panel-elevation', layer: 'component', themeScoped: false, references: ['--bz-elevation-2'] },
   { name: '--bz-comp-panel-footer-gap', layer: 'component', themeScoped: false, references: ['--bz-space-stack-sm'] },
@@ -97,6 +102,7 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-comp-panel-padding', layer: 'component', themeScoped: false, references: ['--bz-space-stack-base'] },
   { name: '--bz-comp-panel-radius', layer: 'component', themeScoped: false, references: ['--bz-radius-panel'] },
   { name: '--bz-comp-panel-text', layer: 'component', themeScoped: false, references: ['--bz-color-text-primary'] },
+  { name: '--bz-comp-spinner-ring-width', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-table-header-height', layer: 'component', themeScoped: false, references: ['--bz-table-row-height'] },
   { name: '--bz-comp-table-row-height', layer: 'component', themeScoped: false, references: ['--bz-table-row-height'] },
   { name: '--bz-control-height', layer: 'density', themeScoped: false, references: [] },

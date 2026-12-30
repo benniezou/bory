@@ -24,6 +24,9 @@
 
   // ---------- 焦点 / 禁用 ----------
   --bz-comp-focus-ring-width: var(--bz-focus-width);
+  --bz-comp-focus-ring-offset: 2px;
+  --bz-comp-spinner-ring-width: 2px;
+  --bz-comp-icon-size: 16px;
   --bz-comp-focus-ring-color: var(--bz-color-focus-ring);
   --bz-comp-focus-border-color: var(--bz-color-focus-ring-border);
   --bz-comp-disabled-opacity: 0.55;
@@ -60,9 +63,12 @@
   --bz-comp-panel-header-gap: var(--bz-space-stack-sm);
   --bz-comp-panel-footer-gap: var(--bz-space-stack-sm);
   --bz-comp-dialog-width: 520px;
-  --bz-comp-dialog-max-width: calc(100vw - 32px);
+  --bz-comp-dialog-max-width: calc(100vw - var(--bz-comp-dialog-viewport-gutter));
+  --bz-comp-dialog-viewport-gutter: 32px;
+  --bz-comp-dialog-close-size: 24px;
   --bz-comp-overlay-radius: var(--bz-radius-overlay);
   --bz-comp-overlay-z: var(--bz-z-modal);
+  --bz-comp-overlay-z-step: 10;
   --bz-comp-mask-color: var(--bz-color-overlay);
 
   // ---------- Table ----------
