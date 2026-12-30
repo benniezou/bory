@@ -57,14 +57,40 @@ export function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return candidates.filter(isVisibleAndInteractive)
 }
 
-function isAutofocusTarget(el: HTMLElement): boolean {
-  return el.hasAttribute('data-bz-autofocus') || el.hasAttribute('autofocus')
+const EXPLICIT_AUTOFOCUS_SELECTOR = '[data-bz-autofocus]'
+const NATIVE_AUTOFOCUS_SELECTOR = '[autofocus]'
+
+/**
+ * 把"显式声明的元素"解析成真正的可聚焦控件：
+ * 业务常在 BzInput / BzButton 这种包装组件的根节点上写 `data-bz-autofocus`，
+ * 而根节点本身不可聚焦，需要向下解析到内部的 input/button。
+ */
+function resolveFocusableTarget(el: HTMLElement): HTMLElement | null {
+  // 包装层自身不可见/被隔离时整体跳过：子元素的 computed display 不会反映
+  // 祖先的 display:none，只查子元素会把"藏起来的那一组"也聚焦掉。
+  if (!isVisibleAndInteractive(el)) return null
+  if (el.matches(FOCUSABLE_SELECTOR)) return el
+  return getFocusableElements(el)[0] ?? null
+}
+
+/** 在给定选择器的候选里找第一个能真正聚焦的目标（文档顺序） */
+function firstResolvable(container: HTMLElement, selector: string): HTMLElement | null {
+  const candidates = Array.from(container.querySelectorAll<HTMLElement>(selector))
+  for (const candidate of candidates) {
+    const resolved = resolveFocusableTarget(candidate)
+    if (resolved) return resolved
+  }
+  return null
 }
 
 /**
- * 首焦策略：显式 `[data-bz-autofocus]`/`autofocus`（业务明确指定，优先级最高）→
- * `priorityRoot`（通常是正文区）里的首个可聚焦元素 → 容器内首个 → fallback → 容器自身。
- * 显式意图必须压过文档顺序，否则"我想聚焦哪个"就无法表达。
+ * 首焦策略：
+ *  1. `[data-bz-autofocus]`（BZ 显式声明，可写在包装组件根节点上，向下解析到内部控件）
+ *  2. `[autofocus]`（原生兜底）
+ *  3. `priorityRoot`（通常是正文区）里的首个可聚焦元素
+ *  4. 容器内首个可聚焦元素
+ *  5. fallback → 容器自身（tabindex=-1）
+ * 显式意图必须压过文档顺序，否则"我想聚焦哪个字段"就无法表达。
  */
 export function focusFirstInContainer(
   container: HTMLElement | null,
@@ -73,12 +99,13 @@ export function focusFirstInContainer(
   if (!container) return null
 
   const all = getFocusableElements(container)
-  const preferred = options.priorityRoot
-    ? getFocusableElements(options.priorityRoot)
-    : []
-  const autofocus = all.find(isAutofocusTarget)
+  const preferred = options.priorityRoot ? getFocusableElements(options.priorityRoot) : []
+  // 显式声明（data-bz-*）优先于原生 autofocus，两者都强于文档顺序
+  const explicit = firstResolvable(container, EXPLICIT_AUTOFOCUS_SELECTOR)
+  const native = firstResolvable(container, NATIVE_AUTOFOCUS_SELECTOR)
   const target =
-    autofocus ??
+    explicit ??
+    native ??
     preferred[0] ??
     all[0] ??
     options.fallback ??

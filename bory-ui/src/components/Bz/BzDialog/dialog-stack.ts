@@ -18,6 +18,8 @@
  * 因此 ID 必须来自模块作用域。
  */
 
+import { scrollLock } from './scroll-lock.ts'
+
 export type BzOverlayCloseReason = 'escape'
 
 interface BzOverlayEntry {
@@ -66,6 +68,7 @@ export function pushBzDialog(id: number, options: BzOverlayRegisterOptions = {})
   const index = stack.findIndex((item) => item.id === id)
   if (index >= 0) stack.splice(index, 1)
 
+  const prevSize = stack.length
   stack.push({
     id,
     order: nextOrder,
@@ -75,6 +78,7 @@ export function pushBzDialog(id: number, options: BzOverlayRegisterOptions = {})
   })
   nextOrder += 1
   syncGlobalListener()
+  syncScrollLock(prevSize, stack.length)
   return stack.length - 1
 }
 
@@ -83,9 +87,11 @@ export function popBzDialog(id: number, options: { restoreFocus?: boolean } = {}
   const index = stack.findIndex((item) => item.id === id)
   if (index === -1) return
 
+  const prevSize = stack.length
   const [removed] = stack.splice(index, 1)
   if (stack.length === 0) nextOrder = 0
   syncGlobalListener()
+  syncScrollLock(prevSize, stack.length)
 
   if (options.restoreFocus !== false) restoreFocus(removed.restoreTarget)
 }
@@ -118,11 +124,21 @@ export function getBzDialogStackSize(): number {
   return stack.length
 }
 
-/** 测试专用：清空栈并卸载监听 */
+/** 测试专用：清空栈、卸载监听并解除滚动锁定（避免用例互相污染） */
 export function resetBzDialogStack(): void {
   stack.length = 0
   nextOrder = 0
   syncGlobalListener()
+  scrollLock.reset()
+}
+
+/**
+ * 引用计数联动：首层入栈加锁、末层出栈解锁。
+ * 中间层开关只改计数，不会让背景在仍有弹层时被放出来。
+ */
+function syncScrollLock(prevSize: number, nextSize: number): void {
+  if (prevSize === 0 && nextSize > 0) scrollLock.lock()
+  else if (prevSize > 0 && nextSize === 0) scrollLock.unlock()
 }
 
 function syncGlobalListener(): void {

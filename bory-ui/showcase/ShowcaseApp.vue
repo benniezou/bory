@@ -135,8 +135,14 @@ function onDemoSubmit(): void {
         Teleport 到 body：面板仍处于 html 文档流内，因此 `:root` 上的 BZ 令牌天然继承。ESC / 遮罩 / 关闭按钮 / 焦点恢复均可验证。
       </p>
       <BzDialog v-model="dialogOpen" title="供应商准入确认" :width="560" @close="lastAction = `dialog closed`">
-        <p class="sc__body">这是一个真实可交互的对话框：打开时焦点进入面板，关闭后回到触发按钮。</p>
-        <BzInput v-model="inputText" placeholder="在弹窗里继续输入" clearable />
+        <p class="sc__body">
+          这是一个真实可交互的对话框：打开时焦点进入面板（优先正文，不落到「关闭」按钮），
+          关闭后回到触发按钮；打开期间背景滚动被锁定（引用计数，关掉所有弹层才解锁）。
+        </p>
+        <!-- 显式首焦：写在包装容器上也生效，会向下解析到内部 input -->
+        <div data-bz-autofocus>
+          <BzInput v-model="inputText" placeholder="在弹窗里继续输入（data-bz-autofocus 包装）" clearable />
+        </div>
         <template #footer>
           <BzButton type="secondary" @click="nestedOpen = true">再开一层</BzButton>
           <BzButton type="secondary" @click="dialogOpen = false">取消</BzButton>
@@ -179,6 +185,10 @@ function onDemoSubmit(): void {
         <BzButton type="text" @click="submitCount = 0">清零计数</BzButton>
         <span class="sc__hint">submit 事件次数：{{ submitCount }}</span>
       </form>
+      <p class="sc__hint">
+        滚动锁定：打开任意弹层后滚轮不再滚动背景（body overflow=hidden + data-bz-scroll-locked），
+        多层只加计数，关掉最后一层才还原；有真实滚动条时会补 paddingRight，避免页面横向抖动。
+      </p>
       <p class="sc__hint">
         判读口径（实测得出，勿混淆两个契约）：点击 BzButton 永不提交（原生 button，无 submit 语义）；
         但在「表单内只有一个字段、且没有 submit 按钮」时，浏览器会做隐式提交（HTML 规范行为），

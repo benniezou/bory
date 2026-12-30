@@ -155,6 +155,56 @@ describe('focus-trap · Tab 循环', () => {
   })
 })
 
+describe('focus-trap · 显式声明解析（包装组件）', () => {
+  it('data-bz-autofocus 写在包装容器上时向下解析到内部输入框', () => {
+    const box = container(`
+      <button id="close">×</button>
+      <section id="body">
+        <div class="wrap" data-bz-autofocus><input id="inner" /></div>
+      </section>
+    `)
+    const body = box.querySelector('#body') as HTMLElement
+    focusFirstInContainer(box, { priorityRoot: body })
+    expect(document.activeElement).toBe(box.querySelector('#inner'))
+  })
+
+  it('隐藏的显式声明被跳过，顺延到下一个候选', () => {
+    const box = container(`
+      <section id="body">
+        <div data-bz-autofocus style="display:none"><input id="hidden" /></div>
+        <div data-bz-autofocus><input id="shown" /></div>
+      </section>
+    `)
+    const body = box.querySelector('#body') as HTMLElement
+    focusFirstInContainer(box, { priorityRoot: body })
+    expect(document.activeElement).toBe(box.querySelector('#shown'))
+  })
+
+  it('data-bz-autofocus 压过原生 autofocus（不受文档顺序影响）', () => {
+    const box = container(`
+      <section id="body">
+        <input id="native" autofocus />
+        <input id="explicit" data-bz-autofocus />
+      </section>
+    `)
+    const body = box.querySelector('#body') as HTMLElement
+    focusFirstInContainer(box, { priorityRoot: body })
+    expect(document.activeElement).toBe(box.querySelector('#explicit'))
+  })
+
+  it('只有原生 autofocus 时也能生效', () => {
+    const box = container(`
+      <section id="body">
+        <input id="first" />
+        <input id="native" autofocus />
+      </section>
+    `)
+    const body = box.querySelector('#body') as HTMLElement
+    focusFirstInContainer(box, { priorityRoot: body })
+    expect(document.activeElement).toBe(box.querySelector('#native'))
+  })
+})
+
 describe('focus-trap · 与 BzDialog 集成', () => {
   it('有正文内容时首焦落在正文输入框，而不是标题栏关闭按钮', async () => {
     const wrapper = mount(BzDialog, {
