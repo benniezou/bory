@@ -87,7 +87,7 @@ defineExpose({ focus, blur, isInteractive })
 
 <template>
   <div class="bz-input-shell" :class="wrapperClasses">
-    <span v-if="$slots.prefix" class="bz-input__prefix" aria-hidden="false"><slot name="prefix" /></span>
+    <span v-if="$slots.prefix" class="bz-input__prefix"><slot name="prefix" /></span>
     <input
       ref="inputRef"
       class="bz-input__inner"
