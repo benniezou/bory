@@ -1,6 +1,6 @@
 /**
  * BZ-05-REMEDIATE-01 · Dialog 无障碍（aria-describedby）与背景 inert / 关闭异常收口
- * 覆盖 T05 / T06 / T07 / T08 / T11 / T12 / T13 / T14 / T15 / T17
+ * 覆盖 T05 / T06 / T07 / T08 / T09 / T11 / T12 / T13 / T14 / T15 / T17
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref, type Ref } from 'vue'
@@ -419,6 +419,26 @@ describe('BZ-05-REMEDIATE-01 · Dialog 整改', () => {
     expect(document.querySelectorAll('[data-bz-inert-applied]')).toHaveLength(0)
     expect(getBzDialogStackSize()).toBe(1)
     expect(scrollLock.lockCount).toBe(1)
+  })
+
+  it('T09 打开中卸载：栈 0、锁 0、body overflow 还原且无 inert 残留', async () => {
+    createBackground()
+    const dialog = openDialog({ props: { title: 'T09' } })
+    await settle()
+
+    expect(getBzDialogStackSize()).toBe(1)
+    expect(scrollLock.isLocked).toBe(true)
+    expect(scrollLock.lockCount).toBe(1)
+    expect(document.body.style.overflow).toBe('hidden')
+
+    dialog.wrapper.unmount()
+    await settle()
+
+    expect(getBzDialogStackSize()).toBe(0)
+    expect(scrollLock.isLocked).toBe(false)
+    expect(scrollLock.lockCount).toBe(0)
+    expect(document.body.style.overflow).toBe('')
+    expect(document.querySelectorAll('[data-bz-inert-applied]')).toHaveLength(0)
   })
 
   async function expectSecondLayerClose(
