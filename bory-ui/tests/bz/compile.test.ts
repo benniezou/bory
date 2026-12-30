@@ -36,11 +36,14 @@ describe('BZ SCSS · 独立编译', () => {
     assert.ok(declared.size >= 155, `产物令牌数偏少：${declared.size}`)
   })
 
-  it('编译产物不含物理样式（本批只有令牌，不产出控件规则）', async () => {
+  it('编译产物不含 .el-* 物理样式（类选择器口径见 selector-registry）', async () => {
     const result = await sass.compileAsync(ENTRY, { style: 'compressed' })
     const css = result.css
-    // 除 :root / [data-bz-*] 令牌块外不应有普通类选择器
-    const classSelectors = css.match(/\.(?!bz-)[a-z-]+/gi) ?? []
-    assert.deepEqual(classSelectors, [], `产物出现额外类选择器：${classSelectors.join(',')}`)
+    // 口径变更（评审确认，2026-12-30）：Token Core 阶段的「普通类选择器必须为零」
+    // 已不再适用——组件开始产出 .bz-* 类后，正确口径是「只允许已登记的 .bz-*，
+    // 且禁止 .el-*」，由 tests/bz/selector-registry.test.ts 机器校验。
+    // 本断言只保留 EP 隔离这一条硬线。
+    assert.equal(css.includes('.el-'), false, '产物出现 .el- 类')
+    assert.equal(css.includes('--el-'), false, '产物出现 --el- 变量')
   })
 })
