@@ -309,16 +309,25 @@ jobs:
           } > "${REPORT}"
           cat "${REPORT}" >> "${GITHUB_STEP_SUMMARY}"
 
+      - name: Stage artifact directory
+        if: always()
+        run: |
+          set -u
+          DEST="${RUNNER_TEMP}/bz-gate-report"
+          mkdir -p "${DEST}"
+          for f in "${RUNNER_TEMP}/bz-gate/gh-prev.err" \
+                   "${RUNNER_TEMP}/bz-gate/docs-check.log" \
+                   "${RUNNER_TEMP}/bz-gate/webhook.resp" \
+                   "${RUNNER_TEMP}/bz-webhook-status.env"; do
+            if [ -f "$f" ]; then cp "$f" "${DEST}/$(basename "$f")"; fi
+          done
+          echo "staged:"; ls -1 "${DEST}" | sed 's/^/  /'
+
       - name: Upload gate report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bz-gate-report
-          path: |
-            ${{ runner.temp }}/bz-gate-report/acceptance-summary.md
-            ${{ runner.temp }}/bz-gate/gh-prev.err
-            ${{ runner.temp }}/bz-gate/docs-check.log
-            ${{ runner.temp }}/bz-gate/webhook.resp
-            ${{ runner.temp }}/bz-webhook-status.env
+          path: ${{ runner.temp }}/bz-gate-report
           if-no-files-found: warn
           retention-days: 30
