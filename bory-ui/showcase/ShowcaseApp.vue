@@ -232,6 +232,28 @@ function onDemoSubmit(): void {
       </BzDialog>
     </section>
 
+    <section class="sc__panel">
+      <h2 class="sc__h2">6. 状态语义隔离对照（业务状态 vs 交互状态）</h2>
+      <p class="sc__hint">
+        两条轴刻意不共用令牌：<b>业务状态</b>（草稿 / 待审核 / 已过账 / 已冲销）只从
+        <code>--bz-biz-status-*</code> 取值；<b>交互状态</b>（disabled / loading / invalid / readonly）
+        只从 <code>--bz-comp-*</code> 与 <code>--bz-color-*</code> 取值。把「待审核」画成黄色控件、
+        或把「禁用」当成一种业务状态，都是把两条轴混成一条。
+      </p>
+      <div class="sc__row">
+        <span class="sc__state sc__state--draft">草稿</span>
+        <span class="sc__state sc__state--pending">待审核</span>
+        <span class="sc__state sc__state--posted">已过账</span>
+        <span class="sc__state sc__state--reversed">已冲销</span>
+      </div>
+      <div class="sc__row">
+        <BzButton disabled>disabled（交互态）</BzButton>
+        <BzButton loading>loading（交互态）</BzButton>
+        <BzInput :model-value="inputText" :invalid="true" placeholder="invalid（交互态）" />
+        <BzInput :model-value="inputText" readonly placeholder="readonly（交互态）" />
+      </div>
+    </section>
+
     <footer class="sc__footer">
       <span>BZ 组件零 Element Plus 依赖：本页未引入其组件、指令与样式（详见隔离扫描门禁）。</span>
       <span>当前外观：{{ snapshot.theme ?? '—' }} / {{ densityLabel }}</span>
@@ -366,5 +388,32 @@ function onDemoSubmit(): void {
   align-items: center;
   gap: var(--bz-space-inline-sm);
   margin-top: var(--bz-space-stack-sm);
+}
+
+.sc__state {
+  display: inline-flex;
+  align-items: center;
+  height: var(--bz-control-height);
+  padding: 0 var(--bz-space-gap-base);
+  border: var(--bz-border-width) solid currentColor;
+  border-radius: var(--bz-radius-pill);
+  font-size: var(--bz-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc__state--draft {
+  color: var(--bz-biz-status-draft);
+}
+
+.sc__state--pending {
+  color: var(--bz-biz-status-pending);
+}
+
+.sc__state--posted {
+  color: var(--bz-biz-status-posted);
+}
+
+.sc__state--reversed {
+  color: var(--bz-biz-status-reversed);
 }
 </style>
