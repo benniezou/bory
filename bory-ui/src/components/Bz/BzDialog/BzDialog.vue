@@ -10,11 +10,17 @@ import { reportBzDiagnostics } from '../../../design-system/runtime/diagnostics.
 import {
   getBzDialogDepth,
   getBzDialogOrder,
+  isTopBzDialog,
   nextBzDialogId,
   popBzDialog,
   pushBzDialog,
   updateBzDialogEscapePolicy,
 } from './dialog-stack.ts'
+import {
+  focusFirstInContainer,
+  handleFocusTrapKeyDown,
+  isFocusInside,
+} from './focus-trap.ts'
 import type { BzDialogCloseReason, BzDialogProps } from './BzDialog.types.ts'
 
 defineOptions({ name: 'BzDialog', inheritAttrs: false })
@@ -37,6 +43,8 @@ const emit = defineEmits<{
 }>()
 
 const panelRef = ref<HTMLElement | null>(null)
+/** 正文区：首焦优先落在这里，避免默认落到标题栏「关闭」按钮（回车误关） */
+const bodyRef = ref<HTMLElement | null>(null)
 // ID 必须来自模块作用域，否则多层 Dialog 的 titleId 会撞车
 const dialogId = nextBzDialogId()
 const titleId = `bz-dialog-title-${dialogId}`
@@ -68,28 +76,21 @@ let closing = false
 
 const dialogWidth = computed(() => (typeof props.width === 'number' ? `${props.width}px` : props.width))
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',')
-
-function focusableItems(): HTMLElement[] {
-  const root = panelRef.value
-  if (!root) return []
-  return Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)) as HTMLElement[]
-}
-
+/**
+ * 首焦：正文区首个可聚焦元素 → 显式 [data-bz-autofocus] → 容器内首个 → 面板本身。
+ * 异步内容（过渡动画、远程表单）可能晚一拍才可聚焦，因此在微任务里再补一次尝试，
+ * 且仅在「焦点仍不在弹层内」时才动手，避免抢走用户刚点的位置。
+ */
 async function focusFirst(): Promise<void> {
   await nextTick()
-  const items = focusableItems()
-  if (items.length > 0) {
-    items[0].focus()
-  } else {
-    panelRef.value?.focus()
+  focusFirstInContainer(panelRef.value, { priorityRoot: bodyRef.value })
+
+  // 异步内容兜底：只在「什么都没聚焦」（activeElement 仍是 body）时补一次。
+  // 不能用 isFocusInside 判断——用户可能在弹层刚打开时就把焦点放到弹层外侧的控件上，
+  // 那时再抢回来属于抢焦。
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  if (typeof document !== 'undefined' && document.activeElement === document.body) {
+    focusFirstInContainer(panelRef.value, { priorityRoot: bodyRef.value })
   }
 }
 
@@ -113,27 +114,8 @@ function handleMaskClick(): void {
 }
 
 function handleKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Tab') return
-  const items = focusableItems()
-  if (items.length === 0) {
-    event.preventDefault()
-    panelRef.value?.focus()
-    return
-  }
-  const first = items[0]
-  const last = items[items.length - 1]
-  const active = document.activeElement as HTMLElement | null
-  if (event.shiftKey) {
-    if (active === first || !items.includes(active as HTMLElement)) {
-      event.preventDefault()
-      last.focus()
-    }
-    return
-  }
-  if (active === last || !items.includes(active as HTMLElement)) {
-    event.preventDefault()
-    first.focus()
-  }
+  // 多层时只有栈顶拦截 Tab（下层的循环不能和上层抢焦点）
+  handleFocusTrapKeyDown(event, panelRef.value, () => isTopBzDialog(dialogId))
 }
 
 watch(
@@ -207,7 +189,7 @@ defineExpose({ requestClose, focusFirst, getDepth: () => depth.value })
           </slot>
           <button type="button" class="bz-dialog__close" aria-label="关闭" @click="requestClose('close-button')">×</button>
         </header>
-        <div class="bz-dialog__body">
+        <div ref="bodyRef" class="bz-dialog__body">
           <slot />
         </div>
         <footer v-if="$slots.footer" class="bz-dialog__footer">
