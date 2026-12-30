@@ -10,6 +10,7 @@
  */
 import {
   BZ_DENSITIES,
+  BZ_DENSITY_ATTRIBUTE,
   BZ_DENSITY_DATASET_KEY,
   type BzDensity,
   type BzDensityScale,
@@ -55,6 +56,26 @@ export function getBzDensity(): BzDensity | null {
 export function getBzDensityScale(): BzDensityScale | null {
   const density = getBzDensity()
   return density ? BZ_DENSITY_SCALE[density] : null
+}
+
+/**
+ * 从某个元素向上解析「最近的有效密度」，用于诊断与调试。
+ * 为什么需要它：`getBzDensity()` 只读根节点，而 BZ 允许在局部容器上声明密度
+ * （`:root[data-bz-density]` 已改为容器无关 `[data-bz-density='x']`）。
+ * 若组件身处局部容器、根节点又未声明，只看根就会把「已初始化」误报成未初始化。
+ * 规则：从元素自身开始向上逐级读 `data-bz-density`，非法值跳过（不视为已初始化），
+ * 一级都没有才回落到根节点。
+ */
+export function resolveBzDensityFromElement(element: Element | null): BzDensity | null {
+  let cursor: Element | null = element
+  while (cursor) {
+    const raw = typeof cursor.getAttribute === 'function'
+      ? cursor.getAttribute(BZ_DENSITY_ATTRIBUTE)
+      : null
+    if (raw && BZ_DENSITIES.includes(raw as BzDensity)) return raw as BzDensity
+    cursor = cursor.parentElement
+  }
+  return getBzDensity()
 }
 
 /**

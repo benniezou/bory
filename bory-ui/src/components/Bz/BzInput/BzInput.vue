@@ -33,6 +33,8 @@ const emit = defineEmits<{
 
 const attrs = useAttrs()
 const inputRef = ref<HTMLInputElement | null>(null)
+/** 外壳元素引用：用于按「就近密度作用域」做诊断 */
+const rootRef = ref<HTMLElement | null>(null)
 
 const displayValue = computed(() => (props.modelValue === null || props.modelValue === undefined ? '' : String(props.modelValue)))
 const showClear = computed(() => props.clearable && !props.disabled && !props.readonly && displayValue.value.length > 0)
@@ -79,14 +81,15 @@ function blur(): void {
 }
 
 onMounted(() => {
-  reportBzDiagnostics()
+  // 传 host：局部密度容器内的输入框不应被误报为「密度未初始化」
+  reportBzDiagnostics({ host: rootRef.value })
 })
 
 defineExpose({ focus, blur, isInteractive })
 </script>
 
 <template>
-  <div class="bz-input-shell" :class="wrapperClasses">
+  <div ref="rootRef" class="bz-input-shell" :class="wrapperClasses">
     <span v-if="$slots.prefix" class="bz-input__prefix"><slot name="prefix" /></span>
     <input
       ref="inputRef"

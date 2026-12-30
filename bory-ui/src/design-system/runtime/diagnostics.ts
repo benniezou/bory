@@ -8,11 +8,16 @@
  */
 import type { BzDiagnostic, BzDiagnosticCode } from '../types/design-system.ts'
 import { getBzTheme, isBzRuntimeAvailable } from './theme.ts'
-import { getBzDensity } from './density.ts'
+import { getBzDensity, resolveBzDensityFromElement } from './density.ts'
 
 const reported = new Set<BzDiagnosticCode>()
 
-export function getBzDiagnostics(): BzDiagnostic[] {
+interface BzDiagnosticsOptions {
+  /** 传入组件根元素时，密度按「该元素向上最近一层」判定（局部密度容器不再被误报） */
+  host?: Element | null
+}
+
+export function getBzDiagnostics(options: BzDiagnosticsOptions = {}): BzDiagnostic[] {
   const list: BzDiagnostic[] = []
   if (!isBzRuntimeAvailable()) {
     list.push({
@@ -22,7 +27,10 @@ export function getBzDiagnostics(): BzDiagnostic[] {
     })
     return list
   }
-  if (getBzDensity() === null) {
+  const resolvedDensity = options.host
+    ? resolveBzDensityFromElement(options.host)
+    : getBzDensity()
+  if (resolvedDensity === null) {
     list.push({
       code: 'missing-density',
       severity: 'error',
@@ -42,9 +50,17 @@ export function getBzDiagnostics(): BzDiagnostic[] {
   return list
 }
 
-/** 上报诊断（默认 console.error）；同一 code 只报一次 */
-export function reportBzDiagnostics(log: (message: string) => void = (m) => console.error(m)): BzDiagnostic[] {
-  const diagnostics = getBzDiagnostics()
+interface BzReportOptions extends BzDiagnosticsOptions {
+  log?: (message: string) => void
+}
+
+/** 上报诊断（默认 console.error）；同一 code 只报一次。兼容旧签名：直接传 log 函数 */
+export function reportBzDiagnostics(
+  options: BzReportOptions | ((message: string) => void) = {},
+): BzDiagnostic[] {
+  const opts: BzReportOptions = typeof options === 'function' ? { log: options } : options
+  const log = opts.log ?? ((m: string) => console.error(m))
+  const diagnostics = getBzDiagnostics({ host: opts.host })
   for (const item of diagnostics) {
     if (reported.has(item.code)) continue
     reported.add(item.code)

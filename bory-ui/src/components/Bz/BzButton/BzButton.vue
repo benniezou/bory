@@ -4,7 +4,7 @@
   键盘：原生 <button>，Enter / Space 由浏览器语义触发 click，不额外绑定 keydown 以免双触发
 -->
 <script setup lang="ts">
-import { computed, onMounted, useAttrs } from 'vue'
+import { computed, onMounted, ref, useAttrs } from 'vue'
 import { reportBzDiagnostics } from '../../../design-system/runtime/diagnostics.ts'
 import type { BzButtonProps } from './BzButton.types.ts'
 
@@ -21,6 +21,8 @@ const props = withDefaults(defineProps<BzButtonProps>(), {
 
 const emit = defineEmits<{ (e: 'click', event: MouseEvent): void }>()
 const attrs = useAttrs()
+/** 根元素引用：诊断按「本组件所在就近密度作用域」判定，而不是只读根节点 */
+const rootRef = ref<HTMLElement | null>(null)
 
 /** disabled 与 loading 对外表现一致：不可交互、不可重复提交 */
 const isDisabled = computed(() => props.disabled || props.loading)
@@ -47,8 +49,9 @@ function handleClick(event: MouseEvent): void {
 }
 
 onMounted(() => {
-  // BZ-R02：挂载即诊断，密度未初始化必须响亮报错
-  reportBzDiagnostics()
+  // BZ-R02：挂载即诊断，密度未初始化必须响亮报错。
+  // 传 host：组件可能身处局部 [data-bz-density] 容器，只读根节点会把「已初始化」误报。
+  reportBzDiagnostics({ host: rootRef.value })
 })
 
 defineExpose({ isDisabled })
@@ -56,6 +59,7 @@ defineExpose({ isDisabled })
 
 <template>
   <button
+    ref="rootRef"
     class="bz-button"
     :class="classes"
     :type="nativeType"

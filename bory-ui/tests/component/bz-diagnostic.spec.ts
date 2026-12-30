@@ -7,7 +7,7 @@ import { mount } from '@vue/test-utils'
 import { BzButton } from '../../src/components/Bz/BzButton/index.ts'
 import { BzInput } from '../../src/components/Bz/BzInput/index.ts'
 import { getBzDiagnostics, reportBzDiagnostics, resetBzDiagnosticLog } from '../../src/design-system/runtime/diagnostics.ts'
-import { setBzDensity } from '../../src/design-system/runtime/density.ts'
+import { setBzDensity, clearBzDensity, resolveBzDensityFromElement } from '../../src/design-system/runtime/density.ts'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -50,5 +50,71 @@ describe('BZ 初始化诊断（BZ-R02）', () => {
     const list = getBzDiagnostics()
     expect(list.map((d) => d.code)).toContain('unknown-theme')
     delete document.documentElement.dataset.bzTheme
+  })
+})
+
+
+describe('BZ 密度作用域 · 诊断不得把「容器已声明」误报为未初始化', () => {
+  function makeHost(density: string): HTMLDivElement {
+    const host = document.createElement('div')
+    host.setAttribute('data-bz-density', density)
+    document.body.appendChild(host)
+    return host
+  }
+
+  it('根节点未声明、局部容器声明 compact：挂载不产生「密度未初始化」日志', () => {
+    clearBzDensity()
+    resetBzDiagnosticLog()
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const host = makeHost('compact')
+
+    const wrapper = mount(BzButton, { attachTo: host, slots: { default: '按钮' } })
+
+    // attachTo 会在宿主内再套一层 data-v-app 容器，因此按「包含」判定而非直接父子
+    expect(host.contains(wrapper.element)).toBe(true)
+    expect(resolveBzDensityFromElement(wrapper.element)).toBe('compact')
+    const missing = spy.mock.calls
+      .map((c) => String(c[0]))
+      .filter((m) => m.includes('密度未初始化'))
+    expect(missing, '容器已声明密度时不应报缺失').toEqual([])
+    expect(getBzDiagnostics({ host: wrapper.element }).map((d) => d.code)).not.toContain('missing-density')
+    wrapper.unmount()
+  })
+
+  it('容器值非法（tiny）不算已初始化：仍然报缺失，不静默塌陷', () => {
+    clearBzDensity()
+    resetBzDiagnosticLog()
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const host = makeHost('tiny')
+
+    mount(BzInput, { attachTo: host })
+
+    const messages = spy.mock.calls.map((c) => String(c[0]))
+    expect(messages.some((m) => m.includes('密度未初始化'))).toBe(true)
+  })
+
+  it('resolveBzDensityFromElement 取最近一层，非法层跳过后再回落到根', () => {
+    clearBzDensity()
+    const outer = makeHost('comfortable')
+    const inner = document.createElement('div')
+    inner.setAttribute('data-bz-density', 'compact')
+    outer.appendChild(inner)
+    const leaf = document.createElement('span')
+    inner.appendChild(leaf)
+
+    expect(resolveBzDensityFromElement(leaf), '最近的合法层优先').toBe('compact')
+    expect(resolveBzDensityFromElement(inner)).toBe('compact')
+    expect(resolveBzDensityFromElement(outer)).toBe('comfortable')
+
+    inner.setAttribute('data-bz-density', 'tiny')
+    expect(resolveBzDensityFromElement(leaf), '非法层不算数，继续向上').toBe('comfortable')
+
+    outer.removeAttribute('data-bz-density')
+    clearBzDensity()
+    expect(resolveBzDensityFromElement(leaf), '一级都没有才是 null').toBe(null)
+
+    setBzDensity('standard')
+    expect(resolveBzDensityFromElement(leaf), '容器都没有时回落根节点').toBe('standard')
+    clearBzDensity()
   })
 })
