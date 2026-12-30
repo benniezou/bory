@@ -1,0 +1,26 @@
+// =============================================================
+// BZ Design System · Density（密度档位）
+// 开关：<html data-bz-density="compact|standard|comfortable">
+// 规则：**不写死默认档**（由 runtime.setBzDensity 显式传入，见 runtime/density.ts）；
+//      未设置属性时，--bz-control-height / --bz-table-row-height / --bz-layout-gap
+//      三个令牌为空，任何依赖它们的组件都不应渲染 —— 这是刻意的「必须先初始化」约束。
+// 命名：属性直接落在 :root 上（html 即 :root），与 runtime 写入 documentElement 一致。
+// =============================================================
+
+:root[data-bz-density='compact'] {
+  --bz-control-height: 28px;
+  --bz-table-row-height: 32px;
+  --bz-layout-gap: 8px;
+}
+
+:root[data-bz-density='standard'] {
+  --bz-control-height: 32px;
+  --bz-table-row-height: 40px;
+  --bz-layout-gap: 12px;
+}
+
+:root[data-bz-density='comfortable'] {
+  --bz-control-height: 36px;
+  --bz-table-row-height: 48px;
+  --bz-layout-gap: 16px;
+}

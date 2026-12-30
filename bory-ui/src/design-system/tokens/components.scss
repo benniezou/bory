@@ -1,0 +1,33 @@
+// =============================================================
+// BZ Design System · Layer 3 / Component（组件层）
+// 职责：把语义令牌收口成**组件可直接引用**的稳定键，避免组件里散落语义名
+// 规则：只允许引用 Layer 2 --bz-*（语义），不允许引用 Layer 1 ref，不允许字面值
+// 说明：本批未开发组件，这里只登记「组件契约令牌」，等组件落地时按需要扩充
+// =============================================================
+
+:root {
+  // ---------- 控件通用 ----------
+  --bz-comp-control-height: var(--bz-control-height);
+  --bz-comp-control-height-sm: calc(var(--bz-control-height) - 4px);
+  --bz-comp-control-height-lg: calc(var(--bz-control-height) + 4px);
+  --bz-comp-control-radius: var(--bz-radius-control);
+  --bz-comp-control-font-size: var(--bz-font-size-base);
+  --bz-comp-control-padding-x: var(--bz-space-gap-base);
+
+  // ---------- Button ----------
+  --bz-comp-button-gap: var(--bz-space-inline-xs);
+  --bz-comp-button-ring-width: var(--bz-focus-width);
+
+  // ---------- Input ----------
+  --bz-comp-input-padding-x: var(--bz-space-inline-sm);
+
+  // ---------- Panel / Overlay ----------
+  --bz-comp-panel-radius: var(--bz-radius-panel);
+  --bz-comp-panel-elevation: var(--bz-elevation-2);
+  --bz-comp-overlay-radius: var(--bz-radius-overlay);
+  --bz-comp-overlay-z: var(--bz-z-modal);
+
+  // ---------- Table ----------
+  --bz-comp-table-row-height: var(--bz-table-row-height);
+  --bz-comp-table-header-height: calc(var(--bz-table-row-height) + 4px);
+}

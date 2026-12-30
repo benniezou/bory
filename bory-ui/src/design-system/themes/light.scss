@@ -1,0 +1,60 @@
+// =============================================================
+// BZ Design System · Light Theme（第一主题，正式）
+// 职责：把 Layer 1 的配色引用映射为 Layer 2 的颜色语义
+// 选择器：`:root`（无属性时即 Light）与 `:root[data-bz-theme='light']`；
+//        暗色主题将来写 `:root[data-bz-theme='dark']`（特异性更高，天然覆盖）
+// 规则：只允许引用 --bz-ref-color-*；本文件与 primitives.scss 是仅有的两个字面值文件
+// =============================================================
+
+:root,
+:root[data-bz-theme='light'] {
+  // ---------- 表面 ----------
+  --bz-color-surface-page: var(--bz-ref-color-neutral-100);
+  --bz-color-surface-card: var(--bz-ref-color-neutral-0);
+  --bz-color-surface-subtle: var(--bz-ref-color-neutral-50);
+  --bz-color-surface-header: var(--bz-ref-color-neutral-100);
+  --bz-color-surface-hover: var(--bz-ref-color-neutral-50);
+  --bz-color-surface-inverse: var(--bz-ref-color-neutral-900);
+
+  // ---------- 边框 ----------
+  --bz-color-border-default: var(--bz-ref-color-neutral-200);
+  --bz-color-border-strong: var(--bz-ref-color-neutral-300);
+  --bz-color-border-subtle: var(--bz-ref-color-neutral-100);
+
+  // ---------- 文字 ----------
+  --bz-color-text-primary: var(--bz-ref-color-neutral-900);
+  --bz-color-text-secondary: var(--bz-ref-color-neutral-600);
+  --bz-color-text-tertiary: var(--bz-ref-color-neutral-500);
+  --bz-color-text-disabled: var(--bz-ref-color-neutral-400);
+  --bz-color-text-inverse: var(--bz-ref-color-neutral-0);
+
+  // ---------- 交互 ----------
+  --bz-color-action-primary: var(--bz-ref-color-blue-600);
+  --bz-color-action-primary-hover: var(--bz-ref-color-blue-700);
+  --bz-color-action-primary-active: var(--bz-ref-color-blue-800);
+  --bz-color-action-primary-text: var(--bz-ref-color-neutral-0);
+  --bz-color-action-soft: var(--bz-ref-color-blue-50);
+  --bz-color-focus-ring: var(--bz-ref-color-blue-100);
+  --bz-color-focus-ring-border: var(--bz-ref-color-blue-600);
+
+  // ---------- 状态 ----------
+  --bz-color-status-success: var(--bz-ref-color-green-600);
+  --bz-color-status-warning: var(--bz-ref-color-amber-600);
+  --bz-color-status-danger: var(--bz-ref-color-red-600);
+  --bz-color-status-info: var(--bz-ref-color-cyan-600);
+
+  // ---------- tone 底色与描边（ok/warn/bad/info/mute） ----------
+  --bz-color-tone-ok-bg: var(--bz-ref-color-green-100);
+  --bz-color-tone-ok-border: var(--bz-ref-color-green-300);
+  --bz-color-tone-warn-bg: var(--bz-ref-color-amber-100);
+  --bz-color-tone-warn-border: var(--bz-ref-color-amber-300);
+  --bz-color-tone-bad-bg: var(--bz-ref-color-red-100);
+  --bz-color-tone-bad-border: var(--bz-ref-color-red-300);
+  --bz-color-tone-info-bg: var(--bz-ref-color-cyan-100);
+  --bz-color-tone-info-border: var(--bz-ref-color-cyan-300);
+  --bz-color-tone-mute-bg: var(--bz-ref-color-neutral-100);
+  --bz-color-tone-mute-border: var(--bz-ref-color-neutral-200);
+
+  // ---------- 遮罩 ----------
+  --bz-color-overlay: rgba(16, 24, 40, 0.5);
+}

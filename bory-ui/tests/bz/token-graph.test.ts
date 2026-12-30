@@ -1,0 +1,175 @@
+/**
+ * BZ-01 Token Core · 图结构测试
+ * 覆盖：引用可解析、无环、层级单向、字典与实现同步、禁用符号零出现、字面值收敛
+ */
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  TOKEN_FILES,
+  allTokenDecls,
+  bzSourceFiles,
+  readDsFile,
+  readTokenFile,
+  refsOf,
+} from './helpers.ts'
+import { BZ_TOKEN_DICTIONARY, BZ_TOKEN_TOTAL } from '../../src/design-system/tokens/dictionary.ts'
+
+const decls = allTokenDecls()
+
+/** name → 声明集合（同名可在多档/多主题重复出现） */
+const byName = new Map<string, typeof decls>()
+for (const d of decls) {
+  const list = byName.get(d.name) ?? []
+  list.push(d)
+  byName.set(d.name, list)
+}
+
+describe('BZ Token · 结构完整性', () => {
+  it('令牌名唯一且全部带 --bz- 前缀', () => {
+    for (const name of byName.keys()) {
+      assert.match(name, /^--bz-[a-z0-9-]+$/, `非法令牌名：${name}`)
+    }
+    assert.ok(byName.size > 100, `令牌数量异常：${byName.size}`)
+  })
+
+  it('每个令牌至少有非空值', () => {
+    for (const d of decls) assert.ok(d.value.length > 0, `${d.name} 值为空`)
+  })
+
+  it('所有 var(--bz-*) 引用都能解析到已声明的令牌（无悬挂引用）', () => {
+    const dangling: string[] = []
+    for (const d of decls) {
+      for (const ref of refsOf(d.value)) {
+        if (!byName.has(ref)) dangling.push(`${d.file}: ${d.name} → ${ref}`)
+      }
+    }
+    assert.deepEqual(dangling, [], `存在悬挂引用：\n${dangling.join('\n')}`)
+  })
+
+  it('令牌之间不存在循环引用', () => {
+    const edges = new Map<string, string[]>()
+    for (const [name, list] of byName) {
+      const refs = list.flatMap((d) => refsOf(d.value))
+      edges.set(name, Array.from(new Set(refs)))
+    }
+    const visiting = new Set<string>()
+    const done = new Set<string>()
+    const cycles: string[] = []
+
+    const dfs = (node: string, path: string[]) => {
+      if (done.has(node)) return
+      if (visiting.has(node)) {
+        cycles.push([...path.slice(path.indexOf(node)), node].join(' → '))
+        return
+      }
+      visiting.add(node)
+      for (const next of edges.get(node) ?? []) {
+        if (edges.has(next)) dfs(next, [...path, node])
+      }
+      visiting.delete(node)
+      done.add(node)
+    }
+
+    for (const name of edges.keys()) dfs(name, [])
+    assert.deepEqual(cycles, [], `存在循环引用：\n${cycles.join('\n')}`)
+  })
+})
+
+describe('BZ Token · 层级单向依赖', () => {
+  const layerOf = (name: string): string =>
+    (byName.get(name)?.[0].layer as string | undefined) ?? 'unknown'
+
+  it('Primitive（ref 层）必须自洽：不引用任何其他 BZ 令牌', () => {
+    for (const d of byName.get('--bz-ref-color-blue-600') ?? []) {
+      assert.deepEqual(refsOf(d.value), [])
+    }
+    const offenders = decls
+      .filter((d) => d.layer === 'ref' && refsOf(d.value).length > 0)
+      .map((d) => `${d.name} → ${refsOf(d.value).join(',')}`)
+    assert.deepEqual(offenders, [], `ref 层出现引用：${offenders.join('; ')}`)
+  })
+
+  it('Semantic 只引用 ref 层', () => {
+    const bad = decls
+      .filter((d) => d.layer === 'semantic')
+      .flatMap((d) => refsOf(d.value).filter((r) => layerOf(r) !== 'ref').map((r) => `${d.name} → ${r}(${layerOf(r)})`))
+    assert.deepEqual(bad, [], `semantic 跨层引用：${bad.join('; ')}`)
+  })
+
+  it('Component 只引用语义层/密度层，不允许直连 ref', () => {
+    const bad = decls
+      .filter((d) => d.layer === 'component')
+      .flatMap((d) => refsOf(d.value).filter((r) => layerOf(r) === 'ref' || layerOf(r) === 'unknown'))
+    assert.deepEqual(bad, [], `component 直连 ref 或未知：${bad.join('; ')}`)
+  })
+
+  it('Business 只引用语义/组件层，不允许直连 ref', () => {
+    const bad = decls
+      .filter((d) => d.layer === 'business')
+      .flatMap((d) => refsOf(d.value).filter((r) => layerOf(r) === 'ref' || layerOf(r) === 'unknown'))
+    assert.deepEqual(bad, [], `business 跨层引用：${bad.join('; ')}`)
+  })
+
+  it('Theme（Light）只引用调色板 ref', () => {
+    const bad = decls
+      .filter((d) => d.layer === 'theme')
+      .flatMap((d) => refsOf(d.value).filter((r) => !/^--bz-ref-color-/.test(r)))
+    assert.deepEqual(bad, [], `theme 引用了非调色板令牌：${bad.join('; ')}`)
+  })
+})
+
+describe('BZ Token · 字典与实现同步', () => {
+  it('字典条目数等于实现解析出的令牌数', () => {
+    assert.equal(BZ_TOKEN_TOTAL, BZ_TOKEN_DICTIONARY.length)
+    assert.equal(BZ_TOKEN_DICTIONARY.length, byName.size)
+  })
+
+  it('字典逐条与 scss 一致（name / layer / references）', () => {
+    const dict = new Map(BZ_TOKEN_DICTIONARY.map((t) => [t.name, t]))
+    assert.equal(dict.size, BZ_TOKEN_DICTIONARY.length, '字典存在重复条目')
+    for (const [name, list] of byName) {
+      const entry = dict.get(name)
+      assert.ok(entry, `字典缺少 ${name}`)
+      assert.equal(entry.layer, list[0].layer, `${name} 层级不一致`)
+      const expected = Array.from(new Set(list.flatMap((d) => refsOf(d.value)))).sort()
+      assert.deepEqual([...entry.references].sort(), expected, `${name} 引用不一致`)
+    }
+  })
+})
+
+describe('BZ 隔离 · 禁用符号与字面值', () => {
+  it('BZ 源文件不含 --el- / .el- / --bory-', () => {
+    const offenders: string[] = []
+    for (const rel of bzSourceFiles()) {
+      const text = readDsFile(rel)
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '')
+        .replace(/\/\/.*$/gm, '')
+      for (const pattern of ['--el-', '.el-', '--bory-', 'element-plus']) {
+        if (text.includes(pattern)) offenders.push(`${rel} 含 ${pattern}`)
+      }
+    }
+    assert.deepEqual(offenders, [], offenders.join('\n'))
+  })
+
+  it('十六进制字面值只允许出现在 primitives.scss，主题文件必须全部走引用', () => {
+    for (const f of TOKEN_FILES) {
+      const text = readTokenFile(f.rel)
+      const hasHex = /#[0-9a-f]{3,8}\b/i.test(text)
+      if (f.rel === 'tokens/primitives.scss') {
+        assert.ok(hasHex, `${f.rel} 应包含调色板字面值`)
+      } else {
+        assert.equal(hasHex, false, `${f.rel} 出现十六进制字面值，应改为引用 ref 层`)
+      }
+    }
+  })
+
+  it('rgba 字面值同样收敛在 primitives.scss 与 themes/light.scss', () => {
+    for (const f of TOKEN_FILES) {
+      const text = readTokenFile(f.rel)
+      const hasRgba = /rgba\(/.test(text)
+      const allowed = f.rel === 'tokens/primitives.scss' || f.rel === 'themes/light.scss'
+      assert.equal(hasRgba, allowed, `${f.rel} rgba 字面值出现位置不合规`)
+    }
+  })
+})
