@@ -30,6 +30,8 @@ const FORBIDDEN: Array<{ pattern: string; why: string }> = [
   { pattern: '--el-', why: 'Element Plus CSS 变量命名空间' },
   { pattern: '.el-', why: 'Element Plus 类选择器' },
   { pattern: '--bory-', why: '已作废的旧令牌命名空间（BZ 不得建兼容层）' },
+  { pattern: '--erp-', why: '存量 ERP 命名空间：BZ 只许 --bz-*，桥接层必须放应用侧（src/assets/styles），不得进 BZ 包' },
+  { pattern: '@layer', why: 'CSS 分层会反转优先级：未分层样式胜过分层，BZ 若被包进 layer 会被存量 .el-* 压住' },
   { pattern: '$modal', why: '存量 ERP 的 EP 弹层封装（BZ 用自己的 BzDialog）' },
   { pattern: 'v-loading', why: 'Element Plus 指令（BZ 用 loading 属性）' },
   { pattern: 'ElMessage', why: 'Element Plus 全局反馈 API（BZ 尚未建 Message，不得借用）' },
