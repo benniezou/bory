@@ -4,7 +4,10 @@
  */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
+  DS_ROOT,
   TOKEN_FILES,
   allTokenDecls,
   bzSourceFiles,
@@ -25,6 +28,32 @@ for (const d of decls) {
 }
 
 describe('BZ Token · 结构完整性', () => {
+  it('令牌目录下所有声明 --bz-* 的文件都已在 TOKEN_FILES 登记', () => {
+    // 防「假绿」：跨层检查只解析 TOKEN_FILES，新增一个 tokens/form.scss 不在清单里就永远不会被检查
+    const declared = new Set<string>(TOKEN_FILES.map((f) => f.rel))
+    const unregistered: string[] = []
+    const walk = (rel: string): void => {
+      for (const entry of readdirSync(join(DS_ROOT, rel), { withFileTypes: true })) {
+        const child = rel ? `${rel}/${entry.name}` : entry.name
+        if (entry.isDirectory()) walk(child)
+        else if (
+          entry.name.endsWith('.scss') &&
+          !declared.has(child) &&
+          /^\s*--bz-[a-z0-9-]+\s*:/im.test(readFileSync(join(DS_ROOT, child), 'utf8'))
+        ) {
+          unregistered.push(child)
+        }
+      }
+    }
+    walk('tokens')
+    walk('themes')
+    assert.deepEqual(
+      unregistered,
+      [],
+      `未登记的令牌文件（其声明不会进入跨层/无环/字典校验）：${unregistered.join(', ')}`,
+    )
+  })
+
   it('令牌名唯一且全部带 --bz- 前缀', () => {
     for (const name of byName.keys()) {
       assert.match(name, /^--bz-[a-z0-9-]+$/, `非法令牌名：${name}`)
