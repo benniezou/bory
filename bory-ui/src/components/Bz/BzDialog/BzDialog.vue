@@ -5,8 +5,8 @@
     CSS 自定义属性沿继承链下发，因此面板无需任何「补挂属性」逻辑即可拿到主题与密度。
 -->
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { reportBzDiagnostics } from '../../../design-system/runtime/diagnostics.ts'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue'
+import { reportBzDiagnosticOnce, reportBzDiagnostics } from '../../../design-system/runtime/diagnostics.ts'
 import {
   getBzDialogDepth,
   getBzDialogOrder,
@@ -16,6 +16,11 @@ import {
   pushBzDialog,
   updateBzDialogEscapePolicy,
 } from './dialog-stack.ts'
+import {
+  registerDialogRoot,
+  syncInert,
+  unregisterDialogRoot,
+} from './inert-guard.ts'
 import {
   focusFirstInContainer,
   handleFocusTrapKeyDown,
@@ -42,12 +47,16 @@ const emit = defineEmits<{
   (e: 'close', reason: BzDialogCloseReason): void
 }>()
 
+const rootRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
 /** 正文区：首焦优先落在这里，避免默认落到标题栏「关闭」按钮（回车误关） */
 const bodyRef = ref<HTMLElement | null>(null)
 // ID 必须来自模块作用域，否则多层 Dialog 的 titleId 会撞车
 const dialogId = nextBzDialogId()
 const titleId = `bz-dialog-title-${dialogId}`
+const descId = `bz-dialog-desc-${dialogId}`
+const slots = useSlots()
+const hasDesc = computed(() => !!slots.description || !!props.description?.trim())
 /** 栈内深度下标（data-bz-dialog-depth，语义/测试用） */
 const depth = ref(0)
 /** 层级序号（z-index 计算用，单调不复用） */
@@ -102,11 +111,17 @@ async function requestClose(reason: BzDialogCloseReason): Promise<void> {
       const allowed = await props.beforeClose(reason)
       if (!allowed) return
     }
-    emit('update:modelValue', false)
-    emit('close', reason)
+  } catch {
+    reportBzDiagnosticOnce(
+      'before-close-error',
+      `[BZ] beforeClose(${reason}) 抛出异常，已按拒绝关闭处理`,
+    )
+    return
   } finally {
     closing = false
   }
+  emit('update:modelValue', false)
+  emit('close', reason)
 }
 
 function handleMaskClick(): void {
@@ -130,9 +145,16 @@ watch(
         onRequestClose: () => void requestClose('escape'),
       })
       order.value = getBzDialogOrder(dialogId)
+      void nextTick().then(() => {
+        if (!props.modelValue || !rootRef.value) return
+        registerDialogRoot(dialogId, rootRef.value)
+        if (isTopBzDialog(dialogId)) syncInert(dialogId)
+      })
       emit('open')
       void focusFirst()
     } else {
+      // 先注销，syncInert 才能拿到「已不含本层」的栈顶
+      unregisterDialogRoot(dialogId)
       // 出栈时由栈校验触发点是否仍可用并恢复焦点
       popBzDialog(dialogId)
       depth.value = getBzDialogDepth(dialogId)
@@ -153,6 +175,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (typeof document === 'undefined') return
+  unregisterDialogRoot(dialogId)
   // 卸载期不恢复焦点：避免父级整块销毁时把焦点抢到已被移除的元素上产生抖动
   popBzDialog(dialogId, { restoreFocus: false })
 })
@@ -164,6 +187,7 @@ defineExpose({ requestClose, focusFirst, getDepth: () => depth.value })
   <Teleport :to="to" :disabled="!teleported">
     <div
       v-if="modelValue"
+      ref="rootRef"
       class="bz-dialog-root"
       data-bz-dialog-root
       :data-bz-dialog-depth="depth"
@@ -179,6 +203,7 @@ defineExpose({ requestClose, focusFirst, getDepth: () => depth.value })
         role="dialog"
         aria-modal="true"
         :aria-labelledby="title ? titleId : undefined"
+        :aria-describedby="hasDesc ? descId : undefined"
         tabindex="-1"
         :style="{ width: dialogWidth }"
         @keydown="handleKeydown"
@@ -189,6 +214,9 @@ defineExpose({ requestClose, focusFirst, getDepth: () => depth.value })
           </slot>
           <button type="button" class="bz-dialog__close" aria-label="关闭" @click="requestClose('close-button')">×</button>
         </header>
+        <div v-if="hasDesc" :id="descId" class="bz-dialog__desc">
+          <slot name="description">{{ description }}</slot>
+        </div>
         <div ref="bodyRef" class="bz-dialog__body">
           <slot />
         </div>
@@ -268,6 +296,13 @@ defineExpose({ requestClose, focusFirst, getDepth: () => depth.value })
 .bz-dialog__close:hover {
   background: var(--bz-color-surface-hover);
   color: var(--bz-color-text-primary);
+}
+
+.bz-dialog__desc {
+  padding: var(--bz-space-inline-sm) var(--bz-comp-panel-padding) 0;
+  color: var(--bz-color-text-tertiary);
+  font-size: var(--bz-font-size-sm);
+  line-height: var(--bz-line-height-base);
 }
 
 .bz-dialog__body {

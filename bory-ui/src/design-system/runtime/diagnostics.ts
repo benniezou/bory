@@ -71,6 +71,13 @@ export function reportBzDiagnostics(
   return diagnostics
 }
 
+/** 上报单条诊断（同一 code 只报一次） */
+export function reportBzDiagnosticOnce(code: BzDiagnosticCode, message: string): void {
+  if (reported.has(code)) return
+  reported.add(code)
+  console.error(message)
+}
+
 /** 仅测试使用：清空「已上报」记录 */
 export function resetBzDiagnosticLog(): void {
   reported.clear()

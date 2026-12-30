@@ -38,7 +38,11 @@ export interface BzDensityScale {
 }
 
 /** 初始化诊断码 */
-export type BzDiagnosticCode = 'runtime-unsupported' | 'missing-density' | 'unknown-theme'
+export type BzDiagnosticCode =
+  | 'runtime-unsupported'
+  | 'missing-density'
+  | 'unknown-theme'
+  | 'before-close-error'
 
 /** 一条初始化诊断 */
 export interface BzDiagnostic {

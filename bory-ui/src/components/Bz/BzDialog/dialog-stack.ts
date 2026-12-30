@@ -19,6 +19,7 @@
  */
 
 import { scrollLock } from './scroll-lock.ts'
+import { clearDialogRoots, restoreAllInert, syncInert } from './inert-guard.ts'
 
 export type BzOverlayCloseReason = 'escape'
 
@@ -79,6 +80,7 @@ export function pushBzDialog(id: number, options: BzOverlayRegisterOptions = {})
   nextOrder += 1
   syncGlobalListener()
   syncScrollLock(prevSize, stack.length)
+  syncInertForTop()
   return stack.length - 1
 }
 
@@ -92,6 +94,7 @@ export function popBzDialog(id: number, options: { restoreFocus?: boolean } = {}
   if (stack.length === 0) nextOrder = 0
   syncGlobalListener()
   syncScrollLock(prevSize, stack.length)
+  syncInertForTop()
 
   if (options.restoreFocus !== false) restoreFocus(removed.restoreTarget)
 }
@@ -130,6 +133,9 @@ export function resetBzDialogStack(): void {
   nextOrder = 0
   syncGlobalListener()
   scrollLock.reset()
+  restoreAllInert()
+  clearDialogRoots()
+  syncInertForTop()
 }
 
 /**
@@ -139,6 +145,11 @@ export function resetBzDialogStack(): void {
 function syncScrollLock(prevSize: number, nextSize: number): void {
   if (prevSize === 0 && nextSize > 0) scrollLock.lock()
   else if (prevSize > 0 && nextSize === 0) scrollLock.unlock()
+}
+
+function syncInertForTop(): void {
+  const top = stack.length ? stack[stack.length - 1] : null
+  syncInert(top ? top.id : null)
 }
 
 function syncGlobalListener(): void {

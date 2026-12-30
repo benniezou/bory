@@ -21,8 +21,10 @@ export interface BzDialogProps {
    * 或依赖 BzDialog 的「上下文外观继承」（见组件说明）。
    */
   to?: string
-  /** 关闭前是否阻止（返回 true 表示拦截） */
+  /** 关闭前拦截：返回 true 放行、false 拦截；抛错或 reject 视同 false */
   beforeClose?: (reason: BzDialogCloseReason) => boolean | Promise<boolean>
+  /** 描述文案；与 #description 插槽互斥，插槽优先。**永不用默认插槽充当描述** */
+  description?: string
 }
 
 export interface BzDialogEmits {

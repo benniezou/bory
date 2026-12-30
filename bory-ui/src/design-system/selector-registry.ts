@@ -56,6 +56,7 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
     'bz-dialog-root',
     'bz-dialog__body',
     'bz-dialog__close',
+    'bz-dialog__desc',
     'bz-dialog__footer',
     'bz-dialog__header',
     'bz-dialog__mask',
