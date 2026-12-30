@@ -146,6 +146,32 @@ describe('dialog-stack · 顺序与层级', () => {
   })
 })
 
+describe('dialog-stack · 健壮性（未知 id / 滚动锁归零）', () => {
+  it('出栈一个不存在的 id 是 no-op：不误解锁、不影响栈长度', () => {
+    pushBzDialog(1)
+    expect(popBzDialog(999), '未注册的 id 直接返回').toBeUndefined()
+    expect(getBzDialogStackSize()).toBe(1)
+    expect(document.body.getAttribute('data-bz-scroll-locked'), '不得把别人的锁解掉').toBe('true')
+
+    popBzDialog(1)
+    expect(document.body.hasAttribute('data-bz-scroll-locked')).toBe(false)
+  })
+
+  it('连续开 2 层再关 2 层，data-bz-scroll-locked 归零（与 R06 滚动锁联动）', () => {
+    pushBzDialog(1)
+    pushBzDialog(2)
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.body.getAttribute('data-bz-scroll-locked')).toBe('true')
+
+    popBzDialog(2)
+    expect(document.body.style.overflow, '还有一层时不能放行').toBe('hidden')
+
+    popBzDialog(1)
+    expect(document.body.hasAttribute('data-bz-scroll-locked')).toBe(false)
+    expect(document.body.style.overflow).toBe('')
+  })
+})
+
 describe('dialog-stack · 焦点恢复', () => {
   it('正常触发点：出栈后恢复焦点，且带 preventScroll（不打扰滚动位置）', async () => {
     const trigger = document.createElement('button')

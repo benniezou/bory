@@ -62,6 +62,30 @@ describe('focus-trap · 可聚焦候选', () => {
   })
 })
 
+describe('focus-trap · 有布局环境下的尺寸过滤', () => {
+  it('真有布局时零尺寸候选被过滤（这解释了为什么 jsdom 用例不必逐个 mock getClientRects）', () => {
+    const prev = Object.getOwnPropertyDescriptor(document.body, 'getClientRects')
+    Object.defineProperty(document.body, 'getClientRects', {
+      value: () => [{ width: 800, height: 600 } as unknown as DOMRect],
+      configurable: true,
+    })
+
+    const box = container('<button id="zero">zero</button><button id="real">real</button>')
+    const zero = box.querySelector('#zero') as HTMLElement
+    const real = box.querySelector('#real') as HTMLElement
+    Object.defineProperty(real, 'getClientRects', {
+      value: () => [{ width: 80, height: 32 } as unknown as DOMRect],
+      configurable: true,
+    })
+
+    expect(getFocusableElements(box).map((el) => el.id), '只保留有尺寸的那个').toEqual(['real'])
+
+    if (prev) Object.defineProperty(document.body, 'getClientRects', prev)
+    else delete (document.body as unknown as { getClientRects?: unknown }).getClientRects
+    expect(zero.id).toBe('zero')
+  })
+})
+
 describe('focus-trap · 首焦策略', () => {
   it('优先正文区首个元素（不落标题栏关闭按钮）', () => {
     const box = container(`
