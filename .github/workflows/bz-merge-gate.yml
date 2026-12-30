@@ -95,11 +95,11 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
-          DS=$(grep -rhoE -- '--bz-[a-z0-9-]+:' src/design-system | sed 's/:$//' | sort -u | wc -l | tr -d ' ')
-          EN=$(grep -rhoE -- '--el-[a-z0-9-]+' src | sort -u | wc -l | tr -d ' ')
-          EF=$(grep -rlF -- '--el-' src | wc -l | tr -d ' ')
-          BIZ=$(grep -rlF -- 'components/Bz/' src/views src/layout 2>/dev/null | wc -l | tr -d ' ')
-          DUP=$(grep -rlF -- 'design-system/tokens/bz-' src/components 2>/dev/null | wc -l | tr -d ' ')
+          DS=$(grep -rhoE -- '--bz-[a-z0-9-]+:' src/design-system | sed 's/:$//' | sort -u | wc -l | tr -d ' ' || true)
+          EN=$(grep -rhoE -- '--el-[a-z0-9-]+' src | sort -u | wc -l | tr -d ' ' || true)
+          EF=$(grep -rlF -- '--el-' src | wc -l | tr -d ' ' || true)
+          BIZ=$(grep -rlF -- 'components/Bz/' src/views src/layout 2>/dev/null | wc -l | tr -d ' ' || true)
+          DUP=$(grep -rlF -- 'design-system/tokens/bz-' src/components 2>/dev/null | wc -l | tr -d ' ' || true)
           echo "BZ_TOKENS=${DS} | EL=${EN}/${EF} | BIZ_REFS=${BIZ} | DUP_REF=${DUP}"
 
       - name: Docs & workspace isolation check
@@ -118,8 +118,8 @@ jobs:
             echo "::error::找不到 ${BUI}/src/design-system（工作目录或子目录布局变更）"
             RC=1
           else
-            DUP=$(grep -rlF 'design-system/tokens/bz-' "${BUI}/src/components" | wc -l | tr -d ' ')
-            TK=$(grep -rhoE -- '--bz-[a-z0-9-]+:' "${BUI}/src/design-system" | sed 's/:$//' | sort -u | wc -l | tr -d ' ')
+            DUP=$(grep -rlF 'design-system/tokens/bz-' "${BUI}/src/components" | wc -l | tr -d ' ' || true)
+            TK=$(grep -rhoE -- '--bz-[a-z0-9-]+:' "${BUI}/src/design-system" | sed 's/:$//' | sort -u | wc -l | tr -d ' ' || true)
           fi
           ARCH=$(git ls-files | grep -c '^.archive/' || true)
 
