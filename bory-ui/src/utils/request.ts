@@ -13,6 +13,7 @@ import {
   resolveRequestTraceId,
   withTraceSuffix
 } from '@/utils/requestTrace'
+import { isBackendUnreachable, maybeRedirectToLogin } from '@/utils/unreachableLogin'
 
 function setHeader(config: any, name: string, value: string): void {
   if (!config.headers) config.headers = {}
@@ -226,6 +227,20 @@ service.interceptors.response.use((res: any) => {
       }))
     }
     const silentError = isSilentError(requestConfig)
+    // 后端不可达：GET 单飞跳登录；写请求只打标记（跳走会丢上下文、诱发重复提交）；
+    // 超时与取消、业务 409 已在 isBackendUnreachable 中排除，不走这里。
+    if (isBackendUnreachable(error)) {
+      Object.assign(error, { isBackendUnreachable: true })
+      console.warn('[request] backend unreachable', {
+        url: requestConfig.url,
+        method: requestConfig.method,
+        code: error?.code,
+        status: error?.response?.status,
+        traceId
+      })
+      void maybeRedirectToLogin(requestConfig)
+      return Promise.reject(error)
+    }
     if (silentError) {
       console.warn('[request] request failed', {
         url: requestConfig.url,

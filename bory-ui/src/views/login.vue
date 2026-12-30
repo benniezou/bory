@@ -198,6 +198,7 @@
 
 <script setup lang="ts">
 import { getCodeImg } from "@/api/login"
+import { ElMessage } from "element-plus"
 import Cookies from "js-cookie"
 import { encrypt, decrypt } from "@/utils/jsencrypt"
 import useUserStore from '@/store/modules/user'
@@ -271,6 +272,25 @@ const redirect = ref<string | undefined>(undefined)
 watch(route, (newRoute: any) => {
     redirect.value = (newRoute.query && newRoute.query.redirect) as string | undefined
 }, { immediate: true })
+
+// 后端不可达跳转过来的一次性提示：读标记后立即删除，绝不带入登录后的业务路由
+const LOGIN_HINT_KEY = 'bory:login-hint'
+onMounted(() => {
+  try {
+    const hint = sessionStorage.getItem(LOGIN_HINT_KEY)
+    if (!hint) return
+    sessionStorage.removeItem(LOGIN_HINT_KEY)
+    if (hint === 'backend_unreachable') {
+      ElMessage({
+        message: '后端服务暂不可用，请确认服务已启动后重新登录',
+        type: 'warning',
+        duration: 5000
+      })
+    }
+  } catch {
+    /* 隐私模式或存储被禁用时忽略 */
+  }
+})
 
 function handleLogin(): void {
   if (loading.value) return
