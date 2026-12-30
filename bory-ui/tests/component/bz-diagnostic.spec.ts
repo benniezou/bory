@@ -118,3 +118,43 @@ describe('BZ 密度作用域 · 诊断不得把「容器已声明」误报为未
     clearBzDensity()
   })
 })
+
+
+describe('BZ 密度作用域 · 覆盖与运行期切档', () => {
+  it('根 standard + 嵌套 comfortable/compact：组件各按最近层解析，且不产生缺失告警', () => {
+    setBzDensity('standard')
+    resetBzDiagnosticLog()
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const outer = document.createElement('div')
+    outer.setAttribute('data-bz-density', 'comfortable')
+    const inner = document.createElement('div')
+    inner.setAttribute('data-bz-density', 'compact')
+    outer.appendChild(inner)
+    document.body.appendChild(outer)
+
+    const btn = mount(BzButton, { attachTo: inner, slots: { default: '明细保存' } })
+    const input = mount(BzInput, { attachTo: outer, props: { modelValue: 'MAT-01' } })
+
+    expect(resolveBzDensityFromElement(btn.element), '局部 compact 覆盖根部 standard').toBe('compact')
+    expect(resolveBzDensityFromElement(input.element), '外层 comfortable 覆盖根部 standard').toBe('comfortable')
+    expect(getBzDiagnostics({ host: btn.element }).map((d) => d.code)).not.toContain('missing-density')
+    expect(getBzDiagnostics({ host: input.element }).map((d) => d.code)).not.toContain('missing-density')
+    expect(spy.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('密度未初始化'))).toEqual([])
+
+    btn.unmount()
+    input.unmount()
+  })
+
+  it('运行期切档不需要组件重算：解析与 CSS 同源于属性，不挂监听', () => {
+    setBzDensity('standard')
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+
+    expect(resolveBzDensityFromElement(host)).toBe('standard')
+    setBzDensity('comfortable')
+    expect(resolveBzDensityFromElement(host), '同一元素切档后立刻读到新值，无需 refresh/重挂').toBe('comfortable')
+    clearBzDensity()
+    expect(resolveBzDensityFromElement(host)).toBe(null)
+  })
+})
