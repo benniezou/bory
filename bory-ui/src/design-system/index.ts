@@ -69,6 +69,19 @@ export type {
 } from '../components/Bz/BzForm/BzForm.types.ts'
 export type { BzFormItemProps } from '../components/Bz/BzFormItem/BzFormItem.types.ts'
 
+/* ------------------------------------------------------------------------------------------------
+ * Layer 2 · BzErp 业务件契约 —— @experimental（未放行业务引用）
+ *
+ * 状态（2027-01-01 裁决 D07-BZERP-RULING-001）：
+ *  · 六件源码与 55 例契约已在库，零 Element Plus、外部仅依赖 vue，质量面可用；
+ *  · 但主仓存量使用面过大——<dict-tag> 410 处 / <pagination> 75 处 / <DataTable> 17 处
+ *    （外加 QueryListPage 间接 17 处）/ <SearchPanel> 16 处 / <FileUpload> 7 处，
+ *    **任何替换均未获授权**；
+ *  · 唯一例外 ErpStatus（主仓无同职责件）：允许新页面新写，不改造既有页面。
+ * 因此本节导出的是「契约与纯函数」，不是「已冻结、可依赖的稳定公共面」；
+ * 业务层（src/views/**、src/components/Erp/**）不得直接 import BzErp，
+ * 需先登记 selector-registry 与公共面基线。
+ * ---------------------------------------------------------------------------------------------- */
 export type {
   ErpDataTableEmits,
   ErpDataTableProps,
