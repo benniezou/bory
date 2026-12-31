@@ -4,6 +4,7 @@ import auth from './auth'
 import cache from './cache'
 import modal from './modal'
 import download from './download'
+import { installBzServiceBridge } from './bz-service-bridge'
 
 export default function installPlugins(app: App){
   // 页签操作
@@ -16,4 +17,6 @@ export default function installPlugins(app: App){
   app.config.globalProperties.$modal = modal
   // 下载文件
   app.config.globalProperties.$download = download
+    // BZ 服务门面 → $modal 桥接（值源仍是 modal.ts，不新建第三套）
+    installBzServiceBridge()
 }
