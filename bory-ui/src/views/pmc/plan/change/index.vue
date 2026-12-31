@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmcChange">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * PMC 计划变更（变更单）
  *
@@ -1089,8 +1090,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitForm">保存</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1125,8 +1126,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="auditVisible = false">取消</el-button>
-        <el-button type="primary" :loading="auditSubmitting" @click="submitAudit">提交审核结论</el-button>
+        <BzButton @click="auditVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="auditSubmitting" @click="submitAudit">提交审核结论</BzButton>
       </template>
     </el-dialog>
 
@@ -1158,7 +1159,7 @@ getList()
         <el-table-column label="说明" prop="applyResult" min-width="260" show-overflow-tooltip />
       </el-table>
       <template #footer>
-        <el-button type="primary" @click="applyResultVisible = false">知道了</el-button>
+        <BzButton variant="primary" @click="applyResultVisible = false">知道了</BzButton>
       </template>
     </el-dialog>
 
@@ -1224,7 +1225,7 @@ getList()
         <el-empty v-if="!detailLoading && !(detail.lines || []).length" description="本单暂无明细行" :image-size="60" />
       </div>
       <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
+        <BzButton @click="detailVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
   </div>

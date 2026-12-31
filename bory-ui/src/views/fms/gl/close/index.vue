@@ -1,4 +1,5 @@
 <script setup lang="ts" name="FmsClose">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 期末结账
  *
@@ -223,17 +224,17 @@ loadPeriods()
         </el-form>
       </div>
       <template #footer>
-        <el-button @click="precheckVisible = false">取消</el-button>
+        <BzButton @click="precheckVisible = false">取消</BzButton>
         <el-button v-if="precheckPeriod" icon="Refresh" @click="runPrecheck(precheckPeriod)">重新检查</el-button>
-        <el-button
-          type="primary"
+        <BzButton
+          variant="primary"
           :loading="executing"
           :disabled="!precheckResult?.ready"
           v-hasPermi="['fms:close:execute']"
           @click="handleExecute"
         >
           执行结账
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -167,7 +168,7 @@ watch(
 
     <template #footer>
       <div class="config-history__footer">
-        <el-button @click="emit('update:modelValue', false)">关 闭</el-button>
+        <BzButton @click="emit('update:modelValue', false)">关 闭</BzButton>
       </div>
     </template>
   </el-drawer>

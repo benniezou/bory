@@ -133,9 +133,9 @@
               </el-col>
             </el-row>
             <el-empty v-if="!filteredList.length && !loading" :description="emptyText">
-              <el-button v-if="!dispatchList.length" type="primary" @click="handleAddDispatch" v-hasPermi="['dispatch:info:add']">
+              <BzButton v-if="!dispatchList.length" variant="primary" @click="handleAddDispatch" v-hasPermi="['dispatch:info:add']">
                 <el-icon><Plus /></el-icon> 新建第一个调度
-              </el-button>
+              </BzButton>
             </el-empty>
           </div>
         </el-card>
@@ -178,7 +178,7 @@
         </el-descriptions>
       </template>
       <template #footer>
-        <el-button @click="progressVisible = false">关闭</el-button>
+        <BzButton @click="progressVisible = false">关闭</BzButton>
         <el-button v-if="progress && progress.status === '2'" type="danger" plain :loading="cancelling" @click="handleCancelRun">取消执行</el-button>
       </template>
     </el-dialog>
@@ -273,6 +273,7 @@
 </template>
 
 <script setup lang="ts" name="DispatchInfo">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, CaretRight, Document, Files, Right, MagicStick, Timer, Odometer, Refresh, Filter } from '@element-plus/icons-vue'

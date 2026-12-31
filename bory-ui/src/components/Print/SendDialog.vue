@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SendDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { printerOptions } from '@/api/print/agent/printer'
 import type { Printer } from '@/types/api/print/agent/printer'
 
@@ -72,8 +73,8 @@ function confirm(): void {
     </el-form>
     <div class="ps-hint">将按业务类型取已批准模板渲染 PDF 并归档；绑定打印机后由对应打印代理自动认领出纸。</div>
     <template #footer>
-      <el-button @click="close">取消</el-button>
-      <el-button type="primary" @click="confirm">打印</el-button>
+      <BzButton @click="close">取消</BzButton>
+      <BzButton variant="primary" @click="confirm">打印</BzButton>
     </template>
   </el-dialog>
 </template>

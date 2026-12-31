@@ -1,4 +1,5 @@
 <script setup name="GadVisitorReception" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
@@ -894,8 +895,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
+        <BzButton @click="dialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="handleSave">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -917,8 +918,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="completeVisible = false">取消</el-button>
-        <el-button type="primary" :loading="completeSaving" @click="handleCompleteSubmit">确认完成</el-button>
+        <BzButton @click="completeVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="completeSaving" @click="handleCompleteSubmit">确认完成</BzButton>
       </template>
     </el-dialog>
 

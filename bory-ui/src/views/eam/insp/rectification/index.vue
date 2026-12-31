@@ -1,4 +1,5 @@
 <script setup name="GadInspRectification" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -273,8 +274,8 @@ onMounted(load)
         <el-input v-model="query.keyword" clearable placeholder="编号/标题/对象" style="width: 170px" @keyup.enter="search" />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="search">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="search">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
       </el-form-item>
     </el-form>
 
@@ -377,10 +378,10 @@ onMounted(load)
         </el-table>
       </div>
       <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
-        <el-button v-if="can(PERM.assign) && ['PENDING', 'IN_PROGRESS'].includes(detail.rectificationStatus)" @click="openAction(detail, 'assign')">指派</el-button>
-        <el-button v-if="can(PERM.handle) && ['PENDING', 'IN_PROGRESS'].includes(detail.rectificationStatus)" @click="openAction(detail, 'progress')">更新进展</el-button>
-        <el-button v-if="can(PERM.submit) && ['PENDING', 'IN_PROGRESS'].includes(detail.rectificationStatus)" type="primary" @click="openAction(detail, 'submit')">提交复查</el-button>
+        <BzButton @click="detailVisible = false">关闭</BzButton>
+        <BzButton v-if="can(PERM.assign) && ['PENDING', 'IN_PROGRESS'].includes(detail.rectificationStatus)" @click="openAction(detail, 'assign')">指派</BzButton>
+        <BzButton v-if="can(PERM.handle) && ['PENDING', 'IN_PROGRESS'].includes(detail.rectificationStatus)" @click="openAction(detail, 'progress')">更新进展</BzButton>
+        <BzButton v-if="can(PERM.submit) && ['PENDING', 'IN_PROGRESS'].includes(detail.rectificationStatus)" variant="primary" @click="openAction(detail, 'submit')">提交复查</BzButton>
         <el-button v-if="can(PERM.review) && detail.rectificationStatus === 'PENDING_REVIEW'" type="success" @click="openAction(detail, 'review')">复查</el-button>
       </template>
     </el-dialog>
@@ -430,8 +431,8 @@ onMounted(load)
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="actionVisible = false">取消</el-button>
-        <el-button type="primary" :loading="actionSaving" @click="submitAction">确定</el-button>
+        <BzButton @click="actionVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="actionSaving" @click="submitAction">确定</BzButton>
       </template>
     </el-dialog>
   </div>

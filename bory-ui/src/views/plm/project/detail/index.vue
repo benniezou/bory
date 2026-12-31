@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectWorkbench">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目工作台
  *
@@ -75,7 +76,7 @@ loadProject()
   <div v-loading="loading" class="app-container workbench">
     <el-result v-if="notFound" icon="warning" title="项目不存在或已删除" sub-title="请返回项目列表重新选择">
       <template #extra>
-        <el-button type="primary" @click="goList">返回项目列表</el-button>
+        <BzButton variant="primary" @click="goList">返回项目列表</BzButton>
       </template>
     </el-result>
 

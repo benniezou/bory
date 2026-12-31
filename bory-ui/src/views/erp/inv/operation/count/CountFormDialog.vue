@@ -1,4 +1,5 @@
 <script setup lang="ts" name="CountFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 盘点单创建对话框
  *
@@ -139,8 +140,8 @@ defineExpose({ open })
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" :loading="submitting" @click="submit">创建盘点单</el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submit">创建盘点单</BzButton>
+        <BzButton @click="visible = false">取 消</BzButton>
       </div>
     </template>
   </el-dialog>

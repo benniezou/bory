@@ -1,4 +1,5 @@
 <script setup name="GadExpenseAllocationLine" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -290,8 +291,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -301,12 +302,12 @@ onMounted(() => {
         <div class="line-page__toolbar">
           <span class="line-page__title">分摊明细</span>
           <div class="line-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.replace)" @click="openReplace">
+            <BzButton v-if="hasPermission(PERM.replace)" @click="openReplace">
               整体替换
-            </el-button>
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            </BzButton>
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增明细
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>

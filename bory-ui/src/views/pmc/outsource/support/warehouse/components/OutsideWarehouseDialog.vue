@@ -1,4 +1,5 @@
 <script setup lang="ts" name="OutsideWarehouseDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 外协仓映射新增/修改弹窗
  *
@@ -97,8 +98,8 @@ defineExpose({ open })
     </el-form>
     <div class="dialog-tip">一个供应商与一个外协仓地点只能各绑定一次；存在在途订单时不允许停用或更换绑定。</div>
     <template #footer>
-      <el-button @click="visible = false">取 消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">确 定</el-button>
+      <BzButton @click="visible = false">取 消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submit">确 定</BzButton>
     </template>
   </el-dialog>
 </template>

@@ -24,14 +24,15 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="handelConfirm">确 定</el-button>
-          <el-button @click="onClose">取 消</el-button>
+          <BzButton variant="primary" @click="handelConfirm">确 定</BzButton>
+          <BzButton @click="onClose">取 消</BzButton>
         </div>
       </template>
     </el-dialog>
   </div>
 </template>
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 const open = defineModel()
 const emit = defineEmits(['confirm'])
 const formData = ref({

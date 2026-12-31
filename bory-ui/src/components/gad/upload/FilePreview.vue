@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import type { FileAccess, FileInfo, Id } from '@/types/gad/common/file'
@@ -183,10 +184,10 @@ function handleDownload(): void {
     <el-empty v-else :image-size="72" :description="unsupportedText" />
 
     <template #footer>
-      <el-button @click="close">关闭</el-button>
-      <el-button type="primary" :disabled="!canDownload" @click="handleDownload">
+      <BzButton @click="close">关闭</BzButton>
+      <BzButton variant="primary" :disabled="!canDownload" @click="handleDownload">
         下载
-      </el-button>
+      </BzButton>
     </template>
   </el-dialog>
 </template>

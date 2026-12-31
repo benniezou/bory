@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, ref, watch } from 'vue'
 
 import { getVendor } from '@/api/gad/vendor/vendor'
@@ -274,12 +275,12 @@ watch(
 
     <template #footer>
       <div class="provider-detail__footer">
-        <el-button @click="visible = false">关闭</el-button>
+        <BzButton @click="visible = false">关闭</BzButton>
         <el-tooltip :content="editDisabledReason" :disabled="canEdit" placement="top">
           <span>
-            <el-button type="primary" :disabled="!canEdit" @click="handleEdit">
+            <BzButton variant="primary" :disabled="!canEdit" @click="handleEdit">
               编辑档案
-            </el-button>
+            </BzButton>
           </span>
         </el-tooltip>
       </div>

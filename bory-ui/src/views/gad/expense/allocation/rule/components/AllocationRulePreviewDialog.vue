@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, reactive, ref, watch } from 'vue'
@@ -406,8 +407,8 @@ function confirmClose(): void {
 
     <template #footer>
       <div class="preview-dialog__footer">
-        <el-button @click="confirmClose">关 闭</el-button>
-        <el-button type="primary" :loading="submitting" @click="submit">试算预览</el-button>
+        <BzButton @click="confirmClose">关 闭</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submit">试算预览</BzButton>
       </div>
     </template>
   </el-dialog>

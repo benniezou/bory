@@ -1,4 +1,5 @@
 <script setup lang="ts" name="OrderFormDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 委外订单建单/修改抽屉（仅草稿可编辑）
  *
@@ -658,8 +659,8 @@ defineExpose({ open })
     </el-form>
 
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="handleSubmit">保存草稿</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="handleSubmit">保存草稿</BzButton>
     </template>
   </el-drawer>
 </template>

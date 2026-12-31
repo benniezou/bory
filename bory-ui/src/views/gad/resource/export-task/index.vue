@@ -1,4 +1,5 @@
 <script setup name="GadResourceExportTask" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -451,8 +452,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -462,9 +463,9 @@ onMounted(() => {
         <div class="exp-page__toolbar">
           <span class="exp-page__title">导出任务</span>
           <div class="exp-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增导出任务
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -631,8 +632,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="exp-page__footer">
-          <el-button @click="createVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="createSaving" @click="saveCreate">提交申请</el-button>
+          <BzButton @click="createVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="createSaving" @click="saveCreate">提交申请</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -668,8 +669,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="exp-page__footer">
-          <el-button @click="completeVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="completeSaving" @click="saveComplete">确认完成</el-button>
+          <BzButton @click="completeVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="completeSaving" @click="saveComplete">确认完成</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -692,8 +693,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="exp-page__footer">
-          <el-button @click="failVisible = false">取 消</el-button>
-          <el-button type="danger" :loading="failSaving" @click="saveFail">确认标记失败</el-button>
+          <BzButton @click="failVisible = false">取 消</BzButton>
+          <BzButton variant="danger" :loading="failSaving" @click="saveFail">确认标记失败</BzButton>
         </div>
       </template>
     </el-dialog>

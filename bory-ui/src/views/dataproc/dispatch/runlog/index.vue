@@ -132,14 +132,15 @@
         <el-descriptions-item label="错误信息" :span="2">{{ batchDetail.errorMsg }}</el-descriptions-item>
       </el-descriptions>
       <template #footer>
-        <el-button v-if="batchDetail.status === '2'" type="danger" @click="handleCancel(batchDetail)" v-hasPermi="['dispatch:info:execute']">取消执行</el-button>
-        <el-button @click="batchDetailOpen = false">关闭</el-button>
+        <BzButton v-if="batchDetail.status === '2'" variant="danger" @click="handleCancel(batchDetail)" v-hasPermi="['dispatch:info:execute']">取消执行</BzButton>
+        <BzButton @click="batchDetailOpen = false">关闭</BzButton>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts" name="DispatchLog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 运行日志 - 调度批次(dispatch_run_log)
  * 以查询/详情为主，日志由调度自动写入；失败批次支持一键重跑。

@@ -92,7 +92,7 @@
                   <el-button v-hasPermi="['asset:category:add']" type="primary" plain @click="startCreateChild">
                     新增下级
                   </el-button>
-                  <el-button v-hasPermi="['asset:category:edit']" @click="openMove">移动节点</el-button>
+                  <BzButton v-hasPermi="['asset:category:edit']" @click="openMove">移动节点</BzButton>
                   <el-button
                     v-if="selected?.status === 1"
                     v-hasPermi="['asset:category:edit']"
@@ -109,7 +109,7 @@
                     删除
                   </el-button>
                 </template>
-                <el-button v-else @click="cancelCreate">取消新增</el-button>
+                <BzButton v-else @click="cancelCreate">取消新增</BzButton>
               </div>
             </div>
           </template>
@@ -182,10 +182,10 @@
                   </el-col>
                 </el-row>
                 <el-form-item>
-                  <el-button type="primary" :loading="saving" @click="handleSave">保存分类</el-button>
-                  <el-button @click="mode === 'create' ? cancelCreate() : loadDetail(selected?.id)">
+                  <BzButton variant="primary" :loading="saving" @click="handleSave">保存分类</BzButton>
+                  <BzButton @click="mode === 'create' ? cancelCreate() : loadDetail(selected?.id)">
                     重置
-                  </el-button>
+                  </BzButton>
                 </el-form-item>
               </el-form>
             </el-tab-pane>
@@ -284,14 +284,14 @@
                   />
                 </el-form-item>
                 <el-form-item>
-                  <el-button
-                    type="primary"
+                  <BzButton
+                    variant="primary"
                     :loading="depreciationSaving"
                     :disabled="selected?.isLeaf !== 1"
                     @click="handleSaveDepreciation"
                   >
                     保存默认折旧规则
-                  </el-button>
+                  </BzButton>
                 </el-form-item>
               </el-form>
             </el-tab-pane>
@@ -395,14 +395,15 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="moveVisible = false">取消</el-button>
-        <el-button type="primary" :loading="moving" @click="confirmMove">确定移动</el-button>
+        <BzButton @click="moveVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="moving" @click="confirmMove">确定移动</BzButton>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts" name="AssetCategory">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 固定资产分类字典
  *

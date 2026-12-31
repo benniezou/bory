@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MaterialFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 物料新增/修改对话框
  *
@@ -166,8 +167,8 @@ defineExpose({ open })
     </el-form>
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" :loading="submitting" @click="submit">确 定</el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submit">确 定</BzButton>
+        <BzButton @click="visible = false">取 消</BzButton>
       </div>
     </template>
   </el-dialog>

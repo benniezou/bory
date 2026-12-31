@@ -1,4 +1,5 @@
 <script setup lang="ts" name="FinishUsageDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 下模结算弹窗（design §5.2 / §11）
  *
@@ -219,8 +220,8 @@ defineExpose({ open })
     </el-form>
 
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">确认下模</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submit">确认下模</BzButton>
     </template>
   </el-dialog>
 </template>

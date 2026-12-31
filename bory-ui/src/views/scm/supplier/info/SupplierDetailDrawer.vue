@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SupplierDetailDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 供应商明细抽屉
  *
@@ -113,7 +114,7 @@ defineExpose({ open })
         <el-tab-pane label="基本信息" name="basic">
           <SupplierBasicForm v-if="detail.id" ref="basicFormRef" v-model="form" />
           <div class="tab-actions">
-            <el-button type="primary" :loading="saving" :disabled="!detail.id" @click="saveBasic" v-hasPermi="['supplier:info:edit']">保存基本信息</el-button>
+            <BzButton variant="primary" :loading="saving" :disabled="!detail.id" @click="saveBasic" v-hasPermi="['supplier:info:edit']">保存基本信息</BzButton>
           </div>
         </el-tab-pane>
         <el-tab-pane label="联系人" name="contact" lazy>

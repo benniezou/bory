@@ -1,4 +1,5 @@
 <script setup name="GadMeetingRoomResource" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -508,8 +509,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -519,9 +520,9 @@ onMounted(() => {
         <div class="meeting-res-page__toolbar">
           <span class="meeting-res-page__title">会议室资源</span>
           <div class="meeting-res-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增资源
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -655,7 +656,7 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="meeting-res-page__drawer-footer">
-          <el-button @click="handleDetailVisibleChange(false)">关 闭</el-button>
+          <BzButton @click="handleDetailVisibleChange(false)">关 闭</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -775,10 +776,10 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="meeting-res-page__drawer-footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="formSubmitting" @click="submitForm">
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">
             {{ formMode === 'edit' ? '保存修改' : '新增资源' }}
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-drawer>
@@ -823,8 +824,8 @@ onMounted(() => {
       </template>
       <template #footer>
         <div class="meeting-res-page__drawer-footer">
-          <el-button @click="statusVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="statusSubmitting" @click="submitStatus">确认变更</el-button>
+          <BzButton @click="statusVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="statusSubmitting" @click="submitStatus">确认变更</BzButton>
         </div>
       </template>
     </el-dialog>

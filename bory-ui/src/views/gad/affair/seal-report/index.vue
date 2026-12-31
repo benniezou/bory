@@ -1,4 +1,5 @@
 <script setup name="GadAffairSealReport" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -416,8 +417,8 @@ onMounted(() => {
         </el-form-item>
       </template>
       <el-form-item>
-        <el-button type="primary" :loading="loadingTab !== ''" @click="handleQuery">查询</el-button>
-        <el-button @click="resetFilter">重置</el-button>
+        <BzButton variant="primary" :loading="loadingTab !== ''" @click="handleQuery">查询</BzButton>
+        <BzButton @click="resetFilter">重置</BzButton>
       </el-form-item>
     </el-form>
 

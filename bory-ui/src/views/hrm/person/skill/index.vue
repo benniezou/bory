@@ -1,4 +1,5 @@
 <script setup lang="ts" name="Skill">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * HRM 员工技能
  *
@@ -306,8 +307,8 @@ onMounted(getList)
         <div class="hrm-form-tip">核验状态由「认证」动作（服务端盖章）变更，不在表单编辑范围内。</div>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
-        <el-button @click="dialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
+        <BzButton @click="dialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -152,8 +153,8 @@ async function submit(): Promise<void> {
     </el-form>
     <template #footer>
       <div class="period-status__footer">
-        <el-button @click="visible = false">取 消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submit">确认关闭</el-button>
+        <BzButton @click="visible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submit">确认关闭</BzButton>
       </div>
     </template>
   </el-dialog>

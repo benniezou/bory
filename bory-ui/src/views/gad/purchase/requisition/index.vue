@@ -1,4 +1,5 @@
 <script setup name="PurchaseRequisition" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -1231,10 +1232,10 @@ onMounted(bootstrap)
         </el-table>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSave">
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="handleSave">
           {{ formMode === 'change' ? '提交变更' : '保存草稿' }}
-        </el-button>
+        </BzButton>
       </template>
     </el-drawer>
 
@@ -1264,8 +1265,8 @@ onMounted(bootstrap)
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="quickAddVisible = false">取消</el-button>
-        <el-button type="primary" :loading="quickAddSaving" @click="handleQuickAdd">创建并回填</el-button>
+        <BzButton @click="quickAddVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="quickAddSaving" @click="handleQuickAdd">创建并回填</BzButton>
       </template>
     </el-dialog>
 

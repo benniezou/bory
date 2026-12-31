@@ -1,4 +1,5 @@
 <script setup lang="ts" name="QcJudgeDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 委外质检判定抽屉
  *
@@ -233,10 +234,10 @@ defineExpose({ open })
 
     <template #footer>
       <div class="drawer-footer">
-        <el-button @click="visible = false">{{ readonly ? '关 闭' : '取 消' }}</el-button>
-        <el-button v-if="!readonly" type="primary" :loading="submitting" :disabled="errors.length > 0" @click="submit">
+        <BzButton @click="visible = false">{{ readonly ? '关 闭' : '取 消' }}</BzButton>
+        <BzButton v-if="!readonly" variant="primary" :loading="submitting" :disabled="errors.length > 0" @click="submit">
           提交判定
-        </el-button>
+        </BzButton>
       </div>
     </template>
   </el-drawer>

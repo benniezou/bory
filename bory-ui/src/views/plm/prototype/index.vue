@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectPrototype">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 试制品质（样品试制 + 品质检验批次关联）
  *
@@ -522,8 +523,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" @click="submitForm">确定</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -546,8 +547,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="testVisible = false">取消</el-button>
-        <el-button type="primary" :loading="testSubmitting" @click="submitTestStatus">确定</el-button>
+        <BzButton @click="testVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="testSubmitting" @click="submitTestStatus">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -572,7 +573,7 @@ getList()
           <el-input v-model="qaForm.remark" placeholder="可选" style="width: 150px" maxlength="500" />
         </el-form-item>
         <el-form-item>
-          <el-button v-hasPermi="['pm:prototype:add']" type="primary" :loading="qaSubmitting" @click="submitQa">关联</el-button>
+          <BzButton v-hasPermi="['pm:prototype:add']" variant="primary" :loading="qaSubmitting" @click="submitQa">关联</BzButton>
         </el-form-item>
       </el-form>
       <el-table v-loading="qaLoading" :data="qaList" border size="small">
@@ -595,7 +596,7 @@ getList()
         </el-table-column>
       </el-table>
       <template #footer>
-        <el-button @click="qaVisible = false">关闭</el-button>
+        <BzButton @click="qaVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
   </div>

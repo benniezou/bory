@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ToolingConfig">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 模具基础配置页
  *
@@ -176,8 +177,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="open = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确定</el-button>
+        <BzButton @click="open = false">取消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确定</BzButton>
       </template>
     </el-dialog>
   </div>

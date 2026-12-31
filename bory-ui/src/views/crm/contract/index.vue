@@ -1,4 +1,5 @@
 <script setup lang="ts" name="CrmContract">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import {
   ElMessage,
@@ -2661,8 +2662,8 @@ onMounted(() => {
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button :disabled="contractSubmitting" @click="contractDialogVisible = false">取消</el-button>
-          <el-button type="primary" :loading="contractSubmitting" @click="submitContractDialog">保存</el-button>
+          <BzButton :disabled="contractSubmitting" @click="contractDialogVisible = false">取消</BzButton>
+          <BzButton variant="primary" :loading="contractSubmitting" @click="submitContractDialog">保存</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -2831,10 +2832,10 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :disabled="fromQuoteSubmitting" @click="fromQuoteDialogVisible = false">取消</el-button>
-          <el-button type="primary" :loading="fromQuoteSubmitting" @click="submitFromQuote">
+          <BzButton :disabled="fromQuoteSubmitting" @click="fromQuoteDialogVisible = false">取消</BzButton>
+          <BzButton variant="primary" :loading="fromQuoteSubmitting" @click="submitFromQuote">
             确认创建合同
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-dialog>
@@ -2877,7 +2878,7 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :disabled="actionSubmitting" @click="actionDialogVisible = false">取消</el-button>
+          <BzButton :disabled="actionSubmitting" @click="actionDialogVisible = false">取消</BzButton>
           <el-button
             :type="actionDialogCode === 'REJECT' ? 'danger' : 'primary'"
             :loading="actionSubmitting"
@@ -2927,7 +2928,7 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :disabled="changeActionSubmitting" @click="changeActionDialogVisible = false">取消</el-button>
+          <BzButton :disabled="changeActionSubmitting" @click="changeActionDialogVisible = false">取消</BzButton>
           <el-button
             :type="changeActionCode === 'REJECT' ? 'danger' : 'primary'"
             :loading="changeActionSubmitting"
@@ -2984,8 +2985,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :disabled="activateSubmitting" @click="activateDialogVisible = false">取消</el-button>
-          <el-button type="primary" :loading="activateSubmitting" @click="submitActivate">确认生效</el-button>
+          <BzButton :disabled="activateSubmitting" @click="activateDialogVisible = false">取消</BzButton>
+          <BzButton variant="primary" :loading="activateSubmitting" @click="submitActivate">确认生效</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -3269,8 +3270,8 @@ onMounted(() => {
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button :disabled="changeSubmitting" @click="changeDialogVisible = false">取消</el-button>
-          <el-button type="primary" :loading="changeSubmitting" @click="submitChangeDialog">提交变更</el-button>
+          <BzButton :disabled="changeSubmitting" @click="changeDialogVisible = false">取消</BzButton>
+          <BzButton variant="primary" :loading="changeSubmitting" @click="submitChangeDialog">提交变更</BzButton>
         </div>
       </template>
     </el-dialog>

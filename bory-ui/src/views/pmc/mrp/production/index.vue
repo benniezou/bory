@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProductionMrpSuggestion">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * MRP 生产建议页
  *
@@ -308,8 +309,8 @@ loadRuns()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="pushVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="pushSubmitting" @click="submitPush">确 定</el-button>
+        <BzButton @click="pushVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="pushSubmitting" @click="submitPush">确 定</BzButton>
       </template>
     </el-dialog>
 
@@ -333,7 +334,7 @@ loadRuns()
         </el-table-column>
       </el-table>
       <template #footer>
-        <el-button type="primary" @click="resultVisible = false">知道了</el-button>
+        <BzButton variant="primary" @click="resultVisible = false">知道了</BzButton>
       </template>
     </el-dialog>
   </div>

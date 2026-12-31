@@ -1,4 +1,5 @@
 <script setup name="GadVehicleApplication" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -506,8 +507,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -517,9 +518,9 @@ onMounted(() => {
         <div class="app-page__toolbar">
           <span class="app-page__title">用车申请</span>
           <div class="app-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增申请
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -704,10 +705,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reviewVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="reviewSubmitting" @click="submitReview">
+        <BzButton @click="reviewVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="reviewSubmitting" @click="submitReview">
           提交审核
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -739,10 +740,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="cancelVisible = false">取 消</el-button>
-        <el-button type="danger" :loading="cancelSubmitting" @click="submitCancel">
+        <BzButton @click="cancelVisible = false">取 消</BzButton>
+        <BzButton variant="danger" :loading="cancelSubmitting" @click="submitCancel">
           确认取消
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
   </div>

@@ -252,8 +252,8 @@
                   title="已存在流水号片段，每条规则只允许一个。" />
       </el-form>
       <template #footer>
-        <el-button @click="segmentDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="addSegment">添加</el-button>
+        <BzButton @click="segmentDialog.visible = false">取消</BzButton>
+        <BzButton variant="primary" @click="addSegment">添加</BzButton>
       </template>
     </el-dialog>
 
@@ -274,14 +274,15 @@
       </el-table>
       <el-button link type="primary" icon="Plus" class="mt8" @click="mappingDialog.rows.push({ key: '', value: '' })">添加映射</el-button>
       <template #footer>
-        <el-button @click="mappingDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="applyMapping">确定</el-button>
+        <BzButton @click="mappingDialog.visible = false">取消</BzButton>
+        <BzButton variant="primary" @click="applyMapping">确定</BzButton>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts" name="NumberRuleDesigner">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { addRule, getDateFormats, getResetTypes, getRule, getSegmentTypes, getSequenceScopes,
          listBusinessTypes, listFields, previewNumber, publishRule, updateRule, validateRule } from '@/api/system/number/number'
 import type { NumberCondition, NumberConditionConfig, NumberOption, NumberFieldOption,

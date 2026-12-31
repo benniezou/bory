@@ -1,4 +1,5 @@
 <script setup name="GadInspRecord" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { listInspRecords } from '@/api/eam/insp'
 import {
@@ -186,8 +187,8 @@ onMounted(load)
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="search">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="search">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
       </el-form-item>
     </el-form>
 

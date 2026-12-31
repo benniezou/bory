@@ -1,4 +1,5 @@
 <script setup lang="ts" name="AssetDepreciation">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 资产折旧计提
  *
@@ -237,9 +238,9 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="runVisible = false">取消</el-button>
+        <BzButton @click="runVisible = false">取消</BzButton>
         <el-button icon="View" @click="handlePreview" v-hasPermi="['asset:depreciation:preview']">试算</el-button>
-        <el-button type="primary" :loading="running" @click="submitRun">开始计提</el-button>
+        <BzButton variant="primary" :loading="running" @click="submitRun">开始计提</BzButton>
       </template>
     </el-dialog>
 

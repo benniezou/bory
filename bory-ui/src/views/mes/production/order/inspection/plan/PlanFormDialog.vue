@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProdInspPlanFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 巡检计划新建 / 修改弹窗
  *
@@ -447,9 +448,9 @@ defineExpose({ open })
     </el-form>
 
     <template #footer>
-      <el-button @click="handlePreview" :disabled="!form.id">排程预览</el-button>
-      <el-button @click="visible = false">取 消</el-button>
-      <el-button type="primary" :loading="submitting" @click="handleSubmit">确 定</el-button>
+      <BzButton @click="handlePreview" :disabled="!form.id">排程预览</BzButton>
+      <BzButton @click="visible = false">取 消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="handleSubmit">确 定</BzButton>
     </template>
 
     <el-dialog title="未来 24 小时排程预览" v-model="previewVisible" width="420px" append-to-body>
@@ -458,7 +459,7 @@ defineExpose({ open })
         <el-tag v-for="time in previewTimes" :key="time" class="preview-tag">{{ time }}</el-tag>
       </div>
       <template #footer>
-        <el-button type="primary" @click="previewVisible = false">知道了</el-button>
+        <BzButton variant="primary" @click="previewVisible = false">知道了</BzButton>
       </template>
     </el-dialog>
   </el-dialog>

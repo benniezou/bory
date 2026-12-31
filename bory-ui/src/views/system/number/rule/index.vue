@@ -109,13 +109,14 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="previewDialog.visible = false">关闭</el-button>
+        <BzButton @click="previewDialog.visible = false">关闭</BzButton>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts" name="NumberRule">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { copyRule, delRule, disableRule, getRuleStatuses, getResetTypes, getSequenceScopes,
          listRule, listVersions, previewNumber, publishRule } from '@/api/system/number/number'
 import type { AjaxResult, NumberOption, NumberRuleQueryParams, NumberRule } from '@/types'

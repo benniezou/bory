@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CircleCheckFilled, Refresh, WarningFilled } from '@element-plus/icons-vue'
@@ -249,7 +250,7 @@ watch(scanKey, () => {
         <p>{{ loadError }}</p>
         <div class="state-actions">
           <el-button type="primary" :icon="Refresh" @click="loadInitial">重新加载</el-button>
-          <el-button @click="goHome">返回首页</el-button>
+          <BzButton @click="goHome">返回首页</BzButton>
         </div>
       </section>
 

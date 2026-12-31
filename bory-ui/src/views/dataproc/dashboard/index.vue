@@ -175,8 +175,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <BzButton variant="primary" @click="submitForm">确 定</BzButton>
+          <BzButton @click="cancel">取 消</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -184,6 +184,7 @@
 </template>
 
 <script setup lang="ts" name="Dashboard">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import type { Dashboard, DashboardQueryParams } from "@/types/api/dataproc/dashboard/dashboard"
 import { listDashboard, getDashboard, delDashboard, addDashboard, updateDashboard ,changeDashboardStatus} from "@/api/dataproc/dashboard/dashboard"
 import type { Definition } from "@/types/api/dataproc/auth/definition"

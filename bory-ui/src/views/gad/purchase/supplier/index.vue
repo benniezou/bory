@@ -1,4 +1,5 @@
 <script setup name="PurchaseSupplier" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -1047,8 +1048,8 @@ onMounted(() => {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="handleSave">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1250,8 +1251,8 @@ onMounted(() => {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="quoteFormVisible = false">取消</el-button>
-        <el-button type="primary" :loading="quoteSaving" @click="handleCreateQuotation">登记</el-button>
+        <BzButton @click="quoteFormVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="quoteSaving" @click="handleCreateQuotation">登记</BzButton>
       </template>
     </el-dialog>
   </div>

@@ -2,7 +2,7 @@
   <el-dialog v-model="visible" title="字段处理函数库" width="900px" append-to-body destroy-on-close top="6vh">
     <div class="mb10">
       <el-input v-model="query.name" placeholder="搜索函数名称" clearable style="width: 200px" @keyup.enter="loadList" />
-      <el-button type="primary" @click="loadList" style="margin-left: 8px"><el-icon><Search /></el-icon> 搜索</el-button>
+      <BzButton variant="primary" @click="loadList" style="margin-left: 8px"><el-icon><Search /></el-icon> 搜索</BzButton>
       <el-button type="success" @click="handleAdd" style="margin-left: 8px"><el-icon><Plus /></el-icon> 新增函数</el-button>
     </div>
     <el-table :data="list" border stripe v-loading="loading" max-height="420">
@@ -62,14 +62,15 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="submitLoading" @click="submit">确 定</el-button>
-        <el-button @click="editVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitLoading" @click="submit">确 定</BzButton>
+        <BzButton @click="editVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
   </el-dialog>
 </template>
 
 <script setup lang="ts" name="FieldFunctionDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { ref, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'

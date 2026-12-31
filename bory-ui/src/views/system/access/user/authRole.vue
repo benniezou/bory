@@ -38,14 +38,15 @@
 
       <el-form label-width="100px">
          <div style="text-align: center;margin-left:-120px;margin-top:30px;">
-            <el-button type="primary" @click="submitForm()">提交</el-button>
-            <el-button @click="close()">返回</el-button>
+            <BzButton variant="primary" @click="submitForm()">提交</BzButton>
+            <BzButton @click="close()">返回</BzButton>
          </div>
       </el-form>
    </div>
 </template>
 
 <script setup lang="ts" name="AuthRole">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { getAuthRole, updateAuthRole } from "@/api/system/access/user"
 import type { Role } from '@/types/api/system/access/role'
 import type { User } from '@/types/api/system/access/user'

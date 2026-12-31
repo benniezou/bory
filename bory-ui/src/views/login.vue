@@ -176,15 +176,15 @@
             <span v-else class="help-text">忘记密码请联系管理员</span>
           </div>
 
-          <el-button
-            type="primary"
+          <BzButton
+            variant="primary"
             class="submit-btn"
             :loading="loading"
             :disabled="loading"
             @click.prevent="handleLogin"
           >
             {{ loading ? '正在登录' : '登录系统' }}
-          </el-button>
+          </BzButton>
         </el-form>
       </div>
 
@@ -197,6 +197,7 @@
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { getCodeImg } from "@/api/login"
 import { ElMessage } from "element-plus"
 import Cookies from "js-cookie"

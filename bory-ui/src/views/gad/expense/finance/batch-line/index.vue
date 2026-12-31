@@ -1,4 +1,5 @@
 <script setup name="GadExpenseFinanceBatchLine" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -685,8 +686,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -704,9 +705,9 @@ onMounted(() => {
         <div class="fin-line-page__toolbar">
           <span class="fin-line-page__title">财务交接明细</span>
           <div class="fin-line-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openAdd">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openAdd">
               新增明细
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -842,8 +843,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="fin-line-page__footer">
-          <el-button @click="addVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="addSubmitting" @click="submitAdd">新增明细</el-button>
+          <BzButton @click="addVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="addSubmitting" @click="submitAdd">新增明细</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -893,8 +894,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="fin-line-page__footer">
-          <el-button @click="handleRemoveVisibleChange(false)">取 消</el-button>
-          <el-button type="danger" :loading="removeSubmitting" @click="submitRemove">确认移除</el-button>
+          <BzButton @click="handleRemoveVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="danger" :loading="removeSubmitting" @click="submitRemove">确认移除</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -990,10 +991,10 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="fin-line-page__footer">
-          <el-button @click="handleResultVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="resultSubmitting" @click="submitResult">
+          <BzButton @click="handleResultVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="resultSubmitting" @click="submitResult">
             回写结果
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-dialog>

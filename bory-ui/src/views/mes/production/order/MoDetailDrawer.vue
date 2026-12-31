@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MoDetailDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 生产工单详情抽屉：主档 + 用料行（含未领量/预占/已领） + 工序报工记录
  *
@@ -447,8 +448,8 @@ defineExpose({ open })
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reportVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="reportSubmitting" @click="submitReport">确 定</el-button>
+        <BzButton @click="reportVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="reportSubmitting" @click="submitReport">确 定</BzButton>
       </template>
     </el-dialog>
 

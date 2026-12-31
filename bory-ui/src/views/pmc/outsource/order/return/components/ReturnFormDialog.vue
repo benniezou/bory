@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ReturnFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 委外退补料单表单（草稿新增 / 编辑）
  *
@@ -548,8 +549,8 @@ defineExpose({ open })
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button @click="visible = false">取 消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submit">保存草稿</el-button>
+        <BzButton @click="visible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submit">保存草稿</BzButton>
       </div>
     </template>
   </el-dialog>

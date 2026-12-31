@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SopTrainingPanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 培训记录（标准页页内 tab；菜单未注册，见交付报告菜单项建议）
  * 登记归口 sop:standard:edit、查询归口 sop:standard:list；
@@ -249,8 +250,8 @@ async function submitForm() {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitForm">登记</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">登记</BzButton>
       </template>
     </el-dialog>
   </div>

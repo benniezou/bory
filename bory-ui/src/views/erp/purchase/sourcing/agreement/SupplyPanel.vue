@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SupplyPanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 供货能力 / 阶梯价格 / 分配策略维护抽屉
  *
@@ -799,8 +800,8 @@ defineExpose({ open })
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="supplyDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="supplySubmitting" @click="submitSupply">确定</el-button>
+        <BzButton @click="supplyDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="supplySubmitting" @click="submitSupply">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -951,8 +952,8 @@ defineExpose({ open })
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="priceDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="priceSubmitting" @click="submitPrice">确定</el-button>
+        <BzButton @click="priceDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="priceSubmitting" @click="submitPrice">确定</BzButton>
       </template>
     </el-dialog>
   </el-drawer>

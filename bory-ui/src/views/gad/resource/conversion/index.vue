@@ -1,4 +1,5 @@
 <script setup name="GadResourceConversion" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -577,8 +578,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -588,9 +589,9 @@ onMounted(() => {
         <div class="conv-page__toolbar">
           <span class="conv-page__title">资源转换</span>
           <div class="conv-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增转换
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -860,10 +861,10 @@ onMounted(() => {
 
       <template #footer>
         <div class="conv-page__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="formSaving" @click="saveForm">
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSaving" @click="saveForm">
             {{ formMode === 'edit' ? '保存修改' : '新增转换' }}
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-dialog>
@@ -892,8 +893,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="conv-page__footer">
-          <el-button @click="reviewVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="reviewSaving" @click="saveReview">提交审核</el-button>
+          <BzButton @click="reviewVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="reviewSaving" @click="saveReview">提交审核</BzButton>
         </div>
       </template>
     </el-dialog>

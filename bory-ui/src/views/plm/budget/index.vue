@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectBudget">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目预算（预算主档 + 明细 + 阶段/月度分配 + 调整）
  *
@@ -1034,10 +1035,10 @@ getList()
         </div>
       </div>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" @click="submitForm">
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">
           {{ formMode === 'change' ? '提交调整' : '确定' }}
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -1227,8 +1228,8 @@ getList()
         </div>
       </div>
       <template #footer>
-        <el-button @click="allocVisible = false">取消</el-button>
-        <el-button type="primary" :loading="allocSubmitting" @click="submitAllocation">保存分配</el-button>
+        <BzButton @click="allocVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="allocSubmitting" @click="submitAllocation">保存分配</BzButton>
       </template>
     </el-dialog>
 

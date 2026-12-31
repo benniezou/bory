@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MesEsopReplay">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * FE-07 历史追溯与版本回放 —— 七页面收敛为页签
  *
@@ -107,7 +108,7 @@ function onPickIssueReport(reportId?: string) {
           <span>输入匹配主记录 ID（可从「执行记录列表」页签的匹配历史入口表获取）：</span>
           <template v-if="canReplayMatch">
             <el-input v-model="manualMatchId" placeholder="matchId" style="width: 200px" @keyup.enter="openManualMatch" />
-            <el-button type="primary" v-hasPermi="['mes:esop:match:replay', 'mes:esop:replay:query']" @click="openManualMatch">进入视图 A</el-button>
+            <BzButton variant="primary" v-hasPermi="['mes:esop:match:replay', 'mes:esop:replay:query']" @click="openManualMatch">进入视图 A</BzButton>
           </template>
           <el-alert v-else type="warning" :closable="false" title="当前账号缺少匹配回放权限（mes:esop:match:replay / mes:esop:replay:query），不提供手工入口。" />
         </div>

@@ -1,4 +1,5 @@
 <script setup name="GadReportSubscriptionDelivery" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -420,8 +421,8 @@ onMounted(() => {
           <el-input v-model="query.keyword" placeholder="发送单号等" clearable style="width: 150px" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
           <el-button v-if="hasPermission(PERM.add)" type="primary" plain @click="openCreate">
             新建发送记录
           </el-button>
@@ -559,8 +560,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="delivery-page__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="formSubmitting" @click="submitForm">创 建</el-button>
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">创 建</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -633,7 +634,7 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="actionVisible = false">取 消</el-button>
+        <BzButton @click="actionVisible = false">取 消</BzButton>
         <el-button
           :type="actionMode === 'fail' ? 'danger' : 'primary'"
           :loading="actionSubmitting"

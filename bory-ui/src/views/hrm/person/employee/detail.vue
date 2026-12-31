@@ -1,4 +1,5 @@
 <script setup lang="ts" name="HrmEmployeeDetail">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * HRM 员工聚合详情
  *
@@ -829,8 +830,8 @@ onBeforeUnmount(() => {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="contractSubmitting" @click="submitContractForm">确 定</el-button>
-        <el-button @click="contractDialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="contractSubmitting" @click="submitContractForm">确 定</BzButton>
+        <BzButton @click="contractDialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
 
@@ -872,8 +873,8 @@ onBeforeUnmount(() => {
         <div class="hrm-form-tip">新增技能默认「待核验」，核验通过请在技能管理页执行「认证」。</div>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="skillSubmitting" @click="submitSkillForm">确 定</el-button>
-        <el-button @click="skillDialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="skillSubmitting" @click="submitSkillForm">确 定</BzButton>
+        <BzButton @click="skillDialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
 
@@ -932,8 +933,8 @@ onBeforeUnmount(() => {
         />
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="attachSubmitting" @click="submitAttachForm">确 定</el-button>
-        <el-button @click="attachDialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="attachSubmitting" @click="submitAttachForm">确 定</BzButton>
+        <BzButton @click="attachDialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
 
@@ -962,8 +963,8 @@ onBeforeUnmount(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="teamSubmitting" @click="submitTeamForm">确 定</el-button>
-        <el-button @click="teamDialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="teamSubmitting" @click="submitTeamForm">确 定</BzButton>
+        <BzButton @click="teamDialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
 

@@ -13,15 +13,15 @@
         支持一地多用途配置；每个地点有且仅有一个“主要用途”，且用途必须在所属领域允许范围内。
       </span>
       <div>
-        <el-button v-hasPermi="['site:info:edit']" @click="addUsage">添加用途</el-button>
-        <el-button
+        <BzButton v-hasPermi="['site:info:edit']" @click="addUsage">添加用途</BzButton>
+        <BzButton
           v-hasPermi="['site:info:edit']"
-          type="primary"
+          variant="primary"
           :loading="saving"
           @click="save"
         >
           保存用途配置
-        </el-button>
+        </BzButton>
       </div>
     </div>
 
@@ -82,6 +82,7 @@
 </template>
 
 <script setup lang="ts" name="SiteUsagePanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 地点用途配置面板（一地多用途 + 唯一主用途，地点 V2）
  *

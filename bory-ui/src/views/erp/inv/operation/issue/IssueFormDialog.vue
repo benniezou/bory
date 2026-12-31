@@ -1,4 +1,5 @@
 <script setup lang="ts" name="IssueFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 出库单表单（草稿新增 / 编辑）
  *
@@ -334,8 +335,8 @@ defineExpose({ open })
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" :loading="submitting" @click="submit">保存草稿</el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submit">保存草稿</BzButton>
+        <BzButton @click="visible = false">取 消</BzButton>
       </div>
     </template>
   </el-dialog>

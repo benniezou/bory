@@ -116,15 +116,16 @@
             <CrontabResult :ex="crontabValueString"></CrontabResult>
 
             <div class="pop_btn">
-                <el-button type="primary" @click="submitFill">确定</el-button>
+                <BzButton variant="primary" @click="submitFill">确定</BzButton>
                 <el-button type="warning" @click="clearCron">重置</el-button>
-                <el-button @click="hidePopup">取消</el-button>
+                <BzButton @click="hidePopup">取消</BzButton>
             </div>
         </div>
     </div>
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 // @ts-nocheck
 import CrontabSecond from "./second.vue"
 import CrontabMin from "./min.vue"

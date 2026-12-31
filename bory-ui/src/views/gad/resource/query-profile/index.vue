@@ -1,4 +1,5 @@
 <script setup name="GadResourceQueryProfile" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
@@ -429,8 +430,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -440,9 +441,9 @@ onMounted(() => {
         <div class="qp-page__toolbar">
           <span class="qp-page__title">查询配置</span>
           <div class="qp-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增方案
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -608,10 +609,10 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="qp-page__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="formSaving" @click="saveForm">
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSaving" @click="saveForm">
             {{ formMode === 'edit' ? '保存修改' : '新增方案' }}
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-dialog>

@@ -1,4 +1,5 @@
 <script setup name="GadVehicleHistory" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -256,8 +257,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -374,7 +375,7 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="veh-history-page__drawer-footer">
-          <el-button @click="handleDetailVisibleChange(false)">关 闭</el-button>
+          <BzButton @click="handleDetailVisibleChange(false)">关 闭</BzButton>
         </div>
       </template>
     </el-drawer>

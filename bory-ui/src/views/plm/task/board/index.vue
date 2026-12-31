@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectTask">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目任务中心
  *
@@ -348,8 +349,8 @@ loadAll()
         </el-select>
         <el-input v-model="searchForm.taskNo" placeholder="任务编号" clearable style="width: 130px" @keyup.enter="handleQuery" />
         <el-input v-model="searchForm.taskName" placeholder="任务名称" clearable style="width: 150px" @keyup.enter="handleQuery" />
-        <el-button type="primary" @click="handleQuery">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="handleQuery">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
       </div>
       <div class="toolbar-right">
         <el-radio-group v-model="viewMode" size="default">
@@ -357,7 +358,7 @@ loadAll()
           <el-radio-button value="kanban">看板</el-radio-button>
         </el-radio-group>
         <el-button type="primary" plain :disabled="!projectId" @click="taskDialog?.open()">新增任务</el-button>
-        <el-button :disabled="!projectId" @click="openGantt">甘特图</el-button>
+        <BzButton :disabled="!projectId" @click="openGantt">甘特图</BzButton>
       </div>
     </div>
 
@@ -600,8 +601,8 @@ loadAll()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="depVisible = false">取消</el-button>
-        <el-button type="primary" :loading="depSubmitting" @click="submitDependency">保存</el-button>
+        <BzButton @click="depVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="depSubmitting" @click="submitDependency">保存</BzButton>
       </template>
     </el-dialog>
   </div>

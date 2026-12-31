@@ -1,4 +1,5 @@
 <script setup lang="ts" name="EsopReplayMatchReplay">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * FE-07-03 匹配历史回放 —— 视图 A / 视图 B 严格分离（K02/K03）
  *
@@ -226,9 +227,9 @@ watch(() => props.matchId, loadSnapshot, { immediate: true })
           「规则改了会不会不一样」，不得用于改变已发生的执行事实，不得作为审计依据。
         </template>
       </el-alert>
-      <el-button type="primary" :loading="simLoading" v-hasPermi="['mes:esop:replay:simulate', 'mes:esop:match:test']" @click="runSimulate">
+      <BzButton variant="primary" :loading="simLoading" v-hasPermi="['mes:esop:replay:simulate', 'mes:esop:match:test']" @click="runSimulate">
         以快照输入执行近似重算（TEST 模式，不落正式记录）
-      </el-button>
+      </BzButton>
       <div v-if="sim" class="sim-block">
         <el-descriptions :column="3" border size="small" class="mt8">
           <el-descriptions-item label="重算终态">{{ sim.matchStatus }}</el-descriptions-item>

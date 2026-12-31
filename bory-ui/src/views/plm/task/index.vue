@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmTaskCenter">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 任务中心（任务列表 + 工时记录聚合页）
  *
@@ -1388,8 +1389,8 @@ getTaskList()
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="taskFormVisible = false">取消</el-button>
-        <el-button type="primary" :loading="taskFormSubmitting" @click="submitTaskForm">确定</el-button>
+        <BzButton @click="taskFormVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="taskFormSubmitting" @click="submitTaskForm">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1430,8 +1431,8 @@ getTaskList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="actionVisible = false">取消</el-button>
-        <el-button type="primary" :loading="actionSubmitting" @click="submitAction">确定</el-button>
+        <BzButton @click="actionVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="actionSubmitting" @click="submitAction">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1558,7 +1559,7 @@ getTaskList()
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" @click="handleAddDependency">新增依赖</el-button>
+              <BzButton variant="primary" @click="handleAddDependency">新增依赖</BzButton>
             </el-form-item>
           </el-form>
           <el-table :data="detail.dependencies || []" border size="small" empty-text="暂无依赖关系">
@@ -1699,8 +1700,8 @@ getTaskList()
         工时仅草稿状态可编辑，且只更新日期/工时/内容/类型；项目、任务与人员不可变更。
       </div>
       <template #footer>
-        <el-button @click="worklogFormVisible = false">取消</el-button>
-        <el-button type="primary" :loading="worklogFormSubmitting" @click="submitWorklogForm">确定</el-button>
+        <BzButton @click="worklogFormVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="worklogFormSubmitting" @click="submitWorklogForm">确定</BzButton>
       </template>
     </el-dialog>
   </div>

@@ -6,9 +6,9 @@
         <div class="card-header">
           <span>SQL 模板库</span>
           <div>
-            <el-button type="primary" @click="handleCreate" v-hasPermi="['dispatch:sqldev:add']">
+            <BzButton variant="primary" @click="handleCreate" v-hasPermi="['dispatch:sqldev:add']">
               <el-icon><Plus /></el-icon> 新增SQL
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -29,8 +29,8 @@
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="loadTemplates">搜索</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" @click="loadTemplates">搜索</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
 
@@ -133,17 +133,18 @@
       </el-form>
 
       <template #footer>
-        <el-button @click="handleExecuteInEditor" :loading="editorExecuting" type="primary" v-hasPermi="['dispatch:sqldev:execute']">
+        <BzButton @click="handleExecuteInEditor" :loading="editorExecuting" variant="primary" v-hasPermi="['dispatch:sqldev:execute']">
           <el-icon><CaretRight /></el-icon> 执行
-        </el-button>
+        </BzButton>
         <el-button @click="confirmSaveTemplate" type="warning">保存模板</el-button>
-        <el-button @click="showEditorDialog = false">关闭</el-button>
+        <BzButton @click="showEditorDialog = false">关闭</BzButton>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts" name="SqlTemplatePanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, CaretRight } from '@element-plus/icons-vue'

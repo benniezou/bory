@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ChangeFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 订单变更对话框（仅已审核 / 执行中订单可发起）
  *
@@ -296,8 +297,8 @@ defineExpose({ open })
     </div>
 
     <template #footer>
-      <el-button @click="visible = false">取 消</el-button>
-      <el-button type="primary" :loading="submitting" @click="handleSubmit">提交变更单</el-button>
+      <BzButton @click="visible = false">取 消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="handleSubmit">提交变更单</BzButton>
     </template>
   </el-dialog>
 </template>

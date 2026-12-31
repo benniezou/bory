@@ -1,4 +1,5 @@
 <script setup lang="ts" name="InspectionTask">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 检验任务
  *
@@ -507,8 +508,8 @@ if (route.query.taskId) {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="createVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitCreate">创 建</el-button>
+        <BzButton @click="createVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitCreate">创 建</BzButton>
       </template>
     </el-dialog>
 
@@ -571,8 +572,8 @@ if (route.query.taskId) {
           </el-table>
 
           <div class="qm-drawer-actions">
-            <el-button v-if="canStart(detail.task)" type="primary" @click="startFromDetail">开始检验</el-button>
-            <el-button @click="openAssign(detail.task)">指派</el-button>
+            <BzButton v-if="canStart(detail.task)" variant="primary" @click="startFromDetail">开始检验</BzButton>
+            <BzButton @click="openAssign(detail.task)">指派</BzButton>
             <el-button
               v-if="canLinkProject(detail.task)"
               type="primary"
@@ -614,8 +615,8 @@ if (route.query.taskId) {
         />
       </el-select>
       <template #footer>
-        <el-button @click="assignVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitAssign">确 定</el-button>
+        <BzButton @click="assignVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitAssign">确 定</BzButton>
       </template>
     </el-dialog>
 

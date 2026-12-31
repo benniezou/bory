@@ -113,8 +113,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="saving" @click="submitForm">确 定</el-button>
-          <el-button @click="dialogOpen = false">取 消</el-button>
+          <BzButton variant="primary" :loading="saving" @click="submitForm">确 定</BzButton>
+          <BzButton @click="dialogOpen = false">取 消</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -122,6 +122,7 @@
 </template>
 
 <script setup lang="ts" name="OutboundAllowlist">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import type { AjaxResult } from '@/types'
 import type { OutboundAllowlist, OutboundAllowlistQueryParams } from '@/types/api/dataproc/outbound/allowlist'
 import {

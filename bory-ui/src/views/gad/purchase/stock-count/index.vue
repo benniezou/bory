@@ -1,4 +1,5 @@
 <script setup name="GadPurchaseStockCount" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -926,8 +927,8 @@ void loadList()})
         />
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveCount">保存</el-button>
+        <BzButton @click="editVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="saveCount">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -958,8 +959,8 @@ void loadList()})
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="releaseVisible = false">取消</el-button>
-        <el-button type="primary" :loading="releaseSaving" @click="submitRelease">确认发布</el-button>
+        <BzButton @click="releaseVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="releaseSaving" @click="submitRelease">确认发布</BzButton>
       </template>
     </el-dialog>
 
@@ -999,8 +1000,8 @@ void loadList()})
         </el-table-column>
       </el-table>
       <template #footer>
-        <el-button @click="entryVisible = false">取消</el-button>
-        <el-button type="primary" :loading="entrySaving" @click="submitEntry">保存初盘</el-button>
+        <BzButton @click="entryVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="entrySaving" @click="submitEntry">保存初盘</BzButton>
       </template>
     </el-dialog>
 
@@ -1040,8 +1041,8 @@ void loadList()})
         </el-table-column>
       </el-table>
       <template #footer>
-        <el-button @click="recountVisible = false">取消</el-button>
-        <el-button type="primary" :loading="recountSaving" @click="submitRecount">保存复盘</el-button>
+        <BzButton @click="recountVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="recountSaving" @click="submitRecount">保存复盘</BzButton>
       </template>
     </el-dialog>
 

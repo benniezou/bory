@@ -1,4 +1,5 @@
 <script setup lang="ts" name="CustomerContractFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 客户合约 新建 / 编辑 / 查看 对话框
  *
@@ -429,8 +430,8 @@ defineExpose({ open })
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button v-if="!readonly" type="primary" :loading="submitting" @click="submit">保存草稿</el-button>
-        <el-button @click="visible = false">{{ readonly ? '关 闭' : '取 消' }}</el-button>
+        <BzButton v-if="!readonly" variant="primary" :loading="submitting" @click="submit">保存草稿</BzButton>
+        <BzButton @click="visible = false">{{ readonly ? '关 闭' : '取 消' }}</BzButton>
       </div>
     </template>
   </el-dialog>

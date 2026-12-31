@@ -1,4 +1,5 @@
 <script setup name="GadPurchaseStockPeriodClose" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -403,8 +404,8 @@ function snapshotText(value?: string | null): string {
         />
       </el-form>
       <template #footer>
-        <el-button @click="generateVisible = false">取消</el-button>
-        <el-button type="primary" :loading="generating" @click="submitGenerate">生成</el-button>
+        <BzButton @click="generateVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="generating" @click="submitGenerate">生成</BzButton>
       </template>
     </el-dialog>
 

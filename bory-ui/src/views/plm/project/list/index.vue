@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectList">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目列表（项目档案）
  *
@@ -308,8 +309,8 @@ if (route.query.create === '1') {
         <el-switch v-model="myOnly" @change="handleQuery" />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="handleQuery">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="handleQuery">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
         <el-button type="primary" plain @click="openCreate">新建项目</el-button>
       </el-form-item>
     </el-form>
@@ -497,8 +498,8 @@ if (route.query.create === '1') {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" @click="submitForm">确定</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">确定</BzButton>
       </template>
     </el-dialog>
   </div>

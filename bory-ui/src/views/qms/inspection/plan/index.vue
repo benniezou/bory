@@ -1,4 +1,5 @@
 <script setup lang="ts" name="QmsStandardPlan">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 检验方案
  *
@@ -499,8 +500,8 @@ getList()
       </el-table>
 
       <template #footer>
-        <el-button @click="open = false">取 消</el-button>
-        <el-button type="primary" @click="submitForm">保 存</el-button>
+        <BzButton @click="open = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitForm">保 存</BzButton>
       </template>
     </el-dialog>
 
@@ -515,8 +516,8 @@ getList()
         />
       </el-select>
       <template #footer>
-        <el-button @click="itemPickVisible = false">取 消</el-button>
-        <el-button type="primary" @click="confirmPickItem">添 加</el-button>
+        <BzButton @click="itemPickVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="confirmPickItem">添 加</BzButton>
       </template>
     </el-dialog>
 
@@ -548,8 +549,8 @@ getList()
         添加选项
       </el-button>
       <template #footer>
-        <el-button @click="optionVisible = false">取 消</el-button>
-        <el-button type="primary" @click="saveOptions">确 定</el-button>
+        <BzButton @click="optionVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="saveOptions">确 定</BzButton>
       </template>
     </el-dialog>
   </div>

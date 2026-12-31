@@ -1,4 +1,5 @@
 <script setup name="GadInspPlan" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -701,11 +702,11 @@ onMounted(() => {
           <el-select v-model="query.status" clearable placeholder="状态" style="width: 110px">
             <el-option v-for="opt in PLAN_STATUS_OPTIONS" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
-          <el-button type="primary" @click="search">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" @click="search">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </div>
         <div class="actions">
-          <el-button v-if="can(PERM.edit)" type="primary" @click="openCreate">新增计划</el-button>
+          <BzButton v-if="can(PERM.edit)" variant="primary" @click="openCreate">新增计划</BzButton>
           <el-button v-if="can(PERM.generate)" plain @click="runGenerateDue">到期批量生成</el-button>
           <el-button plain @click="openLogs()">生成日志</el-button>
         </div>
@@ -1048,8 +1049,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="drawer-footer">
-          <el-button @click="drawerVisible = false">取消</el-button>
-          <el-button type="primary" :loading="saving" :disabled="isClosedPlan" @click="save">保存</el-button>
+          <BzButton @click="drawerVisible = false">取消</BzButton>
+          <BzButton variant="primary" :loading="saving" :disabled="isClosedPlan" @click="save">保存</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -1073,8 +1074,8 @@ onMounted(() => {
         </ul>
       </div>
       <template #footer>
-        <el-button @click="generateVisible = false">关闭</el-button>
-        <el-button type="primary" :loading="generating" @click="runGeneratePlan">立即生成</el-button>
+        <BzButton @click="generateVisible = false">关闭</BzButton>
+        <BzButton variant="primary" :loading="generating" @click="runGeneratePlan">立即生成</BzButton>
       </template>
     </el-dialog>
 
@@ -1087,7 +1088,7 @@ onMounted(() => {
           <el-option label="失败" value="FAILED" />
         </el-select>
         <el-date-picker v-model="logsQuery.date" type="date" value-format="YYYY-MM-DD" placeholder="计划日期" style="width: 150px" />
-        <el-button type="primary" @click="logsQuery.pageNum = 1; loadLogs()">查询</el-button>
+        <BzButton variant="primary" @click="logsQuery.pageNum = 1; loadLogs()">查询</BzButton>
       </div>
       <el-table v-loading="logsLoading" :data="logsRows" border stripe size="small" empty-text="暂无生成日志">
         <el-table-column prop="scheduledDate" label="计划日期" width="110" />

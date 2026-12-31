@@ -1,4 +1,5 @@
 <script setup name="GadVehicleDocument" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -338,8 +339,8 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -349,9 +350,9 @@ onMounted(() => {
         <div class="doc-page__toolbar">
           <span class="doc-page__title">车辆证照</span>
           <div class="doc-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增证照
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -501,10 +502,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="statusVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="statusSubmitting" @click="submitStatus">
+        <BzButton @click="statusVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="statusSubmitting" @click="submitStatus">
           确认变更
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="EsopRuleFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * ESOP 适用规则条件构建器（FE-02-02/03）
  *
@@ -677,10 +678,10 @@ async function submit() {
     </el-form>
 
     <template #footer>
-      <el-button @click="visible = false">{{ readonly ? '关闭' : '取消' }}</el-button>
-      <el-button v-if="!readonly" type="primary" :loading="submitting" @click="submit">
+      <BzButton @click="visible = false">{{ readonly ? '关闭' : '取消' }}</BzButton>
+      <BzButton v-if="!readonly" variant="primary" :loading="submitting" @click="submit">
         {{ isRevise ? '保存为新草稿行' : '保存草稿' }}
-      </el-button>
+      </BzButton>
     </template>
   </el-dialog>
 </template>

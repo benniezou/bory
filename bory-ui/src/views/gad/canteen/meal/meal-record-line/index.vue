@@ -1,4 +1,5 @@
 <script setup name="GadCanteenMealRecordLine" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -649,8 +650,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -660,10 +661,10 @@ onMounted(() => {
         <div class="canteen-page__toolbar">
           <span class="canteen-page__title">就餐菜品明细</span>
           <div class="canteen-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.replace)" @click="openReplace">整体替换明细</el-button>
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.replace)" @click="openReplace">整体替换明细</BzButton>
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增明细
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -871,8 +872,8 @@ onMounted(() => {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" @click="submitForm">保存</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -994,10 +995,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="replaceVisible = false">取消</el-button>
-        <el-button type="primary" :loading="replaceSubmitting" @click="submitReplace">
+        <BzButton @click="replaceVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="replaceSubmitting" @click="submitReplace">
           提交替换
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 

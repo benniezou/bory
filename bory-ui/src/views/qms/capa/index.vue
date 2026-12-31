@@ -1,4 +1,5 @@
 <script setup lang="ts" name="Capa">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * CAPA 纠正预防
  *
@@ -383,8 +384,8 @@ if (route.query.capaId) {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="createVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitCreate">创 建</el-button>
+        <BzButton @click="createVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitCreate">创 建</BzButton>
       </template>
     </el-dialog>
 
@@ -470,7 +471,7 @@ if (route.query.capaId) {
           </el-table>
 
           <div class="qm-drawer-actions">
-            <el-button v-if="statusOf === 'OPEN' || statusOf === 'ANALYZING'" type="primary" @click="openAnalyze">根因分析</el-button>
+            <BzButton v-if="statusOf === 'OPEN' || statusOf === 'ANALYZING'" variant="primary" @click="openAnalyze">根因分析</BzButton>
             <el-button v-if="statusOf === 'VERIFYING'" type="success" v-hasPermi="['qms:capa:verify']" @click="openVerify">效果验证</el-button>
             <el-button type="danger" plain v-hasPermi="['qms:capa:edit']" @click="handleCancel">取消 CAPA</el-button>
           </div>
@@ -491,8 +492,8 @@ if (route.query.capaId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="analyzeVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitAnalyze">保 存</el-button>
+        <BzButton @click="analyzeVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitAnalyze">保 存</BzButton>
       </template>
     </el-dialog>
 
@@ -512,8 +513,8 @@ if (route.query.capaId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="actionVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitAddAction">新 增</el-button>
+        <BzButton @click="actionVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitAddAction">新 增</BzButton>
       </template>
     </el-dialog>
 
@@ -526,8 +527,8 @@ if (route.query.capaId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="completeVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitComplete">确 定</el-button>
+        <BzButton @click="completeVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitComplete">确 定</BzButton>
       </template>
     </el-dialog>
 
@@ -553,8 +554,8 @@ if (route.query.capaId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="verifyVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitVerify">提 交</el-button>
+        <BzButton @click="verifyVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitVerify">提 交</BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup name="GadCanteenMealPeriod" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -507,8 +508,8 @@ onMounted(() => {
           <el-input v-model="query.keyword" clearable maxlength="128" placeholder="编码/名称" style="width: 180px" @keyup.enter="handleQuery" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -517,7 +518,7 @@ onMounted(() => {
       <template #header>
         <div class="meal-page__toolbar">
           <span class="meal-page__title">餐厅餐次定义</span>
-          <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">新增餐次</el-button>
+          <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">新增餐次</BzButton>
         </div>
       </template>
 
@@ -644,8 +645,8 @@ onMounted(() => {
         </el-form>
       </div>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" :disabled="formLoading" @click="submitForm">保存</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" :disabled="formLoading" @click="submitForm">保存</BzButton>
       </template>
     </el-drawer>
 
@@ -690,8 +691,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="statusVisible = false">取消</el-button>
-        <el-button type="primary" :loading="statusSubmitting" @click="submitStatus">确认变更</el-button>
+        <BzButton @click="statusVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="statusSubmitting" @click="submitStatus">确认变更</BzButton>
       </template>
     </el-dialog>
   </div>

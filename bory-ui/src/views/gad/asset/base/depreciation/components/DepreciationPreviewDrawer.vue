@@ -1,4 +1,5 @@
 <script setup lang="ts" name="AssetDepreciationPreviewDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 折旧试算结果抽屉
  *
@@ -104,10 +105,10 @@ defineExpose({ open })
     </div>
 
     <template #footer>
-      <el-button @click="visible = false">关闭</el-button>
-      <el-button type="primary" :disabled="!ready" @click="handleExecute" v-hasPermi="['asset:depreciation:run']">
+      <BzButton @click="visible = false">关闭</BzButton>
+      <BzButton variant="primary" :disabled="!ready" @click="handleExecute" v-hasPermi="['asset:depreciation:run']">
         确认执行
-      </el-button>
+      </BzButton>
     </template>
   </el-drawer>
 </template>

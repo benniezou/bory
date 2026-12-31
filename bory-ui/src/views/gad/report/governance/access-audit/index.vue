@@ -1,4 +1,5 @@
 <script setup name="GadReportGovernanceAccessAudit" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
@@ -297,8 +298,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -308,9 +309,9 @@ onMounted(() => {
         <div class="report-access-audit-page__toolbar">
           <span class="report-access-audit-page__title">访问审计</span>
           <div class="report-access-audit-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.record)" type="primary" @click="openRecord">
+            <BzButton v-if="hasPermission(PERM.record)" variant="primary" @click="openRecord">
               登记访问审计
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>

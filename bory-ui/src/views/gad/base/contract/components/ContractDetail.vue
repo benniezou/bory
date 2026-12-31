@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, ref, watch } from 'vue'
 
@@ -249,15 +250,15 @@ watch(
           当前状态或操作人身份不允许编辑
         </span>
         <div class="contract-detail__buttons">
-          <el-button @click="emit('update:modelValue', false)">关 闭</el-button>
-          <el-button
+          <BzButton @click="emit('update:modelValue', false)">关 闭</BzButton>
+          <BzButton
             v-hasPermi="['gad:base:contract:edit']"
-            type="primary"
+            variant="primary"
             :disabled="!canEdit"
             @click="openEdit"
           >
             编 辑
-          </el-button>
+          </BzButton>
         </div>
       </div>
     </template>

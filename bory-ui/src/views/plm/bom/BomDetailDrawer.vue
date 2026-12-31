@@ -1,4 +1,5 @@
 <script setup lang="ts" name="BomDetailDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * BOM 明细抽屉
  *
@@ -247,10 +248,10 @@ defineExpose({ open })
       <!-- 操作区 -->
       <div class="drawer-actions">
         <template v-if="isDraft">
-          <el-button type="primary" @click="handleEditItems" v-hasPermi="['material:bom:edit']">编辑明细</el-button>
+          <BzButton variant="primary" @click="handleEditItems" v-hasPermi="['material:bom:edit']">编辑明细</BzButton>
           <el-button type="success" :loading="publishing" @click="handlePublish" v-hasPermi="['material:bom:edit']">发布生效</el-button>
           <el-button type="warning" @click="handleUpgrade" v-hasPermi="['material:bom:add']">复制升版</el-button>
-          <el-button type="danger" @click="handleDelete" v-hasPermi="['material:bom:remove']">删除草稿</el-button>
+          <BzButton variant="danger" @click="handleDelete" v-hasPermi="['material:bom:remove']">删除草稿</BzButton>
         </template>
         <template v-else>
           <el-button type="warning" @click="handleUpgrade" v-hasPermi="['material:bom:add']">复制升版</el-button>

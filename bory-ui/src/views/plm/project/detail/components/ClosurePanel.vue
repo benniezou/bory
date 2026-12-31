@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectClosurePanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 工作台-项目结项：实时检查清单 + 结项/重开
  * 结项必须满足后端全部硬门禁；未通过时后端拒绝并留痕
@@ -97,8 +98,8 @@ load()
 <template>
   <div v-loading="loading">
     <div class="panel-toolbar">
-      <el-button :loading="checking" @click="runCheck">重新检查</el-button>
-      <el-button v-if="!isClosed" type="primary" :disabled="!passed" @click="openClose">执行结项</el-button>
+      <BzButton :loading="checking" @click="runCheck">重新检查</BzButton>
+      <BzButton v-if="!isClosed" variant="primary" :disabled="!passed" @click="openClose">执行结项</BzButton>
       <el-button v-if="isClosed" type="danger" plain @click="handleReopen">重开项目</el-button>
       <span class="toolbar-tip">
         结项后项目锁定；任何检查项不通过都无法结项（后端强制校验并留痕）
@@ -160,8 +161,8 @@ load()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="closeVisible = false">取消</el-button>
-        <el-button type="primary" :loading="closeSubmitting" @click="submitClose">确认结项</el-button>
+        <BzButton @click="closeVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="closeSubmitting" @click="submitClose">确认结项</BzButton>
       </template>
     </el-dialog>
   </div>

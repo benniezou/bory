@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectBomPanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 工作台-BOM 关联
  * V1 规则：一个项目只允许一条生效 BOM 关联；再次关联视为替换（必须填写替换原因），不关联采购订单
@@ -145,8 +146,8 @@ load()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="linkVisible = false">取消</el-button>
-        <el-button type="primary" :loading="linkSubmitting" @click="submitLink">保存</el-button>
+        <BzButton @click="linkVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="linkSubmitting" @click="submitLink">保存</BzButton>
       </template>
     </el-dialog>
   </div>

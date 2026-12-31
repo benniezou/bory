@@ -1,4 +1,5 @@
 <script setup name="GadPurchaseStockTransfer" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -834,8 +835,8 @@ void loadList()})
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveTransfer">保存</el-button>
+        <BzButton @click="editVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="saveTransfer">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -874,8 +875,8 @@ void loadList()})
         </el-table-column>
       </el-table>
       <template #footer>
-        <el-button @click="receiveVisible = false">取消</el-button>
-        <el-button type="primary" :loading="receiveSaving" @click="submitReceive">确认签收</el-button>
+        <BzButton @click="receiveVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="receiveSaving" @click="submitReceive">确认签收</BzButton>
       </template>
     </el-dialog>
 

@@ -1,4 +1,5 @@
 <script setup name="GadVehicleDispatch" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
@@ -516,8 +517,8 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -527,9 +528,9 @@ onMounted(() => {
         <div class="dispatch-page__toolbar">
           <span class="dispatch-page__title">派车单</span>
           <div class="dispatch-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增派车单
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -718,10 +719,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="cancelVisible = false">取 消</el-button>
-        <el-button type="danger" :loading="cancelSubmitting" @click="submitCancel">
+        <BzButton @click="cancelVisible = false">取 消</BzButton>
+        <BzButton variant="danger" :loading="cancelSubmitting" @click="submitCancel">
           确认取消
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
   </div>

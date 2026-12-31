@@ -1,4 +1,5 @@
 <script setup lang="ts" name="AssetDepreciationReverseDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 折旧冲销对话框
  *
@@ -94,8 +95,8 @@ defineExpose({ open })
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="submitting" @click="visible = false">取消</el-button>
-      <el-button type="danger" :loading="submitting" @click="submitForm">确认冲销</el-button>
+      <BzButton :disabled="submitting" @click="visible = false">取消</BzButton>
+      <BzButton variant="danger" :loading="submitting" @click="submitForm">确认冲销</BzButton>
     </template>
   </el-dialog>
 </template>

@@ -1,4 +1,5 @@
 <script setup name="GadPurchaseStockWarning" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -531,10 +532,10 @@ void loadList()})
         </template>
       </el-form>
       <template #footer>
-        <el-button @click="actionDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="actionSaving" @click="submitActionDialog">
+        <BzButton @click="actionDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="actionSaving" @click="submitActionDialog">
           {{ actionSubmitLabel }}
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 

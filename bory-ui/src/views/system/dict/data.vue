@@ -167,8 +167,8 @@
          </el-form>
          <template #footer>
             <div class="dialog-footer">
-               <el-button type="primary" @click="submitForm">确 定</el-button>
-               <el-button @click="cancel">取 消</el-button>
+               <BzButton variant="primary" @click="submitForm">确 定</BzButton>
+               <BzButton @click="cancel">取 消</BzButton>
             </div>
          </template>
       </el-dialog>
@@ -176,6 +176,7 @@
 </template>
 
 <script setup lang="ts" name="Data">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import useDictStore from '@/store/modules/dict'
 import { optionselect as getDictOptionselect, getType } from "@/api/system/dict/type"
 import { listData, getData, delData, addData, updateData } from "@/api/system/dict/data"

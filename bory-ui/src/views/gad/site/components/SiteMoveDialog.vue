@@ -37,13 +37,14 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="handleMove">确认移动</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="handleMove">确认移动</BzButton>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts" name="SiteMoveDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 地点树节点移动弹窗（地点 V2）
  *

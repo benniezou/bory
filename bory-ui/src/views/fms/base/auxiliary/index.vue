@@ -1,4 +1,5 @@
 <script setup lang="ts" name="FmsAuxiliary">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 辅助核算档案（左：核算类型 / 右：类型下的档案）
  *
@@ -310,8 +311,8 @@ loadTypes()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="typeDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="typeSaving" @click="handleTypeSubmit">确定</el-button>
+        <BzButton @click="typeDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="typeSaving" @click="handleTypeSubmit">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -349,8 +350,8 @@ loadTypes()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="itemDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="itemSaving" @click="handleItemSubmit">确定</el-button>
+        <BzButton @click="itemDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="itemSaving" @click="handleItemSubmit">确定</BzButton>
       </template>
     </el-dialog>
   </div>

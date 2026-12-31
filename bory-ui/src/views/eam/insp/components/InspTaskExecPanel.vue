@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getInspRecord, getInspTask, saveInspTaskDraft, submitInspTask } from '@/api/eam/insp'
@@ -658,8 +659,8 @@ defineExpose({ reload: load })
       </div>
 
       <div v-if="editable" class="exec-footer">
-        <el-button :loading="saving" :disabled="uploadingAny" @click="persist(false)">暂存草稿</el-button>
-        <el-button type="primary" :loading="saving" :disabled="uploadingAny" @click="persist(true)">提交完成</el-button>
+        <BzButton :loading="saving" :disabled="uploadingAny" @click="persist(false)">暂存草稿</BzButton>
+        <BzButton variant="primary" :loading="saving" :disabled="uploadingAny" @click="persist(true)">提交完成</BzButton>
       </div>
     </template>
 

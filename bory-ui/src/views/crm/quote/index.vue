@@ -1,4 +1,5 @@
 <script setup lang="ts" name="CrmQuote">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import {
   ElMessage,
@@ -2318,10 +2319,10 @@ onMounted(() => {
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button :disabled="versionSubmitting" @click="versionDialogVisible = false">取消</el-button>
-          <el-button type="primary" :loading="versionSubmitting" @click="submitVersionDialog">
+          <BzButton :disabled="versionSubmitting" @click="versionDialogVisible = false">取消</BzButton>
+          <BzButton variant="primary" :loading="versionSubmitting" @click="submitVersionDialog">
             保存
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-dialog>
@@ -2357,7 +2358,7 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :disabled="actionSubmitting" @click="actionDialogVisible = false">取消</el-button>
+          <BzButton :disabled="actionSubmitting" @click="actionDialogVisible = false">取消</BzButton>
           <el-button
             :type="actionCode === 'REJECT' ? 'danger' : 'primary'"
             :loading="actionSubmitting"
@@ -2620,10 +2621,10 @@ onMounted(() => {
 
       <template #footer>
         <div class="dialog-footer">
-          <el-button :disabled="convertSubmitting" @click="convertDialogVisible = false">取消</el-button>
-          <el-button type="primary" :loading="convertSubmitting" @click="submitConvert">
+          <BzButton :disabled="convertSubmitting" @click="convertDialogVisible = false">取消</BzButton>
+          <BzButton variant="primary" :loading="convertSubmitting" @click="submitConvert">
             确认转为合同
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-dialog>

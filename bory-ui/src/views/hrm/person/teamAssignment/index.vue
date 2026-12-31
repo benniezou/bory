@@ -1,4 +1,5 @@
 <script setup lang="ts" name="TeamAssignment">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * HRM 班组派工
  *
@@ -325,8 +326,8 @@ onMounted(getList)
         <div class="hrm-form-tip">productionTeamId 仅逻辑引用生产模块班组；修改时员工与用工关系冻结。</div>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
-        <el-button @click="dialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
+        <BzButton @click="dialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
   </div>

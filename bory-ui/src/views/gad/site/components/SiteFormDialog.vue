@@ -118,13 +118,14 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="submit">保存</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="saving" @click="submit">保存</BzButton>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts" name="SiteFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 地点新增/修改弹窗（地点 V2）
  *

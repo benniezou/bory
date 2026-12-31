@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -575,8 +576,8 @@ onBeforeUnmount(() => {
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
         <el-button v-if="canWriteUsage" type="success" @click="openCreate">新增用印记录</el-button>
       </el-form-item>
     </el-form>
@@ -847,17 +848,17 @@ onBeforeUnmount(() => {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">
+        <BzButton @click="dialogVisible = false">
           {{ dialogMode === 'view' ? '关闭' : '取 消' }}
-        </el-button>
-        <el-button
+        </BzButton>
+        <BzButton
           v-if="dialogMode !== 'view'"
-          type="primary"
+          variant="primary"
           :loading="dialogSubmitting"
           @click="submitDialog"
         >
           保 存
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 

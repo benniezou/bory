@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MoldComponentDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 组件新增/编辑弹窗
  *
@@ -150,8 +151,8 @@ defineExpose({ open })
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">确定</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submit">确定</BzButton>
     </template>
   </el-dialog>
 </template>

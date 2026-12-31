@@ -1,4 +1,5 @@
 <script setup lang="ts" name="Demand">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * PMC 需求池页
  *
@@ -729,8 +730,8 @@ getList()
       </el-table>
 
       <template #footer>
-        <el-button @click="formVisible = false">{{ formMode === 'view' ? '关 闭' : '取 消' }}</el-button>
-        <el-button v-if="formMode !== 'view'" type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
+        <BzButton @click="formVisible = false">{{ formMode === 'view' ? '关 闭' : '取 消' }}</BzButton>
+        <BzButton v-if="formMode !== 'view'" variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
       </template>
     </el-dialog>
 
@@ -820,8 +821,8 @@ getList()
             已选 <strong>{{ importSelection.length }}</strong> 行，净待交付量合计 {{ fmtQty(importNetQtySum) }}
           </span>
           <div>
-            <el-button @click="importVisible = false">取 消</el-button>
-            <el-button type="primary" :loading="importing" :disabled="!importSelection.length" @click="confirmImport">导入</el-button>
+            <BzButton @click="importVisible = false">取 消</BzButton>
+            <BzButton variant="primary" :loading="importing" :disabled="!importSelection.length" @click="confirmImport">导入</BzButton>
           </div>
         </div>
       </template>

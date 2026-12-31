@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PrintDesignerTableEditor">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import type { FieldOption, TableModel } from './types'
 
 const props = defineProps<{
@@ -213,8 +214,8 @@ defineExpose({ visible })
       </template>
     </div>
     <template #footer>
-      <el-button @click="close">取消</el-button>
-      <el-button type="primary" @click="apply">应用</el-button>
+      <BzButton @click="close">取消</BzButton>
+      <BzButton variant="primary" @click="apply">应用</BzButton>
     </template>
   </el-dialog>
 </template>

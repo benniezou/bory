@@ -146,8 +146,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSaving" @click="submitForm">保存</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSaving" @click="submitForm">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -178,14 +178,15 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="moveVisible = false">取消</el-button>
-        <el-button type="primary" :loading="moveSaving" @click="submitMove">确定移动</el-button>
+        <BzButton @click="moveVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="moveSaving" @click="submitMove">确定移动</BzButton>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {

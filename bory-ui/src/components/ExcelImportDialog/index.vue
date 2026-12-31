@@ -15,14 +15,15 @@
     </el-upload>
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" @click="handleSubmit">确 定</el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        <BzButton variant="primary" @click="handleSubmit">确 定</BzButton>
+        <BzButton @click="visible = false">取 消</BzButton>
       </div>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import type {  AjaxResult } from '@/types/api/common'
 import { getToken } from '@/utils/auth'
 

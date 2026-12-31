@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectChange">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目变更管理
  *
@@ -517,8 +518,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="statusVisible = false">取消</el-button>
-        <el-button type="primary" :loading="statusSubmitting" @click="submitStatus">确定</el-button>
+        <BzButton @click="statusVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="statusSubmitting" @click="submitStatus">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -626,8 +627,8 @@ getList()
         />
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" @click="submitForm">确定</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">确定</BzButton>
       </template>
     </el-dialog>
   </div>

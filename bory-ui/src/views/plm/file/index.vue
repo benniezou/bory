@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmFile">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目管理-文件中心（单文件聚合页）
  *
@@ -955,8 +956,8 @@ loadRelations()
         </template>
       </el-form>
       <template #footer>
-        <el-button @click="folderVisible = false">取消</el-button>
-        <el-button type="primary" :loading="folderSubmitting" @click="submitFolder">确定</el-button>
+        <BzButton @click="folderVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="folderSubmitting" @click="submitFolder">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1004,8 +1005,8 @@ loadRelations()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="uploadVisible = false">取消</el-button>
-        <el-button type="primary" :loading="uploadSubmitting" @click="submitUpload">上传</el-button>
+        <BzButton @click="uploadVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="uploadSubmitting" @click="submitUpload">上传</BzButton>
       </template>
     </el-dialog>
 
@@ -1034,8 +1035,8 @@ loadRelations()
         title="历史版本只追加不覆盖；新版本上传后文件回到待扫描，扫描通过前禁止下载。"
       />
       <template #footer>
-        <el-button @click="versionVisible = false">取消</el-button>
-        <el-button type="primary" :loading="versionSubmitting" @click="submitVersion">上传</el-button>
+        <BzButton @click="versionVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="versionSubmitting" @click="submitVersion">上传</BzButton>
       </template>
     </el-dialog>
 
@@ -1258,7 +1259,7 @@ loadRelations()
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="permissionSubmitting" @click="submitPermission">授权</el-button>
+          <BzButton variant="primary" :loading="permissionSubmitting" @click="submitPermission">授权</BzButton>
         </el-form-item>
       </el-form>
       <el-table :data="dialogPermissions" size="small" border>

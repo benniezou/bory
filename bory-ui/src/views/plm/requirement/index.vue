@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectRequirement">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目需求管理
  *
@@ -486,8 +487,8 @@ getList()
         />
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" @click="submitForm">确定</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -542,8 +543,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reviseVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviseSubmitting" @click="submitRevise">确认修订</el-button>
+        <BzButton @click="reviseVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="reviseSubmitting" @click="submitRevise">确认修订</BzButton>
       </template>
     </el-dialog>
 

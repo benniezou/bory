@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectPhasePanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /** 工作台-阶段计划：阶段列表 + 开始/完成/评审登记 + 评审履历 */
 import type { ProjectPhase, ProjectPhaseGateForm } from '@/types/api/plm/phase'
 import type { ProjectGateReview } from '@/types/api/plm/phase'
@@ -204,8 +205,8 @@ load()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="gateVisible = false">取消</el-button>
-        <el-button type="primary" :loading="gateSubmitting" @click="submitGate">保存</el-button>
+        <BzButton @click="gateVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="gateSubmitting" @click="submitGate">保存</BzButton>
       </template>
     </el-dialog>
 

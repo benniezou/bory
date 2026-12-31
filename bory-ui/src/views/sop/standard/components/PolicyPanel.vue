@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SopPolicyPanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 审核策略配置（标准页页内 tab；菜单未注册，见交付报告菜单项建议）
  *
@@ -237,8 +238,8 @@ async function submitForm() {
         <el-button link type="primary" icon="Plus" style="margin-top: 6px" @click="addStage">添加阶段</el-button>
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitForm">保存</el-button>
+        <BzButton @click="editVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">保存</BzButton>
       </template>
     </el-dialog>
   </div>

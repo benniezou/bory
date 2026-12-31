@@ -1,4 +1,5 @@
 <script setup lang="ts" name="HrmOrganization">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * HRM 组织架构
  *
@@ -782,8 +783,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
-          <el-button @click="dialogVisible = false">取 消</el-button>
+          <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
+          <BzButton @click="dialogVisible = false">取 消</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -808,8 +809,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="moving" @click="submitMove">确 定</el-button>
-          <el-button @click="moveVisible = false">取 消</el-button>
+          <BzButton variant="primary" :loading="moving" @click="submitMove">确 定</BzButton>
+          <BzButton @click="moveVisible = false">取 消</BzButton>
         </div>
       </template>
     </el-dialog>

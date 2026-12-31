@@ -1,4 +1,5 @@
 <script setup lang="ts" name="FmsPeriod">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 会计期间
  *
@@ -125,8 +126,8 @@ loadPeriods()
       </el-form>
       <el-alert type="info" :closable="false" show-icon title="将按自然月生成 1-12 期，已存在的月份自动跳过" />
       <template #footer>
-        <el-button @click="generateVisible = false">取消</el-button>
-        <el-button type="primary" :loading="generating" @click="handleGenerate">生成</el-button>
+        <BzButton @click="generateVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="generating" @click="handleGenerate">生成</BzButton>
       </template>
     </el-dialog>
   </div>

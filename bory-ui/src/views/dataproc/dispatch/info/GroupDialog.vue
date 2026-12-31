@@ -30,13 +30,14 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button type="primary" :loading="loading" @click="submit">确 定</el-button>
-      <el-button @click="visible = false">取 消</el-button>
+      <BzButton variant="primary" :loading="loading" @click="submit">确 定</BzButton>
+      <BzButton @click="visible = false">取 消</BzButton>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts" name="DispatchGroupDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { ref, reactive } from 'vue'
 import { ElMessage } from 'element-plus'
 import { addDispatchGroup, updateDispatchGroup } from '@/api/dataproc/dispatch/info'

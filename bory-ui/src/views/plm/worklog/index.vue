@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectWorklog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 工时登记
  *
@@ -263,8 +264,8 @@ load()
           end-placeholder="结束日期"
           style="width: 240px"
         />
-        <el-button type="primary" @click="handleQuery">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="handleQuery">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
       </div>
       <div class="toolbar-right">
         <el-button type="primary" plain @click="openDialog()">登记工时</el-button>
@@ -366,8 +367,8 @@ load()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>
+        <BzButton @click="dialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submit">保存</BzButton>
       </template>
     </el-dialog>
   </div>

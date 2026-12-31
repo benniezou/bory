@@ -1,4 +1,5 @@
 <script setup lang="ts" name="AssetCapitalizationConfirmDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 转固确认对话框：按数量拆成 N 张资产卡
  *
@@ -320,8 +321,8 @@ defineExpose({ open })
     </div>
 
     <template #footer>
-      <el-button :disabled="submitting" @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submitForm">确认转固</el-button>
+      <BzButton :disabled="submitting" @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submitForm">确认转固</BzButton>
     </template>
   </el-dialog>
 </template>

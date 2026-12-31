@@ -1,4 +1,5 @@
 <script setup lang="ts" name="FmsDashboard">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 财务工作台
  *
@@ -179,12 +180,12 @@ loadPeriods()
     <section class="dash-links">
       <span class="links-title">快捷入口</span>
       <div class="links-grid">
-        <el-button v-hasPermi="['fms:voucher:list']" @click="router.push('/fms/voucher')">凭证查询</el-button>
-        <el-button v-hasPermi="['fms:ledger:list']" @click="router.push('/fms/ledger')">明细账</el-button>
-        <el-button v-hasPermi="['fms:balance:list']" @click="router.push('/fms/balance')">科目余额</el-button>
-        <el-button v-hasPermi="['fms:close:list']" @click="router.push('/fms/close')">期末结账</el-button>
-        <el-button v-hasPermi="['fms:subject:list']" @click="router.push('/fms/subject')">会计科目</el-button>
-        <el-button v-hasPermi="['fms:period:list']" @click="router.push('/fms/period')">会计期间</el-button>
+        <BzButton v-hasPermi="['fms:voucher:list']" @click="router.push('/fms/voucher')">凭证查询</BzButton>
+        <BzButton v-hasPermi="['fms:ledger:list']" @click="router.push('/fms/ledger')">明细账</BzButton>
+        <BzButton v-hasPermi="['fms:balance:list']" @click="router.push('/fms/balance')">科目余额</BzButton>
+        <BzButton v-hasPermi="['fms:close:list']" @click="router.push('/fms/close')">期末结账</BzButton>
+        <BzButton v-hasPermi="['fms:subject:list']" @click="router.push('/fms/subject')">会计科目</BzButton>
+        <BzButton v-hasPermi="['fms:period:list']" @click="router.push('/fms/period')">会计期间</BzButton>
       </div>
     </section>
   </div>

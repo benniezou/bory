@@ -169,7 +169,7 @@
               :placeholder="c.op === 'IN' || c.op === 'NOT IN' ? '多个值用英文逗号分隔' : '值'"
               style="flex: 1"
             />
-            <el-button text type="danger" @click="removeFilterRow(i)"><el-icon><Delete /></el-icon></el-button>
+            <BzButton text variant="danger" @click="removeFilterRow(i)"><el-icon><Delete /></el-icon></BzButton>
           </div>
           <el-button size="small" @click="addFilterRow"><el-icon><Plus /></el-icon> 添加条件</el-button>
           <div class="hint">字段取自当前源表/视图的列；值里的字符串会自动加引号，数字保持原样。</div>
@@ -367,15 +367,16 @@
     </el-form>
 
     <template #footer>
-      <el-button v-if="active > 0" @click="active--">上一步</el-button>
-      <el-button v-if="active < 4" type="primary" @click="nextStep">下一步</el-button>
+      <BzButton v-if="active > 0" @click="active--">上一步</BzButton>
+      <BzButton v-if="active < 4" variant="primary" @click="nextStep">下一步</BzButton>
       <el-button v-if="active === 4" type="success" :loading="submitLoading" @click="submit">保 存</el-button>
-      <el-button @click="visible = false">取 消</el-button>
+      <BzButton @click="visible = false">取 消</BzButton>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts" name="DispatchWizard">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, ref, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Delete, View, MagicStick } from '@element-plus/icons-vue'

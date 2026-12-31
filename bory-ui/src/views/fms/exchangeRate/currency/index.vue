@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MdCurrency">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 币种档案
  *
@@ -218,8 +219,8 @@ function submitEdit() {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="editSubmitting" @click="submitEdit">确定</el-button>
+        <BzButton @click="editVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="editSubmitting" @click="submitEdit">确定</BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProductionMrpPlan">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * MRP 计划页
  *
@@ -237,7 +238,7 @@ getList()
         <el-descriptions-item label="耗时">{{ runResult?.costMillis ?? '-' }} ms</el-descriptions-item>
       </el-descriptions>
       <template #footer>
-        <el-button type="primary" @click="resultVisible = false">知道了</el-button>
+        <BzButton variant="primary" @click="resultVisible = false">知道了</BzButton>
       </template>
     </el-dialog>
   </div>

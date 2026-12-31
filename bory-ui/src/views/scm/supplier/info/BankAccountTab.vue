@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SupplierBankAccountTab">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 明细抽屉 - 银行账户选项卡
  *
@@ -239,8 +240,8 @@ getList()
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="submitting" @click="submit">确 定</el-button>
-          <el-button @click="visible = false">取 消</el-button>
+          <BzButton variant="primary" :loading="submitting" @click="submit">确 定</BzButton>
+          <BzButton @click="visible = false">取 消</BzButton>
         </div>
       </template>
     </el-dialog>

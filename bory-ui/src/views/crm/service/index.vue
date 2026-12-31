@@ -1,4 +1,5 @@
 <script setup lang="ts" name="CrmServiceTicket" >
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import {
   ElMessage,
@@ -2048,10 +2049,10 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :disabled="actionSubmitting" @click="actionVisible = false">取消</el-button>
-          <el-button type="primary" :loading="actionSubmitting" @click="submitAction">
+          <BzButton :disabled="actionSubmitting" @click="actionVisible = false">取消</BzButton>
+          <BzButton variant="primary" :loading="actionSubmitting" @click="submitAction">
             确定
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-dialog>
@@ -2438,15 +2439,15 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="drawer-footer">
-          <el-button :disabled="formSubmitting" @click="formVisible = false">取消</el-button>
-          <el-button
-            type="primary"
+          <BzButton :disabled="formSubmitting" @click="formVisible = false">取消</BzButton>
+          <BzButton
+            variant="primary"
             :loading="formSubmitting"
             :disabled="formLoading"
             @click="submitForm"
           >
             保存
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-drawer>

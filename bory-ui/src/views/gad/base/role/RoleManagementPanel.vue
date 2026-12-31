@@ -1,4 +1,5 @@
 <script setup name="GadBaseRole" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -364,8 +365,8 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -374,13 +375,13 @@ onMounted(() => {
       <template #header>
         <div class="role-page__toolbar">
           <span class="role-page__title">行政角色</span>
-          <el-button
+          <BzButton
             v-if="hasPermission(PERM.add)"
-            type="primary"
+            variant="primary"
             @click="openCreate"
           >
             新增角色
-          </el-button>
+          </BzButton>
         </div>
       </template>
 

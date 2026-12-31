@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectBudgetPanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /** 工作台-预算成本：预算主档 + 明细 + 调整履历摘要（维护入口跳转预算中心） */
 import { useRouter } from 'vue-router'
 import type { ProjectBudget, ProjectBudgetChangeRecord, ProjectBudgetDetail } from '@/types/api/plm/budget'
@@ -64,12 +65,12 @@ load()
   <div v-loading="loading">
     <div class="panel-toolbar">
       <el-button type="primary" plain @click="openBudget">预算维护</el-button>
-      <el-button @click="openAnalysis">预算执行分析</el-button>
+      <BzButton @click="openAnalysis">预算执行分析</BzButton>
       <span class="toolbar-tip">一个项目一份预算，阶段/月度分配在预算中心维护</span>
     </div>
 
     <el-empty v-if="!loading && !budget.id" description="该项目尚未建立预算" :image-size="60">
-      <el-button type="primary" @click="openBudget">去建立预算</el-button>
+      <BzButton variant="primary" @click="openBudget">去建立预算</BzButton>
     </el-empty>
 
     <template v-else>

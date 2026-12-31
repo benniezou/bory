@@ -76,12 +76,12 @@
     <template #footer>
       <div class="dialog-footer">
         <template v-if="result">
-          <el-button type="primary" @click="continueImport">继续导入</el-button>
-          <el-button @click="visible = false">完 成</el-button>
+          <BzButton variant="primary" @click="continueImport">继续导入</BzButton>
+          <BzButton @click="visible = false">完 成</BzButton>
         </template>
         <template v-else>
-          <el-button type="primary" :loading="uploading" @click="submit">开始导入</el-button>
-          <el-button @click="visible = false">取 消</el-button>
+          <BzButton variant="primary" :loading="uploading" @click="submit">开始导入</BzButton>
+          <BzButton @click="visible = false">取 消</BzButton>
         </template>
       </div>
     </template>
@@ -89,6 +89,7 @@
 </template>
 
 <script setup lang="ts" name="ResultImportDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 结构化结果导入对话框
  *

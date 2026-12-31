@@ -1,4 +1,5 @@
 <script setup name="GadCanteenExpenseSync" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -523,8 +524,8 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -534,10 +535,10 @@ onMounted(() => {
         <div class="canteen-page__toolbar">
           <span class="canteen-page__title">费用归集交接</span>
           <div class="canteen-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.check)" @click="openCheck">对账检查</el-button>
-            <el-button v-if="hasPermission(PERM.collect)" type="primary" @click="openCollect">
+            <BzButton v-if="hasPermission(PERM.check)" @click="openCheck">对账检查</BzButton>
+            <BzButton v-if="hasPermission(PERM.collect)" variant="primary" @click="openCollect">
               发起归集
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -654,8 +655,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="collectVisible = false">取消</el-button>
-        <el-button type="primary" :loading="collectSubmitting" @click="submitCollect">发起归集</el-button>
+        <BzButton @click="collectVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="collectSubmitting" @click="submitCollect">发起归集</BzButton>
       </template>
     </el-dialog>
 
@@ -672,7 +673,7 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <div class="canteen-page__toolbar-actions canteen-page__check-submit">
-        <el-button type="primary" :loading="checkLoading" @click="submitCheck">检查</el-button>
+        <BzButton variant="primary" :loading="checkLoading" @click="submitCheck">检查</BzButton>
       </div>
       <div v-loading="checkLoading" class="canteen-page__check-result">
         <template v-if="checkQueried && checkResult">
@@ -739,7 +740,7 @@ onMounted(() => {
         <el-empty v-else :image-size="60" description="填写费用ID后点击检查" />
       </div>
       <template #footer>
-        <el-button @click="checkVisible = false">关闭</el-button>
+        <BzButton @click="checkVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
 
@@ -782,10 +783,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="successVisible = false">取消</el-button>
-        <el-button type="primary" :loading="successSubmitting" @click="submitMarkSuccess">
+        <BzButton @click="successVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="successSubmitting" @click="submitMarkSuccess">
           提交回写
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -821,10 +822,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="failedVisible = false">取消</el-button>
-        <el-button type="danger" :loading="failedSubmitting" @click="submitMarkFailed">
+        <BzButton @click="failedVisible = false">取消</BzButton>
+        <BzButton variant="danger" :loading="failedSubmitting" @click="submitMarkFailed">
           提交回写
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -860,10 +861,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reverseVisible = false">取消</el-button>
-        <el-button type="danger" :loading="reverseSubmitting" @click="submitReverse">
+        <BzButton @click="reverseVisible = false">取消</BzButton>
+        <BzButton variant="danger" :loading="reverseSubmitting" @click="submitReverse">
           确定冲销
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 

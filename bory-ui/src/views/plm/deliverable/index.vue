@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectDeliverable">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目交付物（A03）
  *
@@ -811,8 +812,8 @@ getList()
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" @click="submitForm">确定</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -834,8 +835,8 @@ getList()
         <el-alert type="info" :closable="false" show-icon title="主档审核为存量兼容路径；版本级验收请在详情「版本记录」中操作，历史验收结论保留不改写。" />
       </el-form>
       <template #footer>
-        <el-button @click="reviewVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviewSubmitting" @click="submitReview">确定</el-button>
+        <BzButton @click="reviewVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="reviewSubmitting" @click="submitReview">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -851,7 +852,7 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="waiveVisible = false">取消</el-button>
+        <BzButton @click="waiveVisible = false">取消</BzButton>
         <el-button type="warning" :loading="waiveSubmitting" @click="submitWaive">确认豁免</el-button>
       </template>
     </el-dialog>
@@ -868,8 +869,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="handoverVisible = false">取消</el-button>
-        <el-button type="primary" :loading="handoverSubmitting" @click="submitHandover">确认移交</el-button>
+        <BzButton @click="handoverVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="handoverSubmitting" @click="submitHandover">确认移交</BzButton>
       </template>
     </el-dialog>
   </div>

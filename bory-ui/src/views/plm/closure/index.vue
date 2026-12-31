@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmClosure">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目结项
  *
@@ -450,8 +451,8 @@ getList()
         <el-empty v-if="!checkLoading && !checkResult.items" description="暂无检查结果" :image-size="60" />
       </div>
       <template #footer>
-        <el-button @click="checkVisible = false">关闭</el-button>
-        <el-button type="primary" :loading="checkLoading" @click="runCheck(checkProjectId!)">重新检查</el-button>
+        <BzButton @click="checkVisible = false">关闭</BzButton>
+        <BzButton variant="primary" :loading="checkLoading" @click="runCheck(checkProjectId!)">重新检查</BzButton>
       </template>
     </el-dialog>
 
@@ -524,13 +525,13 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="closeVisible = false">取消</el-button>
-        <el-button
-          type="primary"
+        <BzButton @click="closeVisible = false">取消</BzButton>
+        <BzButton
+          variant="primary"
           :loading="closeSubmitting"
           :disabled="!checkResult.passed || checkLoading"
           @click="submitClose"
-        >执行结项</el-button>
+        >执行结项</BzButton>
       </template>
     </el-dialog>
 
@@ -554,7 +555,7 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reopenVisible = false">取消</el-button>
+        <BzButton @click="reopenVisible = false">取消</BzButton>
         <el-button type="warning" :loading="reopenSubmitting" @click="submitReopen">确认重开</el-button>
       </template>
     </el-dialog>
@@ -612,7 +613,7 @@ getList()
         <el-empty v-else-if="!latestLoading" description="本记录没有检查项快照" :image-size="60" />
       </div>
       <template #footer>
-        <el-button @click="latestVisible = false">关闭</el-button>
+        <BzButton @click="latestVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup name="GadResourceAttributeField" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -534,8 +535,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -545,9 +546,9 @@ onMounted(() => {
         <div class="attr-field-page__toolbar">
           <span class="attr-field-page__title">属性字段</span>
           <div class="attr-field-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增字段
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -725,10 +726,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="handleFormVisibleChange(false)">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSubmit">
+        <BzButton @click="handleFormVisibleChange(false)">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="handleSubmit">
           {{ formMode === 'create' ? '创建' : '保存' }}
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -793,8 +794,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="handleStatusVisibleChange(false)">取消</el-button>
-        <el-button type="primary" :loading="statusSaving" @click="handleStatusSubmit">确认</el-button>
+        <BzButton @click="handleStatusVisibleChange(false)">取消</BzButton>
+        <BzButton variant="primary" :loading="statusSaving" @click="handleStatusSubmit">确认</BzButton>
       </template>
     </el-dialog>
   </div>

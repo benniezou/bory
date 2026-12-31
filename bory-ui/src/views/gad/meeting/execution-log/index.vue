@@ -1,4 +1,5 @@
 <script setup name="GadMeetingExecutionLog" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -522,8 +523,8 @@ onMounted(() => {
           <GadRefInput v-model="query.operatorId" kind="user" clearable placeholder="请选择操作人" style="width: 180px" @keyup.enter="handleQuery" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -533,20 +534,20 @@ onMounted(() => {
         <div class="meeting-exec-log-page__toolbar">
           <span class="meeting-exec-log-page__title">会议执行日志</span>
           <div>
-            <el-button
+            <BzButton
               v-if="canOpenActionDialog"
-              type="primary"
+              variant="primary"
               @click="openActionDialog()"
             >
               会议执行操作
-            </el-button>
-            <el-button
+            </BzButton>
+            <BzButton
               v-if="hasPermission(PERM.record)"
               @click="openRecordDialog"
             >
               通用日志登记
-            </el-button>
-            <el-button :loading="loading" @click="getList">刷新</el-button>
+            </BzButton>
+            <BzButton :loading="loading" @click="getList">刷新</BzButton>
           </div>
         </div>
       </template>
@@ -704,7 +705,7 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="meeting-exec-log-detail__footer">
-          <el-button @click="handleDetailVisibleChange(false)">关 闭</el-button>
+          <BzButton @click="handleDetailVisibleChange(false)">关 闭</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -808,8 +809,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="meeting-exec-log-dialog__footer">
-          <el-button :disabled="actionSubmitting" @click="handleActionVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="actionSubmitting" @click="submitAction">确 定</el-button>
+          <BzButton :disabled="actionSubmitting" @click="handleActionVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="actionSubmitting" @click="submitAction">确 定</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -901,8 +902,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="meeting-exec-log-dialog__footer">
-          <el-button :disabled="recordSubmitting" @click="handleRecordVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="recordSubmitting" @click="submitRecord">确 定</el-button>
+          <BzButton :disabled="recordSubmitting" @click="handleRecordVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="recordSubmitting" @click="submitRecord">确 定</BzButton>
         </div>
       </template>
     </el-dialog>

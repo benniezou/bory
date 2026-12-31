@@ -1,4 +1,5 @@
 <script setup name="PurchaseMonthClose" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -1059,8 +1060,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="runVisible = false">取消</el-button>
-        <el-button type="primary" :loading="runSaving" @click="submitRun">生成快照</el-button>
+        <BzButton @click="runVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="runSaving" @click="submitRun">生成快照</BzButton>
       </template>
     </el-dialog>
 
@@ -1085,8 +1086,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reviewVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviewBusy" @click="submitReview">提交复核</el-button>
+        <BzButton @click="reviewVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="reviewBusy" @click="submitReview">提交复核</BzButton>
       </template>
     </el-dialog>
 
@@ -1155,8 +1156,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="diffVisible = false">取消</el-button>
-        <el-button type="primary" :loading="diffSaving" @click="saveDiff">保存</el-button>
+        <BzButton @click="diffVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="diffSaving" @click="saveDiff">保存</BzButton>
       </template>
     </el-dialog>
 

@@ -1,4 +1,5 @@
 <script setup name="PurchaseTask" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -1334,8 +1335,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dispatchVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitDispatch">确认分派</el-button>
+        <BzButton @click="dispatchVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitDispatch">确认分派</BzButton>
       </template>
     </el-dialog>
 
@@ -1360,8 +1361,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reassignVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitReassign">提交改派</el-button>
+        <BzButton @click="reassignVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitReassign">提交改派</BzButton>
       </template>
     </el-dialog>
 
@@ -1397,8 +1398,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="changeVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitChange">提交申请</el-button>
+        <BzButton @click="changeVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitChange">提交申请</BzButton>
       </template>
     </el-dialog>
 
@@ -1426,8 +1427,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reviewVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitReview">提交复核</el-button>
+        <BzButton @click="reviewVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitReview">提交复核</BzButton>
       </template>
     </el-dialog>
 
@@ -1445,8 +1446,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="confirmVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitTaskConfirm">提交</el-button>
+        <BzButton @click="confirmVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitTaskConfirm">提交</BzButton>
       </template>
     </el-dialog>
 
@@ -1520,8 +1521,8 @@ onMounted(() => {
         <el-empty v-else :image-size="60" description="填写请购单 ID 后点击「装载明细」" />
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSave">保存草稿</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="handleSave">保存草稿</BzButton>
       </template>
     </el-drawer>
   </div>

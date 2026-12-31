@@ -1,4 +1,5 @@
 <script setup name="GadAffairInspection" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -1658,8 +1659,8 @@ onMounted(() => {
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" :loading="plansLoading" @click="handlePlanQuery">查询</el-button>
-              <el-button @click="resetPlanQuery">重置</el-button>
+              <BzButton variant="primary" :loading="plansLoading" @click="handlePlanQuery">查询</BzButton>
+              <BzButton @click="resetPlanQuery">重置</BzButton>
             </el-form-item>
           </el-form>
         </el-card>
@@ -1669,9 +1670,9 @@ onMounted(() => {
             <div class="ins-page__toolbar">
               <span class="ins-page__title">巡检计划</span>
               <div class="ins-page__toolbar-actions">
-                <el-button v-if="hasPermission(PERM.plan)" type="primary" @click="openPlanCreate">
+                <BzButton v-if="hasPermission(PERM.plan)" variant="primary" @click="openPlanCreate">
                   新增计划
-                </el-button>
+                </BzButton>
               </div>
             </div>
           </template>
@@ -1866,8 +1867,8 @@ onMounted(() => {
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" :loading="recordsLoading" @click="handleRecordQuery">查询</el-button>
-              <el-button @click="resetRecordQuery">重置</el-button>
+              <BzButton variant="primary" :loading="recordsLoading" @click="handleRecordQuery">查询</BzButton>
+              <BzButton @click="resetRecordQuery">重置</BzButton>
             </el-form-item>
           </el-form>
         </el-card>
@@ -1877,9 +1878,9 @@ onMounted(() => {
             <div class="ins-page__toolbar">
               <span class="ins-page__title">巡检记录</span>
               <div class="ins-page__toolbar-actions">
-                <el-button v-if="hasPermission(PERM.record)" type="primary" @click="openRecordCreate">
+                <BzButton v-if="hasPermission(PERM.record)" variant="primary" @click="openRecordCreate">
                   新增记录
-                </el-button>
+                </BzButton>
               </div>
             </div>
           </template>
@@ -2036,8 +2037,8 @@ onMounted(() => {
               <el-switch v-model="rectQuery.overdueOnly" @change="handleRectQuery" />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" :loading="rectLoading" @click="handleRectQuery">查询</el-button>
-              <el-button @click="resetRectQuery">重置</el-button>
+              <BzButton variant="primary" :loading="rectLoading" @click="handleRectQuery">查询</BzButton>
+              <BzButton @click="resetRectQuery">重置</BzButton>
             </el-form-item>
           </el-form>
         </el-card>
@@ -2245,10 +2246,10 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="ins-form__footer">
-          <el-button @click="planFormVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="planFormSubmitting" @click="submitPlanForm">
+          <BzButton @click="planFormVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="planFormSubmitting" @click="submitPlanForm">
             {{ planFormMode === 'edit' ? '保存修改' : '新增计划' }}
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-drawer>
@@ -2371,10 +2372,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="planStatusVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="planStatusSubmitting" @click="submitPlanStatus">
+        <BzButton @click="planStatusVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="planStatusSubmitting" @click="submitPlanStatus">
           确认变更
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -2509,15 +2510,15 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="ins-form__footer">
-          <el-button @click="itemsVisible = false">{{ itemsEditable ? '取 消' : '关 闭' }}</el-button>
-          <el-button
+          <BzButton @click="itemsVisible = false">{{ itemsEditable ? '取 消' : '关 闭' }}</BzButton>
+          <BzButton
             v-if="itemsEditable"
-            type="primary"
+            variant="primary"
             :loading="itemsSubmitting"
             @click="submitPlanItems"
           >
             保存检查项目
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-drawer>
@@ -2720,10 +2721,10 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="ins-form__footer">
-          <el-button @click="recordFormVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="recordFormSubmitting" @click="submitRecordForm">
+          <BzButton @click="recordFormVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="recordFormSubmitting" @click="submitRecordForm">
             {{ recordFormMode === 'edit' ? '保存草稿' : '创建草稿' }}
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-drawer>
@@ -2864,10 +2865,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="recordCancelVisible = false">取 消</el-button>
-        <el-button type="danger" :loading="recordCancelSubmitting" @click="submitRecordCancel">
+        <BzButton @click="recordCancelVisible = false">取 消</BzButton>
+        <BzButton variant="danger" :loading="recordCancelSubmitting" @click="submitRecordCancel">
           确认取消
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -3010,7 +3011,7 @@ onMounted(() => {
         </template>
       </el-form>
       <template #footer>
-        <el-button @click="rectActionVisible = false">取 消</el-button>
+        <BzButton @click="rectActionVisible = false">取 消</BzButton>
         <el-button
           :type="rectActionMode === 'cancel' ? 'danger' : 'primary'"
           :loading="rectActionSubmitting"

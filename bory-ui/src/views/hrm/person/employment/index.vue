@@ -1,4 +1,5 @@
 <script setup lang="ts" name="Employment">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * HRM 用工关系
  *
@@ -395,8 +396,8 @@ onMounted(getList)
         />
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
-        <el-button @click="dialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
+        <BzButton @click="dialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
 
@@ -414,7 +415,7 @@ onMounted(getList)
       </el-form>
       <template #footer>
         <el-button type="warning" :loading="ending" @click="submitEnd">确认结束</el-button>
-        <el-button @click="endVisible = false">取 消</el-button>
+        <BzButton @click="endVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
   </div>

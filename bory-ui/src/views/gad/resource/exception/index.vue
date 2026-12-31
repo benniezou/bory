@@ -1,4 +1,5 @@
 <script setup name="GadResourceException" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
@@ -529,8 +530,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -540,9 +541,9 @@ onMounted(() => {
         <div class="exc-page__toolbar">
           <span class="exc-page__title">资源异常</span>
           <div class="exc-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               登记异常
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -746,10 +747,10 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="exc-page__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="formSaving" @click="saveForm">
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSaving" @click="saveForm">
             {{ formMode === 'edit' ? '保存修改' : '登记异常' }}
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-dialog>
@@ -765,8 +766,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="exc-page__footer">
-          <el-button @click="assignVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="assignSaving" @click="saveAssign">确认分配</el-button>
+          <BzButton @click="assignVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="assignSaving" @click="saveAssign">确认分配</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -789,8 +790,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="exc-page__footer">
-          <el-button @click="resolveVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="resolveSaving" @click="saveResolve">提交解决</el-button>
+          <BzButton @click="resolveVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="resolveSaving" @click="saveResolve">提交解决</BzButton>
         </div>
       </template>
     </el-dialog>

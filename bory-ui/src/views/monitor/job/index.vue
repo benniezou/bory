@@ -177,10 +177,10 @@
             <el-form-item label="cron表达式" prop="cronExpression">
               <el-input v-model="form.cronExpression" placeholder="请输入cron执行表达式">
                 <template #append>
-                  <el-button type="primary" @click="handleShowCron">
+                  <BzButton variant="primary" @click="handleShowCron">
                     生成表达式
                     <i class="el-icon-time el-icon--right"></i>
-                  </el-button>
+                  </BzButton>
                 </template>
               </el-input>
             </el-form-item>
@@ -217,8 +217,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <BzButton variant="primary" @click="submitForm">确 定</BzButton>
+          <BzButton @click="cancel">取 消</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -233,6 +233,7 @@
 </template>
 
 <script setup lang="ts" name="Job">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import SearchPanel from '@/components/SearchPanel/index.vue'
 import DataTable from '@/components/DataTable/index.vue'
 import JobDetail from './detail.vue'

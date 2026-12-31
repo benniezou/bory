@@ -1,4 +1,5 @@
 <script setup name="GadVehicleExpense" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -546,27 +547,27 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="handleQuery">查 询</el-button>
-          <el-button @click="resetQuery">重 置</el-button>
+          <BzButton variant="primary" @click="handleQuery">查 询</BzButton>
+          <BzButton @click="resetQuery">重 置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
 
     <el-card shadow="never" class="gad-vehicle-expense__table">
       <div class="gad-vehicle-expense__toolbar">
-        <el-button
+        <BzButton
           v-if="hasPermission(PERM.add)"
-          type="primary"
+          variant="primary"
           @click="openCreate"
         >
           新增费用
-        </el-button>
-        <el-button
+        </BzButton>
+        <BzButton
           v-if="hasPermission(PERM.sync)"
           @click="openSyncLogs()"
         >
           归集交接记录
-        </el-button>
+        </BzButton>
       </div>
 
       <el-table v-loading="loading" :data="rows" border stripe>
@@ -713,10 +714,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="handleCancelVisibleChange(false)">取 消</el-button>
-        <el-button type="danger" :loading="cancelSubmitting" @click="submitCancel">
+        <BzButton @click="handleCancelVisibleChange(false)">取 消</BzButton>
+        <BzButton variant="danger" :loading="cancelSubmitting" @click="submitCancel">
           确认取消
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -749,8 +750,8 @@ onMounted(() => {
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="handleSyncQuery">查 询</el-button>
-            <el-button @click="resetSyncQuery">重 置</el-button>
+            <BzButton variant="primary" @click="handleSyncQuery">查 询</BzButton>
+            <BzButton @click="resetSyncQuery">重 置</BzButton>
           </el-form-item>
         </el-form>
 
@@ -866,10 +867,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="handleSyncResultVisibleChange(false)">取 消</el-button>
-        <el-button type="primary" :loading="syncResultSubmitting" @click="submitSyncResult">
+        <BzButton @click="handleSyncResultVisibleChange(false)">取 消</BzButton>
+        <BzButton variant="primary" :loading="syncResultSubmitting" @click="submitSyncResult">
           提交结果
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
   </div>

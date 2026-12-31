@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SopVersionPanelDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * SOP 版本管理面板（FE-01-04 + FE-01-05 审核发布，页内抽屉）
  *
@@ -443,8 +444,8 @@ watch(compareSel, async (id: string) => {
         <el-alert type="info" :closable="false" show-icon title="写入口：PUT /sop/standard/version/{versionId}（仅 DRAFT 可改，服务端拒绝非草稿；生效时间为提交审核必填项）。" />
       </el-form>
       <template #footer>
-        <el-button @click="metaVisible = false">取消</el-button>
-        <el-button type="primary" :loading="metaSubmitting" @click="submitMeta">保存</el-button>
+        <BzButton @click="metaVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="metaSubmitting" @click="submitMeta">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -468,8 +469,8 @@ watch(compareSel, async (id: string) => {
       </el-table>
       <el-alert type="warning" :closable="false" show-icon :title="`审核人不能是提交人（同人不同阶段也不行）；生效时间：${submitTarget.effectiveTime}`" />
       <template #footer>
-        <el-button @click="submitVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitLoading" @click="doSubmit">确认提交</el-button>
+        <BzButton @click="submitVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="submitLoading" @click="doSubmit">确认提交</BzButton>
       </template>
     </el-dialog>
 
@@ -507,8 +508,8 @@ watch(compareSel, async (id: string) => {
         </el-form>
       </div>
       <template #footer>
-        <el-button @click="reviewVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviewSubmitting" @click="doReview">提交结论</el-button>
+        <BzButton @click="reviewVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="reviewSubmitting" @click="doReview">提交结论</BzButton>
       </template>
     </el-dialog>
 
@@ -526,8 +527,8 @@ watch(compareSel, async (id: string) => {
         <el-alert type="info" :closable="false" show-icon title="后端按生效时间判定结果：effective ≤ now → 立即生效（EFFECTIVE）；future → 预定生效（SCHEDULED，由定时任务推动，I3）。审核通过不等于立即生效。" />
       </el-form>
       <template #footer>
-        <el-button @click="publishVisible = false">取消</el-button>
-        <el-button type="primary" :loading="publishLoading" @click="doPublish">确认发布</el-button>
+        <BzButton @click="publishVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="publishLoading" @click="doPublish">确认发布</BzButton>
       </template>
     </el-dialog>
 
@@ -543,8 +544,8 @@ watch(compareSel, async (id: string) => {
         <el-alert type="warning" :closable="false" show-icon title="禁止直接修改已发布历史版本：原版本不动，复制为新 DRAFT（回退=基于历史版本建新版本走审核发布，不把 SUPERSEDED 改回）。" />
       </el-form>
       <template #footer>
-        <el-button @click="newVerVisible = false">取消</el-button>
-        <el-button type="primary" :loading="newVerLoading" @click="doNewVersion">创建</el-button>
+        <BzButton @click="newVerVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="newVerLoading" @click="doNewVersion">创建</BzButton>
       </template>
     </el-dialog>
 

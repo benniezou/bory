@@ -178,13 +178,14 @@
     </div>
     <template #footer>
       <div class="dialog-footer">
-        <el-button @click="dialogVisible = false">关 闭</el-button>
+        <BzButton @click="dialogVisible = false">关 闭</BzButton>
       </div>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts" name="JobDetail">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import type { ScheduleJob } from '@/types/api/quartz/job'
 import type { ScheduleJobLog } from '@/types/api/quartz/jobLog'
 

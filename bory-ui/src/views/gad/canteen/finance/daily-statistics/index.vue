@@ -1,4 +1,5 @@
 <script setup name="GadCanteenDailyStatistics" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -408,8 +409,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -419,13 +420,13 @@ onMounted(() => {
         <div class="canteen-page__toolbar">
           <span class="canteen-page__title">营业日统计快照</span>
           <div class="canteen-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.detail)" @click="openDimension">按维度查询</el-button>
-            <el-button v-if="hasPermission(PERM.generate)" @click="openGenerate('all')">
+            <BzButton v-if="hasPermission(PERM.detail)" @click="openDimension">按维度查询</BzButton>
+            <BzButton v-if="hasPermission(PERM.generate)" @click="openGenerate('all')">
               批量生成
-            </el-button>
-            <el-button v-if="hasPermission(PERM.generate)" type="primary" @click="openGenerate('single')">
+            </BzButton>
+            <BzButton v-if="hasPermission(PERM.generate)" variant="primary" @click="openGenerate('single')">
               生成快照
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -561,10 +562,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="generateVisible = false">取消</el-button>
-        <el-button type="primary" :loading="generateSubmitting" @click="submitGenerate">
+        <BzButton @click="generateVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="generateSubmitting" @click="submitGenerate">
           {{ generateMode === 'single' ? '生成' : '批量生成' }}
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -610,7 +611,7 @@ onMounted(() => {
         </el-row>
       </el-form>
       <div class="canteen-page__toolbar-actions canteen-page__dimension-submit">
-        <el-button type="primary" :loading="dimensionLoading" @click="submitDimension">查询</el-button>
+        <BzButton variant="primary" :loading="dimensionLoading" @click="submitDimension">查询</BzButton>
       </div>
 
       <div v-loading="dimensionLoading" class="canteen-page__dimension-result">
@@ -648,7 +649,7 @@ onMounted(() => {
         <el-empty v-else :image-size="60" description="填写维度后点击查询" />
       </div>
       <template #footer>
-        <el-button @click="dimensionVisible = false">关闭</el-button>
+        <BzButton @click="dimensionVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
 

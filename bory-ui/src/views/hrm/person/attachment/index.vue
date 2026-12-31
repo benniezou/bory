@@ -1,4 +1,5 @@
 <script setup lang="ts" name="Attachment">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * HRM 员工附件（仅元数据登记）
  *
@@ -301,8 +302,8 @@ onMounted(getList)
         <div class="hrm-form-tip">仅元数据登记：文件本体不在此上传。编辑时仅文件名/密级/备注可改。</div>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
-        <el-button @click="dialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
+        <BzButton @click="dialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
   </div>

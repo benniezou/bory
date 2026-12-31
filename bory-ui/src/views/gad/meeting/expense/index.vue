@@ -1,4 +1,5 @@
 <script setup name="GadMeetingExpense" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormItemRule, type FormRules } from 'element-plus'
@@ -957,8 +958,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -968,14 +969,14 @@ onMounted(() => {
         <div class="meeting-expense-page__toolbar">
           <span class="meeting-expense-page__title">会议费用登记</span>
           <div>
-            <el-button
+            <BzButton
               v-if="hasPermission(PERM.add)"
-              type="primary"
+              variant="primary"
               @click="openCreateForm"
             >
               新增费用
-            </el-button>
-            <el-button :loading="loading" @click="getList">刷新</el-button>
+            </BzButton>
+            <BzButton :loading="loading" @click="getList">刷新</BzButton>
           </div>
         </div>
       </template>
@@ -1315,7 +1316,7 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="meeting-expense-detail__footer">
-          <el-button @click="handleDetailVisibleChange(false)">关 闭</el-button>
+          <BzButton @click="handleDetailVisibleChange(false)">关 闭</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -1602,8 +1603,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="meeting-expense-form__footer">
-          <el-button :disabled="formSubmitting || formLoading" @click="handleFormVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="formSubmitting" :disabled="formLoading" @click="submitForm">确 定</el-button>
+          <BzButton :disabled="formSubmitting || formLoading" @click="handleFormVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSubmitting" :disabled="formLoading" @click="submitForm">确 定</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -1724,8 +1725,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="meeting-expense-lines__footer">
-          <el-button :disabled="lineSubmitting || lineLoading" @click="handleLineVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="lineSubmitting" :disabled="lineLoading" @click="submitLines">确 定</el-button>
+          <BzButton :disabled="lineSubmitting || lineLoading" @click="handleLineVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="lineSubmitting" :disabled="lineLoading" @click="submitLines">确 定</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -1772,8 +1773,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="meeting-expense-action__footer">
-          <el-button :disabled="actionSubmitting" @click="handleActionVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="actionSubmitting" @click="submitAction">确 定</el-button>
+          <BzButton :disabled="actionSubmitting" @click="handleActionVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="actionSubmitting" @click="submitAction">确 定</BzButton>
         </div>
       </template>
     </el-dialog>

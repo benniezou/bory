@@ -1,4 +1,5 @@
 <script setup lang="ts" name="Position">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * HRM 岗位管理
  *
@@ -814,8 +815,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
-        <el-button @click="dialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
+        <BzButton @click="dialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
 

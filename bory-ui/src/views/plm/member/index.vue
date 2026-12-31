@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectMember">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目成员
  *
@@ -196,8 +197,8 @@ load()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>
+        <BzButton @click="dialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submit">保存</BzButton>
       </template>
     </el-dialog>
   </div>

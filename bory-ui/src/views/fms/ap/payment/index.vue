@@ -1,4 +1,5 @@
 <script setup lang="ts" name="FmsApPayment">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 应付付款单列表
  *
@@ -599,8 +600,8 @@ useErpHotkeys({
         </el-form>
 
         <div class="drawer-footer">
-          <el-button @click="editVisible = false">取消</el-button>
-          <el-button type="primary" :loading="editSaving" @click="handleSaveEdit">保存</el-button>
+          <BzButton @click="editVisible = false">取消</BzButton>
+          <BzButton variant="primary" :loading="editSaving" @click="handleSaveEdit">保存</BzButton>
         </div>
       </div>
     </el-drawer>
@@ -723,8 +724,8 @@ useErpHotkeys({
         </div>
       </div>
       <template #footer>
-        <el-button @click="writeoffVisible = false">取消</el-button>
-        <el-button type="primary" :loading="writeoffSaving" @click="handleWriteoffSubmit">核销</el-button>
+        <BzButton @click="writeoffVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="writeoffSaving" @click="handleWriteoffSubmit">核销</BzButton>
       </template>
     </el-dialog>
   </div>

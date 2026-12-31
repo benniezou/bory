@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -331,11 +332,11 @@ async function submit(): Promise<void> {
 
     <template #footer>
       <div class="idem-acquire__footer">
-        <el-button @click="visible = false">关 闭</el-button>
-        <el-button v-if="result" @click="resetForm">重新填写</el-button>
-        <el-button type="primary" :loading="submitting" @click="submit">
+        <BzButton @click="visible = false">关 闭</BzButton>
+        <BzButton v-if="result" @click="resetForm">重新填写</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submit">
           占用幂等键
-        </el-button>
+        </BzButton>
       </div>
     </template>
   </el-dialog>

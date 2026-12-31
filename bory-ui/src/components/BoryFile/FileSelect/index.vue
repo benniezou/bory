@@ -108,7 +108,7 @@
           clearable
           @keyup.enter="queryManualFile"
         />
-        <el-button type="primary" :loading="manualQuerying" @click="queryManualFile">查询</el-button>
+        <BzButton variant="primary" :loading="manualQuerying" @click="queryManualFile">查询</BzButton>
       </div>
       <div v-if="manualError" class="bory-file-select__manual-error">{{ manualError }}</div>
     </template>
@@ -131,15 +131,16 @@
     </div>
 
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :disabled="selectedFiles.length === 0" @click="handleConfirm">
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :disabled="selectedFiles.length === 0" @click="handleConfirm">
         确定（{{ selectedFiles.length }}）
-      </el-button>
+      </BzButton>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 

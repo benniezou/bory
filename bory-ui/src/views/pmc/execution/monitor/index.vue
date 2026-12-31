@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmcMonitor">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * PMC 计划跟踪（监控看板）
  *
@@ -536,8 +537,8 @@ onBeforeUnmount(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="closeSubmitting" @click="submitClose">确 定</el-button>
-        <el-button @click="closeVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="closeSubmitting" @click="submitClose">确 定</BzButton>
+        <BzButton @click="closeVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
 
@@ -567,7 +568,7 @@ onBeforeUnmount(() => {
         </el-descriptions>
       </div>
       <template #footer>
-        <el-button @click="detailVisible = false">关 闭</el-button>
+        <BzButton @click="detailVisible = false">关 闭</BzButton>
       </template>
     </el-dialog>
   </div>

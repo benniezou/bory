@@ -1,4 +1,5 @@
 <script setup name="GadExpenseReconciliation" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
@@ -709,8 +710,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -720,9 +721,9 @@ onMounted(() => {
         <div class="recon-page__toolbar">
           <span class="recon-page__title">财务对账记录</span>
           <div class="recon-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增对账记录
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -915,8 +916,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="recon-page__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="submitting" @click="submitForm">新增对账记录</el-button>
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="submitting" @click="submitForm">新增对账记录</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -983,7 +984,7 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="recon-page__footer">
-          <el-button @click="handleActionVisibleChange(false)">取 消</el-button>
+          <BzButton @click="handleActionVisibleChange(false)">取 消</BzButton>
           <el-button
             :type="actionType === 'close' ? 'warning' : 'primary'"
             :loading="actionSubmitting"

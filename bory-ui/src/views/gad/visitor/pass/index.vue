@@ -1,4 +1,5 @@
 <script setup name="GadVisitorPass" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
@@ -1208,8 +1209,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="issueVisible = false">取消</el-button>
-        <el-button type="primary" :loading="issueSaving" @click="handleIssueSubmit">保存</el-button>
+        <BzButton @click="issueVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="issueSaving" @click="handleIssueSubmit">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1236,8 +1237,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="extendVisible = false">取消</el-button>
-        <el-button type="primary" :loading="extendSaving" @click="handleExtendSubmit">确认延期</el-button>
+        <BzButton @click="extendVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="extendSaving" @click="handleExtendSubmit">确认延期</BzButton>
       </template>
     </el-dialog>
 
@@ -1252,8 +1253,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="revokeVisible = false">取消</el-button>
-        <el-button type="danger" :loading="revokeSaving" @click="handleRevokeSubmit">确认撤销</el-button>
+        <BzButton @click="revokeVisible = false">取消</BzButton>
+        <BzButton variant="danger" :loading="revokeSaving" @click="handleRevokeSubmit">确认撤销</BzButton>
       </template>
     </el-dialog>
 
@@ -1268,7 +1269,7 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="lostVisible = false">取消</el-button>
+        <BzButton @click="lostVisible = false">取消</BzButton>
         <el-button type="warning" :loading="lostSaving" @click="handleLostSubmit">确认挂失</el-button>
       </template>
     </el-dialog>
@@ -1312,8 +1313,8 @@ onMounted(() => {
         <el-empty v-else-if="!credentialLoading" :image-size="64" description="暂无凭证信息" />
       </div>
       <template #footer>
-        <el-button :loading="credentialLoading" @click="refreshCredential">刷新</el-button>
-        <el-button type="primary" @click="credentialVisible = false">关闭</el-button>
+        <BzButton :loading="credentialLoading" @click="refreshCredential">刷新</BzButton>
+        <BzButton variant="primary" @click="credentialVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
 
@@ -1496,8 +1497,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reportVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reportSaving" @click="handleReportSubmit">上报</el-button>
+        <BzButton @click="reportVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="reportSaving" @click="handleReportSubmit">上报</BzButton>
       </template>
     </el-dialog>
   </div>

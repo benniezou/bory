@@ -48,13 +48,14 @@
       </div>
     </div>
     <template #footer>
-      <el-button :disabled="uploading" @click="emit('update:modelValue', false)">取消</el-button>
-      <el-button type="primary" :loading="uploading" :disabled="loading" @click="submit">开始上传</el-button>
+      <BzButton :disabled="uploading" @click="emit('update:modelValue', false)">取消</BzButton>
+      <BzButton variant="primary" :loading="uploading" :disabled="loading" @click="submit">开始上传</BzButton>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { UploadUserFile } from 'element-plus'

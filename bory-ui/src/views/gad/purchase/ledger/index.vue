@@ -1,4 +1,5 @@
 <script setup name="PurchaseLedger" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -1064,9 +1065,9 @@ watch(syncProbePeriod, () => {
             <el-switch v-model="ledgerFilter.uninvoicedOnly" />
           </el-form-item>
           <el-form-item>
-            <el-button v-if="checkPermi([PERM.list])" type="primary" @click="searchLedger">查询</el-button>
-            <el-button @click="resetLedgerFilter">重置</el-button>
-            <el-button :loading="ledgerLoading" @click="refreshLedger">刷新</el-button>
+            <BzButton v-if="checkPermi([PERM.list])" variant="primary" @click="searchLedger">查询</BzButton>
+            <BzButton @click="resetLedgerFilter">重置</BzButton>
+            <BzButton :loading="ledgerLoading" @click="refreshLedger">刷新</BzButton>
           </el-form-item>
         </el-form>
 
@@ -1288,7 +1289,7 @@ watch(syncProbePeriod, () => {
             <el-switch v-model="invoiceFilter.duplicateOnly" />
           </el-form-item>
           <el-form-item>
-            <el-button v-if="checkPermi([PERM.list])" type="primary" @click="searchInvoices">查询</el-button>
+            <BzButton v-if="checkPermi([PERM.list])" variant="primary" @click="searchInvoices">查询</BzButton>
             <el-button v-if="checkPermi([PERM.invoice])" type="success" @click="openInvoiceDialog('create')">
               登记发票
             </el-button>
@@ -1462,14 +1463,14 @@ watch(syncProbePeriod, () => {
             <el-input v-model="syncForm.remark" clearable placeholder="可空，落同步日志备注" style="width: 220px" />
           </el-form-item>
           <el-form-item>
-            <el-button
+            <BzButton
               v-if="checkPermi([PERM.sync])"
-              type="primary"
+              variant="primary"
               :loading="syncRunning"
               @click="submitManualSync"
             >
               手动同步
-            </el-button>
+            </BzButton>
             <span v-else class="perm-hint">无财务同步权限（gad:supply:ledger:sync），仅可查看历史</span>
           </el-form-item>
           <el-form-item label="探针期间">
@@ -1489,7 +1490,7 @@ watch(syncProbePeriod, () => {
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-button :loading="syncLoading" @click="refreshSync">刷新历史</el-button>
+            <BzButton :loading="syncLoading" @click="refreshSync">刷新历史</BzButton>
           </el-form-item>
         </el-form>
 
@@ -1685,10 +1686,10 @@ watch(syncProbePeriod, () => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="invoiceDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="invoiceSaving" @click="saveInvoice">
+        <BzButton @click="invoiceDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="invoiceSaving" @click="saveInvoice">
           {{ invoiceMode === 'create' ? '登记' : '保存更正' }}
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 

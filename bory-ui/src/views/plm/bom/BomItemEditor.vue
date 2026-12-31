@@ -1,4 +1,5 @@
 <script setup lang="ts" name="BomItemEditor">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * BOM 子件明细编辑器（仅草稿可保存）
  *
@@ -302,8 +303,8 @@ defineExpose({ open })
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" :loading="saving" @click="submit">保存明细</el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="saving" @click="submit">保存明细</BzButton>
+        <BzButton @click="visible = false">取 消</BzButton>
       </div>
     </template>
 
@@ -376,7 +377,7 @@ defineExpose({ open })
       </el-table>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="subVisible = false">完 成</el-button>
+          <BzButton variant="primary" @click="subVisible = false">完 成</BzButton>
         </div>
       </template>
     </el-dialog>

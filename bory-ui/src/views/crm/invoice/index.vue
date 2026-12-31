@@ -1,4 +1,5 @@
 <script setup lang="ts" name="CrmInvoice">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * CRM 销售发票管理（开票申请 / ERP 发票同步只读 / 发票业务关联只读）
  *
@@ -2017,15 +2018,15 @@ onMounted(() => {
         </el-form>
       </div>
       <template #footer>
-        <el-button @click="applicationDialogVisible = false">取消</el-button>
-        <el-button
-          type="primary"
+        <BzButton @click="applicationDialogVisible = false">取消</BzButton>
+        <BzButton
+          variant="primary"
           :loading="applicationSubmitting"
           :disabled="applicationDialogLoading || Boolean(applicationDialogLoadError)"
           @click="submitApplicationForm"
         >
           {{ applicationFormMode === 'edit' ? '保存修改' : '保存草稿' }}
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -2052,8 +2053,8 @@ onMounted(() => {
       </el-form>
       <el-alert type="info" :closable="false" title="审批通过后开票申请状态变为已批准，不可再次审批、驳回或提交。" />
       <template #footer>
-        <el-button @click="approveDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="approveSubmitting" @click="submitApplicationApprove">确认通过</el-button>
+        <BzButton @click="approveDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="approveSubmitting" @click="submitApplicationApprove">确认通过</BzButton>
       </template>
     </el-dialog>
 
@@ -2080,8 +2081,8 @@ onMounted(() => {
       </el-form>
       <el-alert type="info" :closable="false" title="驳回后开票申请状态变为已驳回，不可再次提交、审批或驳回。" />
       <template #footer>
-        <el-button @click="rejectDialogVisible = false">取消</el-button>
-        <el-button type="danger" :loading="rejectSubmitting" @click="submitApplicationReject">确认驳回</el-button>
+        <BzButton @click="rejectDialogVisible = false">取消</BzButton>
+        <BzButton variant="danger" :loading="rejectSubmitting" @click="submitApplicationReject">确认驳回</BzButton>
       </template>
     </el-dialog>
   </div>

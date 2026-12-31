@@ -1,4 +1,5 @@
 <script setup name="GadBaseContract" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -498,8 +499,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -509,19 +510,19 @@ onMounted(() => {
         <div class="contract-page__toolbar">
           <span class="contract-page__title">行政合同档案</span>
           <div class="contract-page__toolbar-actions">
-            <el-button
+            <BzButton
               v-if="hasPermission(PERM.expire)"
               @click="openExpiring"
             >
               到期提醒
-            </el-button>
-            <el-button
+            </BzButton>
+            <BzButton
               v-if="hasPermission(PERM.add)"
-              type="primary"
+              variant="primary"
               @click="openCreate"
             >
               新增合同
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -719,10 +720,10 @@ onMounted(() => {
         />
       </template>
       <template #footer>
-        <el-button :disabled="actionSubmitting" @click="actionVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="actionSubmitting" @click="submitAction">
+        <BzButton :disabled="actionSubmitting" @click="actionVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="actionSubmitting" @click="submitAction">
           确认{{ actionMeta.label }}
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -744,7 +745,7 @@ onMounted(() => {
           @change="handleExpiringDaysChange"
         />
         <span>天内到期的生效合同</span>
-        <el-button :loading="expiringLoading" @click="loadExpiring">刷新</el-button>
+        <BzButton :loading="expiringLoading" @click="loadExpiring">刷新</BzButton>
       </div>
       <el-table
         v-loading="expiringLoading"

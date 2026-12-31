@@ -1,4 +1,5 @@
 <script setup lang="ts" name="EsopIssueActionDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * FE-06-04/05/06 流转动作弹窗（分派 / 处理 / 复核 / 有效关闭 / 无效关闭 / 重开 单组件多模式）
  *
@@ -236,8 +237,8 @@ defineExpose({ open })
     </el-form>
 
     <template #footer>
-      <el-button @click="visible = false">取 消</el-button>
-      <el-button type="primary" :loading="submitting" @click="handleSubmit">确 定</el-button>
+      <BzButton @click="visible = false">取 消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="handleSubmit">确 定</BzButton>
     </template>
   </el-dialog>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="AssetChangeFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 资产变更登记对话框
  *
@@ -283,8 +284,8 @@ defineExpose({ open })
     </el-form>
 
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submitForm">提交</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submitForm">提交</BzButton>
     </template>
   </el-dialog>
 </template>

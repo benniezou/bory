@@ -1,4 +1,5 @@
 <script setup name="GadAffairLostFound" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -1029,10 +1030,10 @@ onMounted(() => {
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" :loading="recordsLoading" @click="handleRecordQuery">
+              <BzButton variant="primary" :loading="recordsLoading" @click="handleRecordQuery">
                 查询
-              </el-button>
-              <el-button @click="resetRecordQuery">重置</el-button>
+              </BzButton>
+              <BzButton @click="resetRecordQuery">重置</BzButton>
             </el-form-item>
           </el-form>
         </el-card>
@@ -1042,9 +1043,9 @@ onMounted(() => {
             <div class="lf-page__toolbar">
               <span class="lf-page__title">失物招领记录</span>
               <div class="lf-page__toolbar-actions">
-                <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openRecordCreate">
+                <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openRecordCreate">
                   新增记录
-                </el-button>
+                </BzButton>
               </div>
             </div>
           </template>
@@ -1216,10 +1217,10 @@ onMounted(() => {
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" :loading="claimsLoading" @click="handleClaimQuery">
+              <BzButton variant="primary" :loading="claimsLoading" @click="handleClaimQuery">
                 查询
-              </el-button>
-              <el-button @click="resetClaimQuery">重置</el-button>
+              </BzButton>
+              <BzButton @click="resetClaimQuery">重置</BzButton>
             </el-form-item>
           </el-form>
         </el-card>
@@ -1460,10 +1461,10 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="lf-form__footer">
-          <el-button @click="recordFormVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="recordFormSubmitting" @click="submitRecordForm">
+          <BzButton @click="recordFormVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="recordFormSubmitting" @click="submitRecordForm">
             {{ recordFormMode === 'edit' ? '保存修改' : '新增记录' }}
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-drawer>
@@ -1703,7 +1704,7 @@ onMounted(() => {
         </template>
       </el-form>
       <template #footer>
-        <el-button @click="recActionVisible = false">取 消</el-button>
+        <BzButton @click="recActionVisible = false">取 消</BzButton>
         <el-button
           :type="recActionMode === 'destroy' ? 'danger' : 'primary'"
           :loading="recActionSubmitting"
@@ -1756,10 +1757,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="claimFormVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="claimFormSubmitting" @click="submitClaimForm">
+        <BzButton @click="claimFormVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="claimFormSubmitting" @click="submitClaimForm">
           提交认领
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -1788,7 +1789,7 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="claimActionVisible = false">取 消</el-button>
+        <BzButton @click="claimActionVisible = false">取 消</BzButton>
         <el-button
           :type="claimActionMode === 'reject' || claimActionMode === 'cancel' ? 'danger' : 'primary'"
           :loading="claimActionSubmitting"

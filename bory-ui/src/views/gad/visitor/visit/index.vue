@@ -1,4 +1,5 @@
 <script setup name="GadVisitorVisit" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -1910,18 +1911,18 @@ onMounted(() => {
         来访人员仅关联访客档案（手机号等敏感信息以掩码展示）；历史档案中没有的访客可点击“新增访客”快速建档并自动选中。被访人下拉按所选被访部门过滤。
       </div>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton
           v-if="formMode === 'create'"
-          type="primary"
+          variant="primary"
           :loading="formSaving"
           @click="handleFormSubmit"
         >
           保存草稿
-        </el-button>
-        <el-button v-else type="primary" :loading="formSaving" @click="handleFormSubmit">
+        </BzButton>
+        <BzButton v-else variant="primary" :loading="formSaving" @click="handleFormSubmit">
           {{ formMode === 'change' ? '提交变更' : '保存修改' }}
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -1970,10 +1971,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="quickVisible = false">取消</el-button>
-        <el-button type="primary" :loading="quickSaving" @click="submitQuickCreate">
+        <BzButton @click="quickVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="quickSaving" @click="submitQuickCreate">
           保存并选中
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -2002,8 +2003,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="decisionVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitDecision">确定</el-button>
+        <BzButton @click="decisionVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitDecision">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -2045,8 +2046,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="checkinVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitCheckin">确认入访</el-button>
+        <BzButton @click="checkinVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitCheckin">确认入访</BzButton>
       </template>
     </el-dialog>
 
@@ -2068,8 +2069,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reasonDialog.visible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitReason">确定</el-button>
+        <BzButton @click="reasonDialog.visible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitReason">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -2125,8 +2126,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="checkoutVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitCheckout">确认离访</el-button>
+        <BzButton @click="checkoutVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitCheckout">确认离访</BzButton>
       </template>
     </el-dialog>
 
@@ -2166,8 +2167,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="passIssueVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitPassIssue">发放</el-button>
+        <BzButton @click="passIssueVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitPassIssue">发放</BzButton>
       </template>
     </el-dialog>
 
@@ -2188,8 +2189,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="passExtendVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitPassExtend">确定延期</el-button>
+        <BzButton @click="passExtendVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitPassExtend">确定延期</BzButton>
       </template>
     </el-dialog>
 
@@ -2226,8 +2227,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="belongingVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitBelonging">保存</el-button>
+        <BzButton @click="belongingVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitBelonging">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -2275,8 +2276,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="belongingCheckVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitBelongingCheck">记录核对</el-button>
+        <BzButton @click="belongingCheckVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitBelongingCheck">记录核对</BzButton>
       </template>
     </el-dialog>
 
@@ -2354,8 +2355,8 @@ onMounted(() => {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="vehicleVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitVehicle">保存</el-button>
+        <BzButton @click="vehicleVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitVehicle">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -2378,8 +2379,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="vehicleParkingVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitVehicleParking">保存</el-button>
+        <BzButton @click="vehicleParkingVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitVehicleParking">保存</BzButton>
       </template>
     </el-dialog>
 

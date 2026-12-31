@@ -1,4 +1,5 @@
 <script setup lang="ts" name="CountDetailDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 盘点单详情 / 实盘录入抽屉
  *
@@ -197,8 +198,8 @@ defineExpose({ open })
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button v-if="editable" type="primary" :loading="submitting" @click="submit">保存实盘</el-button>
-        <el-button @click="visible = false">关 闭</el-button>
+        <BzButton v-if="editable" variant="primary" :loading="submitting" @click="submit">保存实盘</BzButton>
+        <BzButton @click="visible = false">关 闭</BzButton>
       </div>
     </template>
   </el-drawer>

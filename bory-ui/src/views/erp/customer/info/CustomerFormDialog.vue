@@ -1,4 +1,5 @@
 <script setup lang="ts" name="CustomerFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 客户新增/修改对话框
  *
@@ -92,8 +93,8 @@ defineExpose({ open })
     <CustomerBasicForm ref="basicFormRef" v-model="form" :allow-owner="!form.id" />
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" :loading="submitting" @click="submit">确 定</el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submit">确 定</BzButton>
+        <BzButton @click="visible = false">取 消</BzButton>
       </div>
     </template>
   </el-dialog>

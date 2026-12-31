@@ -1,4 +1,5 @@
 <script setup lang="ts" name="AssetChange">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 /**
  * 资产变更记录
@@ -168,7 +169,7 @@ getList()
         <el-descriptions-item label="操作人"><GadRefLabel kind="person" :value="detail.createBy" /></el-descriptions-item>
       </el-descriptions>
       <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
+        <BzButton @click="detailVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
   </div>

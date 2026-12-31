@@ -1,4 +1,5 @@
 <script setup lang="ts" name="CloseCheckDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 结案「三清」校验对话框
  *
@@ -114,8 +115,8 @@ defineExpose({ open })
     </div>
 
     <template #footer>
-      <el-button @click="visible = false">取 消</el-button>
-      <el-button type="primary" :disabled="!result?.pass" :loading="submitting" @click="handleClose">确认结案</el-button>
+      <BzButton @click="visible = false">取 消</BzButton>
+      <BzButton variant="primary" :disabled="!result?.pass" :loading="submitting" @click="handleClose">确认结案</BzButton>
     </template>
   </el-dialog>
 </template>

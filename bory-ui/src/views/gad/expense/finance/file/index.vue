@@ -1,4 +1,5 @@
 <script setup name="GadExpenseFile" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
@@ -408,8 +409,8 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -419,9 +420,9 @@ onMounted(() => {
         <div class="expense-file-page__toolbar">
           <span class="expense-file-page__title">费用附件关联</span>
           <div class="expense-file-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.bind)" type="primary" @click="openBind">
+            <BzButton v-if="hasPermission(PERM.bind)" variant="primary" @click="openBind">
               绑定附件
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -538,8 +539,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="expense-file-page__footer">
-          <el-button @click="bindVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="bindSubmitting" @click="submitBind">绑定附件</el-button>
+          <BzButton @click="bindVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="bindSubmitting" @click="submitBind">绑定附件</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -589,8 +590,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="expense-file-page__footer">
-          <el-button @click="handleUnbindVisibleChange(false)">取 消</el-button>
-          <el-button type="danger" :loading="unbindSubmitting" @click="submitUnbind">确认解绑</el-button>
+          <BzButton @click="handleUnbindVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="danger" :loading="unbindSubmitting" @click="submitUnbind">确认解绑</BzButton>
         </div>
       </template>
     </el-dialog>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectCost">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目成本台账
  *
@@ -498,8 +499,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" @click="submitForm">确定</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -527,8 +528,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="voidVisible = false">取消</el-button>
-        <el-button type="danger" :loading="voidSubmitting" @click="submitVoid">确认作废</el-button>
+        <BzButton @click="voidVisible = false">取消</BzButton>
+        <BzButton variant="danger" :loading="voidSubmitting" @click="submitVoid">确认作废</BzButton>
       </template>
     </el-dialog>
   </div>

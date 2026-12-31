@@ -1,4 +1,5 @@
 <script setup name="GadInspLibrary" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -523,11 +524,11 @@ onMounted(() => {
             <el-option v-for="opt in FORM_STYLE_OPTIONS" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
           <el-input v-model="query.categoryCode" clearable placeholder="巡检分类" style="width: 140px" @keyup.enter="search" />
-          <el-button type="primary" @click="search">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" @click="search">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </div>
         <div class="actions">
-          <el-button v-if="can(PERM.edit)" type="primary" @click="openCreate">新增巡检标准</el-button>
+          <BzButton v-if="can(PERM.edit)" variant="primary" @click="openCreate">新增巡检标准</BzButton>
         </div>
       </div>
     </el-card>
@@ -777,8 +778,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="drawer-footer">
-          <el-button @click="drawerVisible = false">取消</el-button>
-          <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+          <BzButton @click="drawerVisible = false">取消</BzButton>
+          <BzButton variant="primary" :loading="saving" @click="save">保存</BzButton>
         </div>
       </template>
     </el-drawer>

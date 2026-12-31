@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -228,8 +229,8 @@ async function runCheck(): Promise<void> {
 
     <template #footer>
       <div class="source-check__footer">
-        <el-button @click="visible = false">关 闭</el-button>
-        <el-button type="primary" :loading="loading" @click="runCheck">校验来源</el-button>
+        <BzButton @click="visible = false">关 闭</BzButton>
+        <BzButton variant="primary" :loading="loading" @click="runCheck">校验来源</BzButton>
       </div>
     </template>
   </el-dialog>

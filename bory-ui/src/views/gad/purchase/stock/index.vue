@@ -1,4 +1,5 @@
 <script setup name="PurchaseStock" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { reactive, ref, watch } from 'vue'
@@ -419,7 +420,7 @@ async function loadTransactions() {
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="issueQuery.pageNum = 1; loadIssues()">查询</el-button>
+            <BzButton variant="primary" @click="issueQuery.pageNum = 1; loadIssues()">查询</BzButton>
             <el-button v-if="checkPermi([PERM.issue])" type="success" @click="openCreate">新增领用单</el-button>
           </el-form-item>
         </el-form>
@@ -481,7 +482,7 @@ async function loadTransactions() {
             <el-switch v-model="balanceQuery.aggregateByItem" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="balanceQuery.pageNum = 1; loadBalances()">查询</el-button>
+            <BzButton variant="primary" @click="balanceQuery.pageNum = 1; loadBalances()">查询</BzButton>
           </el-form-item>
         </el-form>
         <el-table
@@ -541,7 +542,7 @@ async function loadTransactions() {
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="txnQuery.pageNum = 1; loadTransactions()">查询</el-button>
+            <BzButton variant="primary" @click="txnQuery.pageNum = 1; loadTransactions()">查询</BzButton>
           </el-form-item>
         </el-form>
         <el-table v-loading="txnLoading" :data="txnRows" border>
@@ -652,8 +653,8 @@ async function loadTransactions() {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveIssue">保存</el-button>
+        <BzButton @click="editVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="saveIssue">保存</BzButton>
       </template>
     </el-dialog>
 

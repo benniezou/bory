@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PrintJobList">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 打印任务列表
  *
@@ -391,8 +392,8 @@ useErpHotkeys({
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="createVisible = false">取消</el-button>
-        <el-button type="primary" :loading="creating" @click="submitCreate">创建任务</el-button>
+        <BzButton @click="createVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="creating" @click="submitCreate">创建任务</BzButton>
       </template>
     </el-dialog>
 

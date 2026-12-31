@@ -1,4 +1,5 @@
 <script setup name="GadVisitorAppointment" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -943,10 +944,10 @@ onMounted(() => {
       </el-table>
 
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSaving" @click="handleFormSubmit">
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSaving" @click="handleFormSubmit">
           {{ formMode === 'change' ? '提交变更' : '保存' }}
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 

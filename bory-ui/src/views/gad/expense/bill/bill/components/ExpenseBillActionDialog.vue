@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -329,7 +330,7 @@ async function submit(): Promise<void> {
     </el-form>
     <template #footer>
       <div class="bill-action__footer">
-        <el-button @click="visible = false">取 消</el-button>
+        <BzButton @click="visible = false">取 消</BzButton>
         <el-button
           :type="meta.danger ? 'danger' : 'primary'"
           :loading="submitting"

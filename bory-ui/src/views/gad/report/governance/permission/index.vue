@@ -1,4 +1,5 @@
 <script setup name="GadReportGovernancePermission" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import type { GadRefKind } from '@/api/gad/common/ref-label'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
@@ -351,8 +352,8 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -362,9 +363,9 @@ onMounted(() => {
         <div class="report-permission-page__toolbar">
           <span class="report-permission-page__title">报表权限</span>
           <div class="report-permission-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.grant)" type="primary" @click="openGrant">
+            <BzButton v-if="hasPermission(PERM.grant)" variant="primary" @click="openGrant">
               授予权限
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -502,10 +503,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="revokeVisible = false">取 消</el-button>
-        <el-button type="danger" :loading="revokeSubmitting" @click="submitRevoke">
+        <BzButton @click="revokeVisible = false">取 消</BzButton>
+        <BzButton variant="danger" :loading="revokeSubmitting" @click="submitRevoke">
           确认撤销
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SopIssueDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 现场异常入口（FE-04 §六 + W11）
  *
@@ -106,10 +107,10 @@ function gotoEam() {
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button v-hasPermi="['mes:esop:exception:add']" type="primary" :loading="submitting" @click="submit">
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton v-hasPermi="['mes:esop:exception:add']" variant="primary" :loading="submitting" @click="submit">
         提交异常
-      </el-button>
+      </BzButton>
     </template>
   </el-dialog>
 </template>

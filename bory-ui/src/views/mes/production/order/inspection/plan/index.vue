@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProductionInspPlan">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 生产巡检计划页
  *
@@ -306,7 +307,7 @@ getList()
         <el-tag v-for="time in previewTimes" :key="time" class="preview-tag">{{ time }}</el-tag>
       </div>
       <template #footer>
-        <el-button type="primary" @click="previewVisible = false">知道了</el-button>
+        <BzButton variant="primary" @click="previewVisible = false">知道了</BzButton>
       </template>
     </el-dialog>
 
@@ -329,7 +330,7 @@ getList()
         <el-table-column label="操作时间" prop="gmtCreate" width="170" align="center" />
       </el-table>
       <template #footer>
-        <el-button type="primary" @click="historyVisible = false">关 闭</el-button>
+        <BzButton variant="primary" @click="historyVisible = false">关 闭</BzButton>
       </template>
     </el-dialog>
   </div>

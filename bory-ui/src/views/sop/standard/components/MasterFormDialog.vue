@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SopMasterFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * SOP 新建 / 编辑（FE-01-02 分区表单）
  *
@@ -296,8 +297,8 @@ async function submitForm() {
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="emit('update:modelValue', false)">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submitForm">保存</el-button>
+      <BzButton @click="emit('update:modelValue', false)">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submitForm">保存</BzButton>
     </template>
   </el-dialog>
 </template>

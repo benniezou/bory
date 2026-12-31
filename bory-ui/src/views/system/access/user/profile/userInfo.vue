@@ -16,13 +16,14 @@
          </el-radio-group>
       </el-form-item>
       <el-form-item>
-      <el-button type="primary" @click="submit">保存</el-button>
-      <el-button type="danger" @click="close">关闭</el-button>
+      <BzButton variant="primary" @click="submit">保存</BzButton>
+      <BzButton variant="danger" @click="close">关闭</BzButton>
       </el-form-item>
    </el-form>
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { updateUserProfile } from "@/api/system/access/user"
 import type { User } from '@/types/api/system/access/user'
 

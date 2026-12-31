@@ -1,4 +1,5 @@
 <script setup name="GadVisitorReview" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
@@ -448,8 +449,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reviewVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviewSaving" @click="handleReviewSubmit">提交审核</el-button>
+        <BzButton @click="reviewVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="reviewSaving" @click="handleReviewSubmit">提交审核</BzButton>
       </template>
     </el-dialog>
 

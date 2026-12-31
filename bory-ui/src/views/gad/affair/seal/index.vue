@@ -1,4 +1,5 @@
 <script setup name="GadAffairSeal" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import SealAttachmentList from '@/components/gad/affair/seal/SealAttachmentList.vue'
@@ -524,8 +525,8 @@ onMounted(() => {
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="handleQuery">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="handleQuery">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
         <el-button v-if="hasPermission(PERM.add)" type="success" @click="openCreate">新增印章</el-button>
       </el-form-item>
     </el-form>
@@ -654,8 +655,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="seal-form__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="formSubmitting" @click="submitForm">保 存</el-button>
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">保 存</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -722,8 +723,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="statusVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="statusSubmitting" @click="submitStatus">确认变更</el-button>
+        <BzButton @click="statusVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="statusSubmitting" @click="submitStatus">确认变更</BzButton>
       </template>
     </el-dialog>
 

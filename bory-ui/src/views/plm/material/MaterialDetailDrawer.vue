@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MaterialDetailDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 物料详情抽屉
  *
@@ -88,7 +89,7 @@ defineExpose({ open })
     </div>
     <template #footer>
       <el-button type="primary" icon="Document" @click="handleDrawing" v-hasPermi="['material:drawing:list']">图纸管理</el-button>
-      <el-button @click="visible = false">关 闭</el-button>
+      <BzButton @click="visible = false">关 闭</BzButton>
     </template>
   </el-drawer>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -260,15 +261,15 @@ watch(
     <template #footer>
       <div class="action-dialog__footer">
         <span v-if="disabledHint !== ''" class="action-dialog__hint">{{ disabledHint }}</span>
-        <el-button @click="visible = false">取消</el-button>
-        <el-button
-          type="primary"
+        <BzButton @click="visible = false">取消</BzButton>
+        <BzButton
+          variant="primary"
           :loading="submitting"
           :disabled="checking || !canExecute"
           @click="submit"
         >
           确认{{ actionTitle }}
-        </el-button>
+        </BzButton>
       </div>
     </template>
   </el-dialog>

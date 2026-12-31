@@ -1,4 +1,5 @@
 <script setup lang="ts" name="DeliverableDetailDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 交付物详情抽屉（A03 §15 六页签 + 八项可解释信息）
  *
@@ -495,7 +496,7 @@ function close() {
                 <el-input v-model="linkForm.remark" placeholder="可选" style="width: 150px" maxlength="200" />
               </el-form-item>
               <el-form-item>
-                <el-button type="primary" @click="submitTaskLink">建立关系</el-button>
+                <BzButton variant="primary" @click="submitTaskLink">建立关系</BzButton>
               </el-form-item>
             </el-form>
             <el-alert
@@ -689,8 +690,8 @@ function close() {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="versionDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="versionSubmitting" @click="submitCreateVersion">创建草稿版本</el-button>
+        <BzButton @click="versionDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="versionSubmitting" @click="submitCreateVersion">创建草稿版本</BzButton>
       </template>
     </el-dialog>
 
@@ -711,8 +712,8 @@ function close() {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reviewDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviewSubmitting" @click="submitReview">提交评审</el-button>
+        <BzButton @click="reviewDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="reviewSubmitting" @click="submitReview">提交评审</BzButton>
       </template>
     </el-dialog>
   </el-drawer>

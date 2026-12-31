@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectGantt">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目甘特图（原生实现，无第三方库）
  *
@@ -242,7 +243,7 @@ load()
     <div class="page-toolbar">
       <div class="toolbar-left">
         <ProjectSelect v-model="projectId" style="width: 300px" placeholder="选择项目" />
-        <el-button :disabled="!projectId" @click="scrollToToday">回到今天</el-button>
+        <BzButton :disabled="!projectId" @click="scrollToToday">回到今天</BzButton>
       </div>
       <div class="legend">
         <span v-for="(color, key) in statusColors" :key="key" class="legend-item">

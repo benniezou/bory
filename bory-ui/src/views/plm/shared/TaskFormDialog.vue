@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectTaskFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 任务新增/编辑弹窗（任务中心与工作台任务页签共用）
  * 共同负责人/协作人随表单整体提交；同一任务最多一名主联系人
@@ -242,8 +243,8 @@ defineExpose({ open })
       <el-empty v-if="members.length === 0" description="未添加共同负责人（任务负责人之外）" :image-size="44" />
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submit">保存</BzButton>
     </template>
   </el-dialog>
 </template>

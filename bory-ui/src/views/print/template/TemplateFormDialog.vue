@@ -1,4 +1,5 @@
 <script setup lang="ts" name="TemplateFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 打印模板新增/修改对话框
  *
@@ -146,8 +147,8 @@ defineExpose({ open })
       </el-row>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">{{ readonly ? '关闭' : '取消' }}</el-button>
-      <el-button v-if="!readonly" type="primary" :loading="submitting" @click="submit">保存草稿</el-button>
+      <BzButton @click="visible = false">{{ readonly ? '关闭' : '取消' }}</BzButton>
+      <BzButton v-if="!readonly" variant="primary" :loading="submitting" @click="submit">保存草稿</BzButton>
     </template>
   </el-dialog>
 </template>

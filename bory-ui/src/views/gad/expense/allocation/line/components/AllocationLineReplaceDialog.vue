@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import { computed, reactive, ref, watch } from 'vue'
@@ -320,8 +321,8 @@ async function submit(): Promise<void> {
 
     <template #footer>
       <div class="replace-dialog__footer">
-        <el-button @click="visible = false">取 消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submit">确认整体替换</el-button>
+        <BzButton @click="visible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submit">确认整体替换</BzButton>
       </div>
     </template>
   </el-drawer>

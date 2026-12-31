@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { Search, Refresh } from '@element-plus/icons-vue';
@@ -237,10 +238,10 @@ watch(
     </div>
 
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" @click="handleConfirm">
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" @click="handleConfirm">
         确认带入{{ multiple && selectedItems.length > 0 ? ` (${selectedItems.length})` : '' }}
-      </el-button>
+      </BzButton>
     </template>
   </el-dialog>
 </template>

@@ -1,4 +1,5 @@
 <script setup name="GadVisitorProfile" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -1910,8 +1911,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="editSaving" @click="handleEditSave">保存</el-button>
+        <BzButton @click="editVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="editSaving" @click="handleEditSave">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1943,8 +1944,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="mergeVisible = false">取消</el-button>
-        <el-button type="primary" :loading="mergeSaving" @click="handleMerge">确认合并</el-button>
+        <BzButton @click="mergeVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="mergeSaving" @click="handleMerge">确认合并</BzButton>
       </template>
     </el-dialog>
 
@@ -1988,7 +1989,7 @@ onMounted(() => {
         </template>
       </el-table>
       <template #footer>
-        <el-button @click="categoryVisible = false">关闭</el-button>
+        <BzButton @click="categoryVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
 
@@ -2040,8 +2041,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="categoryFormVisible = false">取消</el-button>
-        <el-button type="primary" :loading="categorySaving" @click="handleCategorySave">保存</el-button>
+        <BzButton @click="categoryFormVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="categorySaving" @click="handleCategorySave">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -2121,7 +2122,7 @@ onMounted(() => {
         @current-change="(page: number) => { importQuery.pageNum = page; loadImportBatches() }"
       />
       <template #footer>
-        <el-button @click="importVisible = false">关闭</el-button>
+        <BzButton @click="importVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
 
@@ -2170,7 +2171,7 @@ onMounted(() => {
         </template>
       </div>
       <template #footer>
-        <el-button @click="importDetailVisible = false">关闭</el-button>
+        <BzButton @click="importDetailVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
 
@@ -2225,10 +2226,10 @@ onMounted(() => {
         添加行
       </el-button>
       <template #footer>
-        <el-button @click="importCreateVisible = false">取消</el-button>
-        <el-button type="primary" :loading="importCreateSaving" @click="handleImportCreate">
+        <BzButton @click="importCreateVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="importCreateSaving" @click="handleImportCreate">
           提交预检
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -2288,7 +2289,7 @@ onMounted(() => {
         @current-change="(page: number) => { exportQuery.pageNum = page; loadExportTasks() }"
       />
       <template #footer>
-        <el-button @click="exportVisible = false">关闭</el-button>
+        <BzButton @click="exportVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
 
@@ -2346,7 +2347,7 @@ onMounted(() => {
         </template>
       </div>
       <template #footer>
-        <el-button @click="exportResultVisible = false">关闭</el-button>
+        <BzButton @click="exportResultVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
 
@@ -2400,10 +2401,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="exportCreateVisible = false">取消</el-button>
-        <el-button type="primary" :loading="exportCreateSaving" @click="handleExportCreate">
+        <BzButton @click="exportCreateVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="exportCreateSaving" @click="handleExportCreate">
           创建导出
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -2482,7 +2483,7 @@ onMounted(() => {
         @current-change="(page: number) => { accessQuery.pageNum = page; loadAccessLogs() }"
       />
       <template #footer>
-        <el-button @click="accessVisible = false">关闭</el-button>
+        <BzButton @click="accessVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
 
@@ -2524,8 +2525,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="contactVisible = false">取消</el-button>
-        <el-button type="primary" :loading="contactSaving" @click="handleContactSave">保存</el-button>
+        <BzButton @click="contactVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="contactSaving" @click="handleContactSave">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -2589,8 +2590,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="qualVisible = false">取消</el-button>
-        <el-button type="primary" :loading="qualSaving" @click="handleQualSave">保存</el-button>
+        <BzButton @click="qualVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="qualSaving" @click="handleQualSave">保存</BzButton>
       </template>
     </el-dialog>
   </div>

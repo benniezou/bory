@@ -1,4 +1,5 @@
 <script setup name="GadEamMaintPlan" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -506,8 +507,8 @@ onMounted(load)
         <el-input v-model="query.keyword" clearable placeholder="计划编号/名称" style="width: 180px" @keyup.enter="search" />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="search">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="search">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
         <el-button v-if="can(PERM.edit)" type="success" @click="openEdit()">新增保养计划</el-button>
         <el-button v-if="can(PERM.generate)" type="warning" @click="openDue">到期批量生成</el-button>
       </el-form-item>
@@ -763,8 +764,8 @@ onMounted(load)
       </div>
 
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+        <BzButton @click="editVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="save">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -778,8 +779,8 @@ onMounted(load)
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="generateVisible = false">关闭</el-button>
-        <el-button type="primary" :loading="generating" @click="runGenerate">生成</el-button>
+        <BzButton @click="generateVisible = false">关闭</BzButton>
+        <BzButton variant="primary" :loading="generating" @click="runGenerate">生成</BzButton>
       </template>
     </el-dialog>
 
@@ -793,8 +794,8 @@ onMounted(load)
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dueVisible = false">关闭</el-button>
-        <el-button type="primary" @click="runGenerateDue">生成</el-button>
+        <BzButton @click="dueVisible = false">关闭</BzButton>
+        <BzButton variant="primary" @click="runGenerateDue">生成</BzButton>
       </template>
     </el-dialog>
   </div>

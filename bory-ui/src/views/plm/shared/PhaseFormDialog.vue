@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectPhaseFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 阶段新增/编辑弹窗（workbench 阶段页签与阶段计划页共用）
  * 阶段编号/顺序由服务端发号，前端只提交业务字段
@@ -126,8 +127,8 @@ defineExpose({ open })
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submit">保存</BzButton>
     </template>
   </el-dialog>
 </template>

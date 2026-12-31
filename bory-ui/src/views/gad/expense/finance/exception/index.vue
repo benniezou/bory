@@ -1,4 +1,5 @@
 <script setup name="GadExpenseException" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -591,8 +592,8 @@ onMounted(() => {
           <GadRefInput v-model="query.assignedEmployeeId" kind="employee" clearable placeholder="请选择责任人员工" style="width: 130px" @keyup.enter="handleQuery" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -602,9 +603,9 @@ onMounted(() => {
         <div class="exception-page__toolbar">
           <span class="exception-page__title">行政费用异常</span>
           <div class="exception-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增异常记录
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -796,8 +797,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="exception-page__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="submitting" @click="submitForm">新增异常记录</el-button>
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="submitting" @click="submitForm">新增异常记录</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -879,7 +880,7 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="exception-page__footer">
-          <el-button @click="handleActionVisibleChange(false)">取 消</el-button>
+          <BzButton @click="handleActionVisibleChange(false)">取 消</BzButton>
           <el-button
             :type="actionType === 'close' ? 'warning' : 'primary'"
             :loading="actionSubmitting"

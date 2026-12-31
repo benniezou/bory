@@ -1,4 +1,5 @@
 <script setup name="GadAffairServiceRequest" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -1189,8 +1190,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -1200,9 +1201,9 @@ onMounted(() => {
         <div class="sr-page__toolbar">
           <span class="sr-page__title">行政服务申请</span>
           <div class="sr-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增申请
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -1541,10 +1542,10 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="sr-form__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="formSubmitting" @click="submitForm">
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">
             {{ formMode === 'edit' ? '保存草稿' : '创建草稿' }}
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-drawer>
@@ -1882,7 +1883,7 @@ onMounted(() => {
         </template>
       </el-form>
       <template #footer>
-        <el-button @click="actionVisible = false">取 消</el-button>
+        <BzButton @click="actionVisible = false">取 消</BzButton>
         <el-button
           :type="actionMode === 'reject' || actionMode === 'cancel' ? 'danger' : 'primary'"
           :loading="actionSubmitting"
@@ -1952,10 +1953,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="evalVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="evalSubmitting" @click="submitEvaluate">
+        <BzButton @click="evalVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="evalSubmitting" @click="submitEvaluate">
           提交评价
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
   </div>

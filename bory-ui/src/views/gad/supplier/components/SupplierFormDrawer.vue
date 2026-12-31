@@ -1,4 +1,5 @@
 <script setup name="SupplierFormDrawer" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { nextTick, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -729,8 +730,8 @@ async function submit(): Promise<void> {
     </div>
     <template #footer>
       <div class="supplier-drawer__footer">
-        <el-button @click="emit('update:modelValue', false)">{{ mode === 'view' ? '关 闭' : '取 消' }}</el-button>
-        <el-button v-if="mode !== 'view'" type="primary" :loading="submitting" @click="submit">保 存</el-button>
+        <BzButton @click="emit('update:modelValue', false)">{{ mode === 'view' ? '关 闭' : '取 消' }}</BzButton>
+        <BzButton v-if="mode !== 'view'" variant="primary" :loading="submitting" @click="submit">保 存</BzButton>
       </div>
     </template>
   </el-drawer>

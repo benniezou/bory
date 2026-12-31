@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProdInspTaskExecuteDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 巡检任务现场执行抽屉
  *
@@ -236,10 +237,10 @@ defineExpose({ open })
     </div>
 
     <template #footer>
-      <el-button @click="visible = false">关 闭</el-button>
+      <BzButton @click="visible = false">关 闭</BzButton>
       <template v-if="!readonly">
-        <el-button :loading="submitting" @click="handleDraft">暂 存</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">提 交</el-button>
+        <BzButton :loading="submitting" @click="handleDraft">暂 存</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="handleSubmit">提 交</BzButton>
       </template>
     </template>
   </el-drawer>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmcMps">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * PMC 主生产计划（MPS）页
  *
@@ -757,8 +758,8 @@ getList()
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
+        <BzButton @click="formVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
       </template>
     </el-dialog>
 
@@ -779,7 +780,7 @@ getList()
         <el-descriptions-item label="替换旧行">{{ calcResult?.replacedLineCount ?? '-' }}</el-descriptions-item>
       </el-descriptions>
       <template #footer>
-        <el-button type="primary" @click="calcResultVisible = false">知道了</el-button>
+        <BzButton variant="primary" @click="calcResultVisible = false">知道了</BzButton>
       </template>
     </el-dialog>
 
@@ -833,10 +834,10 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="splitVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="splitSubmitting" :disabled="!splitSelectedIds.length" @click="submitSplit">
+        <BzButton @click="splitVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="splitSubmitting" :disabled="!splitSelectedIds.length" @click="submitSplit">
           确认拆分（已选 {{ splitSelectedIds.length }} 行）
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -879,8 +880,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="mergeVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="mergeSubmitting" :disabled="!mergeForm.sourcePlanIds.length" @click="submitMerge">确认合并</el-button>
+        <BzButton @click="mergeVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="mergeSubmitting" :disabled="!mergeForm.sourcePlanIds.length" @click="submitMerge">确认合并</BzButton>
       </template>
     </el-dialog>
 

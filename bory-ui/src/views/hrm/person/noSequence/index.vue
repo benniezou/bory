@@ -1,4 +1,5 @@
 <script setup lang="ts" name="NoSequence">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * HRM 分类工号序列
  *
@@ -209,8 +210,8 @@ onMounted(getList)
         <div class="hrm-form-tip">当前流水号只能由发号推进，不可在此修改。</div>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
-        <el-button @click="dialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
+        <BzButton @click="dialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
   </div>

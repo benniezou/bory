@@ -1,4 +1,5 @@
 <script setup name="GadExpenseBudget" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -651,8 +652,8 @@ onMounted(() => {
           <GadRefInput v-model="query.departmentId" kind="department" clearable placeholder="请选择预算部门" style="width: 130px" @keyup.enter="handleQuery" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -662,9 +663,9 @@ onMounted(() => {
         <div class="budget-page__toolbar">
           <span class="budget-page__title">行政费用预算</span>
           <div class="budget-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+            <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
               新增预算
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -826,10 +827,10 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="budget-page__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="submitting" @click="submitForm">
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="submitting" @click="submitForm">
             {{ formMode === 'edit' ? '保存修改' : '新增预算' }}
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-drawer>
@@ -889,10 +890,10 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="budget-page__footer">
-          <el-button @click="handleActionVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="actionSubmitting" @click="submitAction">
+          <BzButton @click="handleActionVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="actionSubmitting" @click="submitAction">
             {{ actionType === 'status' ? '确认变更' : '执行重算' }}
-          </el-button>
+          </BzButton>
         </div>
       </template>
     </el-dialog>

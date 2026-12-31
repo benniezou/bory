@@ -1,4 +1,5 @@
 <script setup lang="ts" name="FmsSubject">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 会计科目（树表）
  *
@@ -364,8 +365,8 @@ loadTree()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSubmit">确定</el-button>
+        <BzButton @click="dialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="handleSubmit">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -397,8 +398,8 @@ loadTree()
         </div>
       </div>
       <template #footer>
-        <el-button @click="auxDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="auxSaving" @click="handleAuxSubmit">保存规则</el-button>
+        <BzButton @click="auxDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="auxSaving" @click="handleAuxSubmit">保存规则</BzButton>
       </template>
     </el-dialog>
   </div>

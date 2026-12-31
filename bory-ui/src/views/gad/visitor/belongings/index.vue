@@ -1,4 +1,5 @@
 <script setup name="GadVisitorBelongings" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -1218,8 +1219,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="belongDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="belongSaving" @click="handleBelongSave">保存</el-button>
+        <BzButton @click="belongDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="belongSaving" @click="handleBelongSave">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1247,8 +1248,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="approveVisible = false">取消</el-button>
-        <el-button type="primary" :loading="approveSaving" @click="handleApprove">确定</el-button>
+        <BzButton @click="approveVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="approveSaving" @click="handleApprove">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1286,8 +1287,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="checkVisible = false">取消</el-button>
-        <el-button type="primary" :loading="checkSaving" @click="handleCheckSave">确定</el-button>
+        <BzButton @click="checkVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="checkSaving" @click="handleCheckSave">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1446,8 +1447,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="vehicleDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="vehicleSaving" @click="handleVehicleSave">保存</el-button>
+        <BzButton @click="vehicleDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="vehicleSaving" @click="handleVehicleSave">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1465,8 +1466,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="parkingVisible = false">取消</el-button>
-        <el-button type="primary" :loading="parkingSaving" @click="handleParkingSave">确定</el-button>
+        <BzButton @click="parkingVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="parkingSaving" @click="handleParkingSave">确定</BzButton>
       </template>
     </el-dialog>
 

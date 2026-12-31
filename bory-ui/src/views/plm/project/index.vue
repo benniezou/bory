@@ -1,4 +1,5 @@
 <script setup lang="ts" name="Project">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目档案（项目聚合页：列表 + 详情抽屉多页签）
  *
@@ -1283,8 +1284,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" @click="submitForm">确定</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1653,8 +1654,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="phaseVisible = false">取消</el-button>
-        <el-button type="primary" :loading="phaseSubmitting" @click="submitPhase">确定</el-button>
+        <BzButton @click="phaseVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="phaseSubmitting" @click="submitPhase">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1674,8 +1675,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="gateVisible = false">取消</el-button>
-        <el-button type="primary" :loading="gateSubmitting" @click="submitGate">确定</el-button>
+        <BzButton @click="gateVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="gateSubmitting" @click="submitGate">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1715,8 +1716,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reviewVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviewSubmitting" @click="submitReview">提交评审</el-button>
+        <BzButton @click="reviewVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="reviewSubmitting" @click="submitReview">提交评审</BzButton>
       </template>
     </el-dialog>
 
@@ -1758,8 +1759,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="milestoneVisible = false">取消</el-button>
-        <el-button type="primary" :loading="milestoneSubmitting" @click="submitMilestone">确定</el-button>
+        <BzButton @click="milestoneVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="milestoneSubmitting" @click="submitMilestone">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1785,8 +1786,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="milestoneStatusVisible = false">取消</el-button>
-        <el-button type="primary" :loading="milestoneStatusSubmitting" @click="submitMilestoneStatus">确定</el-button>
+        <BzButton @click="milestoneStatusVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="milestoneStatusSubmitting" @click="submitMilestoneStatus">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1830,8 +1831,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="memberVisible = false">取消</el-button>
-        <el-button type="primary" :loading="memberSubmitting" @click="submitMember">确定</el-button>
+        <BzButton @click="memberVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="memberSubmitting" @click="submitMember">确定</BzButton>
       </template>
     </el-dialog>
   </div>

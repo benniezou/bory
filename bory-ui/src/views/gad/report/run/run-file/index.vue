@@ -1,4 +1,5 @@
 <script setup name="GadReportRunFile" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
@@ -380,8 +381,8 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
           <el-button v-if="hasPermission(PERM.add)" type="primary" plain @click="openBind">
             绑定结果文件
           </el-button>
@@ -514,8 +515,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="run-file-page__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="formSubmitting" @click="submitForm">绑 定</el-button>
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">绑 定</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -574,10 +575,10 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="invalidateVisible = false">取 消</el-button>
-        <el-button type="danger" :loading="invalidateSubmitting" @click="submitInvalidate">
+        <BzButton @click="invalidateVisible = false">取 消</BzButton>
+        <BzButton variant="danger" :loading="invalidateSubmitting" @click="submitInvalidate">
           确认停用
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
   </div>

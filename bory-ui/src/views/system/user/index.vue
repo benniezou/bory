@@ -166,8 +166,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <BzButton variant="primary" @click="submitForm">确 定</BzButton>
+          <BzButton @click="cancel">取 消</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -180,6 +180,7 @@
 </template>
 
 <script setup lang="ts" name="User">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import TreePanel from "@/components/TreePanel/index.vue"
 import SearchPanel from '@/components/SearchPanel/index.vue'
 import DataTable from '@/components/DataTable/index.vue'

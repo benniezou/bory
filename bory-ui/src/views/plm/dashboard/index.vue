@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectDashboard">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目驾驶舱
  *
@@ -114,10 +115,10 @@ loadAll()
         <div class="cockpit-sub">项目全局进度、风险与个人待办 · {{ todayStr() }}</div>
       </div>
       <div class="cockpit-actions">
-        <el-button type="primary" @click="openCreate">新建项目</el-button>
-        <el-button @click="router.push('/project/plan/task')">任务看板</el-button>
-        <el-button @click="router.push('/project/plan/my')">我的任务</el-button>
-        <el-button text @click="loadAll">刷新</el-button>
+        <BzButton variant="primary" @click="openCreate">新建项目</BzButton>
+        <BzButton @click="router.push('/project/plan/task')">任务看板</BzButton>
+        <BzButton @click="router.push('/project/plan/my')">我的任务</BzButton>
+        <BzButton text @click="loadAll">刷新</BzButton>
       </div>
     </div>
 

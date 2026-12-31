@@ -1,4 +1,5 @@
 <script setup lang="ts" name="FmsVoucherTemplate">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 凭证模板（业务单据 → 会计凭证的映射规则）
  *
@@ -338,8 +339,8 @@ getList()
       <div class="rule-hint">取数表达式由业务集成引擎解析（本期仅存储，如 AMOUNT、TAX_AMOUNT 等）；摘要模板支持 {sourceNo} 等占位符。</div>
 
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSubmit">确定</el-button>
+        <BzButton @click="dialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="handleSubmit">确定</BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup name="GadBaseServiceConfig" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -392,8 +393,8 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -403,19 +404,19 @@ onMounted(() => {
         <div class="config-page__toolbar">
           <span class="config-page__title">服务配置</span>
           <div class="config-page__toolbar-actions">
-            <el-button
+            <BzButton
               v-if="hasPermission(PERM.value)"
               @click="openValueLookup"
             >
               取值查询
-            </el-button>
-            <el-button
+            </BzButton>
+            <BzButton
               v-if="hasPermission(PERM.add)"
-              type="primary"
+              variant="primary"
               @click="openCreate"
             >
               新增配置
-            </el-button>
+            </BzButton>
           </div>
         </div>
       </template>
@@ -593,9 +594,9 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="valueLoading" @click="queryConfigValue">
+          <BzButton variant="primary" :loading="valueLoading" @click="queryConfigValue">
             查询
-          </el-button>
+          </BzButton>
         </el-form-item>
       </el-form>
 
@@ -614,7 +615,7 @@ onMounted(() => {
       </div>
 
       <template #footer>
-        <el-button @click="handleValueVisibleChange(false)">关 闭</el-button>
+        <BzButton @click="handleValueVisibleChange(false)">关 闭</BzButton>
       </template>
     </el-dialog>
   </div>

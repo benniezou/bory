@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SourceFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 生产来源主体新增/修改对话框
  *
@@ -407,10 +408,10 @@ defineExpose({ open })
     </div>
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" :loading="submitting" :disabled="isTerminated || loading" @click="submit">
+        <BzButton variant="primary" :loading="submitting" :disabled="isTerminated || loading" @click="submit">
           确 定
-        </el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        </BzButton>
+        <BzButton @click="visible = false">取 消</BzButton>
       </div>
     </template>
   </el-dialog>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -854,7 +855,7 @@ async function submitReplace(): Promise<void> {
         <div class="dorm-page__header">
           <span class="dorm-page__title">{{ resource.title }}</span>
           <div class="dorm-page__toolbar">
-            <el-button v-if="canAdd" type="primary" @click="openCreate">新增</el-button>
+            <BzButton v-if="canAdd" variant="primary" @click="openCreate">新增</BzButton>
             <el-button v-if="canReplace" type="success" plain @click="openReplace">
               {{ resource.replace?.label }}
             </el-button>
@@ -891,8 +892,8 @@ async function submitReplace(): Promise<void> {
           </div>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="listLoading" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
+          <BzButton variant="primary" :loading="listLoading" @click="handleSearch">查询</BzButton>
+          <BzButton @click="handleReset">重置</BzButton>
         </el-form-item>
       </el-form>
 
@@ -1024,8 +1025,8 @@ async function submitReplace(): Promise<void> {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" @click="submitForm">保存</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1059,8 +1060,8 @@ async function submitReplace(): Promise<void> {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="statusVisible = false">取消</el-button>
-        <el-button type="primary" :loading="statusSubmitting" @click="submitStatus">确认</el-button>
+        <BzButton @click="statusVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="statusSubmitting" @click="submitStatus">确认</BzButton>
       </template>
     </el-dialog>
 
@@ -1098,10 +1099,10 @@ async function submitReplace(): Promise<void> {
         <pre class="dorm-page__result-body">{{ actionResult }}</pre>
       </div>
       <template #footer>
-        <el-button @click="actionVisible = false">关闭</el-button>
-        <el-button type="primary" :loading="actionSubmitting" @click="submitAction">
+        <BzButton @click="actionVisible = false">关闭</BzButton>
+        <BzButton variant="primary" :loading="actionSubmitting" @click="submitAction">
           确认
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -1173,15 +1174,15 @@ async function submitReplace(): Promise<void> {
         <el-button plain type="primary" @click="addReplaceItem">添加明细</el-button>
       </div>
       <template #footer>
-        <el-button @click="replaceVisible = false">取消</el-button>
-        <el-button
-          type="primary"
+        <BzButton @click="replaceVisible = false">取消</BzButton>
+        <BzButton
+          variant="primary"
           :loading="replaceSubmitting"
           :disabled="!replaceParentValue"
           @click="submitReplace"
         >
           保存明细
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
   </div>

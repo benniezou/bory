@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmTaskDeliverablePanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 任务-交付物关系面板（A03 §8 四关系 + 一期两列唯一）
  *
@@ -260,8 +261,8 @@ function handleRemove(row: TaskDeliverableLink) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="addVisible = false">取消</el-button>
-        <el-button type="primary" :loading="addSubmitting" @click="submitAdd">确定</el-button>
+        <BzButton @click="addVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="addSubmitting" @click="submitAdd">确定</BzButton>
       </template>
     </el-dialog>
   </div>

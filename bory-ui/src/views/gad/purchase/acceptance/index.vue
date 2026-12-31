@@ -1,4 +1,5 @@
 <script setup name="PurchaseAcceptance" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { reactive, ref, watch } from 'vue'
@@ -1219,7 +1220,7 @@ watch(activeTab, () => reloadActiveTab())
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="arrivalQuery.pageNum = 1; loadArrivals()">查询</el-button>
+            <BzButton variant="primary" @click="arrivalQuery.pageNum = 1; loadArrivals()">查询</BzButton>
             <el-button v-if="checkPermi([PERM.arrivalEdit])" type="success" @click="openArrivalCreate">
               新增到货登记
             </el-button>
@@ -1319,7 +1320,7 @@ watch(activeTab, () => reloadActiveTab())
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="acceptanceQuery.pageNum = 1; loadAcceptances()">查询</el-button>
+            <BzButton variant="primary" @click="acceptanceQuery.pageNum = 1; loadAcceptances()">查询</BzButton>
             <el-button v-if="checkPermi([PERM.acceptanceAdd])" type="success" @click="openAcceptanceCreate()">
               新增验收单
             </el-button>
@@ -1399,7 +1400,7 @@ watch(activeTab, () => reloadActiveTab())
             <el-input v-model="inboundFilterArrivalId" clearable placeholder="到货登记ID（选填）" style="width: 190px" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="loadInboundable()">查询</el-button>
+            <BzButton variant="primary" @click="loadInboundable()">查询</BzButton>
           </el-form-item>
         </el-form>
         <el-table v-loading="inboundableLoading" :data="inboundableRows" border size="small">
@@ -1478,10 +1479,10 @@ watch(activeTab, () => reloadActiveTab())
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="inboundQuery.pageNum = 1; loadInbounds()">查询</el-button>
-            <el-button v-if="inboundFilterReceiptId" @click="inboundFilterReceiptId = ''; loadInbounds()">
+            <BzButton variant="primary" @click="inboundQuery.pageNum = 1; loadInbounds()">查询</BzButton>
+            <BzButton v-if="inboundFilterReceiptId" @click="inboundFilterReceiptId = ''; loadInbounds()">
               清除来源过滤
-            </el-button>
+            </BzButton>
           </el-form-item>
         </el-form>
         <el-table v-loading="inboundLoading" :data="inboundRows" border>
@@ -1643,8 +1644,8 @@ watch(activeTab, () => reloadActiveTab())
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="arrivalEditVisible = false">取消</el-button>
-        <el-button type="primary" :loading="arrivalSaving" @click="saveArrival">保存</el-button>
+        <BzButton @click="arrivalEditVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="arrivalSaving" @click="saveArrival">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1786,8 +1787,8 @@ watch(activeTab, () => reloadActiveTab())
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="acceptanceEditVisible = false">取消</el-button>
-        <el-button type="primary" :loading="acceptanceSaving" @click="saveAcceptance">保存草稿</el-button>
+        <BzButton @click="acceptanceEditVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="acceptanceSaving" @click="saveAcceptance">保存草稿</BzButton>
       </template>
     </el-dialog>
 

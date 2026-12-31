@@ -1,4 +1,5 @@
 <script setup name="GadEamMaintStandard" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -399,8 +400,8 @@ onMounted(load)
         <el-input v-model="query.keyword" clearable placeholder="编码/名称" style="width: 180px" @keyup.enter="search" />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="search">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="search">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
         <el-button v-if="can(PERM.edit)" type="success" @click="openEdit()">新增保养标准</el-button>
       </el-form-item>
     </el-form>
@@ -623,8 +624,8 @@ onMounted(load)
       </div>
 
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+        <BzButton @click="editVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="save">保存</BzButton>
       </template>
     </el-dialog>
   </div>

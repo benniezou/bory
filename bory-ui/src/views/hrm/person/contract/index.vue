@@ -1,4 +1,5 @@
 <script setup lang="ts" name="Contract">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * HRM 劳动合同
  *
@@ -338,8 +339,8 @@ onMounted(getList)
         <div v-if="dialogMode === 'edit'" class="hrm-form-tip">合同编号/员工/用工关系/合同类型创建后冻结，仅可修改日期、状态与签署方信息。</div>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
-        <el-button @click="dialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
+        <BzButton @click="dialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
   </div>

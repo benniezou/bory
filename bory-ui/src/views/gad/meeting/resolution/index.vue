@@ -1,4 +1,5 @@
 <script setup name="GadMeetingResolution" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -786,8 +787,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -797,14 +798,14 @@ onMounted(() => {
         <div class="meeting-resolution-page__toolbar">
           <span class="meeting-resolution-page__title">会议决议事项</span>
           <div>
-            <el-button
+            <BzButton
               v-if="hasPermission(PERM.add)"
-              type="primary"
+              variant="primary"
               @click="openCreateForm"
             >
               新增决议
-            </el-button>
-            <el-button :loading="loading" @click="getList">刷新</el-button>
+            </BzButton>
+            <BzButton :loading="loading" @click="getList">刷新</BzButton>
           </div>
         </div>
       </template>
@@ -1035,7 +1036,7 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="meeting-resolution-detail__footer">
-          <el-button @click="handleDetailVisibleChange(false)">关 闭</el-button>
+          <BzButton @click="handleDetailVisibleChange(false)">关 闭</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -1096,7 +1097,7 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="meeting-resolution-detail__footer">
-          <el-button @click="handleTrackingVisibleChange(false)">关 闭</el-button>
+          <BzButton @click="handleTrackingVisibleChange(false)">关 闭</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -1194,8 +1195,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="meeting-resolution-form__footer">
-          <el-button :disabled="formSubmitting" @click="handleFormVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="formSubmitting" @click="submitForm">确 定</el-button>
+          <BzButton :disabled="formSubmitting" @click="handleFormVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">确 定</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -1291,8 +1292,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="meeting-resolution-action__footer">
-          <el-button :disabled="actionSubmitting" @click="handleActionVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="actionSubmitting" @click="submitAction">确 定</el-button>
+          <BzButton :disabled="actionSubmitting" @click="handleActionVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="actionSubmitting" @click="submitAction">确 定</BzButton>
         </div>
       </template>
     </el-dialog>

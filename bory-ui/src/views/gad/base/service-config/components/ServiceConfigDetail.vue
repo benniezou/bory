@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed } from 'vue'
 
@@ -108,15 +109,15 @@ function openEdit(): void {
 
     <template #footer>
       <div class="config-detail__footer">
-        <el-button @click="emit('update:modelValue', false)">关 闭</el-button>
-        <el-button
+        <BzButton @click="emit('update:modelValue', false)">关 闭</BzButton>
+        <BzButton
           v-hasPermi="['gad:base:config:edit']"
-          type="primary"
+          variant="primary"
           :disabled="!detail"
           @click="openEdit"
         >
           编 辑
-        </el-button>
+        </BzButton>
       </div>
     </template>
   </el-drawer>

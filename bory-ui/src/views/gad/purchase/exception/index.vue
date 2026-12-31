@@ -1,4 +1,5 @@
 <script setup name="PurchaseSupplyException" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -982,8 +983,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="actionVisible = false">取消</el-button>
-        <el-button type="primary" :loading="busy" @click="submitAction">确认执行</el-button>
+        <BzButton @click="actionVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="busy" @click="submitAction">确认执行</BzButton>
       </template>
     </el-dialog>
 
@@ -1117,10 +1118,10 @@ onMounted(() => {
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSave">
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="handleSave">
           {{ formMode === 'create' ? '创建工单' : '保存更正' }}
-        </el-button>
+        </BzButton>
       </template>
     </el-drawer>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MoFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 生产工单建单 / 修改弹窗（仅草稿可改）
  *
@@ -341,8 +342,8 @@ defineExpose({ open })
     </el-form>
 
     <template #footer>
-      <el-button @click="visible = false">取 消</el-button>
-      <el-button type="primary" :loading="submitting" @click="handleSubmit">确 定</el-button>
+      <BzButton @click="visible = false">取 消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="handleSubmit">确 定</BzButton>
     </template>
   </el-dialog>
 </template>

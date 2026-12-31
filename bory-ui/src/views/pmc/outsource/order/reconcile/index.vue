@@ -1,4 +1,5 @@
 <script setup lang="ts" name="OutsourceReconcile">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 委外月度对账
  *
@@ -351,8 +352,8 @@ getList()
       </el-form>
       <div class="dialog-tip">账单期内的加工费 − 工废扣款 + 调账将汇总为应付金额；同供应商同账期仅允许一张对账单。</div>
       <template #footer>
-        <el-button @click="generateVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="generating" @click="submitGenerate">生 成</el-button>
+        <BzButton @click="generateVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="generating" @click="submitGenerate">生 成</BzButton>
       </template>
     </el-dialog>
 
@@ -369,8 +370,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="invoiceVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="invoicing" @click="submitInvoice">确 定</el-button>
+        <BzButton @click="invoiceVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="invoicing" @click="submitInvoice">确 定</BzButton>
       </template>
     </el-dialog>
 
@@ -391,8 +392,8 @@ getList()
       </el-form>
       <div class="dialog-tip">付款金额须大于 0 且不超过未付余额；累计付清后单据状态自动变为“已付清”。</div>
       <template #footer>
-        <el-button @click="payVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="paying" @click="submitPay">确 定</el-button>
+        <BzButton @click="payVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="paying" @click="submitPay">确 定</BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -1722,16 +1723,16 @@ onMounted(() => {
               </el-select>
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" @click="handlePlanQuery">查询</el-button>
-              <el-button @click="resetPlanQuery">重置</el-button>
+              <BzButton variant="primary" @click="handlePlanQuery">查询</BzButton>
+              <BzButton @click="resetPlanQuery">重置</BzButton>
             </el-form-item>
           </el-form>
         </el-card>
 
         <el-card shadow="never" class="table-card">
           <div class="table-toolbar">
-            <el-button v-hasPermi="['crm:customer:edit']" type="primary" @click="openPlanCreate">新增计划</el-button>
-            <el-button :loading="planLoading" @click="refreshPlanList">刷新</el-button>
+            <BzButton v-hasPermi="['crm:customer:edit']" variant="primary" @click="openPlanCreate">新增计划</BzButton>
+            <BzButton :loading="planLoading" @click="refreshPlanList">刷新</BzButton>
           </div>
 
           <el-alert
@@ -1878,16 +1879,16 @@ onMounted(() => {
               </el-select>
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" @click="handleActivityQuery">查询</el-button>
-              <el-button @click="resetActivityQuery">重置</el-button>
+              <BzButton variant="primary" @click="handleActivityQuery">查询</BzButton>
+              <BzButton @click="resetActivityQuery">重置</BzButton>
             </el-form-item>
           </el-form>
         </el-card>
 
         <el-card shadow="never" class="table-card">
           <div class="table-toolbar">
-            <el-button v-hasPermi="['crm:customer:edit']" type="primary" @click="openActivityCreate()">新增活动</el-button>
-            <el-button :loading="actLoading" @click="refreshActivityList">刷新</el-button>
+            <BzButton v-hasPermi="['crm:customer:edit']" variant="primary" @click="openActivityCreate()">新增活动</BzButton>
+            <BzButton :loading="actLoading" @click="refreshActivityList">刷新</BzButton>
           </div>
 
           <el-alert
@@ -1980,9 +1981,9 @@ onMounted(() => {
             >
               <el-option v-for="opt in customerOptionPool" :key="opt.id" :label="opt.label" :value="opt.id" />
             </el-select>
-            <el-button type="primary" :loading="timelineLoading" :disabled="timelineCustomerId === ''" @click="refreshTimeline">
+            <BzButton variant="primary" :loading="timelineLoading" :disabled="timelineCustomerId === ''" @click="refreshTimeline">
               刷新时间线
-            </el-button>
+            </BzButton>
             <span v-if="timelineCustomerId !== '' && !timelineLoading && !timelineError" class="toolbar-count">
               共 {{ timelineItems.length }} 条记录
             </span>
@@ -2228,16 +2229,16 @@ onMounted(() => {
       </div>
       <template #footer>
         <template v-if="planViewMode">
-          <el-button @click="planDrawerVisible = false">关闭</el-button>
+          <BzButton @click="planDrawerVisible = false">关闭</BzButton>
         </template>
         <template v-else>
-          <el-button @click="planDrawerVisible = false">取消</el-button>
-          <el-button
-            type="primary"
+          <BzButton @click="planDrawerVisible = false">取消</BzButton>
+          <BzButton
+            variant="primary"
             :loading="planDrawerSubmitting"
             :disabled="planDrawerLoading"
             @click="submitPlanForm"
-          >保存</el-button>
+          >保存</BzButton>
         </template>
       </template>
     </el-drawer>
@@ -2283,11 +2284,11 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="goCreateActivityFromComplete">去新增活动</el-button>
-        <el-button @click="completeDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="completeDialogSubmitting" @click="submitCompletePlan">
+        <BzButton @click="goCreateActivityFromComplete">去新增活动</BzButton>
+        <BzButton @click="completeDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="completeDialogSubmitting" @click="submitCompletePlan">
           确认完成
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
 
@@ -2322,8 +2323,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="cancelDialogVisible = false">返回</el-button>
-        <el-button type="primary" :loading="cancelDialogSubmitting" @click="submitCancelPlan">确认取消计划</el-button>
+        <BzButton @click="cancelDialogVisible = false">返回</BzButton>
+        <BzButton variant="primary" :loading="cancelDialogSubmitting" @click="submitCancelPlan">确认取消计划</BzButton>
       </template>
     </el-dialog>
 
@@ -2612,16 +2613,16 @@ onMounted(() => {
       </div>
       <template #footer>
         <template v-if="actViewMode">
-          <el-button @click="actDrawerVisible = false">关闭</el-button>
+          <BzButton @click="actDrawerVisible = false">关闭</BzButton>
         </template>
         <template v-else>
-          <el-button @click="actDrawerVisible = false">取消</el-button>
-          <el-button
-            type="primary"
+          <BzButton @click="actDrawerVisible = false">取消</BzButton>
+          <BzButton
+            variant="primary"
             :loading="actDrawerSubmitting"
             :disabled="actDrawerLoading"
             @click="submitActivityForm"
-          >保存</el-button>
+          >保存</BzButton>
         </template>
       </template>
     </el-drawer>
@@ -2657,8 +2658,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="voidDialogVisible = false">返回</el-button>
-        <el-button type="danger" :loading="voidDialogSubmitting" @click="submitVoidActivity">确认作废</el-button>
+        <BzButton @click="voidDialogVisible = false">返回</BzButton>
+        <BzButton variant="danger" :loading="voidDialogSubmitting" @click="submitVoidActivity">确认作废</BzButton>
       </template>
     </el-dialog>
   </div>

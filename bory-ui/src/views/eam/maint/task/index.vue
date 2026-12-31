@@ -1,4 +1,5 @@
 <script setup name="GadEamMaintTask" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -798,10 +799,10 @@ onMounted(load)
         <el-input v-model="query.keyword" clearable placeholder="工单号/设备" style="width: 170px" @keyup.enter="search" />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="search">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="search">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
         <el-button v-if="can(PERM.execute)" type="success" @click="openManual">手动创建工单</el-button>
-        <el-button v-if="can(PERM.list)" @click="refreshOverdue">刷新逾期</el-button>
+        <BzButton v-if="can(PERM.list)" @click="refreshOverdue">刷新逾期</BzButton>
       </el-form-item>
     </el-form>
 
@@ -870,8 +871,8 @@ onMounted(load)
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="manualVisible = false">取消</el-button>
-        <el-button type="primary" :loading="manualSaving" @click="saveManual">创建</el-button>
+        <BzButton @click="manualVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="manualSaving" @click="saveManual">创建</BzButton>
       </template>
     </el-dialog>
 
@@ -1074,7 +1075,7 @@ onMounted(load)
               </el-form-item>
               <el-form-item label="库存流水ID"><el-input v-model="materialForm.inventoryTransactionId" placeholder="已发料必填" style="width: 160px" /></el-form-item>
               <el-form-item label="备注"><el-input v-model="materialForm.remark" style="width: 130px" /></el-form-item>
-              <el-form-item><el-button type="primary" @click="submitMaterial">登记物料</el-button></el-form-item>
+              <el-form-item><BzButton variant="primary" @click="submitMaterial">登记物料</BzButton></el-form-item>
             </el-form>
           </el-tab-pane>
 
@@ -1107,7 +1108,7 @@ onMounted(load)
               <el-form-item label="开始"><el-date-picker v-model="laborForm.workStartAt" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" style="width: 180px" /></el-form-item>
               <el-form-item label="结束"><el-date-picker v-model="laborForm.workEndAt" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" style="width: 180px" /></el-form-item>
               <el-form-item label="备注"><el-input v-model="laborForm.remark" style="width: 130px" /></el-form-item>
-              <el-form-item><el-button type="primary" @click="submitLabor">登记人工</el-button></el-form-item>
+              <el-form-item><BzButton variant="primary" @click="submitLabor">登记人工</BzButton></el-form-item>
             </el-form>
           </el-tab-pane>
 
@@ -1123,12 +1124,12 @@ onMounted(load)
         </el-tabs>
       </div>
       <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
-        <el-button v-if="can(PERM.execute) && detailTask.taskStatus === 'PENDING'" type="primary" @click="start">开始工单</el-button>
-        <el-button v-if="can(PERM.execute) && detailTask.taskStatus !== 'COMPLETED' && detailTask.taskStatus !== 'CANCELLED'" @click="linkInspection">关联验收检查</el-button>
+        <BzButton @click="detailVisible = false">关闭</BzButton>
+        <BzButton v-if="can(PERM.execute) && detailTask.taskStatus === 'PENDING'" variant="primary" @click="start">开始工单</BzButton>
+        <BzButton v-if="can(PERM.execute) && detailTask.taskStatus !== 'COMPLETED' && detailTask.taskStatus !== 'CANCELLED'" @click="linkInspection">关联验收检查</BzButton>
         <el-button v-if="can(PERM.execute) && detailTask.taskStatus === 'IN_PROGRESS'" type="success" @click="openComplete">完工提交</el-button>
         <el-button v-if="can(PERM.accept) && detailTask.taskStatus === 'PENDING_ACCEPTANCE'" type="success" @click="accept">验收</el-button>
-        <el-button v-if="can(PERM.execute) && detailTask.taskStatus !== 'COMPLETED' && detailTask.taskStatus !== 'CANCELLED'" type="danger" @click="cancelTask">取消工单</el-button>
+        <BzButton v-if="can(PERM.execute) && detailTask.taskStatus !== 'COMPLETED' && detailTask.taskStatus !== 'CANCELLED'" variant="danger" @click="cancelTask">取消工单</BzButton>
       </template>
     </el-dialog>
 
@@ -1172,8 +1173,8 @@ onMounted(load)
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="completeVisible = false">取消</el-button>
-        <el-button type="primary" :loading="completing" @click="submitComplete">提交完工</el-button>
+        <BzButton @click="completeVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="completing" @click="submitComplete">提交完工</BzButton>
       </template>
     </el-dialog>
   </div>

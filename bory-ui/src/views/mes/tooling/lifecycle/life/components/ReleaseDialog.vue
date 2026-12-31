@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ReleaseLifeDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 超寿命放行弹窗（design §5.4 / §11）
  *
@@ -219,8 +220,8 @@ defineExpose({ open })
     </el-form>
 
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">确认放行</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submit">确认放行</BzButton>
     </template>
   </el-dialog>
 </template>

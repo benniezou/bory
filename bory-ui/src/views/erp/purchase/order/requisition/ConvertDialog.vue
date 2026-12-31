@@ -1,4 +1,5 @@
 <script setup lang="ts" name="RequisitionConvertDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 采购申请转订单对话框
  *
@@ -160,8 +161,8 @@ defineExpose({ open })
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" :loading="submitting" @click="submit">生成草稿订单</el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submit">生成草稿订单</BzButton>
+        <BzButton @click="visible = false">取 消</BzButton>
       </div>
     </template>
   </el-dialog>

@@ -1,4 +1,5 @@
 <script setup name="GadMeetingExpenseSync" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormItemRule, type FormRules } from 'element-plus'
 
@@ -593,8 +594,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -604,20 +605,20 @@ onMounted(() => {
         <div class="meeting-expense-sync-page__toolbar">
           <span class="meeting-expense-sync-page__title">会议费用归集交接</span>
           <div>
-            <el-button
+            <BzButton
               v-if="hasPermission(PERM.trigger)"
-              type="primary"
+              variant="primary"
               @click="openTriggerDialog"
             >
               发起归集
-            </el-button>
-            <el-button
+            </BzButton>
+            <BzButton
               v-if="hasPermission(PERM.check)"
               @click="openCheckDialog()"
             >
               对账
-            </el-button>
-            <el-button :loading="loading" @click="getList">刷新</el-button>
+            </BzButton>
+            <BzButton :loading="loading" @click="getList">刷新</BzButton>
           </div>
         </div>
       </template>
@@ -811,7 +812,7 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="meeting-expense-sync-detail__footer">
-          <el-button @click="handleDetailVisibleChange(false)">关 闭</el-button>
+          <BzButton @click="handleDetailVisibleChange(false)">关 闭</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -843,8 +844,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="meeting-expense-sync-trigger__footer">
-          <el-button :disabled="triggerSubmitting" @click="handleTriggerVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="triggerSubmitting" @click="submitTrigger">确 定</el-button>
+          <BzButton :disabled="triggerSubmitting" @click="handleTriggerVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="triggerSubmitting" @click="submitTrigger">确 定</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -876,7 +877,7 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="checkLoading" @click="runCheck">开始对账</el-button>
+          <BzButton variant="primary" :loading="checkLoading" @click="runCheck">开始对账</BzButton>
         </el-form-item>
       </el-form>
 
@@ -947,7 +948,7 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="meeting-expense-sync-check__footer">
-          <el-button @click="handleCheckVisibleChange(false)">关 闭</el-button>
+          <BzButton @click="handleCheckVisibleChange(false)">关 闭</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -1020,8 +1021,8 @@ onMounted(() => {
       </el-form>
       <template #footer>
         <div class="meeting-expense-sync-action__footer">
-          <el-button :disabled="actionSubmitting" @click="handleActionVisibleChange(false)">取 消</el-button>
-          <el-button type="primary" :loading="actionSubmitting" @click="submitAction">确 定</el-button>
+          <BzButton :disabled="actionSubmitting" @click="handleActionVisibleChange(false)">取 消</BzButton>
+          <BzButton variant="primary" :loading="actionSubmitting" @click="submitAction">确 定</BzButton>
         </div>
       </template>
     </el-dialog>

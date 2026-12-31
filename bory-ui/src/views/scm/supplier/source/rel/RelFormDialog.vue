@@ -1,4 +1,5 @@
 <script setup lang="ts" name="RelFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 供应商-生产来源关系新增/修改对话框
  *
@@ -379,10 +380,10 @@ defineExpose({ open })
     </div>
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" :loading="submitting" :disabled="isTerminal || loading" @click="submit">
+        <BzButton variant="primary" :loading="submitting" :disabled="isTerminal || loading" @click="submit">
           确 定
-        </el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        </BzButton>
+        <BzButton @click="visible = false">取 消</BzButton>
       </div>
     </template>
   </el-dialog>

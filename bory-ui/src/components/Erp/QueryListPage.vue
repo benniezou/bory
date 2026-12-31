@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="T">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Close, Refresh, Search, Setting } from '@element-plus/icons-vue'
 import DataTable from '@/components/DataTable/index.vue'
@@ -510,8 +511,8 @@ defineExpose({ search, handleReset, openDetailDrawer, closeDetailDrawer })
         </div>
       </div>
       <template #footer>
-        <el-button @click="resetColumns">恢复默认</el-button>
-        <el-button type="primary" @click="columnPanelVisible = false">完成</el-button>
+        <BzButton @click="resetColumns">恢复默认</BzButton>
+        <BzButton variant="primary" @click="columnPanelVisible = false">完成</BzButton>
       </template>
     </el-dialog>
 

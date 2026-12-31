@@ -1,4 +1,5 @@
 <script setup name="GadReportRun" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -541,8 +542,8 @@ onMounted(() => {
           <el-input v-model="query.keyword" placeholder="运行编号" clearable style="width: 180px" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
           <el-button v-if="hasPermission(PERM.add)" type="primary" plain @click="openCreate">
             新增运行
           </el-button>
@@ -747,8 +748,8 @@ onMounted(() => {
       </div>
       <template #footer>
         <div class="run-page__footer">
-          <el-button @click="formVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="formSubmitting" @click="submitForm">创 建</el-button>
+          <BzButton @click="formVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="formSubmitting" @click="submitForm">创 建</BzButton>
         </div>
       </template>
     </el-drawer>
@@ -854,7 +855,7 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="actionVisible = false">取 消</el-button>
+        <BzButton @click="actionVisible = false">取 消</BzButton>
         <el-button
           :type="actionMode === 'fail' ? 'danger' : 'primary'"
           :loading="actionSubmitting"

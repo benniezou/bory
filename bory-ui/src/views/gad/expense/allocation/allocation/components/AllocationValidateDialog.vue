@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -142,8 +143,8 @@ watch(
     </div>
     <template #footer>
       <div class="validate-dialog__footer">
-        <el-button @click="visible = false">关 闭</el-button>
-        <el-button type="primary" :loading="loading" @click="runValidate">重新校验</el-button>
+        <BzButton @click="visible = false">关 闭</BzButton>
+        <BzButton variant="primary" :loading="loading" @click="runValidate">重新校验</BzButton>
       </div>
     </template>
   </el-dialog>

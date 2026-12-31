@@ -1,4 +1,5 @@
 <script setup lang="ts" name="StandardTableDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 数据标准 · 登记表（三级树第三级）新增对话框
  *
@@ -172,8 +173,8 @@ defineExpose({ open })
     </el-form>
     <template #footer>
       <div class="dialog-footer">
-        <el-button type="primary" @click="submit">确 定</el-button>
-        <el-button @click="visible = false">取 消</el-button>
+        <BzButton variant="primary" @click="submit">确 定</BzButton>
+        <BzButton @click="visible = false">取 消</BzButton>
       </div>
     </template>
   </el-dialog>

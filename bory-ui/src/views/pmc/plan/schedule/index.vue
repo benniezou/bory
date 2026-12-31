@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmcSchedule">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * PMC 生产排程页
  *
@@ -923,8 +924,8 @@ getList()
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="planDialogVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="planSubmitting" @click="submitPlan">确 定</el-button>
+        <BzButton @click="planDialogVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="planSubmitting" @click="submitPlan">确 定</BzButton>
       </template>
     </el-dialog>
 
@@ -1010,8 +1011,8 @@ getList()
         </template>
       </el-form>
       <template #footer>
-        <el-button @click="autoDialogVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="autoSubmitting" @click="submitAuto">开始排程</el-button>
+        <BzButton @click="autoDialogVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="autoSubmitting" @click="submitAuto">开始排程</BzButton>
       </template>
     </el-dialog>
 
@@ -1026,7 +1027,7 @@ getList()
         <el-table-column label="未排程原因" prop="reason" show-overflow-tooltip />
       </el-table>
       <template #footer>
-        <el-button type="primary" @click="autoResultVisible = false">知道了</el-button>
+        <BzButton variant="primary" @click="autoResultVisible = false">知道了</BzButton>
       </template>
     </el-dialog>
 
@@ -1067,8 +1068,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="taskDialogVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="taskSubmitting" @click="submitTask">保 存</el-button>
+        <BzButton @click="taskDialogVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="taskSubmitting" @click="submitTask">保 存</BzButton>
       </template>
     </el-dialog>
 
@@ -1082,7 +1083,7 @@ getList()
       </el-descriptions>
       <div class="pmc-form-tip">工单均为草稿状态，请在生产工单页核对后自行下达（下达将锁定库存）。</div>
       <template #footer>
-        <el-button type="primary" @click="orderResultVisible = false">知道了</el-button>
+        <BzButton variant="primary" @click="orderResultVisible = false">知道了</BzButton>
       </template>
     </el-dialog>
   </div>

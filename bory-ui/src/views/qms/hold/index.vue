@@ -1,4 +1,5 @@
 <script setup lang="ts" name="QmsHold">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 质量冻结
  *
@@ -263,8 +264,8 @@ if (route.query.holdId) {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="createVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitCreate">创 建</el-button>
+        <BzButton @click="createVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitCreate">创 建</BzButton>
       </template>
     </el-dialog>
 
@@ -306,7 +307,7 @@ if (route.query.holdId) {
           </el-table>
 
           <div class="qm-drawer-actions">
-            <el-button v-if="canOperate(detail.hold)" type="primary" @click="openRelease(detail.hold)">释放</el-button>
+            <BzButton v-if="canOperate(detail.hold)" variant="primary" @click="openRelease(detail.hold)">释放</BzButton>
             <el-button v-if="canOperate(detail.hold)" type="danger" plain @click="handleCancel(detail.hold)">取消冻结</el-button>
           </div>
         </template>
@@ -325,8 +326,8 @@ if (route.query.holdId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="releaseVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitRelease">释 放</el-button>
+        <BzButton @click="releaseVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitRelease">释 放</BzButton>
       </template>
     </el-dialog>
   </div>

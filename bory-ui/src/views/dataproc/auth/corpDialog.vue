@@ -19,13 +19,14 @@
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button type="primary" @click="handleSave">确 定</el-button>
-      <el-button @click="dialogOpen = false">取 消</el-button>
+      <BzButton variant="primary" @click="handleSave">确 定</BzButton>
+      <BzButton @click="dialogOpen = false">取 消</BzButton>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts" name="CorpDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import {addCorp, updateCorp} from "@/api/dataproc/auth/corp"
 
 const {proxy} = getCurrentInstance() as any

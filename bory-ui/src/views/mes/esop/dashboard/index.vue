@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MesEsopDashboard">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * FE-08 统计分析与管理看板 —— 四层分析页签，已接后端真统计端点（/mes/esop/dashboard/**）
  *
@@ -459,8 +460,8 @@ const comparable = computed(() => premises.value.every((p: { s: PremiseState }) 
         </el-tooltip>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="refresh">查询</el-button>
-        <el-button @click="resetFilters">重置</el-button>
+        <BzButton variant="primary" @click="refresh">查询</BzButton>
+        <BzButton @click="resetFilters">重置</BzButton>
       </el-form-item>
     </el-form>
 

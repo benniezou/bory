@@ -1,4 +1,5 @@
 <script setup lang="ts" name="StockReservationDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 库存预占管理对话框
  *
@@ -190,7 +191,7 @@ defineExpose({ open })
         <el-input v-model="reserveForm.remark" placeholder="备注（选填）" style="width: 170px" maxlength="200" />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :loading="submitting" @click="handleReserve" v-hasPermi="['inventory:reservation:add']">建立预占</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="handleReserve" v-hasPermi="['inventory:reservation:add']">建立预占</BzButton>
       </el-form-item>
     </el-form>
 

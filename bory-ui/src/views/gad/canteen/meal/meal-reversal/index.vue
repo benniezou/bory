@@ -1,4 +1,5 @@
 <script setup name="GadCanteenMealReversal" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
@@ -332,8 +333,8 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -342,9 +343,9 @@ onMounted(() => {
       <template #header>
         <div class="canteen-page__toolbar">
           <span class="canteen-page__title">就餐消费冲销</span>
-          <el-button v-if="hasPermission(PERM.add)" type="primary" @click="openCreate">
+          <BzButton v-if="hasPermission(PERM.add)" variant="primary" @click="openCreate">
             新增冲销
-          </el-button>
+          </BzButton>
         </div>
       </template>
 
@@ -464,8 +465,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="createVisible = false">取消</el-button>
-        <el-button type="primary" :loading="createSubmitting" @click="submitCreate">保存</el-button>
+        <BzButton @click="createVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="createSubmitting" @click="submitCreate">保存</BzButton>
       </template>
     </el-dialog>
 

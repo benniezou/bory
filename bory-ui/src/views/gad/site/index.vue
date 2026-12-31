@@ -139,19 +139,19 @@
                 >
                   新增下级
                 </el-button>
-                <el-button
+                <BzButton
                   v-hasPermi="['site:info:edit']"
                   @click="openEdit"
                 >
                   编辑
-                </el-button>
-                <el-button
+                </BzButton>
+                <BzButton
                   v-hasPermi="['site:info:edit']"
                   :disabled="isSystemRootNode(selectedNode)"
                   @click="moveDialogRef?.open(selectedNode)"
                 >
                   移动节点
-                </el-button>
+                </BzButton>
                 <el-button
                   v-if="selectedNode.status === 'ENABLED'"
                   v-hasPermi="['site:info:edit']"
@@ -273,6 +273,7 @@
 </template>
 
 <script setup lang="ts" name="SiteInfo">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 地点档案页（地点 V2）
  *

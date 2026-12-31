@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectDictSetting">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 字典维护页（项目基础配置复用）
  *
@@ -122,7 +123,7 @@ load()
           <el-option label="正常" value="0" />
           <el-option label="停用" value="1" />
         </el-select>
-        <el-button type="primary" @click="handleQuery">查询</el-button>
+        <BzButton variant="primary" @click="handleQuery">查询</BzButton>
       </div>
       <el-button type="primary" plain @click="openDialog()">新增{{ title }}</el-button>
     </div>
@@ -194,8 +195,8 @@ load()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submit">保存</el-button>
+        <BzButton @click="dialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submit">保存</BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="InvReconcile">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 库存台账对账只读复核
  *
@@ -549,15 +550,15 @@ onBeforeUnmount(() => {
         />
       </div>
       <template #footer>
-        <el-button @click="recheckDialogVisible = false">关闭</el-button>
-        <el-button
+        <BzButton @click="recheckDialogVisible = false">关闭</BzButton>
+        <BzButton
           v-if="recheckError && recheckRequest"
-          type="primary"
+          variant="primary"
           :loading="recheckLoading"
           @click="retryRecheck"
         >
           重试重算
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="InspectionOrder">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 检验执行单
  *
@@ -575,8 +576,8 @@ if (route.query.orderId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="defectVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitDefect">确 定</el-button>
+        <BzButton @click="defectVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitDefect">确 定</BzButton>
       </template>
     </el-dialog>
 
@@ -597,8 +598,8 @@ if (route.query.orderId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="submitVisible = false">取 消</el-button>
-        <el-button type="primary" @click="doSubmit">提 交</el-button>
+        <BzButton @click="submitVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="doSubmit">提 交</BzButton>
       </template>
     </el-dialog>
 
@@ -625,8 +626,8 @@ if (route.query.orderId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="confirmVisible = false">取 消</el-button>
-        <el-button type="primary" @click="doConfirm">确 定</el-button>
+        <BzButton @click="confirmVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="doConfirm">确 定</BzButton>
       </template>
     </el-dialog>
 
@@ -638,8 +639,8 @@ if (route.query.orderId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reinspectVisible = false">取 消</el-button>
-        <el-button type="primary" @click="doReinspect">发 起</el-button>
+        <BzButton @click="reinspectVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="doReinspect">发 起</BzButton>
       </template>
     </el-dialog>
   </div>

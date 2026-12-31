@@ -1,4 +1,5 @@
 <script setup lang="ts" name="QmsNcr">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 不合格品单（NCR）
  *
@@ -476,8 +477,8 @@ if (route.query.ncrId) {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="createVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitCreate">登 记</el-button>
+        <BzButton @click="createVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitCreate">登 记</BzButton>
       </template>
     </el-dialog>
 
@@ -623,8 +624,8 @@ if (route.query.ncrId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dispVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitDisposition">提 交</el-button>
+        <BzButton @click="dispVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitDisposition">提 交</BzButton>
       </template>
     </el-dialog>
 
@@ -640,8 +641,8 @@ if (route.query.ncrId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="approveVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitApprove">确 定</el-button>
+        <BzButton @click="approveVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitApprove">确 定</BzButton>
       </template>
     </el-dialog>
 
@@ -666,8 +667,8 @@ if (route.query.ncrId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="actionVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitActionComplete">确 定</el-button>
+        <BzButton @click="actionVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitActionComplete">确 定</BzButton>
       </template>
     </el-dialog>
 
@@ -682,8 +683,8 @@ if (route.query.ncrId) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="releaseVisible = false">取 消</el-button>
-        <el-button type="primary" @click="submitRelease">释 放</el-button>
+        <BzButton @click="releaseVisible = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitRelease">释 放</BzButton>
       </template>
     </el-dialog>
   </div>

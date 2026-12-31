@@ -1,4 +1,5 @@
 <script setup name="GadVisitorVerification" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -539,24 +540,24 @@ onMounted(() => {
         </template>
       </template>
       <template #footer>
-        <el-button @click="verifyVisible = false">取消</el-button>
-        <el-button
+        <BzButton @click="verifyVisible = false">取消</BzButton>
+        <BzButton
           v-if="checkPermi([PERM.match])"
           :loading="matching"
           :disabled="verifying"
           @click="handleMatch"
         >
           匹配档案
-        </el-button>
-        <el-button
+        </BzButton>
+        <BzButton
           v-if="checkPermi([PERM.verify])"
-          type="primary"
+          variant="primary"
           :loading="verifying"
           :disabled="matching || matchResult?.restricted === true"
           @click="handleVerifySubmit"
         >
           确认核验建档
-        </el-button>
+        </BzButton>
       </template>
     </el-dialog>
   </div>

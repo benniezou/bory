@@ -148,10 +148,10 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button v-hasPermi="['eam:equipment:sync']" :loading="syncing" @click="handleSyncAsset">同步资产快照</el-button>
+          <BzButton v-hasPermi="['eam:equipment:sync']" :loading="syncing" @click="handleSyncAsset">同步资产快照</BzButton>
           <span class="footer-spacer" />
-          <el-button @click="editVisible = false">取 消</el-button>
-          <el-button type="primary" :loading="editSubmitting" @click="submitEdit">确 定</el-button>
+          <BzButton @click="editVisible = false">取 消</BzButton>
+          <BzButton variant="primary" :loading="editSubmitting" @click="submitEdit">确 定</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -162,6 +162,7 @@
 </template>
 
 <script setup name="EamEquipmentArchive" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { ref, reactive, computed, onMounted, getCurrentInstance } from 'vue'
 import type { FormInstance } from 'element-plus'
 import {

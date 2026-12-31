@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectPhase">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 阶段计划（跨项目入口，必须先选项目）
  * 左侧：阶段时间线（按顺序）；右侧：阶段详情 + 开始/完成/评审登记 + 评审履历
@@ -272,8 +273,8 @@ if (projectId.value) loadPhases()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="gateVisible = false">取消</el-button>
-        <el-button type="primary" :loading="gateSubmitting" @click="submitGate">保存</el-button>
+        <BzButton @click="gateVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="gateSubmitting" @click="submitGate">保存</BzButton>
       </template>
     </el-dialog>
   </div>

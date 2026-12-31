@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MesEsopRule">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * FE-02 ESOP 自动匹配规则配置（列表 + 条件构建器 + 优先级 + 静态预检 + 行链版本）
  *
@@ -343,8 +344,8 @@ loadSopMap()
           建议处理四步：查范围 → 查优先级（仅同 SOP 同版本归并语境） → 确认是否应同时执行 → 修正后重检。冲突分类口径（Y02 重判）：
           条件相同指向<b>不同</b> SOP = 集合匹配正常场景；同一 SOP <b>不同版本</b>同时命中才是版本冲突；同 code 区间重叠为阻断项。
         </div>
-        <el-button @click="checkVisible = false">关闭</el-button>
-        <el-button v-if="checkTarget" type="primary" @click="handleCheck(checkTarget!)">重新检查</el-button>
+        <BzButton @click="checkVisible = false">关闭</BzButton>
+        <BzButton v-if="checkTarget" variant="primary" @click="handleCheck(checkTarget!)">重新检查</BzButton>
       </template>
     </el-dialog>
   </div>

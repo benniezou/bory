@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmRd">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 研发管理（研发扩展档 + 项目BOM关联）
  *
@@ -591,8 +592,8 @@ getList()
         <div v-if="form.targetSampleDate || form.targetMassDate" class="form-tip">日期为自然日口径（yyyy-MM-dd）；编辑时清空日期不会提交为空。</div>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="formSubmitting" :disabled="duplicateProfile" @click="submitForm">确定</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="formSubmitting" :disabled="duplicateProfile" @click="submitForm">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -636,8 +637,8 @@ getList()
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="bomVisible = false">取消</el-button>
-        <el-button type="primary" :loading="bomSubmitting" @click="submitBomLink">确定</el-button>
+        <BzButton @click="bomVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="bomSubmitting" @click="submitBomLink">确定</BzButton>
       </template>
     </el-dialog>
 

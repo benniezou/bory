@@ -1,4 +1,5 @@
 <script setup name="GadVisitorCheckout" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -1086,8 +1087,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="checkoutDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="checkoutSaving" @click="handleCheckoutSave">保存</el-button>
+        <BzButton @click="checkoutDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="checkoutSaving" @click="handleCheckoutSave">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1182,8 +1183,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="verifyVisible = false">取消</el-button>
-        <el-button type="primary" :loading="verifySaving" @click="handleVerifySave">确定</el-button>
+        <BzButton @click="verifyVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="verifySaving" @click="handleVerifySave">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1230,8 +1231,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="extDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="extSaving" @click="handleExtensionSave">保存</el-button>
+        <BzButton @click="extDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="extSaving" @click="handleExtensionSave">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1267,8 +1268,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="extApproveVisible = false">取消</el-button>
-        <el-button type="primary" :loading="extApproveSaving" @click="handleExtensionApprove">确定</el-button>
+        <BzButton @click="extApproveVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="extApproveSaving" @click="handleExtensionApprove">确定</BzButton>
       </template>
     </el-dialog>
   </div>

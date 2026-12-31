@@ -1,4 +1,5 @@
 <script setup lang="ts" name="SopCategoryPanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * SOP 分类目录管理（标准页页内 tab；菜单未注册，见交付报告菜单项建议）
  * 多级树 + 同级排序；同父同名由 Service 层防护；接口返回平铺列表，树由前端按 parentId 组装。
@@ -148,8 +149,8 @@ function handleDelete(node: SopCategory) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitForm">保存</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">保存</BzButton>
       </template>
     </el-dialog>
   </el-row>

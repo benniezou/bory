@@ -1,4 +1,5 @@
 <script setup name="GadVisitorException" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -1242,8 +1243,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="exDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="exSaving" @click="handleExceptionSave">保存</el-button>
+        <BzButton @click="exDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="exSaving" @click="handleExceptionSave">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -1258,8 +1259,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="processVisible = false">取消</el-button>
-        <el-button type="primary" :loading="processSaving" @click="handleProcessSave">确定</el-button>
+        <BzButton @click="processVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="processSaving" @click="handleProcessSave">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1281,8 +1282,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="resolveVisible = false">取消</el-button>
-        <el-button type="primary" :loading="resolveSaving" @click="handleResolveSave">确定</el-button>
+        <BzButton @click="resolveVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="resolveSaving" @click="handleResolveSave">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1304,8 +1305,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="exVerifyVisible = false">取消</el-button>
-        <el-button type="primary" :loading="exVerifySaving" @click="handleExceptionVerify">确定</el-button>
+        <BzButton @click="exVerifyVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="exVerifySaving" @click="handleExceptionVerify">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -1437,8 +1438,8 @@ onMounted(() => {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="rsDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="rsSaving" @click="handleRestrictionSave">提交申请</el-button>
+        <BzButton @click="rsDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="rsSaving" @click="handleRestrictionSave">提交申请</BzButton>
       </template>
     </el-dialog>
 
@@ -1464,8 +1465,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="rsConfirmVisible = false">取消</el-button>
-        <el-button type="primary" :loading="rsConfirmSaving" @click="handleRestrictionConfirm">确认生效</el-button>
+        <BzButton @click="rsConfirmVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="rsConfirmSaving" @click="handleRestrictionConfirm">确认生效</BzButton>
       </template>
     </el-dialog>
 
@@ -1497,8 +1498,8 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="rsExtendVisible = false">取消</el-button>
-        <el-button type="primary" :loading="rsExtendSaving" @click="handleRestrictionExtend">确定</el-button>
+        <BzButton @click="rsExtendVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="rsExtendSaving" @click="handleRestrictionExtend">确定</BzButton>
       </template>
     </el-dialog>
 

@@ -171,14 +171,15 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="open = false">取 消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
+        <BzButton @click="open = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup name="VehicleCategory" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {

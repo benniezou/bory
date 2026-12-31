@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectMyTask">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 我的任务
  *
@@ -111,11 +112,11 @@ load()
           <el-option v-for="item in erp_pm_task_status" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
         <el-input v-model="taskName" placeholder="任务名称" clearable style="width: 160px" @keyup.enter="handleQuery" />
-        <el-button type="primary" @click="handleQuery">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="handleQuery">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
       </div>
       <div class="toolbar-right">
-        <el-button :disabled="!projectId" @click="openGantt">甘特图</el-button>
+        <BzButton :disabled="!projectId" @click="openGantt">甘特图</BzButton>
         <el-button type="primary" plain @click="openCenter">任务中心</el-button>
       </div>
     </div>

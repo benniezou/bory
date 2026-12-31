@@ -1,4 +1,5 @@
 <script setup lang="ts" name="EsopIssueFormDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * FE-06-02 异常登记表单
  *
@@ -196,8 +197,8 @@ defineExpose({ open })
     </el-form>
 
     <template #footer>
-      <el-button @click="visible = false">取 消</el-button>
-      <el-button v-if="!isReferenceSource" type="primary" :loading="submitting" @click="handleSubmit">登 记</el-button>
+      <BzButton @click="visible = false">取 消</BzButton>
+      <BzButton v-if="!isReferenceSource" variant="primary" :loading="submitting" @click="handleSubmit">登 记</BzButton>
     </template>
   </el-dialog>
 </template>

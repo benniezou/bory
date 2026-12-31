@@ -32,10 +32,10 @@
             :show-file-list="false"
             :before-upload="beforeUpload"
           >
-            <el-button>
+            <BzButton>
               选择
               <el-icon class="el-icon--right"><Upload /></el-icon>
-            </el-button>
+            </BzButton>
           </el-upload>
         </el-col>
         <el-col :lg="{ span: 1, offset: 2 }" :md="2">
@@ -51,7 +51,7 @@
           <el-button icon="RefreshRight" @click="rotateRight()"></el-button>
         </el-col>
         <el-col :lg="{ span: 2, offset: 6 }" :md="2">
-          <el-button type="primary" @click="uploadImg()">提 交</el-button>
+          <BzButton variant="primary" @click="uploadImg()">提 交</BzButton>
         </el-col>
       </el-row>
     </el-dialog>
@@ -59,6 +59,7 @@
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import "vue-cropper/dist/index.css"
 import { VueCropper } from "vue-cropper"
 import { uploadAvatar } from "@/api/system/access/user"

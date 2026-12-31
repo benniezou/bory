@@ -1,4 +1,5 @@
 <script setup lang="ts" name="QmsStandardItem">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 检验项目主数据
  *
@@ -218,8 +219,8 @@ getList()
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="open = false">取 消</el-button>
-        <el-button type="primary" @click="submitForm">确 定</el-button>
+        <BzButton @click="open = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitForm">确 定</BzButton>
       </template>
     </el-dialog>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MaterialDrawingDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 物料图纸管理对话框
  *
@@ -415,8 +416,8 @@ defineExpose({ open })
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="uploading" @click="submitUpload">上 传</el-button>
-          <el-button @click="uploadVisible = false">取 消</el-button>
+          <BzButton variant="primary" :loading="uploading" @click="submitUpload">上 传</BzButton>
+          <BzButton @click="uploadVisible = false">取 消</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -448,8 +449,8 @@ defineExpose({ open })
       <el-alert type="info" :closable="false" show-icon title="文件不可替换：需要换文件请上传同图纸编号的新版本。" class="mb8" />
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="editing" @click="submitEdit">确 定</el-button>
-          <el-button @click="editVisible = false">取 消</el-button>
+          <BzButton variant="primary" :loading="editing" @click="submitEdit">确 定</BzButton>
+          <BzButton @click="editVisible = false">取 消</BzButton>
         </div>
       </template>
     </el-dialog>

@@ -1,4 +1,5 @@
 <script setup lang="ts" name="AgreementFormDrawer">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 厂商合约新增/修改抽屉
  *
@@ -308,8 +309,8 @@ defineExpose({ open })
     </el-form>
 
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submitForm">确定</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submitForm">确定</BzButton>
     </template>
   </el-drawer>
 </template>

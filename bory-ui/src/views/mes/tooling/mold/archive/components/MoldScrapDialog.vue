@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MoldScrapDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 报废弹窗（受保护操作）
  *
@@ -66,8 +67,8 @@ defineExpose({ open })
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="danger" :loading="submitting" @click="submit">确认报废</el-button>
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="danger" :loading="submitting" @click="submit">确认报废</BzButton>
     </template>
   </el-dialog>
 </template>

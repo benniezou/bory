@@ -1,4 +1,5 @@
 <script setup lang="ts" name="CrmReceivable">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * CRM 应收与回款（应收计划 / 计划调整 / 付款申报 / 催收跟进 / 逾期账款 / ERP 到账 / 到账分配只读）
  *
@@ -2400,8 +2401,8 @@ onMounted(() => {
         <el-alert v-if="planFormMode === 'edit'" type="info" :closable="false" title="编辑时不可变更所属客户与合同；已同步 ERP 或已完成/已取消的计划不允许修改。" />
       </el-form>
       <template #footer>
-        <el-button @click="planDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="planSubmitting" @click="submitPlan">保存</el-button>
+        <BzButton @click="planDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="planSubmitting" @click="submitPlan">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -2434,8 +2435,8 @@ onMounted(() => {
         <el-alert type="info" :closable="false" title="调整申请创建后进入待审批状态，审批通过后才可应用到应收计划；金额与日期均未变化时服务端会拒绝。" />
       </el-form>
       <template #footer>
-        <el-button @click="adjustDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="adjustSubmitting" @click="submitAdjustment">提交申请</el-button>
+        <BzButton @click="adjustDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="adjustSubmitting" @click="submitAdjustment">提交申请</BzButton>
       </template>
     </el-dialog>
 
@@ -2499,7 +2500,7 @@ onMounted(() => {
       </el-form>
       <el-alert type="info" :closable="false" title="审批仅记录审批人与审批时间（后端无审批意见字段）；驳回后该调整单不可再应用。" />
       <template #footer>
-        <el-button @click="approveDialogVisible = false">取消</el-button>
+        <BzButton @click="approveDialogVisible = false">取消</BzButton>
         <el-button :type="approveDecision === 'approve' ? 'primary' : 'danger'" :loading="approveSubmitting" @click="submitAdjustmentApprove">
           {{ approveDecision === 'approve' ? '确认同意' : '确认驳回' }}
         </el-button>
@@ -2603,8 +2604,8 @@ onMounted(() => {
         <el-alert type="info" :closable="false" title="付款申报创建后由服务端核定收款与核销状态，本页仅创建与查询。" />
       </el-form>
       <template #footer>
-        <el-button @click="paymentDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="paymentSubmitting" @click="submitPayment">提交申报</el-button>
+        <BzButton @click="paymentDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="paymentSubmitting" @click="submitPayment">提交申报</BzButton>
       </template>
     </el-dialog>
 
@@ -2709,8 +2710,8 @@ onMounted(() => {
         <el-alert type="info" :closable="false" title="跟进状态、跟进编号由服务端生成；下次跟进时间不能早于本次跟进时间。" />
       </el-form>
       <template #footer>
-        <el-button @click="followupDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="followupSubmitting" @click="submitFollowup">提交跟进</el-button>
+        <BzButton @click="followupDialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="followupSubmitting" @click="submitFollowup">提交跟进</BzButton>
       </template>
     </el-dialog>
   </div>

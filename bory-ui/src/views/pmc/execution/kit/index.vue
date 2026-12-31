@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmcKit">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * PMC 齐套检查
  *
@@ -343,12 +344,12 @@ getList()
       </template>
       <template #footer>
         <template v-if="!runResult">
-          <el-button type="primary" :loading="runSubmitting" @click="submitRun">{{ isRelease ? '开始复核' : '开始模拟' }}</el-button>
-          <el-button :disabled="runSubmitting" @click="runVisible = false">取 消</el-button>
+          <BzButton variant="primary" :loading="runSubmitting" @click="submitRun">{{ isRelease ? '开始复核' : '开始模拟' }}</BzButton>
+          <BzButton :disabled="runSubmitting" @click="runVisible = false">取 消</BzButton>
         </template>
         <template v-else>
-          <el-button type="primary" @click="runVisible = false">完 成</el-button>
-          <el-button @click="openRun(runForm.checkType)">再查一次</el-button>
+          <BzButton variant="primary" @click="runVisible = false">完 成</BzButton>
+          <BzButton @click="openRun(runForm.checkType)">再查一次</BzButton>
         </template>
       </template>
     </el-dialog>
@@ -445,7 +446,7 @@ getList()
         />
       </div>
       <template #footer>
-        <el-button @click="detailVisible = false">关 闭</el-button>
+        <BzButton @click="detailVisible = false">关 闭</BzButton>
       </template>
     </el-dialog>
   </div>

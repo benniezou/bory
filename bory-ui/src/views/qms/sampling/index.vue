@@ -1,4 +1,5 @@
 <script setup lang="ts" name="QmsStandardSampling">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 抽样方案
  *
@@ -357,8 +358,8 @@ getList()
       </el-table>
 
       <template #footer>
-        <el-button @click="open = false">取 消</el-button>
-        <el-button type="primary" @click="submitForm">保 存</el-button>
+        <BzButton @click="open = false">取 消</BzButton>
+        <BzButton variant="primary" @click="submitForm">保 存</BzButton>
       </template>
     </el-dialog>
 
@@ -369,7 +370,7 @@ getList()
           <el-input-number v-model="previewLotQty" :min="1" :precision="3" style="width: 100%" />
         </el-form-item>
         <el-form-item label="">
-          <el-button type="primary" @click="doPreview">计 算</el-button>
+          <BzButton variant="primary" @click="doPreview">计 算</BzButton>
         </el-form-item>
         <el-form-item v-if="previewResult" label="结果">
           <div class="qm-preview">

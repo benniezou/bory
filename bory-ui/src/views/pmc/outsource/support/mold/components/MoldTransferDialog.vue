@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MoldTransferDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 模具借出弹窗
  *
@@ -85,8 +86,8 @@ defineExpose({ open })
     </el-form>
     <div class="dialog-tip">借出后模具状态变为「外协厂」，同一模具不允许重复借出；归还后状态变为「已归还」。</div>
     <template #footer>
-      <el-button @click="visible = false">取 消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">确 定</el-button>
+      <BzButton @click="visible = false">取 消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submit">确 定</BzButton>
     </template>
   </el-dialog>
 </template>

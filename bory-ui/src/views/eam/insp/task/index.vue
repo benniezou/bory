@@ -1,4 +1,5 @@
 <script setup name="GadInspTask" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listInspTasks, refreshInspOverdue } from '@/api/eam/insp'
@@ -178,8 +179,8 @@ onMounted(load)
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="search">查询</el-button>
-        <el-button @click="resetQuery">重置</el-button>
+        <BzButton variant="primary" @click="search">查询</BzButton>
+        <BzButton @click="resetQuery">重置</BzButton>
         <el-button v-if="can(PERM.list)" plain @click="refreshOverdue">刷新逾期</el-button>
       </el-form-item>
     </el-form>

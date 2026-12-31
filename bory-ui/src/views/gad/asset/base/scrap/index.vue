@@ -1,4 +1,5 @@
 <script setup lang="ts" name="AssetScrap">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 /**
  * 资产报废记录
@@ -161,7 +162,7 @@ getList()
         <el-descriptions-item label="报废原因" :span="2">{{ detail.scrapReason || '-' }}</el-descriptions-item>
       </el-descriptions>
       <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
+        <BzButton @click="detailVisible = false">关闭</BzButton>
       </template>
     </el-dialog>
   </div>

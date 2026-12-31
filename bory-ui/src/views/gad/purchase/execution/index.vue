@@ -1,4 +1,5 @@
 <script setup name="PurchaseExecution" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -1015,8 +1016,8 @@ onMounted(() => {
         <el-empty v-else :image-size="60" description="填写任务 ID 后点击「装载明细」" />
       </el-form>
       <template #footer>
-        <el-button @click="formVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSave">保存草稿</el-button>
+        <BzButton @click="formVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="handleSave">保存草稿</BzButton>
       </template>
     </el-drawer>
   </div>

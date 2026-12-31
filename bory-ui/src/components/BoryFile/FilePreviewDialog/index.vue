@@ -47,7 +47,7 @@
             :loading="fileId ? isDownloading(fileId) : false"
             @click="handleDownload"
           >下载</el-button>
-          <el-button @click="close">关闭</el-button>
+          <BzButton @click="close">关闭</BzButton>
         </div>
       </div>
     </template>
@@ -55,6 +55,7 @@
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { useFileDownload } from '@/composables/useFile/useFileDownload'

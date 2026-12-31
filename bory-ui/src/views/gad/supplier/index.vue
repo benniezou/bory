@@ -1,4 +1,5 @@
 <script setup name="GadBaseSupplier" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -264,10 +265,10 @@ onMounted(() => {
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
           <el-button v-if="hasPermission(PERM.add)" type="success" @click="openCreate">新增供应商</el-button>
-          <el-button @click="getList">刷新</el-button>
+          <BzButton @click="getList">刷新</BzButton>
         </el-form-item>
       </el-form>
 
@@ -367,8 +368,8 @@ onMounted(() => {
         停用后该供应商将不可用于 GAD 业务选择（如采购供应商关联、服务商等）。
       </p>
       <template #footer>
-        <el-button @click="statusVisible = false">取 消</el-button>
-        <el-button type="primary" :loading="statusSubmitting" @click="submitStatus">确认变更</el-button>
+        <BzButton @click="statusVisible = false">取 消</BzButton>
+        <BzButton variant="primary" :loading="statusSubmitting" @click="submitStatus">确认变更</BzButton>
       </template>
     </el-dialog>
 

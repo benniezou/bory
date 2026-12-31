@@ -1,4 +1,5 @@
 <script setup name="PurchaseReturn" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefInput from '@/components/gad/common/GadRefInput.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { reactive, ref, watch } from 'vue'
@@ -439,7 +440,7 @@ async function openDetail(id: string) {
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="query.pageNum = 1; loadList()">查询</el-button>
+        <BzButton variant="primary" @click="query.pageNum = 1; loadList()">查询</BzButton>
         <el-button v-if="checkPermi([PERM.add])" type="success" @click="openCreate">新增退库单</el-button>
       </el-form-item>
     </el-form>
@@ -541,8 +542,8 @@ async function openDetail(id: string) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveReturn">保存</el-button>
+        <BzButton @click="editVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="saveReturn">保存</BzButton>
       </template>
     </el-dialog>
 
@@ -575,8 +576,8 @@ async function openDetail(id: string) {
         <el-input v-model="reviewComment" type="textarea" :rows="2" maxlength="500" />
       </el-form-item>
       <template #footer>
-        <el-button @click="reviewVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviewBusy" @click="submitReview">提交检查结论</el-button>
+        <BzButton @click="reviewVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="reviewBusy" @click="submitReview">提交检查结论</BzButton>
       </template>
     </el-dialog>
 

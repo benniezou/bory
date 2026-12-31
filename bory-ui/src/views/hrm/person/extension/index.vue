@@ -1,4 +1,5 @@
 <script setup lang="ts" name="HrmEmployeeExtension">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * HRM 员工扩展信息（独立表 hr_employee_extension，一员工一行）
  *
@@ -590,8 +591,8 @@ function submitForm() {
         </el-row>
       </el-form>
       <template #footer>
-        <el-button type="primary" :loading="submitting" @click="submitForm">确 定</el-button>
-        <el-button @click="dialogVisible = false">取 消</el-button>
+        <BzButton variant="primary" :loading="submitting" @click="submitForm">确 定</BzButton>
+        <BzButton @click="dialogVisible = false">取 消</BzButton>
       </template>
     </el-dialog>
   </div>

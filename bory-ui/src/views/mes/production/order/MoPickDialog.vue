@@ -1,4 +1,5 @@
 <script setup lang="ts" name="MoPickDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 生产领料弹窗
  *
@@ -131,8 +132,8 @@ defineExpose({ open })
     </el-table>
 
     <template #footer>
-      <el-button @click="visible = false">取 消</el-button>
-      <el-button type="primary" :loading="submitting" :disabled="!rows.length" @click="handleSubmit">确认领料</el-button>
+      <BzButton @click="visible = false">取 消</BzButton>
+      <BzButton variant="primary" :loading="submitting" :disabled="!rows.length" @click="handleSubmit">确认领料</BzButton>
     </template>
   </el-dialog>
 </template>

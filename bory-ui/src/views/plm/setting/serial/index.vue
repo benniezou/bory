@@ -1,4 +1,5 @@
 <script setup lang="ts" name="ProjectSerialSetting">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 项目编码规则
  *
@@ -53,7 +54,7 @@ load()
     />
     <div class="page-toolbar">
       <el-input v-model="keyword" placeholder="规则编码 / 名称 / 业务类型" clearable style="width: 240px" @keyup.enter="load" />
-      <el-button type="primary" @click="load">查询</el-button>
+      <BzButton variant="primary" @click="load">查询</BzButton>
       <el-button type="primary" plain @click="openDesigner">编码规则管理</el-button>
     </div>
 

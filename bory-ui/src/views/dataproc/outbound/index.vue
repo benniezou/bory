@@ -229,8 +229,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" :loading="submitting" @click="handleSubmit">确 定</el-button>
-          <el-button @click="submitOpen = false">取 消</el-button>
+          <BzButton variant="primary" :loading="submitting" @click="handleSubmit">确 定</BzButton>
+          <BzButton @click="submitOpen = false">取 消</BzButton>
         </div>
       </template>
     </el-dialog>
@@ -244,6 +244,7 @@
 </template>
 
 <script setup lang="ts" name="OutboundTask">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import type { AjaxResult } from '@/types'
 import OutboundAllowlist from './allowlist.vue'
 import type {

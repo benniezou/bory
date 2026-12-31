@@ -1,4 +1,5 @@
 <script setup lang="ts" name="AdjustLifeDialog">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 寿命调整弹窗（design §5.4 / §11）
  *
@@ -311,10 +312,10 @@ defineExpose({ open })
     </el-form>
 
     <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">
+      <BzButton @click="visible = false">取消</BzButton>
+      <BzButton variant="primary" :loading="submitting" @click="submit">
         {{ form.mode === 'ADJUST' ? '确认调整' : '保存设计寿命' }}
-      </el-button>
+      </BzButton>
     </template>
   </el-dialog>
 </template>

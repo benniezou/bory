@@ -37,13 +37,14 @@
       />
     </div>
     <template #footer>
-      <el-button @click="emit('update:modelValue', false)">取消</el-button>
-      <el-button type="primary" :loading="saving" :disabled="loading" @click="submit">确定移动</el-button>
+      <BzButton @click="emit('update:modelValue', false)">取消</BzButton>
+      <BzButton variant="primary" :loading="saving" :disabled="loading" @click="submit">确定移动</BzButton>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 

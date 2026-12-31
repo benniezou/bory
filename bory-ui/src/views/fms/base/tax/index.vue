@@ -1,4 +1,5 @@
 <script setup lang="ts" name="FmsTaxCode">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 税码档案
  *
@@ -243,8 +244,8 @@ getList()
         </el-row>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSubmit">确定</el-button>
+        <BzButton @click="dialogVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="saving" @click="handleSubmit">确定</BzButton>
       </template>
     </el-dialog>
   </div>

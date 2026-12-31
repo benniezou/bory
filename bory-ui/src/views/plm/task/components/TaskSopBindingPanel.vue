@@ -1,4 +1,5 @@
 <script setup lang="ts" name="PmTaskSopBindingPanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 /**
  * 任务-SOP 版本绑定面板（pm-spec §8.3）
  *
@@ -428,8 +429,8 @@ async function submitFreeze() {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="bindVisible = false">取消</el-button>
-        <el-button type="primary" :loading="bindSubmitting" @click="submitBind">确定</el-button>
+        <BzButton @click="bindVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="bindSubmitting" @click="submitBind">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -484,8 +485,8 @@ async function submitFreeze() {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="supersedeVisible = false">取消</el-button>
-        <el-button type="primary" :loading="supersedeSubmitting" @click="submitSupersede">确定</el-button>
+        <BzButton @click="supersedeVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="supersedeSubmitting" @click="submitSupersede">确定</BzButton>
       </template>
     </el-dialog>
 
@@ -505,8 +506,8 @@ async function submitFreeze() {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="freezeVisible = false">取消</el-button>
-        <el-button type="primary" :loading="freezeSubmitting" @click="submitFreeze">确定</el-button>
+        <BzButton @click="freezeVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="freezeSubmitting" @click="submitFreeze">确定</BzButton>
       </template>
     </el-dialog>
   </div>

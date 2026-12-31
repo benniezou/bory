@@ -17,7 +17,7 @@
       v-if="!disabled"
     >
       <!-- 上传按钮 -->
-      <el-button type="primary">选取文件</el-button>
+      <BzButton variant="primary">选取文件</BzButton>
     </el-upload>
     <!-- 上传提示 -->
     <div class="el-upload__tip" v-if="showTip && !disabled">
@@ -41,6 +41,7 @@
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { getToken } from "@/utils/auth"
 import Sortable from 'sortablejs'
 import type { UploadFileResult } from '@/types/api/common'

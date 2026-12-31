@@ -91,13 +91,14 @@
     </div>
 
     <div class="editor-footer">
-      <el-button type="primary" @click="handleSave">保 存</el-button>
-      <el-button @click="handleCancel">取 消</el-button>
+      <BzButton variant="primary" @click="handleSave">保 存</BzButton>
+      <BzButton @click="handleCancel">取 消</BzButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts" name="DefEditor">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import {addDefinition, updateDefinition,getDefinition} from "@/api/dataproc/auth/definition"
 
 const {proxy} = getCurrentInstance() as any

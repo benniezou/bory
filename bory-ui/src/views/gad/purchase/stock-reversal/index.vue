@@ -1,4 +1,5 @@
 <script setup name="GadPurchaseStockReversal" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import GadRefLabel from '@/components/gad/common/GadRefLabel.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -467,8 +468,8 @@ void loadList()})
         />
       </el-form>
       <template #footer>
-        <el-button @click="createVisible = false">取消</el-button>
-        <el-button type="primary" :loading="creating" @click="saveReversal">保存</el-button>
+        <BzButton @click="createVisible = false">取消</BzButton>
+        <BzButton variant="primary" :loading="creating" @click="saveReversal">保存</BzButton>
       </template>
     </el-dialog>
 

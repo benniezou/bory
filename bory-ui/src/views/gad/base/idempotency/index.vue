@@ -1,4 +1,5 @@
 <script setup name="GadBaseIdempotency" lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -329,8 +330,8 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleQuery">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <BzButton variant="primary" :loading="loading" @click="handleQuery">查询</BzButton>
+          <BzButton @click="resetQuery">重置</BzButton>
         </el-form-item>
       </el-form>
     </el-card>
@@ -340,12 +341,12 @@ onMounted(() => {
         <div class="idem-page__toolbar">
           <span class="idem-page__title">幂等记录</span>
           <div class="idem-page__toolbar-actions">
-            <el-button v-if="hasPermission(PERM.acquire)" type="primary" @click="openAcquire">
+            <BzButton v-if="hasPermission(PERM.acquire)" variant="primary" @click="openAcquire">
               占用幂等键
-            </el-button>
-            <el-button v-if="hasPermission(PERM.complete)" @click="openComplete()">
+            </BzButton>
+            <BzButton v-if="hasPermission(PERM.complete)" @click="openComplete()">
               标记成功
-            </el-button>
+            </BzButton>
             <el-button v-if="hasPermission(PERM.fail)" type="danger" plain @click="openFail()">
               标记失败
             </el-button>

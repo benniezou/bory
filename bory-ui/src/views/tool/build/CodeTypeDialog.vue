@@ -14,13 +14,14 @@
     </el-form>
 
     <template #footer>
-      <el-button @click="onClose">取消</el-button>
-      <el-button type="primary" @click="handelConfirm">确定</el-button>
+      <BzButton @click="onClose">取消</BzButton>
+      <BzButton variant="primary" @click="handelConfirm">确定</BzButton>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
 const open = defineModel()
 const props = defineProps({
   showFileName: Boolean
