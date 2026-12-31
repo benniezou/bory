@@ -12,6 +12,9 @@
 @use './density.scss';
 // 存量页面适配层：给未迁移的 el-form / el-row / el-table / pagination 套上同一层外壳
 @use './legacy-pages.scss';
+// BZ Design System（EP-10-02B）：唯一入口，样式与 Element Plus 完全隔离，
+// 只输出 --bz-* / .bz-* / [data-bz-*]，不引用任何 .el-* 或 --el-*。
+@use '../../design-system/index.scss';
 
 body {
   height: 100%;
