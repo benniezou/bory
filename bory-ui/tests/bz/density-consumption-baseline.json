@@ -1,0 +1,138 @@
+{
+  "note": "BZ 密度令牌终消费基线：consumers = 真实消费该令牌的组件/样式文件；tierValues = 三档取值",
+  "tokens": {
+    "--bz-biz-filter-gap": {
+      "tierValues": [
+        "4px",
+        "8px",
+        "12px"
+      ],
+      "consumers": []
+    },
+    "--bz-biz-form-gap": {
+      "tierValues": [
+        "8px",
+        "12px",
+        "16px"
+      ],
+      "consumers": []
+    },
+    "--bz-biz-page-pad": {
+      "tierValues": [
+        "12px",
+        "16px",
+        "24px"
+      ],
+      "consumers": []
+    },
+    "--bz-control-height": {
+      "tierValues": [
+        "28px",
+        "32px",
+        "36px"
+      ],
+      "consumers": [
+        "src/components/Bz/BzBadge/BzBadge.types.ts",
+        "src/components/Bz/BzBadge/BzBadge.vue",
+        "src/components/Bz/BzButton/BzButton.vue",
+        "src/components/Bz/BzCheckbox/BzCheckbox.vue",
+        "src/components/Bz/BzFormItem/BzFormItem.vue",
+        "src/components/Bz/BzInput/BzInput.vue",
+        "src/components/Bz/BzInputNumber/BzInputNumber.types.ts",
+        "src/components/Bz/BzInputNumber/BzInputNumber.vue",
+        "src/components/Bz/BzRadio/BzRadio.vue",
+        "src/components/Bz/BzRadioGroup/BzRadioGroup.vue",
+        "src/components/Bz/BzSelect/BzSelect.vue",
+        "src/components/Bz/BzSwitch/BzSwitch.types.ts",
+        "src/components/Bz/BzSwitch/BzSwitch.vue",
+        "src/components/Bz/BzTag/BzTag.vue",
+        "src/components/Bz/BzTreeSelect/BzTreeSelect.vue",
+        "src/components/BzErp/ErpPagination/ErpPagination.vue",
+        "src/components/BzErp/ErpUpload/ErpUpload.vue"
+      ]
+    },
+    "--bz-density-control-height": {
+      "tierValues": [
+        "28px",
+        "32px",
+        "36px"
+      ],
+      "consumers": []
+    },
+    "--bz-density-font-size": {
+      "tierValues": [
+        "12px",
+        "13px",
+        "14px"
+      ],
+      "consumers": []
+    },
+    "--bz-density-gap": {
+      "tierValues": [
+        "8px",
+        "12px",
+        "16px"
+      ],
+      "consumers": [
+        "src/components/Bz/BzCheckboxGroup/BzCheckboxGroup.vue",
+        "src/components/Bz/BzForm/BzForm.vue",
+        "src/components/Bz/BzRadioGroup/BzRadioGroup.vue"
+      ]
+    },
+    "--bz-density-state": {
+      "tierValues": [
+        "compact",
+        "standard",
+        "comfortable"
+      ],
+      "consumers": []
+    },
+    "--bz-density-table-row-height": {
+      "tierValues": [
+        "32px",
+        "40px",
+        "48px"
+      ],
+      "consumers": []
+    },
+    "--bz-layout-gap": {
+      "tierValues": [
+        "8px",
+        "12px",
+        "16px"
+      ],
+      "consumers": [
+        "src/components/Bz/BzButton/BzButton.vue",
+        "src/components/Bz/BzInput/BzInput.vue",
+        "src/components/Bz/BzInputNumber/BzInputNumber.types.ts",
+        "src/components/Bz/BzInputNumber/BzInputNumber.vue",
+        "src/components/Bz/BzRadioGroup/BzRadioGroup.vue",
+        "src/components/Bz/BzSelect/BzSelect.vue",
+        "src/components/Bz/BzTextarea/BzTextarea.vue",
+        "src/components/Bz/BzTreeSelect/BzTreeSelect.vue",
+        "src/components/BzErp/ErpPagination/ErpPagination.vue",
+        "src/components/BzErp/ErpUpload/ErpUpload.vue"
+      ]
+    },
+    "--bz-table-font-size": {
+      "tierValues": [
+        "12px",
+        "13px",
+        "14px"
+      ],
+      "consumers": [
+        "src/components/BzErp/ErpDataTable/ErpDataTable.vue"
+      ]
+    },
+    "--bz-table-row-height": {
+      "tierValues": [
+        "32px",
+        "40px",
+        "48px"
+      ],
+      "consumers": [
+        "src/components/BzErp/ErpDataTable/ErpDataTable.vue"
+      ]
+    }
+  }
+}

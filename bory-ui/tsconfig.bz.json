@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "useDefineForClassFields": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noImplicitAny": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "jsx": "preserve",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@bz/*": ["src/design-system/*"],
+      "@bz-components/*": ["src/components/Bz/*"],
+      "@bz-showcase/*": ["showcase/*"]
+    },
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "src/design-system/**/*.ts",
+    "src/design-system/**/*.d.ts",
+    "src/components/Bz/**/*.ts",
+    "src/components/Bz/**/*.vue",
+    "src/components/BzErp/**/*.ts",
+    "src/components/BzErp/**/*.vue",
+    "showcase/**/*.ts",
+    "showcase/**/*.vue",
+    "vite.showcase.config.ts",
+    "vite.bz.config.ts"
+  ],
+  "exclude": ["node_modules", "dist", "dist-showcase"]
+}

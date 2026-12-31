@@ -1,0 +1,64 @@
+// =============================================================
+// BZ Design System · Density（密度档位）
+// 开关：<html data-bz-density="compact|standard|comfortable">
+// 规则：**不写死默认档**（由 runtime.setBzDensity 显式传入，见 runtime/density.ts）；
+//      未设置属性时，--bz-control-height 等核心令牌为空 —— 这是刻意的「必须先初始化」约束。
+//      BZ-R02：未初始化不是静默失败，而是可诊断状态：
+//        · --bz-density-state = missing（供 Showcase / 诊断逻辑读取）
+//        · styles/diagnostic.scss 对未初始化态描红虚线边框
+//        · components.scss 的组件令牌使用「40px 诊断性兜底」（40px 不在三档之列）
+// 命名：属性可落在任意容器上 —— :root（html）是全局默认，局部容器（弹窗/明细表）
+//       用同一套选择器即可覆盖（Scoped Density）。runtime 仍只写 documentElement。
+// =============================================================
+
+[data-bz-density='compact'] {
+  --bz-control-height: 28px;
+  --bz-table-row-height: 32px;
+  --bz-table-font-size: 12px;
+  --bz-density-gap: 8px;
+  --bz-layout-gap: 8px;
+  --bz-density-control-height: 28px;
+  --bz-density-table-row-height: 32px;
+  --bz-density-font-size: 12px;
+  --bz-density-state: compact;
+  // 业务留白（business 层别名的密度覆盖；字面值与 --bz-density-gap 同步，禁止写 var()）
+  --bz-biz-form-gap: 8px;
+  --bz-biz-filter-gap: 4px;
+  --bz-biz-page-pad: 12px;
+}
+
+[data-bz-density='standard'] {
+  --bz-control-height: 32px;
+  --bz-table-row-height: 40px;
+  --bz-table-font-size: 13px;
+  --bz-density-gap: 12px;
+  --bz-layout-gap: 12px;
+  --bz-density-control-height: 32px;
+  --bz-density-table-row-height: 40px;
+  --bz-density-font-size: 13px;
+  --bz-density-state: standard;
+  // standard 档必须与 business.scss :root 现值一致（8/12/16），否则切档会静默改版
+  --bz-biz-form-gap: 12px;
+  --bz-biz-filter-gap: 8px;
+  --bz-biz-page-pad: 16px;
+}
+
+[data-bz-density='comfortable'] {
+  --bz-control-height: 36px;
+  --bz-table-row-height: 48px;
+  --bz-table-font-size: 14px;
+  --bz-density-gap: 16px;
+  --bz-layout-gap: 16px;
+  --bz-density-control-height: 36px;
+  --bz-density-table-row-height: 48px;
+  --bz-density-font-size: 14px;
+  --bz-density-state: comfortable;
+  --bz-biz-form-gap: 16px;
+  --bz-biz-filter-gap: 12px;
+  --bz-biz-page-pad: 24px;
+}
+
+// 未初始化：只声明诊断标记，**不提供任何尺寸兜底**（兜底只在组件层且带诊断样式）
+:root:not([data-bz-density]) {
+  --bz-density-state: missing;
+}

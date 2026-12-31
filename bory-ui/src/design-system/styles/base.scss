@@ -1,0 +1,19 @@
+// =============================================================
+// BZ Design System · 盒模型基线（局部，不污染存量）
+// 只作用于 .bz-* 类元素；用 :where() 把特异性压到 0，组件样式可自由覆盖。
+// 目的：控件 width:100% + padding 时不溢出父容器（Dialog 内嵌 Input 场景）。
+// =============================================================
+
+:where([class^='bz-'], [class*=' bz-']) {
+  box-sizing: border-box;
+}
+
+.bz-root {
+  background-color: var(--bz-color-surface-page);
+  color: var(--bz-color-text-primary);
+}
+
+.bz-root :where(:focus-visible) {
+  outline: var(--bz-focus-width) solid var(--bz-color-focus-ring-border);
+  outline-offset: var(--bz-comp-focus-ring-offset);
+}

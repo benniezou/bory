@@ -1,0 +1,25 @@
+/**
+ * BZ 基础组件统一出口（Layer 1 · 基础件）
+ * 禁止：从本出口引入 Element Plus 组件；禁止在基础组件内嵌 ERP 业务规则
+ */
+export * from './BzBadge/index.ts'
+export * from './BzButton/index.ts'
+export * from './BzInput/index.ts'
+export * from './BzDialog/index.ts'
+export * from './BzSelect/index.ts'
+export * from './BzTreeSelect/index.ts'
+export * from './BzCheckbox/index.ts'
+export * from './BzCheckboxGroup/index.ts'
+export * from './BzRadio/index.ts'
+export * from './BzRadioGroup/index.ts'
+export * from './BzTooltip/index.ts'
+export * from './BzPopover/index.ts'
+export * from './BzTag/index.ts'
+export * from './BzEmpty/index.ts'
+export * from './BzForm/index.ts'
+export * from './BzFormItem/index.ts'
+export * from './BzIcon/index.ts'
+export * from './BzIconButton/index.ts'
+export * from './BzInputNumber/index.ts'
+export * from './BzTextarea/index.ts'
+export * from './BzSwitch/index.ts'

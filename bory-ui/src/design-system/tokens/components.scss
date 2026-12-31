@@ -1,0 +1,154 @@
+// =============================================================
+// BZ Design System · Layer 3 / Component（组件层）
+// 职责：把语义 / 主题 / 密度令牌收口成**组件可直接引用**的稳定键
+// 依赖允许：Semantic、Theme、Density、同层 Component（BZ-R01 分层规则）
+// 禁止：引用 Layer 1 ref、引用 Business、写字面值色值
+//
+// 【BZ-R02 诊断性兜底】
+// 密度未初始化时，--bz-control-height 为空。为避免控件静默塌陷，
+// 控件高度采用 `var(--bz-control-height, 40px)`：
+//   · 40px **刻意不在三档之列**（28/32/36），因此不是「偷偷用 Standard 兜底」；
+//   · 同时由 styles/diagnostic.scss 对未初始化态描红虚线边框，视觉上必须可发现；
+//   · runtime/diagnostics.ts 在组件挂载时 console.error 一次，给出修复指引。
+// =============================================================
+
+:root {
+  // ---------- 控件通用 ----------
+  --bz-comp-control-height: var(--bz-control-height, 40px);
+  --bz-comp-control-height-sm: calc(var(--bz-comp-control-height) - 4px);
+  --bz-comp-control-height-lg: calc(var(--bz-comp-control-height) + 4px);
+  --bz-comp-control-radius: var(--bz-radius-control);
+  --bz-comp-control-font-size: var(--bz-font-size-base);
+  --bz-comp-control-padding-x: var(--bz-layout-gap);
+  --bz-comp-control-gap: var(--bz-space-inline-xs);
+
+  // ---------- 空状态（ARCH-01-01）----------
+  // 插图边长是「展示尺寸」，只做上限，不是控件尺寸档位。
+  // 缺省随 data-bz-density 三档派生 60/72/80（见文件末尾的按档重声明）。
+  --bz-comp-empty-image-size: 72px;
+
+  // ---------- 焦点 / 禁用 ----------
+  --bz-comp-focus-ring-width: var(--bz-focus-width);
+  --bz-comp-focus-ring-offset: 2px;
+  --bz-comp-spinner-ring-width: 2px;
+  --bz-comp-icon-size: 16px;
+  --bz-comp-focus-ring-color: var(--bz-color-focus-ring);
+  --bz-comp-focus-border-color: var(--bz-color-focus-ring-border);
+  --bz-comp-disabled-opacity: 0.55;
+  --bz-comp-disable-cursor: not-allowed;
+
+  // ---------- Button ----------
+  --bz-comp-button-gap: var(--bz-space-inline-xs);
+  --bz-comp-button-ring-width: var(--bz-focus-width);
+  --bz-comp-button-font-weight: 500;
+  --bz-comp-button-danger-bg: var(--bz-color-status-danger);
+  --bz-comp-button-danger-bg-hover: var(--bz-color-status-danger-hover);
+  --bz-comp-button-danger-text: var(--bz-color-text-inverse);
+  --bz-comp-button-secondary-bg: var(--bz-color-surface-card);
+  --bz-comp-button-secondary-border: var(--bz-color-border-strong);
+  --bz-comp-button-secondary-text: var(--bz-color-text-primary);
+  --bz-comp-button-text-text: var(--bz-color-action-primary);
+  --bz-comp-button-spinner-size: 12px;
+
+  // ---------- Input ----------
+  --bz-comp-input-padding-x: var(--bz-comp-control-padding-x);
+  --bz-comp-input-bg: var(--bz-color-surface-card);
+  --bz-comp-input-border: var(--bz-color-border-default);
+  --bz-comp-input-text: var(--bz-color-text-primary);
+  --bz-comp-input-placeholder: var(--bz-color-text-tertiary);
+  --bz-comp-input-error-border: var(--bz-color-status-danger);
+  --bz-comp-input-error-bg: var(--bz-color-tone-bad-bg);
+  --bz-comp-readonly-bg: var(--bz-color-surface-subtle);
+  --bz-comp-readonly-text: var(--bz-color-text-secondary);
+
+  // ---------- Dialog / Overlay ----------
+  --bz-comp-panel-radius: var(--bz-radius-panel);
+  --bz-comp-panel-elevation: var(--bz-elevation-2);
+  --bz-comp-panel-bg: var(--bz-color-surface-card);
+  --bz-comp-panel-text: var(--bz-color-text-primary);
+  --bz-comp-panel-padding: var(--bz-space-stack-base);
+  --bz-comp-panel-header-gap: var(--bz-space-stack-sm);
+  --bz-comp-panel-footer-gap: var(--bz-space-stack-sm);
+  --bz-comp-dialog-bg: var(--bz-color-surface-card);
+  --bz-comp-dialog-width-sm: 400px;
+  --bz-comp-dialog-width-md: 520px;
+  --bz-comp-dialog-width-lg: 720px;
+  --bz-comp-dialog-max-width: calc(100vw - var(--bz-comp-dialog-viewport-gutter));
+  --bz-comp-dialog-viewport-gutter: 32px;
+  --bz-comp-dialog-close-size: 24px;
+  --bz-comp-overlay-radius: var(--bz-radius-overlay);
+  --bz-comp-overlay-z: var(--bz-z-dialog);
+  --bz-comp-overlay-z-step: 10;
+  --bz-comp-mask-color: var(--bz-color-overlay);
+
+  // ---------- Table ----------
+  --bz-comp-table-row-height: var(--bz-table-row-height);
+  --bz-comp-table-header-height: calc(var(--bz-table-row-height) + 4px);
+  --bz-comp-table-cell-padding-x: var(--bz-space-inline-sm);
+  --bz-comp-table-font-size: var(--bz-table-font-size);
+  --bz-comp-table-header-font-size: var(--bz-table-font-size);
+
+  // ---------- Popper / Select / Tooltip ----------
+  --bz-comp-popper-bg: var(--bz-color-surface-card);
+  --bz-comp-popper-border: var(--bz-color-border-default);
+  --bz-comp-popper-radius: var(--bz-radius-panel);
+  --bz-comp-popper-elevation: var(--bz-elevation-2);
+  --bz-comp-select-max-height: 240px;
+  --bz-comp-tooltip-bg: var(--bz-color-surface-inverse);
+  --bz-comp-tooltip-text: var(--bz-color-text-inverse);
+  --bz-comp-tooltip-padding-x: var(--bz-space-inline-sm);
+  --bz-comp-tooltip-padding-y: var(--bz-space-inline-xs);
+  --bz-comp-tooltip-max-width: 320px;
+
+  // ---------- Tag / Status ----------
+  --bz-comp-tag-height: var(--bz-comp-control-height-sm);
+  --bz-comp-tag-padding-x: var(--bz-space-inline-sm);
+  --bz-comp-tag-gap: var(--bz-space-inline-xs);
+  --bz-comp-status-padding-x: var(--bz-space-inline-sm);
+  --bz-comp-status-gap: var(--bz-space-inline-xs);
+
+  // ---------- Checkbox / Radio / Form ----------
+  --bz-comp-checkbox-size: var(--bz-comp-icon-size);
+  --bz-comp-radio-size: var(--bz-comp-icon-size);
+  --bz-comp-form-label-gap: var(--bz-space-inline-sm);
+  --bz-comp-form-item-gap: var(--bz-density-gap);
+
+  // ---------- Upload ----------
+  --bz-comp-upload-dropzone-padding: var(--bz-space-stack-base);
+  --bz-comp-upload-progress-height: 4px;
+}
+
+// -------------------------------------------------------------
+// 局部密度覆盖（Scoped Density）
+// 为什么必须在密度作用域内再声明一次：
+//   --bz-comp-control-height: var(--bz-control-height, 40px) 声明在 :root，
+//   var() 会在「声明元素」上求值一次，之后以字面值继承给后代。
+//   因此仅在局部容器写 data-bz-density='compact' 时，后代拿到的仍是根上算出的 32px。
+//   做法：在三个密度属性选择器上重新声明依赖密度的组件令牌，让它在本元素求值。
+// -------------------------------------------------------------
+[data-bz-density='compact'],
+[data-bz-density='standard'],
+[data-bz-density='comfortable'] {
+  --bz-comp-control-height: var(--bz-control-height);
+  --bz-comp-control-height-sm: calc(var(--bz-control-height) - 4px);
+  --bz-comp-control-height-lg: calc(var(--bz-control-height) + 4px);
+  --bz-comp-table-row-height: var(--bz-table-row-height);
+  --bz-comp-table-header-height: calc(var(--bz-table-row-height) + 4px);
+  --bz-comp-table-font-size: var(--bz-table-font-size);
+  --bz-comp-table-header-font-size: var(--bz-table-font-size);
+  --bz-comp-form-item-gap: var(--bz-density-gap);
+  --bz-comp-control-padding-x: var(--bz-layout-gap);
+  --bz-comp-input-padding-x: var(--bz-comp-control-padding-x);
+}
+
+[data-bz-density='compact'] {
+  --bz-comp-empty-image-size: 60px;
+}
+
+[data-bz-density='standard'] {
+  --bz-comp-empty-image-size: 72px;
+}
+
+[data-bz-density='comfortable'] {
+  --bz-comp-empty-image-size: 80px;
+}

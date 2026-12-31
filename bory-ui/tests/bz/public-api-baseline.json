@@ -1,0 +1,422 @@
+{
+  "BzBadge": {
+    "props": [
+      "hidden",
+      "isDot",
+      "label",
+      "max",
+      "tone",
+      "value"
+    ],
+    "emits": []
+  },
+  "BzButton": {
+    "props": [
+      "block",
+      "disabled",
+      "iconOnly",
+      "loading",
+      "nativeType",
+      "variant"
+    ],
+    "emits": [
+      "click"
+    ]
+  },
+  "BzCheckbox": {
+    "props": [
+      "ariaLabel",
+      "disabled",
+      "indeterminate",
+      "invalid",
+      "modelValue",
+      "name",
+      "value"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
+    ]
+  },
+  "BzCheckboxGroup": {
+    "props": [
+      "disabled",
+      "invalid",
+      "modelValue",
+      "name"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
+    ]
+  },
+  "BzDialog": {
+    "props": [
+      "beforeClose",
+      "closeOnEsc",
+      "closeOnMask",
+      "destroyOnClose",
+      "modelValue",
+      "showClose",
+      "size",
+      "title"
+    ],
+    "emits": [
+      "close",
+      "closed",
+      "open",
+      "update:modelValue"
+    ]
+  },
+  "BzEmpty": {
+    "props": [
+      "actionText",
+      "description",
+      "imageSize",
+      "state",
+      "title"
+    ],
+    "emits": [
+      "action"
+    ]
+  },
+  "BzForm": {
+    "props": [
+      "disabled",
+      "labelPosition",
+      "labelWidth",
+      "model",
+      "rules",
+      "showRequiredMark"
+    ],
+    "emits": [
+      "invalid",
+      "submit"
+    ]
+  },
+  "BzFormItem": {
+    "props": [
+      "error",
+      "hint",
+      "label",
+      "prop",
+      "required",
+      "rules"
+    ],
+    "emits": []
+  },
+  "BzIcon": {
+    "props": [
+      "decorative",
+      "label",
+      "name",
+      "size"
+    ],
+    "emits": []
+  },
+  "BzIconButton": {
+    "props": [
+      "disabled",
+      "label",
+      "loading",
+      "name",
+      "nativeType",
+      "size",
+      "variant"
+    ],
+    "emits": []
+  },
+  "BzInput": {
+    "props": [
+      "autocomplete",
+      "clearable",
+      "disabled",
+      "id",
+      "invalid",
+      "maxlength",
+      "modelValue",
+      "name",
+      "placeholder",
+      "readonly",
+      "type"
+    ],
+    "emits": [
+      "blur",
+      "change",
+      "clear",
+      "enter",
+      "focus",
+      "update:modelValue"
+    ]
+  },
+  "BzInputNumber": {
+    "props": [
+      "ariaLabel",
+      "controls",
+      "disabled",
+      "id",
+      "invalid",
+      "max",
+      "min",
+      "modelValue",
+      "name",
+      "placeholder",
+      "precision",
+      "readonly",
+      "step"
+    ],
+    "emits": [
+      "blur",
+      "change",
+      "focus",
+      "update:modelValue"
+    ]
+  },
+  "BzPopover": {
+    "props": [
+      "ariaLabel",
+      "disabled",
+      "modelValue",
+      "offset",
+      "placement",
+      "trigger"
+    ],
+    "emits": [
+      "close",
+      "open",
+      "update:modelValue"
+    ]
+  },
+  "BzRadio": {
+    "props": [
+      "disabled",
+      "invalid",
+      "modelValue",
+      "name",
+      "value"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
+    ]
+  },
+  "BzRadioGroup": {
+    "props": [
+      "buttonMode",
+      "disabled",
+      "invalid",
+      "modelValue",
+      "name",
+      "options"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
+    ]
+  },
+  "BzSelect": {
+    "props": [
+      "ariaLabel",
+      "clearable",
+      "disabled",
+      "emptyText",
+      "filterable",
+      "id",
+      "invalid",
+      "loading",
+      "modelValue",
+      "multiple",
+      "name",
+      "options",
+      "placeholder",
+      "readonly"
+    ],
+    "emits": [
+      "blur",
+      "change",
+      "clear",
+      "close",
+      "focus",
+      "open",
+      "search",
+      "update:modelValue"
+    ]
+  },
+  "BzSwitch": {
+    "props": [
+      "activeValue",
+      "disabled",
+      "id",
+      "inactiveValue",
+      "label",
+      "modelValue",
+      "name"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
+    ]
+  },
+  "BzTag": {
+    "props": [
+      "closable",
+      "closeLabel",
+      "disabled",
+      "tone"
+    ],
+    "emits": [
+      "close"
+    ]
+  },
+  "BzTextarea": {
+    "props": [
+      "ariaLabel",
+      "autosize",
+      "disabled",
+      "id",
+      "invalid",
+      "maxlength",
+      "modelValue",
+      "name",
+      "placeholder",
+      "readonly",
+      "rows"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
+    ]
+  },
+  "BzTooltip": {
+    "props": [
+      "content",
+      "delay",
+      "disabled",
+      "interactive",
+      "placement",
+      "trigger"
+    ],
+    "emits": [
+      "close",
+      "open",
+      "update:open"
+    ]
+  },
+  "BzTreeSelect": {
+    "props": [
+      "clearable",
+      "data",
+      "disabled",
+      "emptyText",
+      "modelValue",
+      "multiple",
+      "placeholder"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
+    ]
+  },
+  "ErpDataTable": {
+    "props": [
+      "ariaLabel",
+      "columns",
+      "data",
+      "defaultSort",
+      "emptyText",
+      "error",
+      "errorText",
+      "loading",
+      "loadingText",
+      "retryText",
+      "rowKey",
+      "rowSelectable",
+      "selectable",
+      "selectedRowKeys"
+    ],
+    "emits": [
+      "retry",
+      "row-click",
+      "selection-change",
+      "sort-change",
+      "update:selectedRowKeys"
+    ]
+  },
+  "ErpDictTag": {
+    "props": [
+      "dictType",
+      "options",
+      "provider",
+      "separator",
+      "showValue",
+      "value"
+    ],
+    "emits": []
+  },
+  "ErpPagination": {
+    "props": [
+      "disabled",
+      "loading",
+      "page",
+      "pageSize",
+      "pageSizes",
+      "showJumper",
+      "showTotal",
+      "total"
+    ],
+    "emits": [
+      "change",
+      "update:page",
+      "update:pageSize"
+    ]
+  },
+  "ErpQueryPanel": {
+    "props": [
+      "advancedText",
+      "collapsible",
+      "columns",
+      "defaultExpanded",
+      "loading",
+      "resetText",
+      "searchText",
+      "title"
+    ],
+    "emits": [
+      "expand-change",
+      "reset",
+      "search"
+    ]
+  },
+  "ErpStatus": {
+    "props": [
+      "domain",
+      "label",
+      "status"
+    ],
+    "emits": []
+  },
+  "ErpUpload": {
+    "props": [
+      "accept",
+      "autoUpload",
+      "beforeRemove",
+      "beforeUpload",
+      "disabled",
+      "drag",
+      "errorText",
+      "maxCount",
+      "maxSizeMb",
+      "modelValue",
+      "multiple",
+      "request",
+      "showFileList"
+    ],
+    "emits": [
+      "error",
+      "exceed",
+      "remove",
+      "success",
+      "update:modelValue"
+    ]
+  }
+}

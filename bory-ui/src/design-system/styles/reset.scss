@@ -1,0 +1,35 @@
+// =============================================================
+// BZ Design System · .bz-root 作用域 reset
+// 只作用于 .bz-root 及其后代，不写裸 html/body/label/a/div 全局规则。
+// =============================================================
+
+.bz-root {
+  box-sizing: border-box;
+  color-scheme: light;
+  font-family: var(--bz-font-family-sans);
+  font-size: var(--bz-font-size-base);
+  line-height: var(--bz-line-height-base);
+}
+
+.bz-root *,
+.bz-root *::before,
+.bz-root *::after {
+  box-sizing: border-box;
+}
+
+.bz-root :where(h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd, ul, ol) {
+  margin: 0;
+}
+
+.bz-root :where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}
+
+.bz-root :where(button) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}

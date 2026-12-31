@@ -1,0 +1,10 @@
+// =============================================================
+// BZ Design System · 全局样式入口（唯一）
+// 只做令牌装载 + 未初始化诊断；不产出具体控件样式（控件样式在组件 scoped 内）
+// 应用入口接入方式（后续批次）：assets/styles/index.scss 内 @use 本文件
+// =============================================================
+
+@use './styles/index.scss' as styles;
+@use './tokens/index.scss';
+@use './themes/light.scss';
+@use './styles/diagnostic.scss';

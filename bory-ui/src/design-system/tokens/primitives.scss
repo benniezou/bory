@@ -1,0 +1,92 @@
+// =============================================================
+// BZ Design System · Layer 1 / Primitive（引用层）
+// 职责：只放**与主题无关的原始值**（调色板、尺寸刻度、字体族、阴影、层级）
+// 规则：本文件与 themes/light.scss 是仅有的两个允许出现十六进制/rgba 字面值的文件
+// 命名：--bz-ref-{category}-{name}[-{step}]
+// 禁止：引用任何 --bz-color-* / --bz-space-* / --bz-comp-*（引用层必须自洽）
+// =============================================================
+
+:root {
+  // ---------- 调色板 · 品牌蓝 ----------
+  --bz-ref-color-blue-50: #eff4ff;
+  --bz-ref-color-blue-100: #dbe6fe;
+  --bz-ref-color-blue-200: #bfd3fe;
+  --bz-ref-color-blue-300: #93b4fd;
+  --bz-ref-color-blue-400: #6090fa;
+  --bz-ref-color-blue-500: #3b76f6;
+  --bz-ref-color-blue-600: #2563eb;
+  --bz-ref-color-blue-700: #1d4ed8;
+  --bz-ref-color-blue-800: #1e40af;
+  --bz-ref-color-blue-900: #1e3a8a;
+
+  // ---------- 调色板 · 中性 ----------
+  --bz-ref-color-neutral-0: #ffffff;
+  --bz-ref-color-neutral-50: #f8fafc;
+  --bz-ref-color-neutral-100: #f3f5f8;
+  --bz-ref-color-neutral-200: #e5e9f0;
+  --bz-ref-color-neutral-300: #cbd2df;
+  --bz-ref-color-neutral-400: #98a2b3;
+  --bz-ref-color-neutral-500: #667085;
+  --bz-ref-color-neutral-600: #475467;
+  --bz-ref-color-neutral-700: #344054;
+  --bz-ref-color-neutral-800: #1f2937;
+  --bz-ref-color-neutral-900: #101828;
+
+  // ---------- 调色板 · 状态 ----------
+  --bz-ref-color-green-100: #dcf7e5;
+  --bz-ref-color-green-300: #9fdcb6;
+  --bz-ref-color-green-600: #15803d;
+  --bz-ref-color-amber-100: #fef3d6;
+  --bz-ref-color-amber-300: #f2ce8a;
+  --bz-ref-color-amber-600: #b45309;
+  --bz-ref-color-red-100: #fde8e8;
+  --bz-ref-color-red-300: #f3b7b7;
+  --bz-ref-color-red-600: #b91c1c;
+  --bz-ref-color-red-700: #991b1b;
+  --bz-ref-color-cyan-100: #e6f3fa;
+  --bz-ref-color-cyan-300: #b9d8ea;
+  --bz-ref-color-cyan-600: #1d5b8c;
+
+  // ---------- 间距刻度（4 的倍数） ----------
+  --bz-ref-space-0: 0;
+  --bz-ref-space-1: 4px;
+  --bz-ref-space-2: 8px;
+  --bz-ref-space-3: 12px;
+  --bz-ref-space-4: 16px;
+  --bz-ref-space-5: 24px;
+  --bz-ref-space-6: 32px;
+
+  // ---------- 圆角刻度 ----------
+  --bz-ref-radius-1: 2px;
+  --bz-ref-radius-2: 3px;
+  --bz-ref-radius-3: 4px;
+  --bz-ref-radius-4: 6px;
+  --bz-ref-radius-5: 8px;
+  --bz-ref-radius-pill: 999px;
+
+  // ---------- 字体 ----------
+  --bz-ref-font-sans: "PingFang SC", "Microsoft YaHei", "Inter", system-ui, sans-serif;
+  --bz-ref-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
+  --bz-ref-font-size-1: 11.5px;
+  --bz-ref-font-size-2: 12px;
+  --bz-ref-font-size-3: 13px;
+  --bz-ref-font-size-4: 15px;
+  --bz-ref-font-size-5: 18px;
+  --bz-ref-line-height-tight: 1.25;
+  --bz-ref-line-height-base: 1.5;
+
+  // ---------- 阴影 ----------
+  --bz-ref-shadow-1: 0 2px 6px -1px rgba(24, 34, 47, 0.08);
+  --bz-ref-shadow-2: 0 12px 32px rgba(24, 34, 47, 0.18);
+
+  // ---------- 层级 ----------
+  --bz-ref-z-sticky: 15;
+  --bz-ref-z-popover: 2000;
+  --bz-ref-z-modal: 2100;
+
+  // ---------- 描边宽度 / 动效 ----------
+  --bz-ref-border-width: 1px;
+  --bz-ref-focus-width: 2px;
+  --bz-ref-duration-fast: 120ms;
+  --bz-ref-duration-base: 180ms;
+}

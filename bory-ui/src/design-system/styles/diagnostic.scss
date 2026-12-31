@@ -1,0 +1,19 @@
+// =============================================================
+// BZ Design System · 未初始化诊断样式（BZ-R02）
+// 目的：密度/主题缺失时必须「看得见」，不能静默塌陷
+// 规则：本文件只允许引用 BZ 令牌，不允许字面值色值；只在未初始化态生效
+// =============================================================
+
+/* 密度未初始化：控件描红虚线 + 顶部提示条（仅开发/验收可接受，生产必须先初始化） */
+:root:not([data-bz-density]) .bz-button,
+:root:not([data-bz-density]) .bz-input {
+  outline: 2px dashed var(--bz-color-status-danger);
+  outline-offset: 2px;
+}
+
+/* 主题未初始化而显式用了非 Light 主题名：同款描红（兜底由 :root 提供，属异常态） */
+:root[data-bz-theme]:not([data-bz-theme='light']) .bz-button,
+:root[data-bz-theme]:not([data-bz-theme='light']) .bz-input {
+  outline: 2px dashed var(--bz-color-status-danger);
+  outline-offset: 2px;
+}

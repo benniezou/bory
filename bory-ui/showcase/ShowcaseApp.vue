@@ -1,0 +1,1648 @@
+<!--
+  BZ Design System · Showcase
+  验证目标：Light 主题 · 三档密度 · 20 个基础组件（全覆盖）· 6 个 ERP 组件
+  所有上传均为本地 Mock，不访问真实后端。
+-->
+<script setup lang="ts">
+import { computed, defineComponent, h, reactive, ref } from 'vue'
+import {
+  BzBadge,
+  BzButton,
+  BzCheckbox,
+  BzCheckboxGroup,
+  BzDialog,
+  BzEmpty,
+  BzForm,
+  BzFormItem,
+  BzIcon,
+  BzIconButton,
+  BzInput,
+  BzInputNumber,
+  BzPopover,
+  BzRadio,
+  BzRadioGroup,
+  BzSelect,
+  BzSwitch,
+  BzTag,
+  BzTextarea,
+  BzTooltip,
+  BzTreeSelect,
+} from '../src/components/Bz/index.ts'
+import {
+  ErpDataTable,
+  ErpDictTag,
+  ErpPagination,
+  ErpQueryPanel,
+  ErpStatus,
+  ErpUpload,
+  provideBzStatusProvider,
+} from '../src/components/BzErp/index.ts'
+import type {
+  BzCheckboxGroupValue,
+  BzFormRules,
+  BzRadioGroupValue,
+  BzSelectOption,
+  BzSelectValue,
+  BzTagTone,
+  BzTreeNode,
+} from '../src/components/Bz/index.ts'
+import type {
+  ErpDictOption,
+  ErpDictProvider,
+  ErpPaginationChange,
+  ErpTableColumn,
+  ErpTableSort,
+  ErpUploadFile,
+  ErpUploadRequestContext,
+} from '../src/components/BzErp/index.ts'
+import { BZ_DENSITIES, type BzDensity } from '../src/design-system/types/design-system.ts'
+import { applyBzAppearance, clearBzDensity, getBzSnapshot, setBzDensity } from '../src/design-system/runtime/index.ts'
+
+const snapshot = ref(getBzSnapshot())
+const inputText = ref('MAT-0001')
+const dialogOpen = ref(false)
+const nestedOpen = ref(false)
+const lastAction = ref('启动态：未初始化')
+// 契约验证台：三层弹层、表单内回车/Tab、局部密度容器
+const layer1 = ref(false)
+const layer2 = ref(false)
+const layer3 = ref(false)
+const localDensityOpen = ref(false)
+const submitCount = ref(0)
+
+/* ---------- 15. 补齐展示：此前未进 Showcase 的 8 个基础件 ---------- */
+const switchBasic = ref(true)
+const switchAutoPost = ref(false)
+const switchLog = ref('待交互')
+const textareaNote = ref('来料检验：外观无划伤，尺寸抽检 5 件全数合格。')
+const textareaAuto = ref('autosize：继续输入观察高度增长，超过 maxRows 后出现滚动条。')
+const numQty = ref<number | null>(12)
+const numPrice = ref<number | null>(8.5)
+const badgeCount = ref(7)
+const popoverOpen = ref(false)
+const popoverLog = ref('待交互')
+const emptyActionLog = ref('待操作')
+const treeValue = ref<string | number | null>('line-2')
+const treeMulti = ref<Array<string | number>>(['line-1', 'line-3'])
+const treeData: BzTreeNode[] = [
+  {
+    value: 'line-1',
+    label: '一号线',
+    children: [
+      { value: 'line-1-1', label: '冲压工位' },
+      { value: 'line-1-2', label: '焊接工位' },
+    ],
+  },
+  {
+    value: 'line-2',
+    label: '二号线',
+    children: [
+      { value: 'line-2-1', label: '总装工位' },
+      { value: 'line-2-2', label: '检测工位（禁用）', disabled: true },
+    ],
+  },
+  { value: 'line-3', label: '三号线（未启用）', disabled: true },
+]
+const treeEmpty: BzTreeNode[] = []
+
+function refresh(): void {
+  snapshot.value = getBzSnapshot()
+}
+
+function pickDensity(density: BzDensity): void {
+  lastAction.value = `setBzDensity('${density}') → ${setBzDensity(density)}`
+  refresh()
+}
+
+function initLightStandard(): void {
+  const result = applyBzAppearance({ theme: 'light', density: 'standard' })
+  lastAction.value = `applyBzAppearance({ theme:'light', density:'standard' }) → ${result}`
+  refresh()
+}
+
+function resetDensity(): void {
+  lastAction.value = `clearBzDensity() → ${clearBzDensity()}（进入诊断态）`
+  refresh()
+}
+
+const densityLabel = computed(() => snapshot.value.density ?? '未初始化（诊断态）')
+const diagnosticsVisible = computed(() => snapshot.value.density === null)
+const inputInvalid = computed(() => inputText.value.trim().length === 0)
+
+function onDemoSubmit(): void {
+  submitCount.value += 1
+}
+
+/* ---------- 7. BzSelect ---------- */
+const selectOptions: BzSelectOption[] = [
+  { label: '草稿', value: 'draft', icon: '○' },
+  { label: '待处理', value: 'pending', icon: '◐' },
+  { label: '已完成', value: 'done', icon: '●' },
+  { label: '已停用（禁用项）', value: 'disabled', disabled: true },
+]
+const emptySelectOptions: BzSelectOption[] = []
+const selectSingle = ref<BzSelectValue | null>('pending')
+const selectMulti = ref<BzSelectValue[]>(['draft'])
+const selectFilter = ref<BzSelectValue | null>(null)
+const selectLoadingValue = ref<BzSelectValue | null>('pending')
+const selectLoading = ref(false)
+const selectLog = ref('待交互')
+const selectEvents = ref<string[]>([])
+
+function logSelect(event: string): void {
+  selectLog.value = event
+  selectEvents.value = [...selectEvents.value.slice(-4), event]
+}
+
+/* ---------- 8. Checkbox / Radio ---------- */
+const checkSingle = ref(true)
+const checkMixed = ref(false)
+const checkControlled = ref(true)
+const checkGroup = ref<BzCheckboxGroupValue[]>(['incoming'])
+const checkGroupDisabled = ref<BzCheckboxGroupValue[]>(['incoming'])
+const radioValue = ref<BzRadioGroupValue>('standard')
+const radioDisabledValue = ref<BzRadioGroupValue>('standard')
+const radioLog = ref('待交互')
+
+/* ---------- 9. Tooltip / Tag ---------- */
+const tooltipLog = ref('待交互')
+const tagItems = ref<Array<{ id: number; label: string; tone: BzTagTone }>>([
+  { id: 1, label: '草稿', tone: 'neutral' },
+  { id: 2, label: '进行中', tone: 'primary' },
+  { id: 3, label: '已完成', tone: 'success' },
+  { id: 4, label: '待复核', tone: 'warning' },
+  { id: 5, label: '已驳回', tone: 'danger' },
+  { id: 6, label: '参考', tone: 'info' },
+])
+const tagLog = ref('待交互')
+
+function removeTag(id: number): void {
+  const removed = tagItems.value.find((tag) => tag.id === id)
+  tagItems.value = tagItems.value.filter((tag) => tag.id !== id)
+  tagLog.value = `close: ${removed?.label ?? id}`
+}
+
+/* ---------- 10. BzForm / BzFormItem ---------- */
+interface DemoFormModel {
+  code: string
+  batch: string
+  asyncCode: string
+  [key: string]: unknown
+}
+
+const formRef = ref<InstanceType<typeof BzForm> | null>(null)
+const formModel = reactive<DemoFormModel>({ code: '', batch: '', asyncCode: '' })
+const formRules: BzFormRules = {
+  code: [
+    { required: true, message: '请输入物料编码', trigger: 'blur' },
+    { pattern: /^MAT-\d{4}$/, message: '物料编码格式应为 MAT-1234', trigger: 'blur' },
+  ],
+  batch: [
+    { required: true, message: '请输入批次号', trigger: 'blur' },
+    { min: 2, max: 6, message: '批次号长度需在 2-6 位之间', trigger: 'blur' },
+  ],
+  asyncCode: [
+    { required: true, message: '请输入异步校验编码', trigger: 'blur' },
+    {
+      validator: async (value) => {
+        await new Promise((resolve) => setTimeout(resolve, 320))
+        if (String(value).toUpperCase() === 'TAKEN') return '该编码已被占用'
+        return true
+      },
+    },
+  ],
+}
+const formLog = ref('待交互')
+const formErrors = ref<Record<string, string>>({})
+
+function onFormSubmit(model: Record<string, unknown>): void {
+  formErrors.value = {}
+  formLog.value = `submit: ${JSON.stringify(model)}`
+}
+
+function onFormInvalid(errors: Record<string, string>): void {
+  formErrors.value = errors
+  formLog.value = `invalid: ${Object.keys(errors).join(', ')}（已聚焦首个错误控件）`
+}
+
+function fillValidForm(): void {
+  formModel.code = 'MAT-2026'
+  formModel.batch = 'A1'
+  formModel.asyncCode = 'OK-01'
+}
+
+function fillTakenForm(): void {
+  formModel.code = 'MAT-2026'
+  formModel.batch = 'A1'
+  formModel.asyncCode = 'TAKEN'
+}
+
+async function runFormValidate(): Promise<void> {
+  const ok = await formRef.value?.validate()
+  formLog.value = `validate() → ${String(ok)}`
+}
+
+function runClearValidate(): void {
+  formRef.value?.clearValidate()
+  formErrors.value = {}
+  formLog.value = 'clearValidate()：已清除全部错误'
+}
+
+function runResetFields(): void {
+  formRef.value?.resetFields()
+  formErrors.value = {}
+  formLog.value = 'resetFields()：已还原初始值'
+}
+
+/* ---------- 11. ErpStatus / ErpDictTag ---------- */
+const statusKeys = ['draft', 'pending', 'approved', 'completed', 'rejected', 'cancelled'] as const
+const dictOptions: ErpDictOption[] = [
+  { label: '启用', value: 'enabled', tone: 'success' },
+  { label: '停用', value: 'disabled', tone: 'danger' },
+  { label: '零值', value: 0, tone: 'info' },
+  { label: '否值', value: false, tone: 'warning' },
+]
+const dictProvider: ErpDictProvider = {
+  get: (dictType) =>
+    dictType === 'order_status'
+      ? [{ label: '已完成', value: 'done', tone: 'success' }]
+      : undefined,
+}
+
+const ScopedStatusDemo = defineComponent({
+  name: 'ScopedStatusDemo',
+  setup(_, { slots }) {
+    provideBzStatusProvider({
+      get: (status, domain) =>
+        domain === 'purchase' && status === 'approved'
+          ? { label: '已审批', tone: 'success' as const, icon: '✓' }
+          : undefined,
+    })
+    return () => h('div', { class: 'sc__row' }, slots.default?.())
+  },
+})
+
+/* ---------- 12. ErpDataTable / ErpPagination ---------- */
+type TableRow = {
+  id: number
+  code: string
+  name: string
+  qty: number
+  amount: number
+  date: string
+  status: string
+  score: number
+  locked: boolean
+}
+
+const tableSource = ref<TableRow[]>([
+  { id: 1, code: 'MAT-1001', name: '不锈钢螺丝 M4', qty: 120, amount: 360.5, date: '2026-12-01', status: 'approved', score: 88, locked: false },
+  { id: 2, code: 'MAT-1002', name: '铝合金外壳', qty: 8, amount: 1840, date: '2026-12-02', status: 'pending', score: 92, locked: false },
+  { id: 3, code: 'MAT-1003', name: '伺服电机 750W', qty: 3, amount: 6750, date: '2026-12-03', status: 'draft', score: 71, locked: false },
+  { id: 4, code: '', name: '无编码临时件', qty: 25, amount: 125.75, date: '2026-12-04', status: 'rejected', score: 60, locked: true },
+  { id: 5, code: 'MAT-1005', name: '导轨滑块', qty: 40, amount: 2280, date: '2026-12-05', status: 'approved', score: 95, locked: false },
+  { id: 6, code: 'MAT-1006', name: '密封圈', qty: 500, amount: 450, date: '2026-12-06', status: 'completed', score: 78, locked: false },
+  { id: 7, code: 'MAT-1007', name: '控制线束', qty: 16, amount: 928.4, date: '2026-12-07', status: 'pending', score: 84, locked: false },
+  { id: 8, code: 'MAT-1008', name: '触摸屏 7寸', qty: 4, amount: 3120, date: '2026-12-08', status: 'approved', score: 90, locked: false },
+  { id: 9, code: 'MAT-1009', name: '急停按钮', qty: 18, amount: 594, date: '2026-12-09', status: 'draft', score: 66, locked: false },
+  { id: 10, code: 'MAT-1010', name: '气动接头', qty: 90, amount: 315, date: '2026-12-10', status: 'completed', score: 82, locked: false },
+  { id: 11, code: 'MAT-1011', name: '气缸 Φ32', qty: 12, amount: 2160, date: '2026-12-11', status: 'pending', score: 89, locked: false },
+  { id: 12, code: 'MAT-1012', name: '光电传感器', qty: 30, amount: 1350, date: '2026-12-12', status: 'rejected', score: 74, locked: false },
+])
+
+const tableColumns: ErpTableColumn<TableRow>[] = [
+  { key: 'index', title: '序号', type: 'index', width: 64 },
+  { key: 'code', title: '物料编码', type: 'code', sortable: true, minWidth: 130 },
+  { key: 'name', title: '物料名称', sortable: true, minWidth: 150 },
+  { key: 'qty', title: '数量', type: 'number', sortable: true, align: 'right' },
+  { key: 'amount', title: '金额', type: 'money', sortable: true, align: 'right' },
+  { key: 'date', title: '入库日期', type: 'date', sortable: true },
+  {
+    key: 'status',
+    title: '状态',
+    type: 'status',
+    statusMap: {
+      draft: { label: '草稿', tone: 'neutral' },
+      pending: { label: '待处理', tone: 'warning' },
+      approved: { label: '已审批', tone: 'success', icon: '✓' },
+      completed: { label: '已完成', tone: 'success', icon: '✓' },
+      rejected: { label: '已驳回', tone: 'danger', icon: '✕' },
+    },
+  },
+  { key: 'score', title: '外部评分', type: 'number', sortable: 'custom', align: 'right' },
+]
+
+const tablePage = ref(1)
+const tablePageSize = ref(4)
+const tableLoading = ref(false)
+const tableError = ref<string | null>(null)
+const showEmptyTable = ref(false)
+const paginationDisabled = ref(false)
+const selectedKeys = ref<Array<string | number>>([2])
+const tableLog = ref('待交互')
+const pageChangeCount = ref(0)
+const tableTotal = computed(() => (showEmptyTable.value ? 0 : tableSource.value.length))
+const tableRows = computed<TableRow[]>(() => {
+  if (showEmptyTable.value) return []
+  const start = (tablePage.value - 1) * tablePageSize.value
+  return tableSource.value.slice(start, start + tablePageSize.value)
+})
+const rowSelectable = (row: TableRow): boolean => !row.locked
+
+function onTableRowClick(row: TableRow, index: number): void {
+  tableLog.value = `row-click: ${row.code || `#${row.id}`}（排序后行索引 ${index}）`
+}
+
+function onTableSelectionChange(keys: Array<string | number>): void {
+  tableLog.value = `selection-change: [${keys.join(', ')}]`
+}
+
+function onTableSelectedKeys(keys: Array<string | number>): void {
+  selectedKeys.value = keys
+}
+
+function onTableSortChange(sort: ErpTableSort): void {
+  tableLog.value = `sort-change: ${sort.key} / ${sort.order ?? 'none'}`
+}
+
+function onTableRetry(): void {
+  tableError.value = null
+  tableLog.value = 'retry: 已清除错误并恢复数据'
+}
+
+function toggleTableLoading(): void {
+  tableLoading.value = !tableLoading.value
+  tableLog.value = `loading = ${String(tableLoading.value)}`
+}
+
+function toggleTableError(): void {
+  tableError.value = tableError.value ? null : '模拟加载失败（本地数据，无网络请求）'
+  tableLog.value = `error = ${tableError.value ?? 'null'}`
+}
+
+function toggleTableEmpty(): void {
+  showEmptyTable.value = !showEmptyTable.value
+  tablePage.value = 1
+  tableLog.value = `空数据 = ${String(showEmptyTable.value)}，页码重置为 1`
+}
+
+function onTablePageUpdate(page: number): void {
+  tablePage.value = page
+}
+
+function onTablePageSizeUpdate(size: number): void {
+  tablePageSize.value = size
+}
+
+function onTablePageChange(payload: ErpPaginationChange): void {
+  pageChangeCount.value += 1
+  tableLog.value = `change: page=${payload.page}, pageSize=${payload.pageSize}`
+}
+
+/* ---------- 13. ErpQueryPanel ---------- */
+const queryCode = ref('')
+const queryKeyword = ref('')
+const queryStatus = ref<BzSelectValue | null>(null)
+const queryRemark = ref('')
+const queryLoading = ref(false)
+const querySearchCount = ref(0)
+const queryResetCount = ref(0)
+const queryLog = ref('待交互')
+const queryOptions: BzSelectOption[] = [
+  { label: '草稿', value: 'draft' },
+  { label: '待处理', value: 'pending' },
+  { label: '已完成', value: 'done' },
+]
+
+function onQuerySearch(): void {
+  if (queryLoading.value) return
+  queryLoading.value = true
+  querySearchCount.value += 1
+  queryLog.value = `search #${querySearchCount.value}: 工单号=${queryCode.value || '（空）'}，状态=${String(queryStatus.value ?? '（空）')}，备注=${JSON.stringify(queryRemark.value)}`
+  window.setTimeout(() => {
+    queryLoading.value = false
+  }, 700)
+}
+
+function onQueryReset(): void {
+  queryCode.value = ''
+  queryKeyword.value = ''
+  queryStatus.value = null
+  queryRemark.value = ''
+  queryResetCount.value += 1
+  queryLog.value = `reset #${queryResetCount.value}: 父级已清空全部查询条件`
+}
+
+function onQueryExpand(expanded: boolean): void {
+  queryLog.value = `expand-change: ${String(expanded)}`
+}
+
+/* ---------- 14. ErpUpload（全本地 Mock） ---------- */
+const uploadFiles = ref<ErpUploadFile[]>([])
+const manualFiles = ref<ErpUploadFile[]>([])
+const uploadLog = ref('待交互')
+const mainUploadRef = ref<InstanceType<typeof ErpUpload> | null>(null)
+const manualUploadRef = ref<InstanceType<typeof ErpUpload> | null>(null)
+
+function logUpload(message: string): void {
+  uploadLog.value = message
+}
+
+function mockUploadRequest({ file, onProgress, signal }: ErpUploadRequestContext): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new Error('已取消上传'))
+      return
+    }
+    const shouldFail = file.name.toLowerCase().includes('fail')
+    let percent = 0
+    const timer = window.setInterval(() => {
+      percent = Math.min(100, percent + 25)
+      onProgress(percent)
+      if (shouldFail && percent >= 50) {
+        window.clearInterval(timer)
+        reject(new Error('模拟上传失败：服务端 500'))
+        return
+      }
+      if (percent >= 100) {
+        window.clearInterval(timer)
+        resolve({
+          url: `data:text/plain;charset=utf-8,${encodeURIComponent(`mock-upload:${file.name}`)}`,
+        })
+      }
+    }, 280)
+    signal.addEventListener(
+      'abort',
+      () => {
+        window.clearInterval(timer)
+        reject(new Error('已取消上传'))
+      },
+      { once: true },
+    )
+  })
+}
+
+function uploadBeforeUpload(file: File, files: File[]): boolean {
+  logUpload(`beforeUpload: ${file.name}（本批 ${files.length} 个）`)
+  if (file.name.includes('blocked')) {
+    logUpload(`beforeUpload 拒绝：${file.name}`)
+    return false
+  }
+  return true
+}
+
+function uploadBeforeRemove(file: ErpUploadFile): boolean {
+  logUpload(`beforeRemove: ${file.name}`)
+  if (file.name.includes('keep')) {
+    logUpload(`beforeRemove 拒绝移除：${file.name}`)
+    return false
+  }
+  return true
+}
+
+function onUploadSuccess(file: ErpUploadFile, response: unknown): void {
+  logUpload(`success: ${file.name}，url=${String((response as { url?: string }).url ?? file.url ?? '无')}`)
+}
+
+function onUploadError(file: ErpUploadFile, error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error)
+  logUpload(`error: ${file.name} → ${file.error ?? message}`)
+}
+
+function onUploadRemove(file: ErpUploadFile): void {
+  logUpload(`remove: ${file.name}`)
+}
+
+function onUploadExceed(files: File[], current: ErpUploadFile[]): void {
+  logUpload(`exceed: ${files.map((file) => file.name).join('、')}（当前 ${current.length} 个）`)
+}
+
+function createMockFile(name: string, type: string, sizeBytes: number): File {
+  return new File([new Uint8Array(sizeBytes)], name, { type })
+}
+
+function uploadRoot(which: 'main' | 'manual'): HTMLElement | null {
+  return document.querySelector(`[data-sc-upload="${which}"]`)
+}
+
+function simulateUploadDrop(which: 'main' | 'manual', files: File[]): void {
+  const dropzone = uploadRoot(which)?.querySelector<HTMLElement>('.bz-erp-upload__dropzone')
+  if (!dropzone) return
+  if (typeof DataTransfer === 'undefined') {
+    logUpload('当前浏览器不支持 DataTransfer，无法模拟拖拽')
+    return
+  }
+  const transfer = new DataTransfer()
+  for (const file of files) transfer.items.add(file)
+  dropzone.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer }))
+  dropzone.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }))
+}
+
+function simulateUploadPick(which: 'main' | 'manual', files: File[]): void {
+  const input = uploadRoot(which)?.querySelector<HTMLInputElement>('input[type="file"]')
+  if (!input) return
+  if (typeof DataTransfer === 'undefined') {
+    logUpload('当前浏览器不支持 DataTransfer，无法模拟选择文件')
+    return
+  }
+  const transfer = new DataTransfer()
+  for (const file of files) transfer.items.add(file)
+  input.files = transfer.files
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+function simulatePickValid(): void {
+  simulateUploadPick('main', [createMockFile('spec.png', 'image/png', 2048)])
+}
+
+function simulateDropFail(): void {
+  simulateUploadDrop('main', [createMockFile('fail.pdf', 'application/pdf', 2048)])
+}
+
+function simulateDropInvalid(): void {
+  simulateUploadDrop('main', [
+    createMockFile('bad.exe', 'application/octet-stream', 1024),
+    createMockFile('big.txt', 'text/plain', 2 * 1024 * 1024),
+  ])
+}
+
+function simulatePickKeep(): void {
+  simulateUploadPick('main', [createMockFile('protected-keep.txt', 'text/plain', 1024)])
+}
+
+function simulateManualPick(): void {
+  simulateUploadPick('manual', [
+    createMockFile('manual-a.txt', 'text/plain', 1024),
+    createMockFile('manual-b.pdf', 'application/pdf', 2048),
+  ])
+}
+
+async function runManualUploadAll(): Promise<void> {
+  if (!manualUploadRef.value) return
+  logUpload('uploadAll(): 开始上传 manual 队列')
+  await manualUploadRef.value.uploadAll()
+}
+
+function abortAllUploads(): void {
+  mainUploadRef.value?.abort()
+  manualUploadRef.value?.abort()
+  logUpload('abort(): 已请求取消全部上传中文件')
+}
+</script>
+
+<template>
+  <main class="bz-root sc">
+    <header class="sc__header">
+      <div>
+        <h1 class="sc__title">BZ Design System · Showcase</h1>
+        <p class="sc__subtitle">Industrial Professional · Light · Adaptive Density</p>
+      </div>
+      <div class="sc__snapshot">
+        <span class="sc__pill">主题：{{ snapshot.theme ?? '未设置' }}</span>
+        <span class="sc__pill">密度：{{ densityLabel }}</span>
+      </div>
+    </header>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">1. 密度切换（Light 主题）</h2>
+      <div class="sc__row">
+        <BzButton
+          v-for="density in BZ_DENSITIES"
+          :key="density"
+          :variant="snapshot.density === density ? 'primary' : 'secondary'"
+          @click="pickDensity(density)"
+        >
+          {{ density }}
+        </BzButton>
+        <BzButton variant="text" @click="initLightStandard">applyBzAppearance(Light + standard)</BzButton>
+        <BzButton variant="danger" @click="resetDensity">重置为未初始化</BzButton>
+      </div>
+      <p class="sc__hint">最近一次调用：{{ lastAction }}</p>
+      <p v-if="diagnosticsVisible" class="sc__warn">
+        当前密度未初始化：控件高度走 40px 诊断性兜底，并描红虚线边框（CSS 结构性诊断）。打开浏览器控制台可见一次
+        console.error 提示。
+      </p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">2. BzButton</h2>
+      <div class="sc__row">
+        <BzButton variant="primary" @click="lastAction = 'primary'">primary</BzButton>
+        <BzButton variant="secondary" @click="lastAction = 'secondary'">secondary</BzButton>
+        <BzButton variant="text" @click="lastAction = 'text'">text</BzButton>
+        <BzButton variant="danger" @click="lastAction = 'danger'">danger</BzButton>
+      </div>
+      <div class="sc__row">
+        <BzButton variant="primary">primary（主操作）</BzButton>
+        <BzButton>默认（secondary）</BzButton>
+        <BzButton variant="text">text（次级）</BzButton>
+      </div>
+      <div class="sc__row">
+        <BzButton disabled>disabled</BzButton>
+        <BzButton loading>loading</BzButton>
+        <BzButton variant="secondary" loading>loading(secondary)</BzButton>
+        <BzButton variant="primary" block>block（占满）</BzButton>
+      </div>
+      <p class="sc__hint">键盘：Tab 聚焦后 Enter/Space 触发；focus-visible 显示焦点环；loading 时移出 Tab 序列且不可重复触发。</p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">3. BzInput</h2>
+      <div class="sc__grid">
+        <BzInput id="showcase-input-code" name="showcaseInputCode" v-model="inputText" placeholder="料号" clearable />
+        <BzInput id="showcase-input-disabled" name="showcaseInputDisabled" :model-value="inputText" placeholder="disabled" disabled />
+        <BzInput id="showcase-input-readonly" name="showcaseInputReadonly" :model-value="inputText" placeholder="readonly" readonly />
+        <BzInput id="showcase-input-invalid" name="showcaseInputInvalid" v-model="inputText" :invalid="inputInvalid" placeholder="清空即进入错误态" clearable />
+        <BzInput id="showcase-input-maxlength" name="showcaseInputMaxlength" v-model="inputText" :maxlength="20" placeholder="maxlength=20" clearable />
+        <BzInput id="showcase-input-autocomplete" name="showcaseInputAutocomplete" v-model="inputText" placeholder="autocomplete=off" autocomplete="off" clearable />
+      </div>
+      <div class="sc__row">
+        <BzInput id="showcase-input-affix" name="showcaseInputAffix" v-model="inputText" placeholder="带前后缀">
+          <template #prefix><span class="sc__affix">料号</span></template>
+          <template #suffix><span class="sc__affix">单位</span></template>
+        </BzInput>
+      </div>
+      <p class="sc__hint">当前值：{{ inputText || '（空）' }}。尺寸随密度档位（compact 28px / standard 32px / comfortable 36px），BzInput 无独立 size prop。</p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">4. BzDialog（真交互）</h2>
+      <div class="sc__row">
+        <BzButton variant="primary" @click="dialogOpen = true">打开 Dialog</BzButton>
+      </div>
+      <p class="sc__hint">
+        Teleport 固定挂载到 body；打开时捕获触发点最近的 data-bz-density / data-bz-theme 并复制到弹层根节点。
+        ESC / 遮罩 / 关闭按钮 / 焦点恢复均可验证，close 事件携带关闭原因。
+      </p>
+      <BzDialog
+        v-model="dialogOpen"
+        title="供应商准入确认"
+        size="lg"
+        @open="lastAction = 'dialog open'"
+        @close="lastAction = 'dialog close: ' + $event"
+        @closed="lastAction = 'dialog closed'"
+      >
+        <p class="sc__body">
+          这是一个真实可交互的对话框：打开后若面板内存在 [autofocus]，首焦落在首个可见的 [autofocus] 元素；
+          否则焦点落在面板自身（不会默认落到「关闭」按钮）。关闭后同步回到触发按钮；
+          打开期间 html 与 body 内联 overflow=hidden，多层共享引用计数，关掉所有弹层才精确还原。
+        </p>
+        <BzInput
+          id="dialog-supplier-field"
+          v-model="inputText"
+          name="dialogSupplier"
+          placeholder="在弹窗里继续输入（原生 autofocus 转发到此输入框）"
+          clearable
+          autofocus
+        />
+        <template #footer>
+          <BzButton variant="secondary" @click="nestedOpen = true">再开一层</BzButton>
+          <BzButton variant="secondary" @click="dialogOpen = false">取消</BzButton>
+          <BzButton variant="primary" @click="dialogOpen = false">确定</BzButton>
+        </template>
+      </BzDialog>
+      <BzDialog
+        v-model="nestedOpen"
+        title="第二层（嵌套）"
+        size="sm"
+        @open="lastAction = 'nested open'"
+        @close="lastAction = 'nested close: ' + $event"
+        @closed="lastAction = 'nested closed'"
+      >
+        <p class="sc__body">
+          多层验证：z-index 按栈 order 递增；按一次 ESC 只关这一层，下层保持打开；本层未声明 [autofocus]，
+          因此打开时焦点落在面板自身；关闭后焦点回到下层内的「再开一层」按钮。
+        </p>
+        <template #footer>
+          <BzButton variant="primary" @click="nestedOpen = false">关闭本层</BzButton>
+        </template>
+      </BzDialog>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">5. 契约验证台（每次重构后跑一遍）</h2>
+
+      <div class="sc__row">
+        <BzButton variant="primary" @click="layer1 = true">打开第一层 Dialog（逐层打开至 3 层）</BzButton>
+        <BzButton variant="secondary" @click="localDensityOpen = true">在全局密度下打开弹层（对照）</BzButton>
+      </div>
+      <p class="sc__hint">
+        三层：每层 z-index 递增；一次 ESC 只关栈顶；关闭后焦点回到上一层内的触发按钮。
+        compact 容器：弹层 Teleport 到 body 后会继承触发点所在容器的 data-bz-density（局部密度覆盖）。
+      </p>
+
+      <div class="sc__local" data-bz-density="compact">
+        <span class="sc__hint">这个容器自带 data-bz-density="compact"（全局密度不同也不受影响）</span>
+        <div class="sc__row">
+          <BzButton variant="secondary" @click="localDensityOpen = true">在 compact 容器内打开弹层</BzButton>
+          <BzInput id="local-compact-field" v-model="inputText" name="localCompact" placeholder="容器内输入（紧凑高度）" clearable />
+        </div>
+      </div>
+
+      <form class="sc__form" @submit.prevent="onDemoSubmit">
+        <BzInput
+          id="demo-form-field"
+          v-model="inputText"
+          name="demoFormField"
+          placeholder="表单内输入（单字段回车会触发隐式 submit）"
+          clearable
+        />
+        <BzButton>默认 nativeType=button（点击不提交）</BzButton>
+        <BzButton variant="text" @click="submitCount = 0">清零计数</BzButton>
+        <span class="sc__hint">submit 事件次数：{{ submitCount }}</span>
+      </form>
+      <p class="sc__hint">
+        滚动锁定：打开任意弹层后 html 与 body 的内联 overflow 置为 hidden（模块级引用计数，多层共享计数），
+        限制 html/body 滚动；关掉最后一层时精确还原打开前原始 inline overflow（空串用 removeProperty）。
+        不写 data-* / class 标记，不做 paddingRight 滚条补偿。
+      </p>
+      <p class="sc__hint">
+        判读口径（实测得出，勿混淆两个契约）：点击 BzButton 永不提交（原生 button，无 submit 语义）；
+        但在「表单内只有一个字段、且没有 submit 按钮」时，浏览器会做隐式提交（HTML 规范行为），
+        回车依然会触发 submit。表单场景的 Enter 语义属于业务决定，BZ 不代为决定。
+      </p>
+      <p class="sc__hint">
+        Tab 顺序：控制条 → 三个按钮 → 输入框 → 弹层内控件；弹层打开后焦点只在栈顶弹层的可聚焦元素间循环，
+        首尾回卷，Shift+Tab 反向循环。
+      </p>
+
+      <!-- 三层栈 -->
+      <BzDialog v-model="layer1" title="第一层" size="lg">
+        <p class="sc__body">栈深 0。</p>
+        <template #footer>
+          <BzButton variant="secondary" @click="layer2 = true">打开第二层</BzButton>
+          <BzButton variant="primary" @click="layer1 = false">关闭第一层</BzButton>
+        </template>
+      </BzDialog>
+      <BzDialog v-model="layer2" title="第二层" size="md">
+        <p class="sc__body">栈深 1：按 ESC 只会关掉这一层。</p>
+        <template #footer>
+          <BzButton variant="secondary" @click="layer3 = true">打开第三层</BzButton>
+          <BzButton variant="primary" @click="layer2 = false">关闭第二层</BzButton>
+        </template>
+      </BzDialog>
+      <BzDialog v-model="layer3" title="第三层" size="sm">
+        <p class="sc__body">栈深 2：栈顶。关闭后焦点回到第二层的「打开第三层」按钮。</p>
+        <template #footer>
+          <BzButton variant="primary" @click="layer3 = false">关闭第三层</BzButton>
+        </template>
+      </BzDialog>
+
+      <!-- 局部密度容器内的弹层 -->
+      <BzDialog v-model="localDensityOpen" title="继承 compact 的弹层" size="md">
+        <p class="sc__body">
+          本弹层挂在 body 上，但打开时捕获了触发点的 data-bz-density="compact"，根节点同步该属性，因此控件走 28px 档。
+        </p>
+        <BzInput id="compact-dialog-field" v-model="inputText" name="compactDialog" placeholder="紧凑输入" clearable />
+        <template #footer>
+          <BzButton variant="primary" @click="localDensityOpen = false">关闭</BzButton>
+        </template>
+      </BzDialog>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">6. 状态语义隔离对照（业务状态 vs 交互状态）</h2>
+      <p class="sc__hint">
+        两条轴刻意不共用令牌：<b>业务状态</b>（草稿 / 待审核 / 已过账 / 已冲销）只从
+        <code>--bz-biz-status-*</code> 取值；<b>交互状态</b>（disabled / loading / invalid / readonly）
+        只从 <code>--bz-comp-*</code> 与 <code>--bz-color-*</code> 取值。把「待审核」画成黄色控件、
+        或把「禁用」当成一种业务状态，都是把两条轴混成一条。
+      </p>
+      <div class="sc__row">
+        <span class="sc__state sc__state--draft">草稿</span>
+        <span class="sc__state sc__state--pending">待审核</span>
+        <span class="sc__state sc__state--posted">已过账</span>
+        <span class="sc__state sc__state--reversed">已冲销</span>
+      </div>
+      <div class="sc__row">
+        <BzButton disabled>disabled（交互态）</BzButton>
+        <BzButton loading>loading（交互态）</BzButton>
+        <BzInput id="showcase-state-invalid" name="showcaseStateInvalid" :model-value="inputText" :invalid="true" placeholder="invalid（交互态）" />
+        <BzInput id="showcase-state-readonly" name="showcaseStateReadonly" :model-value="inputText" readonly placeholder="readonly（交互态）" />
+      </div>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">7. BzSelect（单选 / 多选 / 可搜索 / 状态）</h2>
+      <div class="sc__grid">
+        <div class="sc__field">
+          <span class="sc__field-label">单选 + clearable</span>
+          <BzSelect
+            v-model="selectSingle"
+            :options="selectOptions"
+            clearable
+            placeholder="请选择状态"
+            @open="logSelect('open')"
+            @close="logSelect('close')"
+            @clear="logSelect('clear')"
+            @change="logSelect('change: ' + String($event))"
+          />
+        </div>
+        <div class="sc__field">
+          <span class="sc__field-label">多选 + clearable + filterable</span>
+          <BzSelect
+            v-model="selectMulti"
+            :options="selectOptions"
+            multiple
+            filterable
+            clearable
+            placeholder="搜索并多选（最多展示 2 个 chip）"
+            @search="logSelect('search: ' + $event)"
+            @change="logSelect('multi change: ' + JSON.stringify($event))"
+          />
+        </div>
+        <div class="sc__field">
+          <span class="sc__field-label">filterable + 空选项</span>
+          <BzSelect
+            v-model="selectFilter"
+            :options="emptySelectOptions"
+            filterable
+            clearable
+            empty-text="无匹配选项（本地空列表）"
+            placeholder="空选项演示"
+            @search="logSelect('search(empty): ' + $event)"
+          />
+        </div>
+        <div class="sc__field">
+          <span class="sc__field-label">loading（切换按钮）</span>
+          <div class="sc__row">
+            <BzSelect v-model="selectLoadingValue" :options="selectOptions" :loading="selectLoading" />
+            <BzButton  variant="secondary" @click="selectLoading = !selectLoading">
+              {{ selectLoading ? '结束 loading' : '模拟 loading' }}
+            </BzButton>
+          </div>
+        </div>
+        <div class="sc__field">
+          <span class="sc__field-label">disabled</span>
+          <BzSelect :model-value="'draft'" :options="selectOptions" disabled />
+        </div>
+        <div class="sc__field">
+          <span class="sc__field-label">readonly</span>
+          <BzSelect :model-value="'pending'" :options="selectOptions" readonly />
+        </div>
+        <div class="sc__field">
+          <span class="sc__field-label">invalid</span>
+          <BzSelect :model-value="null" :options="selectOptions" invalid placeholder="错误态" />
+        </div>
+        <div class="sc__field">
+          <span class="sc__field-label">option / empty / prefix 插槽</span>
+          <BzSelect v-model="selectFilter" :options="selectOptions" placeholder="插槽演示">
+            <template #prefix><span class="sc__affix">筛</span></template>
+            <template #option="{ option, selected }">
+              <span class="sc__select-slot">{{ selected ? '✓ ' : '' }}{{ option.label }}</span>
+            </template>
+            <template #empty><span>自定义空态</span></template>
+          </BzSelect>
+        </div>
+      </div>
+      <p class="sc__hint">最近事件：{{ selectLog }}；历史：{{ selectEvents.join(' | ') || '（无）' }}</p>
+      <p class="sc__hint">
+        键盘：聚焦 combobox 后 Enter/Space/ArrowDown 打开；↑↓ 循环（跳过禁用项），Home/End 首尾，Enter 选择，Esc 关闭并保持触发器焦点；filterable 打开后焦点进入搜索框。
+      </p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">8. BzCheckbox / BzCheckboxGroup / BzRadio / BzRadioGroup</h2>
+      <div class="sc__row">
+        <BzCheckbox v-model="checkSingle">独立复选框（{{ checkSingle ? '已选' : '未选' }}）</BzCheckbox>
+        <BzCheckbox v-model="checkMixed" :indeterminate="true">半选态 indeterminate</BzCheckbox>
+        <BzCheckbox v-model="checkControlled">受控同步（{{ checkControlled }}）</BzCheckbox>
+        <BzCheckbox :model-value="true" disabled>disabled 已选</BzCheckbox>
+        <BzCheckbox :model-value="false" invalid>invalid 错误态</BzCheckbox>
+      </div>
+      <h3 class="sc__h3">BzCheckboxGroup（role=group，组内自动联动）</h3>
+      <div class="sc__row">
+        <BzCheckboxGroup v-model="checkGroup" name="inspection">
+          <BzCheckbox value="incoming">来料检验</BzCheckbox>
+          <BzCheckbox value="process">过程检验</BzCheckbox>
+          <BzCheckbox value="final">终检</BzCheckbox>
+        </BzCheckboxGroup>
+        <span class="sc__hint">选中：{{ checkGroup.join(', ') || '（空）' }}</span>
+      </div>
+      <div class="sc__row">
+        <BzCheckboxGroup v-model="checkGroupDisabled" disabled>
+          <BzCheckbox value="incoming">组禁用</BzCheckbox>
+          <BzCheckbox value="process">全部不可操作</BzCheckbox>
+        </BzCheckboxGroup>
+      </div>
+      <h3 class="sc__h3">BzRadioGroup（共享 name，方向键跳过 disabled 循环）</h3>
+      <div class="sc__row">
+        <BzRadioGroup v-model="radioValue" @change="radioLog = 'change: ' + String($event)">
+          <BzRadio value="draft">草稿</BzRadio>
+          <BzRadio value="standard">标准</BzRadio>
+          <BzRadio value="strict" disabled>严格（禁用跳过）</BzRadio>
+          <BzRadio value="loose">宽松</BzRadio>
+        </BzRadioGroup>
+        <span class="sc__hint">选中：{{ String(radioValue) }}；事件：{{ radioLog }}</span>
+      </div>
+      <div class="sc__row">
+        <BzRadioGroup v-model="radioDisabledValue" disabled>
+          <BzRadio value="standard">组禁用</BzRadio>
+          <BzRadio value="loose">不可操作</BzRadio>
+        </BzRadioGroup>
+      </div>
+      <p class="sc__hint">键盘：Tab 聚焦组内可选项，↑↓←→ 循环移动并选中，Home/End 到首尾；Space 可切换当前项。</p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">9. BzTooltip / BzTag</h2>
+      <div class="sc__row">
+        <BzTooltip
+          content="悬停或聚焦查看提示（hover trigger）"
+          :delay="120"
+          @open="tooltipLog = 'open(hover)'"
+          @close="tooltipLog = 'close(hover)'"
+        >
+          <span class="sc__tip-target">悬停 / 聚焦查看提示</span>
+        </BzTooltip>
+        <BzTooltip
+          content="仅聚焦与点击触发的提示"
+          trigger="focus"
+          placement="bottom"
+          :delay="0"
+          @open="tooltipLog = 'open(focus)'"
+          @close="tooltipLog = 'close(focus)'"
+        >
+          <span class="sc__tip-target">focus trigger</span>
+        </BzTooltip>
+        <BzTooltip
+          content="点击切换，外部点击或 Escape 关闭"
+          trigger="click"
+          placement="right"
+          @open="tooltipLog = 'open(click)'"
+          @close="tooltipLog = 'close(click)'"
+        >
+          <span class="sc__tip-target">click trigger</span>
+        </BzTooltip>
+        <BzTooltip trigger="click" interactive placement="left" :delay="100">
+          <template #content>
+            <span>
+              可交互 content 插槽
+              <BzButton  @click="tooltipLog = '浮层按钮点击'">浮层按钮</BzButton>
+            </span>
+          </template>
+          <span class="sc__tip-target">可交互提示（content slot）</span>
+        </BzTooltip>
+        <BzTooltip content="禁用时不显示" disabled>
+          <span class="sc__tip-target">disabled tooltip</span>
+        </BzTooltip>
+      </div>
+      <p class="sc__hint">最近事件：{{ tooltipLog }}。浮层 Teleport 到 body 并继承触发点外观；Escape 关闭并阻止冒泡。</p>
+
+      <h3 class="sc__h3">BzTag（六种 tone / closable / disabled）</h3>
+      <div class="sc__row">
+        <BzTag v-for="tag in tagItems" :key="tag.id" :tone="tag.tone" closable @close="removeTag(tag.id)">
+          {{ tag.label }}
+        </BzTag>
+        <BzTag tone="primary" close-label="删除主标签" @close="tagLog = 'close: 自定义 closeLabel'">
+          自定义 closeLabel
+        </BzTag>
+        <BzTag tone="neutral" closable disabled>disabled（不渲染关闭按钮）</BzTag>
+      </div>
+      <p class="sc__hint">最近事件：{{ tagLog }}。关闭按钮点击阻止冒泡；disabled 时 aria-disabled=true 且无关闭按钮。</p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">10. BzForm / BzFormItem（同步 + 异步校验）</h2>
+      <div class="sc__row">
+        <BzButton  variant="secondary" @click="fillValidForm">填入合法值</BzButton>
+        <BzButton  variant="secondary" @click="fillTakenForm">填入 TAKEN（异步冲突）</BzButton>
+        <BzButton  variant="secondary" @click="runFormValidate">外部 validate()</BzButton>
+        <BzButton  variant="secondary" @click="runClearValidate">clearValidate()</BzButton>
+        <BzButton  variant="secondary" @click="runResetFields">resetFields()</BzButton>
+      </div>
+      <BzForm
+        ref="formRef"
+        :model="formModel"
+        :rules="formRules"
+        label-width="110px"
+        @submit="onFormSubmit"
+        @invalid="onFormInvalid"
+      >
+        <BzFormItem prop="code" label="物料编码" hint="必填 + pattern：MAT-1234（失焦 / 提交校验）">
+          <BzInput id="form-code" v-model="formModel.code" name="code" placeholder="MAT-0001" clearable />
+        </BzFormItem>
+        <BzFormItem prop="batch" label="批次号" hint="必填 + 长度 2-6 位（min / max）">
+          <BzInput id="form-batch" v-model="formModel.batch" name="batch" placeholder="A1" clearable />
+        </BzFormItem>
+        <BzFormItem prop="asyncCode" label="异步编码" hint="validator 320ms 异步校验；输入 TAKEN 返回冲突，快速改值可验证竞态保护">
+          <BzInput id="form-async-code" v-model="formModel.asyncCode" name="asyncCode" placeholder="OK-01 / TAKEN" clearable />
+        </BzFormItem>
+        <div class="sc__row">
+          <BzButton variant="primary" native-type="submit">提交表单</BzButton>
+          <BzButton variant="secondary" @click="runResetFields">resetFields（按钮）</BzButton>
+        </div>
+      </BzForm>
+      <p class="sc__log">formLog：{{ formLog }}</p>
+      <p class="sc__hint">error keys：{{ Object.keys(formErrors).join(', ') || '无' }}</p>
+      <p class="sc__hint">
+        非法提交：聚焦首个错误控件并 emit invalid(errors)；合法提交：emit submit(model)。
+        失焦产生错误后输入框 aria-invalid=true 且 aria-describedby 指向错误节点；clearValidate 清除错误，resetFields 还原挂载时初始值。
+      </p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">11. ErpStatus / ErpDictTag</h2>
+      <div class="sc__row">
+        <span v-for="status in statusKeys" :key="status" class="sc__status-item">
+          <ErpStatus :status="status" />
+          <span class="sc__field-label">{{ status }}</span>
+        </span>
+        <ErpStatus status="custom_state" />
+        <ErpStatus status="approved" domain="purchase" />
+        <ErpStatus status="completed" label="验收完成" />
+      </div>
+      <ScopedStatusDemo>
+        <ErpStatus status="approved" domain="purchase" />
+      </ScopedStatusDemo>
+      <p class="sc__hint">
+        默认注册表：draft/pending/approved/completed/rejected/cancelled；approved 固定 info tone；
+        未知状态 neutral 并显示原值；非 common 域不回退默认注册表（domain=purchase 显示原值 + neutral）；
+        label 覆盖只改文案不改 tone；上方最后一项由局部 provider 接管为「已审批 / success / ✓」。
+      </p>
+      <h3 class="sc__h3">ErpDictTag（options / separator / 0 / false / provider / 空值）</h3>
+      <div class="sc__row">
+        <ErpDictTag value="enabled,disabled" :options="dictOptions" />
+        <ErpDictTag :value="['enabled', 0, false]" :options="dictOptions" />
+        <ErpDictTag value="enabled|disabled|ghost|phantom" separator="|" :options="dictOptions" />
+        <ErpDictTag value="enabled|disabled" separator="" :options="dictOptions" />
+        <ErpDictTag value="enabled,ghost" :options="dictOptions" :show-value="false" />
+        <ErpDictTag :value="0" :options="dictOptions" />
+        <ErpDictTag :value="false" :options="dictOptions" />
+        <ErpDictTag value="done" dict-type="order_status" :provider="dictProvider" />
+        <ErpDictTag :value="null" :options="dictOptions" />
+      </div>
+      <p class="sc__hint">
+        未匹配项合并为一个 neutral 标签；showValue=false 时不输出未匹配项；separator 空串不拆分；
+        options 优先于 provider；0/false 为有效值；空值不渲染标签。
+      </p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">12. ErpDataTable / ErpPagination</h2>
+      <div class="sc__row">
+        <BzButton  variant="secondary" @click="toggleTableLoading">
+          {{ tableLoading ? '结束 loading' : '切换 loading' }}
+        </BzButton>
+        <BzButton  variant="secondary" @click="toggleTableError">
+          {{ tableError ? '清除 error' : '切换 error' }}
+        </BzButton>
+        <BzButton  variant="secondary" @click="toggleTableEmpty">
+          {{ showEmptyTable ? '恢复数据' : '切换空数据' }}
+        </BzButton>
+        <BzButton  variant="secondary" @click="paginationDisabled = !paginationDisabled">
+          {{ paginationDisabled ? '启用分页' : '禁用分页' }}
+        </BzButton>
+      </div>
+      <p class="sc__hint">
+        最后操作：{{ tableLog }}；已选行：{{ selectedKeys.join(', ') || '（无）' }}；
+        分页 change 次数：{{ pageChangeCount }}；当前 page={{ tablePage }} / pageSize={{ tablePageSize }}
+      </p>
+      <ErpDataTable
+        aria-label="物料库存演示表"
+        :data="tableRows"
+        :columns="tableColumns"
+        :loading="tableLoading"
+        :error="tableError"
+        :selectable="true"
+        :selected-row-keys="selectedKeys"
+        :row-selectable="rowSelectable"
+        row-key="id"
+        loading-text="正在加载库存…"
+        error-text="加载失败"
+        retry-text="重新加载"
+        empty-text="暂无库存数据"
+        @update:selectedRowKeys="onTableSelectedKeys"
+        @selection-change="onTableSelectionChange"
+        @sort-change="onTableSortChange"
+        @row-click="onTableRowClick"
+        @retry="onTableRetry"
+      >
+        <template #header-amount>金额（含税）</template>
+        <template #cell-name="{ value }"><span class="sc__cell-strong">{{ value }}</span></template>
+      </ErpDataTable>
+      <div class="sc__pagination">
+        <ErpPagination
+          :total="tableTotal"
+          :page="tablePage"
+          :page-size="tablePageSize"
+          :page-sizes="[4, 8, 20]"
+          :show-total="true"
+          :show-jumper="true"
+          :loading="tableLoading"
+          :disabled="paginationDisabled"
+          @update:page="onTablePageUpdate"
+          @update:pageSize="onTablePageSizeUpdate"
+          @change="onTablePageChange"
+        />
+      </div>
+      <p class="sc__hint">
+        点击「物料编码 / 物料名称 / 数量 / 金额 / 入库日期」排序按钮循环 asc→desc→none（本地排序，aria-sort 同步）；
+        「外部评分」为 sortable:'custom'，点击只 emit sort-change 并更新 aria-sort，不改变当前页本地顺序。
+        row-click 参数为排序后行索引；第 4 行 locked=true 不可选，全选会自动排除它并呈半选态。
+        pageSize 变更会回到第 1 页且只触发一次 change；跳页输入非法值失焦/Enter 会恢复当前页。
+      </p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">13. ErpQueryPanel</h2>
+      <ErpQueryPanel
+        :loading="queryLoading"
+        :columns="3"
+        title="生产工单查询"
+        @search="onQuerySearch"
+        @reset="onQueryReset"
+        @expand-change="onQueryExpand"
+      >
+        <div class="sc__field">
+          <span class="sc__field-label">工单号</span>
+          <BzInput id="query-code" v-model="queryCode" name="queryCode" placeholder="如 WO-0001" clearable />
+        </div>
+        <div class="sc__field">
+          <span class="sc__field-label">物料 / 关键字</span>
+          <BzInput id="query-keyword" v-model="queryKeyword" name="queryKeyword" placeholder="单行输入 Enter 触发查询" clearable />
+        </div>
+        <div class="sc__field">
+          <span class="sc__field-label">负责人（仅前端占位）</span>
+          <BzInput id="query-owner" model-value="" name="queryOwner" placeholder="无绑定演示" readonly />
+        </div>
+        <template #advanced>
+          <div class="sc__field">
+            <span class="sc__field-label">状态</span>
+            <BzSelect v-model="queryStatus" :options="queryOptions" clearable placeholder="请选择状态" />
+          </div>
+          <div class="sc__field">
+            <span class="sc__field-label">备注（textarea：Enter 换行不提交）</span>
+            <textarea
+              id="query-remark"
+              v-model="queryRemark"
+              name="queryRemark"
+              class="sc__textarea"
+              rows="2"
+              placeholder="输入备注后按 Enter 换行，不应触发查询"
+            ></textarea>
+          </div>
+          <div class="sc__field">
+            <span class="sc__field-label">扩展条件占位</span>
+            <BzInput id="query-extra" model-value="" name="queryExtra" placeholder="仅演示高级区展开" readonly />
+          </div>
+        </template>
+        <template #actions>
+          <BzButton variant="text"  @click="queryLog = 'actions slot 点击（本地占位）'">列设置（占位）</BzButton>
+        </template>
+      </ErpQueryPanel>
+      <p class="sc__log">queryLog：{{ queryLog }}</p>
+      <p class="sc__hint">
+        search #{{ querySearchCount }} / reset #{{ queryResetCount }}。查询按钮 loading 期间再次点击或回车不会重复发起；
+        reset 仅 emit reset，由父级清空查询条件；展开/收起会 emit expand-change 并维护 aria-expanded / aria-controls。
+        高级区默认折叠，展开后进行单行输入 Enter 与 textarea Enter 对比。
+      </p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">14. ErpUpload（全本地 Mock 上传）</h2>
+      <div class="sc__row">
+        <BzButton  variant="secondary" @click="simulatePickValid">模拟选择 spec.png</BzButton>
+        <BzButton  variant="secondary" @click="simulateDropFail">模拟拖入 fail.pdf（失败）</BzButton>
+        <BzButton  variant="secondary" @click="simulateDropInvalid">模拟超限 / 类型不符</BzButton>
+        <BzButton  variant="secondary" @click="simulatePickKeep">模拟选择 keep 文件（拒绝移除）</BzButton>
+        <BzButton  variant="secondary" @click="abortAllUploads">abort() 全部取消</BzButton>
+      </div>
+      <p class="sc__hint">
+        以上按钮通过浏览器 DataTransfer + File 构造并派发真实 change/drop DOM 事件；request 为本地 Promise（无 fetch / XMLHttpRequest / 网络请求）。
+      </p>
+      <div data-sc-upload="main">
+        <ErpUpload
+          ref="mainUploadRef"
+          v-model="uploadFiles"
+          accept=".txt,.pdf,.png"
+          multiple
+          :max-count="3"
+          :max-size-mb="1"
+          :request="mockUploadRequest"
+          :before-upload="uploadBeforeUpload"
+          :before-remove="uploadBeforeRemove"
+          @success="onUploadSuccess"
+          @error="onUploadError"
+          @remove="onUploadRemove"
+          @exceed="onUploadExceed"
+        />
+      </div>
+      <p class="sc__hint">主区 auto-upload=true：modelValue 数量 {{ uploadFiles.length }}；上传中可点击文件行「取消」或上方 abort()。</p>
+
+      <div class="sc__row">
+        <BzButton  variant="secondary" @click="simulateManualPick">manual：模拟选择 2 个文件</BzButton>
+        <BzButton variant="primary" @click="runManualUploadAll">manual：uploadAll()</BzButton>
+        <BzButton  variant="secondary" @click="abortAllUploads">manual：abort()</BzButton>
+      </div>
+      <div data-sc-upload="manual">
+        <ErpUpload
+          ref="manualUploadRef"
+          v-model="manualFiles"
+          accept=".txt,.pdf,.png"
+          multiple
+          :auto-upload="false"
+          :request="mockUploadRequest"
+        />
+      </div>
+      <p class="sc__hint">manual 区 auto-upload=false：选择后为「待上传」，调用 uploadAll() 后才开始；modelValue 数量 {{ manualFiles.length }}。</p>
+
+      <div class="sc__row">
+        <ErpUpload disabled :show-file-list="false" />
+      </div>
+      <p class="sc__log">uploadEvent：{{ uploadLog }}</p>
+      <p class="sc__hint">
+        键盘：Tab 聚焦拖拽区（role=button），Enter/Space 打开文件选择；支持真实拖拽高亮 dropzone。
+        文件校验：accept / maxSizeMb / maxCount 不合法时显示 aria-live=assertive 提示并 emit exceed；
+        beforeUpload 返回 false 跳过；beforeRemove 拒绝时不移除；取消后不再触发 success。
+        成功链接 target=_blank 且 rel=noopener noreferrer，URL 使用 data: 本地占位。
+      </p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">15. 补齐展示：BzSwitch / BzTextarea / BzInputNumber / BzBadge / BzIcon / BzIconButton / BzPopover / BzTreeSelect</h2>
+      <p class="sc__hint">
+        本节的唯一目的是把此前未进 Showcase 的 8 个基础件补齐，使 Showcase 覆盖 20/20；不新增任何组件能力。
+      </p>
+
+      <h3 class="sc__h3">BzSwitch（原生 button[role=switch]，无第三方依赖）</h3>
+      <div class="sc__row">
+        <BzSwitch v-model="switchBasic">启用</BzSwitch>
+        <BzSwitch v-model="switchAutoPost" @change="switchLog = 'change: ' + String($event)">审核后自动过账</BzSwitch>
+        <BzSwitch :model-value="true" disabled>disabled 已开</BzSwitch>
+        <span class="sc__hint">值：{{ switchBasic }} · 事件：{{ switchLog }}</span>
+      </div>
+      <p class="sc__hint">键盘：Tab 聚焦，Space / Enter 切换；role=switch 与 aria-checked 同步；disabled 不进 Tab 序列。</p>
+
+      <h3 class="sc__h3">BzTextarea（autosize 用原生 scrollHeight，不引第三方自适应库）</h3>
+      <div class="sc__row">
+        <BzTextarea v-model="textareaNote" :rows="3" aria-label="检验备注" placeholder="检验备注" />
+        <BzTextarea v-model="textareaAuto" :autosize="{ minRows: 2, maxRows: 5 }" aria-label="自动增高" placeholder="多行自动增高" />
+      </div>
+      <div class="sc__row">
+        <BzTextarea :model-value="'只读内容：可见不可改'" readonly :rows="2" aria-label="只读态" />
+        <BzTextarea :model-value="'禁用内容'" disabled :rows="2" aria-label="禁用态" />
+      </div>
+      <p class="sc__hint">三档密度只影响字号与内距，不改变行数；只读与禁用都不接受输入，但语义不同（readonly 仍可复制、可聚焦）。</p>
+
+      <h3 class="sc__h3">BzInputNumber（控件高度与内距同 BzInput / BzButton，随密度三档）</h3>
+      <div class="sc__row">
+        <BzInputNumber v-model="numQty" :min="0" :max="999" :step="1" aria-label="数量" />
+        <BzInputNumber v-model="numPrice" :precision="2" :step="0.5" :min="0" aria-label="单价" />
+        <BzInputNumber :model-value="5" disabled aria-label="禁用态" />
+        <span class="sc__hint">数量：{{ numQty ?? 'null' }} · 单价：{{ numPrice ?? 'null' }}</span>
+      </div>
+      <p class="sc__hint">边界：min / max 在失焦与步进时钳制，precision 走四舍五入；清空提交 null 而不是 0。</p>
+
+      <h3 class="sc__h3">BzBadge（默认装饰 aria-hidden；给 label 才朗读）</h3>
+      <div class="sc__row">
+        <span class="sc__badge-cell"><BzBadge :value="badgeCount"><BzButton variant="secondary">待办审批</BzButton></BzBadge></span>
+        <span class="sc__badge-cell"><BzBadge :value="120" :max="99"><BzButton variant="secondary">超上限钳制</BzButton></BzBadge></span>
+        <span class="sc__badge-cell"><BzBadge is-dot><BzButton variant="secondary">有更新</BzButton></BzBadge></span>
+        <span class="sc__badge-cell"><BzBadge :value="3" label="3 条未读"><BzButton variant="secondary">可朗读</BzButton></BzBadge></span>
+      </div>
+      <p class="sc__hint">尺寸全部来自 --bz-comp-tag-* 与间距令牌，因此三档密度下徽章不会与宿主控件高度脱节；is-dot 与 value 同时给出时以点为先。</p>
+
+      <h3 class="sc__h3">BzIcon / BzIconButton（字形库 BLOCKED_BY EP-10-03，本批只落「图标位」）</h3>
+      <div class="sc__row">
+        <BzIcon name="search" />
+        <BzIcon name="refresh" :size="20" />
+        <BzIcon name="info" :decorative="false" label="提示" />
+        <BzIconButton name="search" label="搜索" variant="secondary" />
+        <BzIconButton name="refresh" label="刷新" variant="primary" />
+        <BzIconButton name="delete" label="删除" variant="danger" disabled />
+      </div>
+      <p class="sc__hint">
+        BzIcon 只输出占位与 data-icon-name / data-blocked-by，不渲染真实字形（EP-10-03 已否决合并，字形库未定案）；
+        BzIconButton 是 BzButton 的 iconOnly 形态薄壳，可访问名 label 是必填 prop，不含第二份可访问性逻辑。
+      </p>
+
+      <h3 class="sc__h3">BzPopover（非模态 panel role=dialog：点击外部 / Esc 关闭）</h3>
+      <div class="sc__row">
+        <BzPopover v-model="popoverOpen" placement="bottom" aria-label="批量操作">
+          <template #reference>
+            <BzButton variant="secondary">批量操作</BzButton>
+          </template>
+          <div class="sc__row">
+            <BzButton variant="text" @click="popoverLog = '导出所选'">导出所选</BzButton>
+            <BzButton variant="text" @click="popoverLog = '打印标签'">打印标签</BzButton>
+          </div>
+        </BzPopover>
+        <BzPopover trigger="hover" placement="top" aria-label="悬停说明">
+          <template #reference>
+            <span class="sc__tip-target">悬停触发</span>
+          </template>
+          <p class="sc__hint">hover 触发的可交互面板</p>
+        </BzPopover>
+        <span class="sc__hint">受控开合：{{ popoverOpen }} · 最近动作：{{ popoverLog }}</span>
+      </div>
+      <p class="sc__hint">
+        与 BzTooltip 的分工：tooltip 是非交互说明文本，popover 承载可交互内容；panel 不做焦点陷阱与滚动锁（非模态），
+        Esc 关闭并把焦点还给触发器。
+      </p>
+
+      <h3 class="sc__h3">BzTreeSelect（层级数据，panel role=tree，children 常显按 depth 缩进）</h3>
+      <div class="sc__row">
+        <BzTreeSelect v-model="treeValue" :data="treeData" placeholder="选择产线 / 工位" />
+        <BzTreeSelect v-model="treeMulti" :data="treeData" multiple placeholder="多选工位" />
+        <BzTreeSelect :data="treeEmpty" empty-text="该车间暂无工位" placeholder="空数据" />
+        <span class="sc__hint">单选：{{ String(treeValue ?? 'null') }} · 多选：{{ treeMulti.join(', ') || '（空）' }}</span>
+      </div>
+      <p class="sc__hint">
+        键盘：↑↓ 移动、→ / ← 展开收拢、Home / End 到首尾、Space 选中；父节点自身可选（children 常显，不做虚拟滚动与展开动画）。
+      </p>
+    </section>
+
+    <footer class="sc__footer">
+      <span>BZ 组件零 Element Plus 依赖：本页未引入其组件、指令与样式（详见隔离扫描门禁）。</span>
+      <span>当前外观：{{ snapshot.theme ?? '—' }} / {{ densityLabel }}</span>
+    </footer>
+  </main>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">16. BzEmpty（ARCH-01-01：把「空」当状态，不当加载态）</h2>
+      <p class="sc__hint">
+        四类空状态：默认空数据 / 搜索无结果 / 无权限 / 异常。插图边长只是展示尺寸，不是尺寸档位：
+        缺省值随三档密度派生（compact 60 / standard 72 / comfortable 80，来自 --bz-comp-empty-image-size），
+        显式 image-size 只作上限，实际渲染 = min(imageSize, density 上限)。
+        加载态不在此列——现网 62 处 description="加载中…" 属历史误用，迁移时改为真正的加载表达。
+      </p>
+
+      <h3 class="sc__h3">案例 1–2：默认密度派生（compact / comfortable 切换后观察插图与间距）</h3>
+      <div class="sc__row">
+        <BzEmpty class="sc__empty-cell" description="还没有任何工艺路线" />
+        <BzEmpty class="sc__empty-cell" description="当前密度下的默认插图边长" />
+      </div>
+
+      <h3 class="sc__h3">案例 3：搜索无结果（state=search，文案与图标语义由状态决定）</h3>
+      <div class="sc__row">
+        <BzEmpty class="sc__empty-cell" state="search" description="换个料号或清空筛选再试" />
+      </div>
+
+      <h3 class="sc__h3">案例 4：无权限（state=forbidden，标题进入可访问名称）</h3>
+      <div class="sc__row">
+        <BzEmpty class="sc__empty-cell" state="forbidden" description="请联系系统管理员分配角色" />
+      </div>
+
+      <h3 class="sc__h3">案例 5：异常 + 操作区（action 事件，插槽优先）</h3>
+      <div class="sc__row">
+        <BzEmpty
+          class="sc__empty-cell"
+          state="error"
+          description="工单明细加载失败，可重试"
+          action-text="重新加载"
+          @action="emptyActionLog = 'action: 重新加载'"
+        />
+        <span class="sc__hint">最近动作：{{ emptyActionLog }}</span>
+      </div>
+
+      <h3 class="sc__h3">案例 6：显式上限（image-size=48 不得超过显式值，也不得突破密度上限）</h3>
+      <div class="sc__row">
+        <BzEmpty class="sc__empty-cell" description="image-size=48 的上限效果" :image-size="48" />
+        <BzEmpty class="sc__empty-cell" description="不传 image-size，走当前密度缺省" />
+      </div>
+
+      <h3 class="sc__h3">案例 7：插槽（icon / title / description / action 四段各自可替换）</h3>
+      <div class="sc__row">
+        <BzEmpty class="sc__empty-cell" state="search">
+          <template #icon><span class="sc__hint">[自定义插图位]</span></template>
+          <template #title>自定义标题</template>
+          <template #description>description 插槽优先于 prop</template>
+          <template #action>
+            <BzButton variant="secondary" @click="emptyActionLog = 'action: 插槽按钮'">清空筛选</BzButton>
+          </template>
+        </BzEmpty>
+      </div>
+      <p class="sc__hint">
+        无业务 API、无浏览器全局依赖、无 IO；容器 role=status，插图 aria-hidden，操作区只在给了 action-text 或 action 插槽时渲染。
+      </p>
+    </section>
+</template>
+
+<style scoped>
+.sc {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--bz-space-page-pad);
+  font-family: var(--bz-font-family-sans);
+  color: var(--bz-color-text-primary);
+}
+
+.sc__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--bz-space-gap-loose);
+  padding-bottom: var(--bz-space-stack-base);
+}
+
+.sc__title {
+  margin: 0;
+  font-size: var(--bz-font-size-title);
+  font-weight: 600;
+}
+
+.sc__subtitle {
+  margin: var(--bz-space-inline-xs) 0 0;
+  color: var(--bz-color-text-tertiary);
+  font-size: var(--bz-font-size-sm);
+}
+
+.sc__snapshot {
+  display: flex;
+  gap: var(--bz-space-inline-sm);
+}
+
+.sc__pill {
+  padding: 2px var(--bz-space-inline-sm);
+  border: var(--bz-border-width) solid var(--bz-color-border-default);
+  border-radius: var(--bz-radius-pill);
+  background: var(--bz-color-surface-card);
+  font-size: var(--bz-font-size-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.sc__panel {
+  margin-bottom: var(--bz-space-stack-base);
+  padding: var(--bz-comp-panel-padding);
+  background: var(--bz-color-surface-card);
+  border: var(--bz-border-width) solid var(--bz-color-border-default);
+  border-radius: var(--bz-comp-panel-radius);
+}
+
+.sc__h2 {
+  margin: 0 0 var(--bz-space-stack-sm);
+  font-size: var(--bz-font-size-base);
+  font-weight: 600;
+}
+
+.sc__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bz-comp-control-gap);
+}
+
+.sc__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bz-comp-control-gap);
+}
+
+.sc__hint {
+  margin: var(--bz-space-stack-sm) 0 0;
+  font-size: var(--bz-font-size-sm);
+  color: var(--bz-color-text-tertiary);
+}
+
+.sc__warn {
+  margin: var(--bz-space-stack-sm) 0 0;
+  padding: var(--bz-space-inline-sm);
+  border-radius: var(--bz-radius-control);
+  background: var(--bz-color-tone-bad-bg);
+  border: var(--bz-border-width) solid var(--bz-color-tone-bad-border);
+  color: var(--bz-color-status-danger);
+  font-size: var(--bz-font-size-sm);
+}
+
+.sc__affix {
+  font-size: var(--bz-font-size-sm);
+  color: var(--bz-color-text-tertiary);
+}
+
+.sc__body {
+  margin: 0 0 var(--bz-space-stack-sm);
+  font-size: var(--bz-font-size-base);
+  color: var(--bz-color-text-secondary);
+}
+
+.sc__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bz-space-stack-sm);
+  min-width: 0;
+}
+
+.sc__field-label {
+  font-size: var(--bz-font-size-sm);
+  color: var(--bz-color-text-secondary);
+}
+
+.sc__h3 {
+  margin: var(--bz-space-stack-base) 0 var(--bz-space-stack-sm);
+  font-size: var(--bz-font-size-sm);
+  font-weight: 600;
+}
+
+.sc__tip-target {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--bz-control-height);
+  padding: 0 var(--bz-space-inline-sm);
+  border: var(--bz-border-width) dashed var(--bz-color-border-strong);
+  border-radius: var(--bz-radius-control);
+  font-size: var(--bz-font-size-sm);
+}
+
+.sc__select-slot {
+  display: block;
+}
+
+.sc__status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bz-space-stack-sm);
+}
+
+.sc__pagination {
+  margin-top: var(--bz-space-stack-sm);
+}
+
+.sc__cell-strong {
+  font-weight: 600;
+}
+
+.sc__log {
+  margin: var(--bz-space-stack-sm) 0 0;
+  font-size: var(--bz-font-size-sm);
+  color: var(--bz-color-text-secondary);
+  word-break: break-all;
+}
+
+.sc__textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--bz-space-inline-sm);
+  border: var(--bz-border-width) solid var(--bz-color-border-default);
+  border-radius: var(--bz-radius-control);
+  background: var(--bz-color-surface-card);
+  font: inherit;
+  font-size: var(--bz-font-size-sm);
+}
+
+.sc__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--bz-space-gap-base);
+  padding-top: var(--bz-space-stack-base);
+  border-top: var(--bz-border-width) solid var(--bz-color-border-default);
+  font-size: var(--bz-font-size-xs);
+  color: var(--bz-color-text-tertiary);
+}
+
+/* 契约验证台：局部密度容器 + 表单 */
+.sc__local {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bz-density-gap);
+  padding: var(--bz-comp-panel-padding);
+  border: var(--bz-border-width) dashed var(--bz-color-border-strong);
+  border-radius: var(--bz-comp-panel-radius);
+}
+
+.sc__form {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-inline-sm);
+  margin-top: var(--bz-space-stack-sm);
+}
+
+.sc__state {
+  display: inline-flex;
+  align-items: center;
+  height: var(--bz-control-height);
+  padding: 0 var(--bz-space-gap-base);
+  border: var(--bz-border-width) solid currentColor;
+  border-radius: var(--bz-radius-pill);
+  font-size: var(--bz-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc__state--draft {
+  color: var(--bz-biz-status-draft);
+}
+
+.sc__state--pending {
+  color: var(--bz-biz-status-pending);
+}
+
+.sc__state--posted {
+  color: var(--bz-biz-status-posted);
+}
+
+.sc__state--reversed {
+  color: var(--bz-biz-status-reversed);
+}
+
+.sc__badge-cell {
+  display: inline-flex;
+  padding-top: var(--bz-space-inline-xs);
+  padding-right: var(--bz-space-inline-sm);
+}
+
+.sc__empty-cell {
+  width: 240px;
+  border: var(--bz-border-width) dashed var(--bz-color-border-subtle);
+  border-radius: var(--bz-radius-panel);
+}
+</style>
