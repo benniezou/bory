@@ -34,7 +34,14 @@ const SCAN_EXT = ['.ts', '.vue', '.scss', '.html']
  * 精确豁免清单（逐路径列举，禁止目录级通配；SCAN_ROOTS 不缩小、其他规则不放宽）
  * 仅豁免主仓存量的三个孤立 spec：它们断言的是主仓既有令牌体系与既有分页/标签实现，
  * 天然含 `--el-` / `.el-` / `--bory-` 等存量命名，不属于 BZ 隔离面资产，按 D1 决策
- * 保留原文件、不删不覆盖。豁免必须逐条命中（见下方 deepEqual），凭空豁免或漏豁免都会失败。
+ * 保留原文件、不删不覆盖。
+ *
+ * 三条护栏（见下方断言）：
+ *  ① 清单内容必须与这里的字面量完全一致 —— 想多豁免一个文件必须先改这条断言，无法悄悄扩张；
+ *  ② 清单里每个路径都必须位于 `tests/component/` 下 —— 结构上不可能豁免 BZ 自身资产；
+ *  ③ 实际跳过集合必须是清单的子集 —— 不产生清单之外的豁免。
+ * 这三个孤立 spec 是主仓未跟踪的 WIP，在干净检出（CI / 全新 clone）里并不存在，
+ * 因此「清单必须逐条命中」不做硬性要求：文件不存在即无需豁免，门禁照常全量扫描。
  */
 const EXEMPT_EXACT = [
   'tests/component/bz-pagination.spec.ts',
@@ -108,10 +115,28 @@ describe('BZ 隔离面 · 组件层/Showcase/测试不得引用 EP 或旧命名'
     }
     assert.deepEqual(
       [...skipped].sort(),
-      [...EXEMPT_EXACT].sort(),
-      '精确豁免清单与实际跳过的文件不一致：豁免必须逐条命中，不得凭空豁免或漏豁免',
+      EXEMPT_EXACT.filter((rel) => skipped.has(rel)).sort(),
+      '出现清单之外的豁免：豁免集合必须是 EXEMPT_EXACT 的子集',
     )
     assert.deepEqual(offenders, [], `\n${offenders.join('\n')}`)
+  })
+
+  it('豁免清单本身受护栏约束（不可悄悄扩张）', () => {
+    // ① 清单内容必须与字面量一致：想多豁免一个文件，必须先改这条断言，改动会留在 diff 里
+    assert.deepEqual(
+      EXEMPT_EXACT,
+      [
+        'tests/component/bz-pagination.spec.ts',
+        'tests/component/bz-tag.spec.ts',
+        'tests/component/tokens.spec.ts',
+      ],
+      '豁免清单被改动：扩豁免必须同时修改本断言并说明理由',
+    )
+    // ② 结构上不可能豁免 BZ 自身资产
+    for (const rel of EXEMPT_EXACT) {
+      assert.ok(rel.startsWith('tests/component/'), `豁免路径 ${rel} 不在 tests/component/ 下，禁止豁免 BZ 资产`)
+      assert.ok(!rel.includes('Bz') || rel.endsWith('.spec.ts'), `豁免路径 ${rel} 指向 BZ 资产`)
+    }
   })
 
   it('扫描范围非空（防止目录改名后静默通过）', () => {
