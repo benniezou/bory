@@ -17,6 +17,6 @@ export default function installPlugins(app: App){
   app.config.globalProperties.$modal = modal
   // 下载文件
   app.config.globalProperties.$download = download
-    // BZ 服务门面 → $modal 桥接（值源仍是 modal.ts，不新建第三套）
+    // BZ 服务门面 → 默认注册 BZ 原生适配器（回滚：installBzServiceBridge('bridge') 走 $modal）
     installBzServiceBridge()
 }

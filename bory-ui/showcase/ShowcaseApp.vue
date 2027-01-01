@@ -2003,7 +2003,7 @@ function onDemoDpChange(value: BzDatePickerModelValue): void {
     <section class="sc__panel">
       <h2 class="sc__h2">23. 命令式服务：BzMessage / BzNotification / BzMessageBox / BzLoading</h2>
       <p class="sc__hint">
-        门面 bz-service-bridge 默认仍走 EP 适配，切到 BZ 原生适配器需要主会话在集成验绿后执行（已批准的三个动作之一）。
+        门面默认注册已切到 BZ 原生适配器（installBzServiceBridge()，批准动作②）；传 'bridge' 可一行回退到既有桥接适配器。
         两套结算语义互不顶替：openBzMessageBox 取消 → resolve(false)；openBzConfirm / openBzPrompt 取消 → reject('cancel:原因')。
       </p>
 

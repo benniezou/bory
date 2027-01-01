@@ -155,4 +155,27 @@ describe('服务门面 · 值源单点（不新建第三套）', () => {
     assert.match(source, /globalProperties\.\$modal = modal/)
     assert.match(source, /installBzServiceBridge\(\)/)
   })
+
+  // 批准动作②（2027-01-01）落地后的静态钉：默认注册必须是 BZ 原生适配器，
+  // 且 $modal 桥接整体保留为可一行回退的路径 —— 两条都断，缺任何一条就红。
+  it('门面默认注册 BZ 原生适配器，$modal 桥接保留为回滚路径', () => {
+    const source = readFileSync(join(BORY_UI_ROOT, 'src/plugins/bz-service-bridge.ts'), 'utf8')
+    assert.match(
+      source,
+      /export function installBzServiceBridge\(\s*mode: BzServiceBridgeMode = 'native'\s*\)/,
+      'installBzServiceBridge 的默认档不是 native',
+    )
+    assert.match(source, /registerBzNativeServiceAdapter\(\)/, '默认分支未注册原生适配器')
+    assert.match(
+      source,
+      /registerBzServiceAdapter\(bzBridgeServiceAdapter\)/,
+      '$modal 桥接适配器丢失，回滚路径不存在',
+    )
+    const native = readFileSync(
+      join(BORY_UI_ROOT, 'src/design-system/services/bz-native-service-adapter.ts'),
+      'utf8',
+    )
+    assert.equal(/from ['"]element-plus['"]/.test(native), false, '原生适配器引入了 element-plus')
+    assert.match(native, /import \{ showBzMessage/, '原生适配器未接 BzMessage 原生实现')
+  })
 })
