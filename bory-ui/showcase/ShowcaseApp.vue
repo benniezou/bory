@@ -1971,7 +1971,7 @@ function onDemoDpChange(value: BzDatePickerModelValue): void {
       <h2 class="sc__h2">22. 浮层：BzDrawer / BzDropdown / BzTree</h2>
       <p class="sc__hint">
         BzDrawer 复用 BzDialog 的栈基建（滚动锁、背景 inert、焦点陷阱、Esc 归栈顶），因此嵌套与页脚按钮顺序一致；
-        BzTree 是层级数据契约底座，BzTreeSelect 的第二批改造就是「选择器壳 + BzTree 面板」。
+        BzTree 是层级数据契约底座，BzTreeSelect 已改造为「选择器壳 + BzTree 面板」，自身不再维护第二套行渲染。
       </p>
 
       <h3 class="sc__h3">BzDrawer（四向 + 遮罩/Esc 开关 + beforeClose）</h3>
