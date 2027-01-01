@@ -14,6 +14,7 @@
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs, watch } from 'vue'
+import type { CSSProperties } from 'vue'
 import { reportBzDiagnostics } from '../../../design-system/runtime/diagnostics.ts'
 import type { BzScrollPosition, BzScrollbarEmits, BzScrollbarProps } from './BzScrollbar.types.ts'
 
@@ -43,10 +44,10 @@ const toCssSize = (value: string | number): string =>
   typeof value === 'number' ? `${value}px` : String(value)
 
 const wrapStyleValue = computed(() => {
-  const size: Record<string, string> = {}
+  const size: CSSProperties = {}
   if (props.height !== '' && props.height != null) size.height = toCssSize(props.height)
   if (props.maxHeight !== '' && props.maxHeight != null) size.maxHeight = toCssSize(props.maxHeight)
-  return [props.wrapStyle as never, size]
+  return [props.wrapStyle, size]
 })
 
 const thumbXStyle = computed(() => ({
@@ -183,7 +184,7 @@ defineExpose({ wrapRef, update, scrollTo, setScrollTop, setScrollLeft })
         :is="props.tag"
         class="bz-scrollbar__view"
         :class="props.viewClass"
-        :style="(props.viewStyle as never)"
+        :style="props.viewStyle"
       >
         <slot />
       </component>

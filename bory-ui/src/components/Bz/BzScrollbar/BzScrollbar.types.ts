@@ -13,6 +13,8 @@
  *  · min-size（滑块最小长度下限，暂以比例近似）；
  *  · view 上的 id / role / aria-* 透传与 accessibity tabindex 注入。
  */
+import type { ClassValue, StyleValue } from 'vue'
+
 export interface BzScrollPosition {
   scrollTop: number
   scrollLeft: number
@@ -30,13 +32,13 @@ export interface BzScrollbarProps {
   /** 常驻显示滚动条轨道（EP always），否则仅悬停且溢出时出现 */
   always?: boolean
   /** wrap 附加类（实测 1 处 wrap-class="scrollbar-wrapper"） */
-  wrapClass?: unknown
+  wrapClass?: ClassValue
   /** wrap 附加样式 */
-  wrapStyle?: unknown
+  wrapStyle?: StyleValue
   /** view 附加类 */
-  viewClass?: unknown
+  viewClass?: ClassValue
   /** view 附加样式 */
-  viewStyle?: unknown
+  viewStyle?: StyleValue
 }
 
 export interface BzScrollbarEmits {
