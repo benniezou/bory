@@ -332,6 +332,7 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
     'bz-tree-select__clear',
     'bz-tree-select__panel',
     'bz-tree-select__placeholder',
+    'bz-tree-select__search',
     'bz-tree-select__trigger',
     'bz-tree-select__value',
   ],
