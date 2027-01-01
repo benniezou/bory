@@ -466,6 +466,33 @@
       "close"
     ]
   },
+  "BzPagination": {
+    "props": [
+      "background",
+      "currentPage",
+      "defaultCurrentPage",
+      "defaultPageSize",
+      "disabled",
+      "hideOnSinglePage",
+      "layout",
+      "nextText",
+      "pageCount",
+      "pageSize",
+      "pageSizes",
+      "pagerCount",
+      "prevText",
+      "total"
+    ],
+    "emits": [
+      "change",
+      "current-change",
+      "next-click",
+      "prev-click",
+      "size-change",
+      "update:current-page",
+      "update:page-size"
+    ]
+  },
   "BzPopover": {
     "props": [
       "ariaLabel",

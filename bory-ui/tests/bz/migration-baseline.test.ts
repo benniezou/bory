@@ -41,9 +41,10 @@ describe('迁移基线 · 目标件必须真实存在', () => {
     assert.deepEqual(wrong, [])
   })
 
-  it('十四个标签齐备，且实例数/文件数为正、文件数不超过实例数口径合理', () => {
+  it('十五个标签齐备，且实例数/文件数为正、文件数不超过实例数口径合理', () => {
     // 2027-01-02 收尾批次：el-scrollbar / el-image / el-transfer / el-breadcrumb 四件落盘后入册
-    assert.equal(BZ_EP_MIGRATION_BASELINE.length, 14)
+    // 2027-01-02 补登：el-pagination（241/212，此前普查漏条目，非口径分歧）
+    assert.equal(BZ_EP_MIGRATION_BASELINE.length, 15)
     for (const m of BZ_EP_MIGRATION_BASELINE) {
       assert.ok(m.instances > 0, `${m.epTag} 实例数应为正`)
       assert.ok(m.files > 0, `${m.epTag} 文件数应为正`)

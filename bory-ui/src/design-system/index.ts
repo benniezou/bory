@@ -81,6 +81,11 @@ export type {
   BzUploadRequestOptions,
   BzUploadStatus,
 } from '../components/Bz/BzUpload/BzUpload.types.ts'
+export type {
+  BzPaginationChange,
+  BzPaginationEmits,
+  BzPaginationProps,
+} from '../components/Bz/BzPagination/BzPagination.types.ts'
 
 /* ------------------------------------------------------------------------------------------------
  * Layer 2 · BzErp 业务件契约 —— @experimental（未放行业务引用）

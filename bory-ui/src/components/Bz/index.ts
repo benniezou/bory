@@ -73,6 +73,8 @@ export * from './BzSubMenu/index.ts'
 
 // ---- 上传（波次三 · comp3-upload，零 EP / 零新增依赖，传输层 httpRequest 注入解耦） ----
 export * from './BzUpload/index.ts'
+// ---- 分页（专项波次 · bz06-pagination） ----
+export * from './BzPagination/index.ts'
 // ---- 收尾批次（residual · EP 标签普查最后 4 件） ----
 export * from './BzScrollbar/index.ts'
 export * from './BzImage/index.ts'

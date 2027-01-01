@@ -40,6 +40,7 @@ import {
   BzMessage,
   BzMessageBox,
   BzNotification,
+  BzPagination,
   BzPopover,
   BzProgress,
   BzRadio,
@@ -914,6 +915,17 @@ const bzManualSummary = computed(() =>
     ? bzFilesManual.value.map((f) => `${f.name} · ${f.status} · ${f.percentage}%`).join('　|　')
     : '（列表为空：选择文件后点「提交 ready 文件」）',
 )
+
+/* ---------- 28. 分页：BzPagination（bz06 专项） ---------- */
+const demoPgPage = ref(3)
+const demoPgSize = ref(20)
+const demoPgBig = ref(1)
+const demoPgSize2 = ref(10)
+const demoPgPage2 = ref(1)
+const demoPgHint = ref('currentPage=3 · pageSize=20')
+function onDemoPgChange(payload: { currentPage: number; pageSize: number }): void {
+  demoPgHint.value = `currentPage=${payload.currentPage} · pageSize=${payload.pageSize}`
+}
 </script>
 
 <template>
@@ -2383,6 +2395,62 @@ const bzManualSummary = computed(() =>
       <div class="sc__field">
         <BzBreadcrumb separator="/" :items="demoBreadcrumbItems" @select="onDemoBreadcrumbSelect" />
         <p class="sc__hint">{{ demoBreadcrumbLog }}</p>
+      </div>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">28. 分页：BzPagination（bz06 专项 · 原生分页，零 Element Plus）</h2>
+      <p class="sc__hint">
+        对齐 Element Plus 分页语义（layout / pager-count 省略号 / 钳制 / 事件族），sizes 用原生 select、
+        密度由上方三档切换驱动（D17：无 size 属性）。change 载荷为对象 { currentPage, pageSize }。
+        当前状态：{{ demoPgHint }}
+      </p>
+
+      <h3 class="sc__h3">业务主形态：total, sizes, prev, pager, next, jumper（v-model 双绑）</h3>
+      <div class="sc__row">
+        <BzPagination
+          v-model:current-page="demoPgPage"
+          v-model:page-size="demoPgSize"
+          :total="95"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+          @change="onDemoPgChange"
+        />
+      </div>
+
+      <h3 class="sc__h3">大页数收敛：pager-count 省略号 + 快速跳转（total=2000 ×10/页）</h3>
+      <div class="sc__row">
+        <BzPagination
+          v-model:current-page="demoPgBig"
+          :page-size="10"
+          :total="2000"
+          layout="prev, pager, next, jumper"
+          @change="onDemoPgChange"
+        />
+      </div>
+
+      <h3 class="sc__h3">jumper + sizes 联动：改每页条数后当前页自动钳制</h3>
+      <div class="sc__row">
+        <BzPagination
+          v-model:current-page="demoPgPage2"
+          v-model:page-size="demoPgSize2"
+          :total="180"
+          :page-sizes="[10, 20, 30, 60]"
+          layout="sizes, prev, pager, next, jumper"
+          @change="onDemoPgChange"
+        />
+      </div>
+
+      <h3 class="sc__h3">hide-on-single-page 与 disabled</h3>
+      <div class="sc__row">
+        <BzPagination :total="8" :page-size="10" hide-on-single-page layout="prev, pager, next" />
+        <span v-if="demoPgHint" class="sc__hint">（上例 total=8 单页被隐藏）</span>
+        <BzPagination :total="95" :page-size="10" :current-page="2" disabled layout="total, prev, pager, next, jumper" />
+      </div>
+
+      <h3 class="sc__h3">受控不回写 + 自定义 prev/next 文案</h3>
+      <div class="sc__row">
+        <BzPagination :total="60" :page-size="10" :current-page="1" prev-text="上一页" next-text="下一页" layout="prev, pager, next, total" @change="onDemoPgChange" />
       </div>
     </section>
 </template>

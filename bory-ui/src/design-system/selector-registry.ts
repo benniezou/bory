@@ -80,6 +80,7 @@ export type BzSelectorOwner =
   | 'BzMenuItem'
   | 'BzSubMenu'
   | 'BzUpload'
+  | 'BzPagination'
   | 'BzScrollbar'
   | 'BzImage'
   | 'BzTransfer'
@@ -850,6 +851,22 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
     'bz-breadcrumb__link',
     'bz-breadcrumb__list',
     'bz-breadcrumb__separator',
+  ],
+  BzPagination: [
+    'bz-pagination',
+    'bz-pagination--background',
+    'bz-pagination__btn',
+    'bz-pagination__classifier',
+    'bz-pagination__editor',
+    'bz-pagination__goto',
+    'bz-pagination__icon',
+    'bz-pagination__jump',
+    'bz-pagination__more',
+    'bz-pagination__number',
+    'bz-pagination__pager',
+    'bz-pagination__rightwrapper',
+    'bz-pagination__sizes-select',
+    'bz-pagination__total',
   ],
 }
 
