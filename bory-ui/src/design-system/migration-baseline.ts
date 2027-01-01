@@ -44,8 +44,14 @@ export interface BzMigrationMetric {
 export const BZ_MIGRATION_MEASURE = {
   tree: 'bory-v1-contract-snapshot',
   measuredAt: '2027-01-02',
-  /** 本文件所有数字绑定的集成树 Commit SHA（快照自洽：禁止跨提交混用数字与测试结果） */
-  commit: '51e3cb66',
+  /**
+   * 本文件所有数字绑定的集成树 Commit SHA（快照自洽：禁止跨提交混用数字与测试结果）。
+   * 首次实测于 51e3cb66；并入 BzPagination 与普查专项后在 3c338c04 全 15 项逐一复测，
+   * 结果逐项相同（两个并入批次只在排除目录内新增代码，不新增业务侧调用点）。
+   * 该字段指向**最近一次四通道全绿且复测数字一致的树**而非本提交自身（提交无法自指）；
+   * 仅改注释或本字段的提交不改变任何计数，改动一旦触及 src 业务面必须重新实测并推进本字段。
+   */
+  commit: '3c338c04',
   command:
     "rg --pcre2 -o -e '<el-<tag>(?=[\\s/>]|$)' --glob '!src/components/Bz/**' --glob '!src/design-system/**' -g '*.vue' -g '*.ts' -g '*.tsx' -g '*.js' src | wc -l  /  rg --pcre2 -l 同正则 同排除 | wc -l",
   /**
