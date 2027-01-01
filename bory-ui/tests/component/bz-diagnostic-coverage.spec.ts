@@ -29,6 +29,7 @@ import { BzIcon } from '../../src/components/Bz/BzIcon/index.ts'
 import { BzIconButton } from '../../src/components/Bz/BzIconButton/index.ts'
 import { BzInput } from '../../src/components/Bz/BzInput/index.ts'
 import { BzInputNumber } from '../../src/components/Bz/BzInputNumber/index.ts'
+import { BzPagination } from '../../src/components/Bz/BzPagination/index.ts'
 import { BzPopover } from '../../src/components/Bz/BzPopover/index.ts'
 import { BzRadio } from '../../src/components/Bz/BzRadio/index.ts'
 import { BzRadioGroup } from '../../src/components/Bz/BzRadioGroup/index.ts'
@@ -51,7 +52,7 @@ interface Case {
   props: Record<string, unknown>
 }
 
-/** 26 个 BZ 组件的「最小可挂载夹具」：只给必填 props，其余走默认值 */
+/** 27 个 BZ 组件的「最小可挂载夹具」：只给必填 props，其余走默认值 */
 const CASES: Case[] = [
   { name: 'BzBadge', comp: BzBadge as Component, props: { value: 3 } },
   { name: 'BzButton', comp: BzButton as Component, props: {} },
@@ -63,6 +64,7 @@ const CASES: Case[] = [
   { name: 'BzIconButton', comp: BzIconButton as Component, props: { label: '保存', name: 'save' } },
   { name: 'BzInput', comp: BzInput as Component, props: { modelValue: '' } },
   { name: 'BzInputNumber', comp: BzInputNumber as Component, props: { modelValue: null } },
+  { name: 'BzPagination', comp: BzPagination as Component, props: { total: 100 } },
   { name: 'BzPopover', comp: BzPopover as Component, props: { modelValue: false } },
   { name: 'BzRadio', comp: BzRadio as Component, props: { value: 'a' } },
   { name: 'BzRadioGroup', comp: BzRadioGroup as Component, props: { modelValue: 'a' } },

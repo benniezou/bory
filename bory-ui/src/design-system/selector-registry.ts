@@ -79,6 +79,7 @@ export type BzSelectorOwner =
   | 'BzMenu'
   | 'BzMenuItem'
   | 'BzSubMenu'
+  | 'BzPagination'
 
 /** 类名前缀（唯一允许的命名空间） */
 export const BZ_SELECTOR_PREFIX = 'bz-'
@@ -779,6 +780,22 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
     'bz-submenu--collapse',
     'bz-submenu--disabled',
     'bz-submenu--open',
+  ],
+  BzPagination: [
+    'bz-pagination',
+    'bz-pagination--background',
+    'bz-pagination__btn',
+    'bz-pagination__classifier',
+    'bz-pagination__editor',
+    'bz-pagination__goto',
+    'bz-pagination__icon',
+    'bz-pagination__jump',
+    'bz-pagination__more',
+    'bz-pagination__number',
+    'bz-pagination__pager',
+    'bz-pagination__rightwrapper',
+    'bz-pagination__sizes-select',
+    'bz-pagination__total',
   ],
 }
 

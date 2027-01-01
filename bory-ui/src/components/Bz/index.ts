@@ -70,3 +70,6 @@ export * from './BzCollapseItem/index.ts'
 export * from './BzMenu/index.ts'
 export * from './BzMenuItem/index.ts'
 export * from './BzSubMenu/index.ts'
+
+// ---- 分页（专项波次 · bz06-pagination） ----
+export * from './BzPagination/index.ts'

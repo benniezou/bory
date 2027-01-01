@@ -107,6 +107,7 @@ const DIMENSIONS: Dimension[] = [
       BzMenuItem: '导航条目：表单禁用不该让导航瘫痪，disabled 只表达「此入口当前不可进入」',
       BzSubMenu: '导航分组：理由同 BzMenuItem，禁用只关掉本组展开与子项进入',
       ErpPagination: '分页导航不是表单控件，其 disabled 只控制翻页可用性',
+      BzPagination: '分页导航不是表单控件（同 ErpPagination 口径）：disabled 表达调用方「当前不可翻页」意图，不承载表单值，整表禁用不应连带禁翻页',
     },
     minConsumers: 13,
   },
