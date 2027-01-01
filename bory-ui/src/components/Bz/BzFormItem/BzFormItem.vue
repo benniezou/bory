@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, onUpdated, ref, useSlots } from 'vue'
+import { computed, onBeforeUnmount, onMounted, onUpdated, ref, useSlots, watch } from 'vue'
 import { reportBzDiagnostics } from '../../../design-system/runtime/diagnostics.ts'
 import {
   provideBzFormItemContext,
@@ -8,8 +8,11 @@ import {
 } from '../_internal/formContext.ts'
 import { nextBzId, nextBzUid } from '../_internal/id.ts'
 import {
+  getBzPathValue,
+  matchBzFormRules,
   normalizeBzFormRuleList,
   runBzValidationRules,
+  setBzPathValue,
   type BzFormRule,
   type BzFormTrigger,
 } from '../_internal/validation.ts'
@@ -24,6 +27,11 @@ const props = withDefaults(defineProps<BzFormItemProps>(), {
   required: undefined,
   hint: '',
   error: undefined,
+  labelWidth: undefined,
+  for: undefined,
+  validateStatus: '',
+  showMessage: undefined,
+  inlineMessage: undefined,
 })
 
 const form = useBzFormContext()
@@ -58,14 +66,31 @@ function cloneValue<T>(value: T): T {
   return value
 }
 
-const initialValue = props.prop && form ? cloneValue(form.model[props.prop]) : undefined
+// 挂载时快照（支持 a.b.c / list[0].x 路径），resetField 恢复到此值
+const initialValue = props.prop && form ? cloneValue(getBzPathValue(form.model, props.prop)) : undefined
 
-const displayError = computed(() => (props.error !== undefined ? props.error : internalError.value ?? ''))
-const invalid = computed(() => displayError.value.length > 0)
+/** 上下文级联：项未显式声明时回退表单级（EP 语义） */
+const showMessage = computed(() => props.showMessage ?? form?.showMessage.value ?? true)
+const inlineMessage = computed(() => props.inlineMessage ?? form?.inlineMessage.value ?? false)
+const asteriskPosition = computed(() => form?.requireAsteriskPosition.value ?? 'start')
+const itemLabelStyle = computed(() =>
+  props.labelWidth ? { '--bz-form-label-width': props.labelWidth } : undefined,
+)
+
+const displayError = computed(() => {
+  // 外部强制成功态：隐藏既有错误（EP validateStatus 优先级）
+  if (props.validateStatus === 'success') return ''
+  return props.error !== undefined ? props.error : internalError.value ?? ''
+})
+/** 无效态：错误消息或外部强制 error */
+const invalid = computed(
+  () => props.validateStatus === 'error' || displayError.value.length > 0,
+)
+/** 实际渲染的消息区内容：showMessage=false 时不输出文本（无效态仍保留） */
+const shownMessage = computed(() => (showMessage.value ? displayError.value : ''))
 const disabled = computed(() => form?.disabled.value || false)
 const labelPosition = computed(() => form?.labelPosition.value ?? 'left')
 const showRequiredMark = computed(() => form?.showRequiredMark.value ?? true)
-const shownError = computed(() => props.error !== undefined ? props.error : internalError.value ?? '')
 
 const resolvedRules = computed<BzFormRule[]>(() => {
   const fromForm = props.prop ? (form?.getRules(props.prop) ?? []) : []
@@ -80,7 +105,7 @@ const isRequired = computed(() => {
 const hasLabel = computed(() => Boolean(props.label) || Boolean(slots.label))
 const describedBy = computed(() => {
   const ids: string[] = []
-  if (displayError.value) ids.push(errorId)
+  if (shownMessage.value) ids.push(errorId)
   if (props.hint) ids.push(hintId)
   return ids.length > 0 ? ids.join(' ') : undefined
 })
@@ -90,9 +115,7 @@ function fieldLabel(): string {
 }
 
 function matchingRules(trigger?: BzFormTrigger): BzFormRule[] {
-  const all = resolvedRules.value
-  if (!trigger || trigger === 'submit') return all
-  return all.filter((rule) => !rule.trigger || rule.trigger === trigger)
+  return matchBzFormRules(resolvedRules.value, trigger)
 }
 
 async function validate(trigger?: BzFormTrigger): Promise<boolean> {
@@ -111,10 +134,11 @@ async function validate(trigger?: BzFormTrigger): Promise<boolean> {
   const version = ++validationVersion
   const model = form.model
   const message = await runBzValidationRules(
-    model[props.prop],
+    getBzPathValue(model, props.prop),
     rules,
     model,
     fieldLabel(),
+    props.prop,
   )
   if (version !== validationVersion) {
     return !invalid.value
@@ -132,17 +156,26 @@ function resetField(): void {
   validationVersion += 1
   internalError.value = null
   if (props.prop && form) {
-    form.model[props.prop] = cloneValue(initialValue)
+    setBzPathValue(form.model, props.prop, cloneValue(initialValue))
   }
 }
 
 function focusControl(): void {
+  findFocusableControl()?.focus()
+}
+
+function findFocusableControl(): HTMLElement | null {
   const container = contentRef.value
-  if (!container) return
-  const preferred = container.querySelector<HTMLElement>(
+  if (!container) return null
+  return container.querySelector<HTMLElement>(
     'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), [role="combobox"]:not([aria-disabled="true"]), [tabindex]:not([tabindex="-1"])',
   )
-  ;(preferred ?? container.querySelector<HTMLElement>('button:not([disabled])'))?.focus()
+    ?? container.querySelector<HTMLElement>('button:not([disabled])')
+}
+
+function scrollIntoView(): void {
+  const target = findFocusableControl() ?? rootRef.value
+  target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
 }
 
 function syncControlId(): void {
@@ -151,7 +184,14 @@ function syncControlId(): void {
   )
   const next = control?.id || null
   if (controlId.value !== next) controlId.value = next
+  // 可达必填语义独立于视觉星号：hide-required-asterisk 只去装饰，不删语义
+  if (control) {
+    if (isRequired.value) control.setAttribute('aria-required', 'true')
+    else control.removeAttribute('aria-required')
+  }
 }
+
+watch(isRequired, syncControlId)
 
 const handle: BzFormItemHandle = {
   uid,
@@ -162,6 +202,7 @@ const handle: BzFormItemHandle = {
   clearValidate,
   resetField,
   focusControl,
+  scrollIntoView,
   getError: () => displayError.value || undefined,
 }
 
@@ -206,22 +247,37 @@ defineExpose({ validate, clearValidate, resetField, focusControl })
     class="bz-form-item"
     :class="{
       'bz-form-item--invalid': invalid,
+      'bz-form-item--warning': validateStatus === 'warning',
+      'bz-form-item--success': validateStatus === 'success',
       'bz-form-item--label-top': labelPosition === 'top',
+      'bz-form-item--label-right': labelPosition === 'right',
       'bz-form-item--required': isRequired,
+      'bz-form-item--inline-message': inlineMessage,
     }"
+    :style="itemLabelStyle"
   >
-    <label v-if="label || $slots.label" :id="labelId" class="bz-form-item__label" :for="controlId ?? undefined">
+    <label
+      v-if="label || $slots.label"
+      :id="labelId"
+      class="bz-form-item__label"
+      :for="props.for ?? controlId ?? undefined"
+    >
       <span
-        v-if="isRequired && showRequiredMark"
+        v-if="isRequired && showRequiredMark && asteriskPosition === 'start'"
         class="bz-form-item__required"
         aria-hidden="true"
       >*</span>
       <slot name="label">{{ label }}</slot>
+      <span
+        v-if="isRequired && showRequiredMark && asteriskPosition === 'end'"
+        class="bz-form-item__required"
+        aria-hidden="true"
+      >*</span>
     </label>
     <div ref="contentRef" class="bz-form-item__content">
       <slot />
-      <div v-if="shownError" :id="errorId" class="bz-form-item__error" role="alert">
-        <slot name="error" :error="shownError">{{ shownError }}</slot>
+      <div v-if="shownMessage" :id="errorId" class="bz-form-item__error" role="alert">
+        <slot name="error" :error="shownMessage">{{ shownMessage }}</slot>
       </div>
       <div v-if="hint || $slots.hint" :id="hintId" class="bz-form-item__hint">
         <slot name="hint">{{ hint }}</slot>
@@ -240,6 +296,24 @@ defineExpose({ validate, clearValidate, resetField, focusControl })
 
 .bz-form-item--label-top {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.bz-form-item--label-right .bz-form-item__label {
+  justify-content: flex-end;
+}
+
+.bz-form-item--inline-message .bz-form-item__content {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.bz-form-item--warning .bz-form-item__label {
+  color: var(--bz-color-status-warning);
+}
+
+.bz-form-item--success .bz-form-item__label {
+  color: var(--bz-color-status-success);
 }
 
 .bz-form-item__label {

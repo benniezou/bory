@@ -203,11 +203,18 @@
   "BzForm": {
     "props": [
       "disabled",
+      "hideRequiredAsterisk",
+      "inline",
+      "inlineMessage",
       "labelPosition",
       "labelWidth",
       "model",
+      "rejectOnInvalid",
+      "requireAsteriskPosition",
       "rules",
-      "showRequiredMark"
+      "showMessage",
+      "showRequiredMark",
+      "validateOnRuleChange"
     ],
     "emits": [
       "invalid",
@@ -217,11 +224,16 @@
   "BzFormItem": {
     "props": [
       "error",
+      "for",
       "hint",
+      "inlineMessage",
       "label",
+      "labelWidth",
       "prop",
       "required",
-      "rules"
+      "rules",
+      "showMessage",
+      "validateStatus"
     ],
     "emits": []
   },

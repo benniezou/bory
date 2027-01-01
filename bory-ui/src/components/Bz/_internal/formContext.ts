@@ -1,7 +1,8 @@
 import { inject, provide, type ComputedRef, type InjectionKey } from 'vue'
 import type { BzFormRule, BzFormRules, BzFormTrigger } from './validation.ts'
 
-export type BzFormLabelPosition = 'left' | 'top'
+export type BzFormLabelPosition = 'left' | 'right' | 'top'
+export type BzFormAsteriskPosition = 'start' | 'end'
 
 export interface BzFormItemHandle {
   uid: number
@@ -10,6 +11,7 @@ export interface BzFormItemHandle {
   clearValidate: () => void
   resetField: () => void
   focusControl: () => void
+  scrollIntoView: () => void
   getError: () => string | undefined
 }
 
@@ -19,6 +21,9 @@ export interface BzFormContext {
   labelPosition: ComputedRef<BzFormLabelPosition>
   labelWidth: ComputedRef<string | undefined>
   showRequiredMark: ComputedRef<boolean>
+  showMessage: ComputedRef<boolean>
+  inlineMessage: ComputedRef<boolean>
+  requireAsteriskPosition: ComputedRef<BzFormAsteriskPosition>
   getRules: (prop?: string) => BzFormRule[]
   registerItem: (item: BzFormItemHandle) => void
   unregisterItem: (uid: number) => void

@@ -373,7 +373,7 @@ const formRules: BzFormRules = {
   asyncCode: [
     { required: true, message: '请输入异步校验编码', trigger: 'blur' },
     {
-      validator: async (value) => {
+      validator: async (value: unknown) => {
         await new Promise((resolve) => setTimeout(resolve, 320))
         if (String(value).toUpperCase() === 'TAKEN') return '该编码已被占用'
         return true
