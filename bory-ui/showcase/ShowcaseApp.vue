@@ -8,6 +8,7 @@ import { computed, defineComponent, h, reactive, ref } from 'vue'
 import {
   BzAlert,
   BzBadge,
+  BzBreadcrumb,
   BzButton,
   BzButtonGroup,
   BzCard,
@@ -29,6 +30,7 @@ import {
   BzFormItem,
   BzIcon,
   BzIconButton,
+  BzImage,
   BzInput,
   BzInputNumber,
   BzLink,
@@ -43,6 +45,7 @@ import {
   BzRadio,
   BzRadioGroup,
   BzResult,
+  BzScrollbar,
   BzSelect,
   BzSkeleton,
   BzSlider,
@@ -62,6 +65,7 @@ import {
   BzTimelineItem,
   BzTimePicker,
   BzTooltip,
+  BzTransfer,
   BzTree,
   BzTreeSelect,
   BzUpload,
@@ -812,6 +816,39 @@ const demoTp = ref<BzTimeModelValue>('08:30:00')
 const demoTpMinute = ref<BzTimeModelValue>('14:05')
 const demoDpLog = ref('待触发：选择日期或时间')
 const disableFuture = (date: Date): boolean => date.getTime() > Date.now()
+// ---- 收尾批次（residual）演示态 ----
+const demoScrollLog = ref('待触发：滚动 BzScrollbar（rAF 节流，一帧一次）')
+const onDemoScroll = (pos: { scrollTop: number; scrollLeft: number }): void => {
+  demoScrollLog.value = `scroll → top ${String(pos.scrollTop)} / left ${String(pos.scrollLeft)}`
+}
+const demoBreadcrumbItems = ref([
+  { text: '生产管理', to: '/production' },
+  { text: '工单列表', to: '/production/workorder' },
+  { text: '工单详情 #WO-2027-0102', noRedirect: false },
+])
+const demoBreadcrumbLog = ref('待触发：点击层级（BZ 层不触路由，select 交调用方导航）')
+function onDemoBreadcrumbSelect(item: { text: string }, index: number): void {
+  demoBreadcrumbLog.value = `select[${String(index)}] → ${item.text}`
+}
+const demoTransferData = ref([
+  { key: 'code', label: '物料编码' },
+  { key: 'name', label: '物料名称' },
+  { key: 'spec', label: '规格型号' },
+  { key: 'unit', label: '计量单位', disabled: true },
+  { key: 'price', label: '含税单价' },
+])
+const demoTransferValue = ref<(string | number)[]>(['unit'])
+const demoTransferLog = ref('待触发：勾选后点击 → 移入')
+function onDemoTransferChange(
+  value: (string | number)[],
+  direction: 'left' | 'right',
+  movedKeys: (string | number)[],
+): void {
+  demoTransferLog.value = `change ${direction === 'right' ? '移入' : '移出'} ${movedKeys.join('、')} → 右侧 ${value.length} 列`
+}
+const demoImageUrl = 'data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22120%22%3E%3Crect width=%22160%22 height=%22120%22 fill=%22%23cdd5e0%22/%3E%3Ctext x=%2280%22 y=%2264%22 text-anchor=%22middle%22 font-size=%2214%22 fill=%22%23445%22%3EESOP%3C/text%3E%3C/svg%3E'
+const demoImageLog = ref('待触发：点击缩略图开最小预览（蒙层/Esc/× 关闭）')
+
 function onDemoDpChange(value: BzDatePickerModelValue): void {
   const show = (v: BzDateModelValue): string => {
     if (v == null) return '空'
@@ -2311,6 +2348,43 @@ const bzManualSummary = computed(() =>
 
       <p class="sc__log">{{ bzUploadLog }}</p>
     </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">27. 收尾批次：BzScrollbar / BzImage / BzTransfer / BzBreadcrumb</h2>
+      <p class="sc__hint">
+        EP 标签普查的最后四件。BzScrollbar 与 el-scrollbar 同构（根 &gt; wrap &gt; view + 自绘轨道），
+        轨道复用 --bz-comp-scrollbar-* 令牌，不溢出时轨道不出现；@scroll 为 rAF 节流语义。
+        BzTransfer 的 modelValue 即右侧键集合；BzBreadcrumb 项走 items 数组，不建独立子件。
+      </p>
+
+      <h3 class="sc__h3">BzScrollbar（wrap-class / max-height / @scroll 节流）</h3>
+      <div class="sc__field">
+        <BzScrollbar max-height="160px" @scroll="onDemoScroll">
+          <div class="sc-scrollbar-demo">
+            <p v-for="n in 8" :key="n">第 {{ n }} 行：滚轮滚动会触发节流后的 scroll 事件，一帧只抛一次。</p>
+          </div>
+        </BzScrollbar>
+        <p class="sc__hint">{{ demoScrollLog }}</p>
+      </div>
+
+      <h3 class="sc__h3">BzImage（fit=cover + 最小预览查看器）</h3>
+      <div class="sc__row">
+        <BzImage :src="demoImageUrl" fit="cover" alt="ESOP 示意图" :preview-src-list="[demoImageUrl]" preview-teleported @error="demoImageLog = 'error：图片加载失败，走 #error 兜底'" style="width: 120px; height: 90px" />
+        <p class="sc__hint">{{ demoImageLog }}</p>
+      </div>
+
+      <h3 class="sc__h3">BzTransfer（RightToolbar 列显隐同款）</h3>
+      <div class="sc__field">
+        <BzTransfer v-model="demoTransferValue" :data="demoTransferData" :titles="['显示', '隐藏']" @change="onDemoTransferChange" />
+        <p class="sc__hint">{{ demoTransferLog }}</p>
+      </div>
+
+      <h3 class="sc__h3">BzBreadcrumb（separator + items）</h3>
+      <div class="sc__field">
+        <BzBreadcrumb separator="/" :items="demoBreadcrumbItems" @select="onDemoBreadcrumbSelect" />
+        <p class="sc__hint">{{ demoBreadcrumbLog }}</p>
+      </div>
+    </section>
 </template>
 
 <style scoped>
@@ -2415,6 +2489,12 @@ const bzManualSummary = computed(() =>
   flex-direction: column;
   gap: var(--bz-space-stack-sm);
   min-width: 0;
+}
+
+  .sc-scrollbar-demo {
+  padding: var(--bz-space-inline-sm);
+  color: var(--bz-color-text-secondary);
+  font-size: var(--bz-font-size-sm);
 }
 
 .sc__field-label {
