@@ -121,6 +121,39 @@
       "update:modelValue"
     ]
   },
+  "BzDatePicker": {
+    "props": [
+      "ariaLabel",
+      "clearable",
+      "defaultValue",
+      "disabled",
+      "disabledDate",
+      "editable",
+      "endPlaceholder",
+      "firstDayOfWeek",
+      "format",
+      "id",
+      "invalid",
+      "modelValue",
+      "name",
+      "placeholder",
+      "rangeSeparator",
+      "readonly",
+      "startPlaceholder",
+      "type",
+      "unlinkPanels",
+      "valueFormat"
+    ],
+    "emits": [
+      "blur",
+      "change",
+      "clear",
+      "close",
+      "focus",
+      "open",
+      "update:modelValue"
+    ]
+  },
   "BzDescriptions": {
     "props": [
       "border",
@@ -691,6 +724,31 @@
     ],
     "emits": [
       "change",
+      "update:modelValue"
+    ]
+  },
+  "BzTimePicker": {
+    "props": [
+      "ariaLabel",
+      "clearable",
+      "disabled",
+      "editable",
+      "format",
+      "id",
+      "invalid",
+      "modelValue",
+      "name",
+      "placeholder",
+      "readonly",
+      "valueFormat"
+    ],
+    "emits": [
+      "blur",
+      "change",
+      "clear",
+      "close",
+      "focus",
+      "open",
       "update:modelValue"
     ]
   },

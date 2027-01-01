@@ -707,3 +707,57 @@
   --bz-comp-menu-popup-elevation: var(--bz-elevation-2);
   --bz-comp-menu-popup-min-width: 8em;
 }
+
+// =============================================================
+// ==== BzDatePicker ====（批次 bz-datepicker 追加；按「只增不改」放在文件末尾）
+// 日历格子/面板宽度禁止写字面 px（D8 门禁），全部由密度驱动的 --bz-comp-control-height 派生：
+//   compact/standard/comfortable → control-height 28/32/36 → cell-size 24/28/32
+// 因为 var() 在「声明元素」上求值后按字面继承，引用 control-height 的派生令牌
+// 必须同时在下面三档密度作用域里重声明一次（同 --bz-comp-control-height 自身的处理）。
+// =============================================================
+:root {
+  --bz-comp-datepicker-cell-size: calc(var(--bz-comp-control-height) - 4px);
+  --bz-comp-datepicker-cell-radius: var(--bz-radius-control);
+  --bz-comp-datepicker-cell-font-size: var(--bz-comp-control-font-size);
+  --bz-comp-datepicker-cell-gap: var(--bz-space-inline-xs);
+  --bz-comp-datepicker-weekday-font-size: var(--bz-font-size-xs);
+  --bz-comp-datepicker-panel-padding: var(--bz-space-inline-sm);
+  --bz-comp-datepicker-panel-width: calc(
+    var(--bz-comp-datepicker-cell-size) * 7 + var(--bz-space-inline-sm) * 2
+  );
+  --bz-comp-datepicker-range-panel-width: calc(
+    var(--bz-comp-datepicker-cell-size) * 14 + var(--bz-space-inline-sm) * 4
+  );
+  --bz-comp-datepicker-header-height: var(--bz-comp-control-height-sm);
+  --bz-comp-datepicker-nav-size: var(--bz-comp-icon-size);
+  --bz-comp-datepicker-month-cell-height: calc(var(--bz-comp-datepicker-cell-size) * 2);
+  --bz-comp-datepicker-time-height: var(--bz-comp-control-height-sm);
+  --bz-comp-datepicker-time-width: calc(var(--bz-comp-control-height) * 2);
+}
+
+// ==== BzTimePicker ====（同批追加：三列滚轮的尺寸档位）
+:root {
+  --bz-comp-timepicker-item-height: var(--bz-comp-control-height-sm);
+  --bz-comp-timepicker-column-height: calc(var(--bz-comp-control-height-sm) * 8);
+  --bz-comp-timepicker-column-width: calc(var(--bz-comp-control-height) * 2.5);
+  --bz-comp-timepicker-columns-gap: var(--bz-space-inline-sm);
+}
+
+[data-bz-density='compact'],
+[data-bz-density='standard'],
+[data-bz-density='comfortable'] {
+  --bz-comp-datepicker-cell-size: calc(var(--bz-comp-control-height) - 4px);
+  --bz-comp-datepicker-panel-width: calc(
+    var(--bz-comp-datepicker-cell-size) * 7 + var(--bz-space-inline-sm) * 2
+  );
+  --bz-comp-datepicker-range-panel-width: calc(
+    var(--bz-comp-datepicker-cell-size) * 14 + var(--bz-space-inline-sm) * 4
+  );
+  --bz-comp-datepicker-header-height: var(--bz-comp-control-height-sm);
+  --bz-comp-datepicker-month-cell-height: calc(var(--bz-comp-datepicker-cell-size) * 2);
+  --bz-comp-datepicker-time-height: var(--bz-comp-control-height-sm);
+  --bz-comp-datepicker-time-width: calc(var(--bz-comp-control-height) * 2);
+  --bz-comp-timepicker-item-height: var(--bz-comp-control-height-sm);
+  --bz-comp-timepicker-column-height: calc(var(--bz-comp-control-height-sm) * 8);
+  --bz-comp-timepicker-column-width: calc(var(--bz-comp-control-height) * 2.5);
+}

@@ -62,6 +62,7 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
       'BzCollapse',
       'BzCollapseItem',
       'BzColorPicker',
+      'BzDatePicker',
       'BzDescriptions',
       'BzDescriptionsItem',
       'BzDialog',
@@ -102,6 +103,7 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
       'BzTag',
       'BzText',
       'BzTextarea',
+      'BzTimePicker',
       'BzTimeline',
       'BzTimelineItem',
       'BzTooltip',
@@ -162,8 +164,10 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
     // 直接承载控件盒高的组件必须消费 --bz-comp-control-height（含 -sm/-lg）。
     const directControl = [
       'BzButton',
+      'BzDatePicker',
       'BzInput',
       'BzSelect',
+      'BzTimePicker',
       'BzCheckbox',
       'BzRadio',
       'BzFormItem',
@@ -186,6 +190,7 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
       BzCollapse: /var\(--bz-comp-collapse-/,
       BzCollapseItem: /var\(--bz-comp-collapse-/,
       BzColorPicker: /var\(--bz-comp-color-picker-/,
+      BzDatePicker: /var\(--bz-comp-datepicker-/,
       BzDescriptions: /var\(--bz-comp-descriptions-cell-padding-y/,
       BzDescriptionsItem: /var\(--bz-comp-descriptions-font-size/,
       BzDropdown: /var\(--bz-comp-dropdown-/,
@@ -201,6 +206,7 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
       BzTag: /var\(--bz-comp-tag-height/,
       BzTimeline: /var\(--bz-comp-timeline-gap/,
       BzTimelineItem: /var\(--bz-comp-timeline-node-size/,
+      BzTimePicker: /var\(--bz-comp-timepicker-/,
       BzTooltip: /var\(--bz-comp-tooltip-/,
       BzTree: /var\(--bz-comp-tree-/,
       BzTreeSelect: /var\(--bz-comp-control-height/,
@@ -306,6 +312,9 @@ describe('BZ 控件尺寸体系 · Button/Input 单一权威（EP-10-05A-04-03�
     const cases: Array<[string, string]> = [
       ['BzButton', '.bz-button {'],
       ['BzInput', '.bz-input {'],
+      // 日期/时间选择器的触发框与 Input 同轴（BZ 控件家族统一尺寸来源）
+      ['BzDatePicker', '.bz-date-picker__field {'],
+      ['BzTimePicker', '.bz-time-picker__field {'],
     ]
     for (const [name, sel] of cases) {
       const blk = blockOf(byName(name).style, sel)

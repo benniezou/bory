@@ -17,6 +17,7 @@ import {
   BzCollapse,
   BzCollapseItem,
   BzColorPicker,
+  BzDatePicker,
   BzDescriptions,
   BzDescriptionsItem,
   BzDialog,
@@ -59,6 +60,7 @@ import {
   BzTextarea,
   BzTimeline,
   BzTimelineItem,
+  BzTimePicker,
   BzTooltip,
   BzTree,
   BzTreeSelect,
@@ -84,6 +86,9 @@ import {
 import type {
   BzCheckboxGroupValue,
   BzCollapseModelValue,
+  BzDateModelValue,
+  BzDatePickerModelValue,
+  BzDateRangeModelValue,
   BzDropdownOption,
   BzMenuIndex,
   BzFormRules,
@@ -93,6 +98,7 @@ import type {
   BzTableSortState,
   BzTableRow,
   BzTagTone,
+  BzTimeModelValue,
   BzTreeCheckInfo,
   BzTreeData,
   BzTreeNode,
@@ -774,6 +780,31 @@ const demoMenuLog = ref('待触发：点击菜单条目')
 function onDemoMenuSelect(index: BzMenuIndex, keyPath: BzMenuIndex[]): void {
   demoMenuActive.value = index
   demoMenuLog.value = `select → ${index} · 路径 ${keyPath.join(' / ')}`
+}
+
+/* ---------- 25. 日期时间：BzDatePicker / BzTimePicker ---------- */
+const demoDpDate = ref<BzDatePickerModelValue>('2026-12-26')
+const demoDpDateTime = ref<BzDatePickerModelValue>(null)
+const demoDpMonth = ref<BzDatePickerModelValue>('2026-12')
+const demoDpRange = ref<BzDatePickerModelValue>(['2026-12-01', '2026-12-31'])
+const demoDpDateTimeRange = ref<BzDatePickerModelValue>(null)
+const demoDpLimited = ref<BzDatePickerModelValue>(null)
+const demoDpDisabled = ref<BzDatePickerModelValue>('2026-11-11')
+const demoDpReadonly = ref<BzDatePickerModelValue>('2026-11-30')
+const demoDpInvalid = ref<BzDatePickerModelValue>(null)
+const demoTp = ref<BzTimeModelValue>('08:30:00')
+const demoTpMinute = ref<BzTimeModelValue>('14:05')
+const demoDpLog = ref('待触发：选择日期或时间')
+const disableFuture = (date: Date): boolean => date.getTime() > Date.now()
+function onDemoDpChange(value: BzDatePickerModelValue): void {
+  const show = (v: BzDateModelValue): string => {
+    if (v == null) return '空'
+    if (v instanceof Date) return v.toLocaleString('zh-CN', { hour12: false })
+    return String(v)
+  }
+  demoDpLog.value = Array.isArray(value)
+    ? `change → ${value.map(show).join(' → ')}`
+    : `change → ${show(value)}`
 }
 </script>
 
@@ -2105,6 +2136,44 @@ function onDemoMenuSelect(index: BzMenuIndex, keyPath: BzMenuIndex[]): void {
         </BzMenu>
       </div>
       <p class="sc__hint">{{ demoMenuLog }}</p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">25. 日期时间：BzDatePicker / BzTimePicker</h2>
+      <p class="sc__hint">
+        日历格子、面板宽度与滚轮列宽都由 --bz-comp-control-height 派生，三档密度切换不会裁切文字。
+        firstDayOfWeek 默认 1（周一，贴合中文业务习惯），传 0 可复刻 Element Plus 的周日起始。
+        value-format 传字符串则回填字符串、不传则按 EP 语义输出 Date 对象，业务侧无需二次转换。
+      </p>
+
+      <h3 class="sc__h3">单值：date / datetime / month</h3>
+      <div class="sc__row">
+        <BzDatePicker v-model="demoDpDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" @change="onDemoDpChange" />
+        <BzDatePicker v-model="demoDpDateTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" placeholder="选择到货时间" @change="onDemoDpChange" />
+        <BzDatePicker v-model="demoDpMonth" type="month" value-format="YYYY-MM" placeholder="选择账期" @change="onDemoDpChange" />
+      </div>
+
+      <h3 class="sc__h3">范围：daterange / datetimerange</h3>
+      <div class="sc__row">
+        <BzDatePicker v-model="demoDpRange" type="daterange" start-placeholder="开工日期" end-placeholder="完工日期" range-separator="至" @change="onDemoDpChange" />
+        <BzDatePicker v-model="demoDpDateTimeRange" type="datetimerange" unlink-panels start-placeholder="开始" end-placeholder="结束" @change="onDemoDpChange" />
+      </div>
+
+      <h3 class="sc__h3">约束与状态</h3>
+      <div class="sc__row">
+        <BzDatePicker v-model="demoDpLimited" type="date" :disabled-date="disableFuture" placeholder="仅可选今天及以前" />
+        <BzDatePicker v-model="demoDpDisabled" type="date" disabled placeholder="禁用态" />
+        <BzDatePicker v-model="demoDpReadonly" type="date" readonly placeholder="只读态" />
+        <BzDatePicker v-model="demoDpInvalid" type="date" invalid placeholder="校验失败描红" />
+      </div>
+
+      <h3 class="sc__h3">时间：BzTimePicker</h3>
+      <div class="sc__row">
+        <BzTimePicker v-model="demoTp" value-format="HH:mm:ss" placeholder="班次开始时间" @change="onDemoDpChange" />
+        <BzTimePicker v-model="demoTpMinute" format="HH:mm" value-format="HH:mm" placeholder="不含秒时秒列自动隐藏" @change="onDemoDpChange" />
+      </div>
+
+      <p class="sc__log">{{ demoDpLog }}</p>
     </section>
 </template>
 

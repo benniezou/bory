@@ -2,7 +2,7 @@
  * BZ Design System · Token 字典（自动生成，勿手改）
  * 生成命令：node scripts/gen-bz-token-dictionary.mjs
  * 来源：src/design-system/tokens/*.scss + src/design-system/themes/light.scss
- * 条目数：495
+ * 条目数：510
  */
 import type { BzTokenDefinition } from '../types/design-system.ts'
 
@@ -125,6 +125,17 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-comp-control-height-sm', layer: 'component', themeScoped: false, references: ['--bz-comp-control-height', '--bz-control-height'] },
   { name: '--bz-comp-control-padding-x', layer: 'component', themeScoped: false, references: ['--bz-layout-gap'] },
   { name: '--bz-comp-control-radius', layer: 'component', themeScoped: false, references: ['--bz-radius-control'] },
+  { name: '--bz-comp-datepicker-cell-font-size', layer: 'component', themeScoped: false, references: ['--bz-comp-control-font-size'] },
+  { name: '--bz-comp-datepicker-cell-gap', layer: 'component', themeScoped: false, references: ['--bz-space-inline-xs'] },
+  { name: '--bz-comp-datepicker-cell-radius', layer: 'component', themeScoped: false, references: ['--bz-radius-control'] },
+  { name: '--bz-comp-datepicker-cell-size', layer: 'component', themeScoped: false, references: ['--bz-comp-control-height'] },
+  { name: '--bz-comp-datepicker-header-height', layer: 'component', themeScoped: false, references: ['--bz-comp-control-height-sm'] },
+  { name: '--bz-comp-datepicker-month-cell-height', layer: 'component', themeScoped: false, references: ['--bz-comp-datepicker-cell-size'] },
+  { name: '--bz-comp-datepicker-nav-size', layer: 'component', themeScoped: false, references: ['--bz-comp-icon-size'] },
+  { name: '--bz-comp-datepicker-panel-padding', layer: 'component', themeScoped: false, references: ['--bz-space-inline-sm'] },
+  { name: '--bz-comp-datepicker-time-height', layer: 'component', themeScoped: false, references: ['--bz-comp-control-height-sm'] },
+  { name: '--bz-comp-datepicker-time-width', layer: 'component', themeScoped: false, references: ['--bz-comp-control-height'] },
+  { name: '--bz-comp-datepicker-weekday-font-size', layer: 'component', themeScoped: false, references: ['--bz-font-size-xs'] },
   { name: '--bz-comp-descriptions-cell-padding-x', layer: 'component', themeScoped: false, references: ['--bz-density-gap'] },
   { name: '--bz-comp-descriptions-cell-padding-y', layer: 'component', themeScoped: false, references: ['--bz-density-gap'] },
   { name: '--bz-comp-descriptions-empty-color', layer: 'component', themeScoped: false, references: ['--bz-color-text-tertiary'] },
@@ -381,6 +392,10 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-comp-timeline-node-size', layer: 'component', themeScoped: false, references: ['--bz-comp-icon-size'] },
   { name: '--bz-comp-timeline-node-size-large', layer: 'component', themeScoped: false, references: ['--bz-comp-icon-size'] },
   { name: '--bz-comp-timeline-timestamp-font-size', layer: 'component', themeScoped: false, references: ['--bz-font-size-sm'] },
+  { name: '--bz-comp-timepicker-column-height', layer: 'component', themeScoped: false, references: ['--bz-comp-control-height-sm'] },
+  { name: '--bz-comp-timepicker-column-width', layer: 'component', themeScoped: false, references: ['--bz-comp-control-height'] },
+  { name: '--bz-comp-timepicker-columns-gap', layer: 'component', themeScoped: false, references: ['--bz-space-inline-sm'] },
+  { name: '--bz-comp-timepicker-item-height', layer: 'component', themeScoped: false, references: ['--bz-comp-control-height-sm'] },
   { name: '--bz-comp-tooltip-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-inverse'] },
   { name: '--bz-comp-tooltip-max-width', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-tooltip-padding-x', layer: 'component', themeScoped: false, references: ['--bz-space-inline-sm'] },
