@@ -29,7 +29,7 @@ import {
   meetingMinutesStatusTagType,
   type MeetingMinutesVersionVO,
   type MeetingMinutesVO
-} from '@/types/gad/meeting/minutes'
+} from '@/types/api/gad/meeting/minutes'
 import { normalizeError } from '@/utils/gad/common/error-normalizer'
 import { formatDateTime } from '@/utils/gad/common/display'
 import { checkPermi } from '@/utils/permission'
@@ -872,8 +872,10 @@ onMounted(() => {
             />
           </el-form-item>
           <el-form-item>
-            <BzButton variant="primary" :loading="versionLoading" @click="handleVersionFilter">查询</BzButton>
-            <BzButton @click="resetVersionFilter">重置</BzButton>
+            <div class="filter-actions">
+              <BzButton variant="primary" :loading="versionLoading" @click="handleVersionFilter">查询</BzButton>
+              <BzButton @click="resetVersionFilter">重置</BzButton>
+            </div>
           </el-form-item>
         </el-form>
 
@@ -1123,5 +1125,12 @@ onMounted(() => {
 .meeting-minutes-form__tip,
 .meeting-minutes-action__tip {
   margin-bottom: 12px;
+}
+
+/* D8-2：筛选按钮对间距由容器负责（12px，与 EP 兄弟外边距等值） */
+.filter-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-gap-base);
 }
 </style>

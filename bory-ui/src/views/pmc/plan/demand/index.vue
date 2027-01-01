@@ -820,7 +820,7 @@ getList()
           <span class="import-summary">
             已选 <strong>{{ importSelection.length }}</strong> 行，净待交付量合计 {{ fmtQty(importNetQtySum) }}
           </span>
-          <div>
+          <div class="import-actions">
             <BzButton @click="importVisible = false">取 消</BzButton>
             <BzButton variant="primary" :loading="importing" :disabled="!importSelection.length" @click="confirmImport">导入</BzButton>
           </div>
@@ -843,5 +843,11 @@ getList()
 }
 .import-summary {
   color: var(--el-text-color-regular);
+}
+/* D8-2：页脚右侧按钮对由内层容器负责间距（页脚 gap 只作用于本层子元素） */
+.import-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--bz-space-gap-base);
 }
 </style>

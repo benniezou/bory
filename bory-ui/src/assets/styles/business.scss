@@ -375,3 +375,20 @@ tr:hover .erp-code .copy { opacity: 1; }
     }
   }
 }
+// ---------- D8：弹窗 / 抽屉页脚统一按容器 gap 取间距（方案 B 第二批） ----------
+// 页脚按钮一律由容器负责 12px 间距：与 EP `.el-button + .el-button` 等值，零视觉差。
+// 用扁平选择器写，便于 D8 审计脚本静态复核（嵌套解析不到会误判未修复）。
+.el-dialog__footer,
+.el-drawer__footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--bz-space-gap-base);
+}
+
+// 抵消 EP 的兄弟外边距，避免 gap + margin 叠加成 24px
+.el-dialog__footer .el-button + .el-button,
+.el-drawer__footer .el-button + .el-button {
+  margin-left: 0;
+}

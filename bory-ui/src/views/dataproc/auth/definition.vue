@@ -222,6 +222,10 @@ defineExpose({openAdd, openEdit, showEditor})
 }
 
 .editor-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--bz-space-gap-base);
   margin-top: 12px;
   text-align: right;
 }
