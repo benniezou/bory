@@ -141,7 +141,7 @@ export const BZ_EP_MIGRATION_BASELINE: readonly BzMigrationMetric[] = [
     target: 'BzPagination',
     targetKind: 'component',
     batch: 2,
-    note: '51e3cb66 补登：此前台账**漏条目**（非口径分歧）。241 处实例分布在 212 个文件，平均每文件 1.14 处，属高度分散的长尾。目标件 BzPagination 已由 bz06 专项落盘（6ab7a4ec，三层单源 + 36 例契约）。现网语义基准是 src/components/ErpPagination 这层业务封装，跳页、每页条数切换、total 文案三处语义差异仍属待裁决项（含 change 载荷字段名 {page} vs {currentPage}），未裁决前禁止批量替换',
+    note: '51e3cb66 补登：此前台账**漏条目**（非口径分歧）。241 处实例分布在 212 个文件，平均每文件 1.14 处，属高度分散的长尾。目标件 BzPagination 已由 bz06 专项落盘（6ab7a4ec，三层单源 + 36 例契约）。现网语义基准是业务封装层的 ErpPagination（主仓 erp 组件目录下，非 BZ 包内资产），跳页、每页条数切换、total 文案三处语义差异仍属待裁决项（含 change 载荷字段名 {page} vs {currentPage}），未裁决前禁止批量替换',
   },
   {
     epTag: 'el-drawer',
