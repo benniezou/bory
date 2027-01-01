@@ -1,4 +1,4 @@
-import type { BzButtonVariant } from '../BzButton/BzButton.types.ts'
+import type { BzButtonShape, BzButtonVariant } from '../BzButton/BzButton.types.ts'
 import type { BzIconSize } from '../BzIcon/BzIcon.types.ts'
 
 /**
@@ -16,6 +16,8 @@ export interface BzIconButtonProps {
   /** 图标字形尺寸（carve-out，非控件高度） */
   size?: BzIconSize
   variant?: BzButtonVariant
+  /** 形状（圆角轴）：纯图标形态下 circle 为正圆，用于工具栏圆形图标按钮 */
+  shape?: BzButtonShape
   loading?: boolean
   disabled?: boolean
   nativeType?: 'button' | 'submit' | 'reset'

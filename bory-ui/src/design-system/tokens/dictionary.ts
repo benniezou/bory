@@ -2,7 +2,7 @@
  * BZ Design System · Token 字典（自动生成，勿手改）
  * 生成命令：node scripts/gen-bz-token-dictionary.mjs
  * 来源：src/design-system/tokens/*.scss + src/design-system/themes/light.scss
- * 条目数：233
+ * 条目数：248
  */
 import type { BzTokenDefinition } from '../types/design-system.ts'
 
@@ -23,6 +23,8 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-color-action-primary-hover', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-blue-700'] },
   { name: '--bz-color-action-primary-text', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-neutral-0'] },
   { name: '--bz-color-action-soft', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-blue-50'] },
+  { name: '--bz-color-action-soft-border', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-blue-100'] },
+  { name: '--bz-color-action-soft-border-hover', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-blue-300'] },
   { name: '--bz-color-border-default', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-neutral-200'] },
   { name: '--bz-color-border-strong', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-neutral-300'] },
   { name: '--bz-color-border-subtle', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-neutral-100'] },
@@ -32,8 +34,14 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-color-status-danger', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-red-600'] },
   { name: '--bz-color-status-danger-hover', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-red-700'] },
   { name: '--bz-color-status-info', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-cyan-600'] },
+  { name: '--bz-color-status-info-active', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-cyan-800'] },
+  { name: '--bz-color-status-info-hover', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-cyan-700'] },
   { name: '--bz-color-status-success', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-green-600'] },
+  { name: '--bz-color-status-success-active', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-green-800'] },
+  { name: '--bz-color-status-success-hover', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-green-700'] },
   { name: '--bz-color-status-warning', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-amber-600'] },
+  { name: '--bz-color-status-warning-active', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-amber-800'] },
+  { name: '--bz-color-status-warning-hover', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-amber-700'] },
   { name: '--bz-color-surface-card', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-neutral-0'] },
   { name: '--bz-color-surface-header', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-neutral-100'] },
   { name: '--bz-color-surface-hover', layer: 'theme', themeScoped: true, references: ['--bz-ref-color-neutral-50'] },
@@ -60,6 +68,7 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-comp-button-danger-text', layer: 'component', themeScoped: false, references: ['--bz-color-text-inverse'] },
   { name: '--bz-comp-button-font-weight', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-button-gap', layer: 'component', themeScoped: false, references: ['--bz-space-inline-xs'] },
+  { name: '--bz-comp-button-link-padding-x', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-button-ring-width', layer: 'component', themeScoped: false, references: ['--bz-focus-width'] },
   { name: '--bz-comp-button-secondary-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-card'] },
   { name: '--bz-comp-button-secondary-border', layer: 'component', themeScoped: false, references: ['--bz-color-border-strong'] },
@@ -165,6 +174,8 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-ref-color-amber-100', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-amber-300', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-amber-600', layer: 'ref', themeScoped: false, references: [] },
+  { name: '--bz-ref-color-amber-700', layer: 'ref', themeScoped: false, references: [] },
+  { name: '--bz-ref-color-amber-800', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-blue-100', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-blue-200', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-blue-300', layer: 'ref', themeScoped: false, references: [] },
@@ -178,9 +189,13 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-ref-color-cyan-100', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-cyan-300', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-cyan-600', layer: 'ref', themeScoped: false, references: [] },
+  { name: '--bz-ref-color-cyan-700', layer: 'ref', themeScoped: false, references: [] },
+  { name: '--bz-ref-color-cyan-800', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-green-100', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-green-300', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-green-600', layer: 'ref', themeScoped: false, references: [] },
+  { name: '--bz-ref-color-green-700', layer: 'ref', themeScoped: false, references: [] },
+  { name: '--bz-ref-color-green-800', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-neutral-0', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-neutral-100', layer: 'ref', themeScoped: false, references: [] },
   { name: '--bz-ref-color-neutral-200', layer: 'ref', themeScoped: false, references: [] },

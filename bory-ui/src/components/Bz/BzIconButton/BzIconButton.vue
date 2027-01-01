@@ -14,6 +14,7 @@ withDefaults(defineProps<BzIconButtonProps>(), {
   name: undefined,
   size: undefined,
   variant: 'secondary',
+  shape: 'rounded',
   loading: false,
   disabled: false,
   nativeType: 'button',
@@ -24,6 +25,7 @@ withDefaults(defineProps<BzIconButtonProps>(), {
   <BzButton
     icon-only
     :variant="variant"
+    :shape="shape"
     :loading="loading"
     :disabled="disabled"
     :native-type="nativeType"

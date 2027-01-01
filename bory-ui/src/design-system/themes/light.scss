@@ -34,15 +34,24 @@
   --bz-color-action-primary-active: var(--bz-ref-color-blue-800);
   --bz-color-action-primary-text: var(--bz-ref-color-neutral-0);
   --bz-color-action-soft: var(--bz-ref-color-blue-50);
+  // plain(primary) 的浅底描边：与 action-soft 同族但深一档，避免「描边=底色」的无边框观感
+  --bz-color-action-soft-border: var(--bz-ref-color-blue-100);
+  --bz-color-action-soft-border-hover: var(--bz-ref-color-blue-300);
   --bz-color-focus-ring: var(--bz-ref-color-blue-100);
   --bz-color-focus-ring-border: var(--bz-ref-color-blue-600);
 
   // ---------- 状态 ----------
   --bz-color-status-success: var(--bz-ref-color-green-600);
+  --bz-color-status-success-hover: var(--bz-ref-color-green-700);
+  --bz-color-status-success-active: var(--bz-ref-color-green-800);
   --bz-color-status-warning: var(--bz-ref-color-amber-600);
+  --bz-color-status-warning-hover: var(--bz-ref-color-amber-700);
+  --bz-color-status-warning-active: var(--bz-ref-color-amber-800);
   --bz-color-status-danger: var(--bz-ref-color-red-600);
   --bz-color-status-danger-hover: var(--bz-ref-color-red-700);
   --bz-color-status-info: var(--bz-ref-color-cyan-600);
+  --bz-color-status-info-hover: var(--bz-ref-color-cyan-700);
+  --bz-color-status-info-active: var(--bz-ref-color-cyan-800);
 
   // ---------- tone 底色与描边（ok/warn/bad/info/mute） ----------
   --bz-color-tone-ok-bg: var(--bz-ref-color-green-100);

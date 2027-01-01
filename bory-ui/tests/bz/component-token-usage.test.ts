@@ -53,6 +53,7 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
     assert.deepEqual(names, [
       'BzBadge',
       'BzButton',
+      'BzButtonGroup',
       'BzCheckbox',
       'BzCheckboxGroup',
       'BzDialog',

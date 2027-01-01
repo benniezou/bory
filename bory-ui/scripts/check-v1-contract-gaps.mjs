@@ -134,8 +134,18 @@ function checkButtonContract() {
   if (vue === null) return record('bzbutton-d17-contract', false, '缺少 BzButton.vue')
 
   const problems = []
-  if (!/export type BzButtonVariant = 'primary' \| 'secondary' \| 'text' \| 'danger'/.test(types)) {
-    problems.push('variant 四值联合类型缺失')
+  // variant 取值白名单：色彩轴扩展必须显式登记在此（success/warning/info 于 EP-10-05A 后登记），
+  // 任何尺寸档词汇（small/large/mini/xs/xl/数字档）都不允许出现在该联合类型里 —— 这是 D17 的语义边界。
+  const VARIANT_ALLOW = ['primary', 'secondary', 'text', 'danger', 'success', 'warning', 'info']
+  const variantBlock = (types.match(/export type BzButtonVariant\s*=([\s\S]*?)(?:\n\s*\n|$)/) || [])[1] || ''
+  const variantValues = [...variantBlock.matchAll(/'([^']+)'/g)].map((m) => m[1])
+  if (variantValues.length === 0) problems.push('variant 联合类型缺失')
+  const variantUnknown = variantValues.filter((v) => !VARIANT_ALLOW.includes(v))
+  if (variantUnknown.length > 0) problems.push(`variant 出现未登记取值 ${variantUnknown.join(',')}`)
+  const variantMissing = VARIANT_ALLOW.filter((v) => !variantValues.includes(v))
+  if (variantMissing.length > 0) problems.push(`variant 缺少冻结取值 ${variantMissing.join(',')}`)
+  if (variantValues.some((v) => /^(small|large|mini|mini2|xs|xl|\d+)$/.test(v))) {
+    problems.push('variant 出现尺寸档取值')
   }
   if (!/variant\?:/.test(types)) problems.push('variant prop 缺失')
   for (const banned of [/^\s*size\?:/m, /BzButtonSize/, /^\s*density\?:/m, /^\s*type\?:/m]) {

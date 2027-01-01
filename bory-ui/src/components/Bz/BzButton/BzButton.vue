@@ -12,6 +12,8 @@ defineOptions({ name: 'BzButton', inheritAttrs: false })
 
 const props = withDefaults(defineProps<BzButtonProps>(), {
   variant: 'secondary',
+  appearance: 'solid',
+  shape: 'rounded',
   disabled: false,
   loading: false,
   nativeType: 'button',
@@ -48,6 +50,11 @@ const classes = computed(() => [
   'bz-button',
   `bz-button--${props.variant}`,
   {
+    // 默认 solid 不加类：保证既有 2112 个调用点 DOM 零变化
+    'bz-button--plain': props.appearance === 'plain',
+    'bz-button--link': props.appearance === 'link',
+    // 默认 rounded 不加类：同样保证既有调用点 DOM 零变化
+    'bz-button--circle': props.shape === 'circle',
     'bz-button--block': props.block,
     'bz-button--loading': props.loading,
     'bz-button--disabled': props.disabled,
@@ -172,6 +179,151 @@ defineExpose({ isDisabled })
 }
 .bz-button--danger:hover:not(:disabled) {
   background: var(--bz-comp-button-danger-bg-hover);
+}
+
+
+/* ---- 状态色相：success / warning / info（variant 扩展，D17 尺寸轴无关） ---- */
+.bz-button--success {
+  background: var(--bz-color-status-success);
+  color: var(--bz-color-text-inverse);
+}
+.bz-button--success:hover:not(:disabled) {
+  background: var(--bz-color-status-success-hover);
+}
+.bz-button--success:active:not(:disabled) {
+  background: var(--bz-color-status-success-active);
+}
+
+.bz-button--warning {
+  background: var(--bz-color-status-warning);
+  color: var(--bz-color-text-inverse);
+}
+.bz-button--warning:hover:not(:disabled) {
+  background: var(--bz-color-status-warning-hover);
+}
+.bz-button--warning:active:not(:disabled) {
+  background: var(--bz-color-status-warning-active);
+}
+
+.bz-button--info {
+  background: var(--bz-color-status-info);
+  color: var(--bz-color-text-inverse);
+}
+.bz-button--info:hover:not(:disabled) {
+  background: var(--bz-color-status-info-hover);
+}
+.bz-button--info:active:not(:disabled) {
+  background: var(--bz-color-status-info-active);
+}
+
+/* ---- plain 叠加色相：浅底 + 描边 + 深色文字 ---- */
+.bz-button--plain.bz-button--success {
+  background: var(--bz-color-tone-ok-bg);
+  border-color: var(--bz-color-tone-ok-border);
+  color: var(--bz-color-status-success);
+}
+.bz-button--plain.bz-button--warning {
+  background: var(--bz-color-tone-warn-bg);
+  border-color: var(--bz-color-tone-warn-border);
+  color: var(--bz-color-status-warning);
+}
+.bz-button--plain.bz-button--info {
+  background: var(--bz-color-tone-info-bg);
+  border-color: var(--bz-color-tone-info-border);
+  color: var(--bz-color-status-info);
+}
+
+/* ---- link 叠加色相：只改文字色，透明底 ---- */
+.bz-button--link.bz-button--success {
+  color: var(--bz-color-status-success);
+}
+.bz-button--link.bz-button--warning {
+  color: var(--bz-color-status-warning);
+}
+.bz-button--link.bz-button--info {
+  color: var(--bz-color-status-info);
+}
+.bz-button--link.bz-button--success:hover:not(:disabled) {
+  color: var(--bz-color-status-success-hover);
+}
+.bz-button--link.bz-button--warning:hover:not(:disabled) {
+  color: var(--bz-color-status-warning-hover);
+}
+.bz-button--link.bz-button--info:hover:not(:disabled) {
+  color: var(--bz-color-status-info-hover);
+}
+
+/* ---- shape: circle（只改圆角，不引入高度） ---- */
+.bz-button--circle {
+  border-radius: var(--bz-radius-pill);
+}
+
+/* ---- appearance: plain（浅底弱化；组合类优先级高于单类变体规则） ---- */
+.bz-button--plain {
+  background: var(--bz-color-surface-subtle);
+  border-color: var(--bz-color-border-default);
+  color: var(--bz-color-text-primary);
+}
+.bz-button--plain.bz-button--primary {
+  background: var(--bz-color-action-soft);
+  border-color: var(--bz-color-action-soft-border);
+  color: var(--bz-color-action-primary);
+}
+.bz-button--plain.bz-button--danger {
+  background: var(--bz-color-tone-bad-bg);
+  border-color: var(--bz-color-tone-bad-border);
+  color: var(--bz-color-status-danger);
+}
+.bz-button--plain.bz-button--secondary:hover:not(:disabled) {
+  background: var(--bz-color-surface-hover);
+}
+.bz-button--plain.bz-button--primary:hover:not(:disabled) {
+  background: var(--bz-color-action-soft);
+  border-color: var(--bz-color-action-soft-border-hover);
+  color: var(--bz-color-action-primary-hover);
+}
+
+/* ---- appearance: link（透明底、无固定高度；height:auto 不引入任何高度档） ---- */
+.bz-button--link {
+  height: auto;
+  padding-inline: var(--bz-comp-button-link-padding-x);
+  padding-block: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--bz-color-text-secondary);
+}
+.bz-button--link.bz-button--primary,
+.bz-button--link.bz-button--text {
+  color: var(--bz-color-action-primary);
+}
+.bz-button--link.bz-button--danger {
+  color: var(--bz-color-status-danger);
+}
+.bz-button--link.bz-button--secondary {
+  color: var(--bz-color-text-primary);
+}
+.bz-button--link.bz-button--primary:hover:not(:disabled),
+.bz-button--link.bz-button--text:hover:not(:disabled) {
+  color: var(--bz-color-action-primary-hover);
+  background: transparent;
+}
+.bz-button--link.bz-button--primary:active:not(:disabled),
+.bz-button--link.bz-button--text:active:not(:disabled) {
+  color: var(--bz-color-action-primary-active);
+}
+.bz-button--link.bz-button--danger:hover:not(:disabled) {
+  color: var(--bz-color-status-danger-hover);
+  background: transparent;
+}
+.bz-button--link.bz-button--secondary:hover:not(:disabled) {
+  color: var(--bz-color-action-primary);
+  background: transparent;
+}
+/* 禁用：四变体统一中性灰（有意偏离 EP 的各自浅色档，见契约修订稿 D2） */
+.bz-button--link:disabled {
+  color: var(--bz-color-text-disabled);
+  background: transparent;
+  border-color: transparent;
 }
 
 /* ---- 图标（尺寸只吃 --bz-comp-icon-size，不新增尺寸变量） ---- */

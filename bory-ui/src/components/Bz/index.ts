@@ -4,6 +4,7 @@
  */
 export * from './BzBadge/index.ts'
 export * from './BzButton/index.ts'
+export * from './BzButtonGroup/index.ts'
 export * from './BzInput/index.ts'
 export * from './BzDialog/index.ts'
 export * from './BzSelect/index.ts'

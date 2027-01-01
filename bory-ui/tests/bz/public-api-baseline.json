@@ -10,13 +10,21 @@
     ],
     "emits": []
   },
+  "BzButtonGroup": {
+    "props": [
+      "block"
+    ],
+    "emits": []
+  },
   "BzButton": {
     "props": [
+      "appearance",
       "block",
       "disabled",
       "iconOnly",
       "loading",
       "nativeType",
+      "shape",
       "variant"
     ],
     "emits": [
@@ -121,6 +129,7 @@
       "loading",
       "name",
       "nativeType",
+      "shape",
       "size",
       "variant"
     ],

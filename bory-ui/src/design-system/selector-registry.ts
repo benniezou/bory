@@ -18,6 +18,7 @@ export type BzSelectorOwner =
   | 'design-system'
   | 'BzBadge'
   | 'BzButton'
+  | 'BzButtonGroup'
   | 'BzInput'
   | 'BzDialog'
   | 'BzSelect'
@@ -60,15 +61,22 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
     'bz-badge__content--dot',
     'bz-badge__content--primary',
   ],
+  BzButtonGroup: ['bz-button-group', 'bz-button-group--block'],
   BzButton: [
     'bz-button',
     'bz-button--block',
+    'bz-button--circle',
     'bz-button--danger',
     'bz-button--icon-only',
+    'bz-button--info',
+    'bz-button--link',
     'bz-button--loading',
+    'bz-button--plain',
     'bz-button--primary',
     'bz-button--secondary',
+    'bz-button--success',
     'bz-button--text',
+    'bz-button--warning',
     'bz-button__icon',
     'bz-button__label',
     'bz-button__spinner',

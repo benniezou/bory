@@ -8,6 +8,7 @@ import { computed, defineComponent, h, reactive, ref } from 'vue'
 import {
   BzBadge,
   BzButton,
+  BzButtonGroup,
   BzCheckbox,
   BzCheckboxGroup,
   BzDialog,
@@ -642,6 +643,37 @@ function abortAllUploads(): void {
         <BzButton loading>loading</BzButton>
         <BzButton variant="secondary" loading>loading(secondary)</BzButton>
         <BzButton variant="primary" block>block（占满）</BzButton>
+      </div>
+      <div class="sc__row">
+        <BzButton variant="success">success</BzButton>
+        <BzButton variant="warning">warning</BzButton>
+        <BzButton variant="info">info</BzButton>
+      </div>
+      <div class="sc__row">
+        <BzButton variant="primary" appearance="plain">plain primary</BzButton>
+        <BzButton variant="danger" appearance="plain">plain danger</BzButton>
+        <BzButton appearance="plain">plain secondary</BzButton>
+        <BzButton variant="primary" appearance="link">link primary</BzButton>
+        <BzButton variant="danger" appearance="link">link danger</BzButton>
+      </div>
+      <div class="sc__row">
+        <BzButtonGroup aria-label="表格工具栏">
+          <BzButton>新增</BzButton>
+          <BzButton>编辑</BzButton>
+          <BzButton variant="danger">删除</BzButton>
+        </BzButtonGroup>
+        <BzIconButton label="刷新" variant="secondary" shape="circle">
+          <template #icon><span aria-hidden="true">↻</span></template>
+        </BzIconButton>
+        <BzIconButton label="缩小" variant="secondary" shape="circle">
+          <template #icon><span aria-hidden="true">−</span></template>
+        </BzIconButton>
+      </div>
+      <div class="sc__row">
+        <BzButtonGroup block aria-label="底部动作">
+          <BzButton variant="secondary">取消</BzButton>
+          <BzButton variant="primary">保存</BzButton>
+        </BzButtonGroup>
       </div>
       <p class="sc__hint">键盘：Tab 聚焦后 Enter/Space 触发；focus-visible 显示焦点环；loading 时移出 Tab 序列且不可重复触发。</p>
     </section>

@@ -49,6 +49,8 @@
   --bz-comp-button-secondary-text: var(--bz-color-text-primary);
   --bz-comp-button-text-text: var(--bz-color-action-primary);
   --bz-comp-button-spinner-size: 12px;
+  /* link 形态的左右内距：EP 为 2px，BZ 收进组件层令牌避免组件内字面值 */
+  --bz-comp-button-link-padding-x: 2px;
 
   // ---------- Input ----------
   --bz-comp-input-padding-x: var(--bz-comp-control-padding-x);
