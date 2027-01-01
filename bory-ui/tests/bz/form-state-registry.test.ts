@@ -107,6 +107,8 @@ const DIMENSIONS: Dimension[] = [
       BzMenuItem: '导航条目：表单禁用不该让导航瘫痪，disabled 只表达「此入口当前不可进入」',
       BzSubMenu: '导航分组：理由同 BzMenuItem，禁用只关掉本组展开与子项进入',
       ErpPagination: '分页导航不是表单控件，其 disabled 只控制翻页可用性',
+      BzTransfer:
+        '双列表迁移面板（收尾批次入册）：声明的 disabled 是条目数据字段（BzTransferItem.disabled，逐项授权场景），非控件级 prop；现网调用点（RightToolbar 列显隐）在弹窗内使用而非 BzForm 字段位，EP el-transfer 同样不消费 formItem.disabled；若将来进入表单字段位再按 consumers 重建接线（批次 bz-residual 裁决）',
     },
     minConsumers: 13,
   },

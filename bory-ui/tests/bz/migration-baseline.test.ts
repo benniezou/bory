@@ -41,8 +41,9 @@ describe('迁移基线 · 目标件必须真实存在', () => {
     assert.deepEqual(wrong, [])
   })
 
-  it('十个标签齐备，且实例数/文件数为正、文件数不超过实例数口径合理', () => {
-    assert.equal(BZ_EP_MIGRATION_BASELINE.length, 10)
+  it('十四个标签齐备，且实例数/文件数为正、文件数不超过实例数口径合理', () => {
+    // 2027-01-02 收尾批次：el-scrollbar / el-image / el-transfer / el-breadcrumb 四件落盘后入册
+    assert.equal(BZ_EP_MIGRATION_BASELINE.length, 14)
     for (const m of BZ_EP_MIGRATION_BASELINE) {
       assert.ok(m.instances > 0, `${m.epTag} 实例数应为正`)
       assert.ok(m.files > 0, `${m.epTag} 文件数应为正`)
@@ -135,8 +136,12 @@ describe('迁移基线 · 批次闸门', () => {
 })
 
 describe('迁移基线 · 测量口径', () => {
-  it('口径命令必须使用跨行安全的正则（含 ($|[ >/])）', () => {
-    assert.match(BZ_MIGRATION_MEASURE.command, /\(\$\|\[ >\/\]\)/)
+  it('口径命令必须使用跨行安全的先行断言（2027-01-02 起为 (?=[\\s/>]|$)，不消费分隔符）', () => {
+    // 原断言 /\(\$\|\[ >\/\]\)/ 对应旧口径 ($|[ >/])；收尾批次按新口径改为断言先行断言本体，
+    // 「跨行安全」的判据意图不变：标签独占一行时 (?=[\s/>]|$) 仍命中 \s。
+    assert.match(BZ_MIGRATION_MEASURE.command, /\(\?=\[\\s\/>\]\|\$\)/)
+    assert.match(BZ_MIGRATION_MEASURE.command, /--pcre2/)
+    assert.match(BZ_MIGRATION_MEASURE.command, /-g '\*\.vue'/)
     assert.match(BZ_MIGRATION_MEASURE.caveat, /禁止使用/)
     assert.equal(BZ_MIGRATION_MEASURE.tree, 'bory-v1-contract-snapshot')
   })

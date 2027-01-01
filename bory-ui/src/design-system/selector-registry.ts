@@ -79,6 +79,10 @@ export type BzSelectorOwner =
   | 'BzMenu'
   | 'BzMenuItem'
   | 'BzSubMenu'
+  | 'BzScrollbar'
+  | 'BzImage'
+  | 'BzTransfer'
+  | 'BzBreadcrumb'
 
 /** 类名前缀（唯一允许的命名空间） */
 export const BZ_SELECTOR_PREFIX = 'bz-'
@@ -779,6 +783,45 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
     'bz-submenu--collapse',
     'bz-submenu--disabled',
     'bz-submenu--open',
+  ],
+  // 批次 residual（收尾 4 件）：EP 标签普查最后 4 个无对应 BZ 件的标签
+  BzScrollbar: [
+    'bz-scrollbar',
+    'bz-scrollbar__bar',
+    'bz-scrollbar__bar--horizontal',
+    'bz-scrollbar__bar--vertical',
+    'bz-scrollbar__thumb',
+    'bz-scrollbar__view',
+    'bz-scrollbar__wrap',
+  ],
+  BzImage: [
+    'bz-image',
+    'bz-image--previewable',
+    'bz-image__error',
+    'bz-image__inner',
+    'bz-image__viewer',
+    'bz-image__viewer-close',
+    'bz-image__viewer-img',
+  ],
+  BzTransfer: [
+    'bz-transfer',
+    'bz-transfer__action',
+    'bz-transfer__actions',
+    'bz-transfer__check',
+    'bz-transfer__item',
+    'bz-transfer__item--disabled',
+    'bz-transfer__item-label',
+    'bz-transfer__panel',
+    'bz-transfer__panel-body',
+    'bz-transfer__panel-header',
+  ],
+  BzBreadcrumb: [
+    'bz-breadcrumb',
+    'bz-breadcrumb__current',
+    'bz-breadcrumb__item',
+    'bz-breadcrumb__link',
+    'bz-breadcrumb__list',
+    'bz-breadcrumb__separator',
   ],
 }
 

@@ -70,3 +70,9 @@ export * from './BzCollapseItem/index.ts'
 export * from './BzMenu/index.ts'
 export * from './BzMenuItem/index.ts'
 export * from './BzSubMenu/index.ts'
+
+// ---- 收尾批次（residual · EP 标签普查最后 4 件） ----
+export * from './BzScrollbar/index.ts'
+export * from './BzImage/index.ts'
+export * from './BzTransfer/index.ts'
+export * from './BzBreadcrumb/index.ts'

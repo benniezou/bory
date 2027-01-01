@@ -24,6 +24,16 @@
     ],
     "emits": []
   },
+  "BzBreadcrumb": {
+    "props": [
+      "ariaLabel",
+      "items",
+      "separator"
+    ],
+    "emits": [
+      "select"
+    ]
+  },
   "BzButton": {
     "props": [
       "appearance",
@@ -310,6 +320,21 @@
     ],
     "emits": []
   },
+  "BzImage": {
+    "props": [
+      "alt",
+      "fit",
+      "previewSrcList",
+      "previewTeleported",
+      "src"
+    ],
+    "emits": [
+      "close",
+      "error",
+      "load",
+      "open"
+    ]
+  },
   "BzInput": {
     "props": [
       "autocomplete",
@@ -507,6 +532,22 @@
       "title"
     ],
     "emits": []
+  },
+  "BzScrollbar": {
+    "props": [
+      "always",
+      "height",
+      "maxHeight",
+      "noresize",
+      "tag",
+      "viewClass",
+      "viewStyle",
+      "wrapClass",
+      "wrapStyle"
+    ],
+    "emits": [
+      "scroll"
+    ]
   },
   "BzSelect": {
     "props": [
@@ -781,6 +822,17 @@
       "close",
       "open",
       "update:open"
+    ]
+  },
+  "BzTransfer": {
+    "props": [
+      "data",
+      "modelValue",
+      "titles"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
     ]
   },
   "BzTree": {
