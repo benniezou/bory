@@ -51,13 +51,21 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
   it('组件目录被正确采集（BZ 基础件 + ERP 业务件全量）', () => {
     const names = components.map((c) => c.name).sort()
     assert.deepEqual(names, [
+      'BzAlert',
       'BzBadge',
       'BzButton',
       'BzButtonGroup',
+      'BzCard',
+      'BzCheckTag',
       'BzCheckbox',
       'BzCheckboxGroup',
+      'BzColorPicker',
+      'BzDescriptions',
+      'BzDescriptionsItem',
       'BzDialog',
+      'BzDivider',
       'BzDrawer',
+      'BzDropdown',
       'BzEmpty',
       'BzForm',
       'BzFormItem',
@@ -65,14 +73,34 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
       'BzIconButton',
       'BzInput',
       'BzInputNumber',
+      'BzLink',
+      'BzLoading',
+      'BzMessage',
+      'BzMessageBox',
+      'BzNotification',
       'BzPopover',
+      'BzProgress',
       'BzRadio',
       'BzRadioGroup',
+      'BzResult',
       'BzSelect',
+      'BzSkeleton',
+      'BzSlider',
+      'BzSpace',
+      'BzStep',
+      'BzSteps',
       'BzSwitch',
+      'BzTabPane',
+      'BzTable',
+      'BzTableColumn',
+      'BzTabs',
       'BzTag',
+      'BzText',
       'BzTextarea',
+      'BzTimeline',
+      'BzTimelineItem',
       'BzTooltip',
+      'BzTree',
       'BzTreeSelect',
       'ErpDataTable',
       'ErpDictTag',
@@ -148,17 +176,29 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
 
     // 布局/展示/包装组件按各自职责消费密度相关组件令牌。
     const densityRequirements: Record<string, RegExp> = {
+      BzCheckTag: /var\(--bz-comp-tag-/,
       BzCheckboxGroup: /var\(--bz-comp-control-font-size/,
+      BzColorPicker: /var\(--bz-comp-color-picker-/,
+      BzDescriptions: /var\(--bz-comp-descriptions-cell-padding-y/,
+      BzDescriptionsItem: /var\(--bz-comp-descriptions-font-size/,
+      BzDropdown: /var\(--bz-comp-dropdown-/,
       BzForm: /var\(--bz-comp-form-item-gap/,
-      BzRadioGroup: /var\(--bz-comp-control-font-size/,
-      BzTooltip: /var\(--bz-comp-tooltip-/,
       BzPopover: /var\(--bz-comp-panel-/,
-      BzTreeSelect: /var\(--bz-comp-control-height/,
+      BzRadioGroup: /var\(--bz-comp-control-font-size/,
+      BzSlider: /var\(--bz-comp-slider-/,
+      BzStep: /var\(--bz-comp-steps-node-size/,
+      BzSteps: /var\(--bz-comp-control-font-size/,
+      BzTable: /var\(--bz-comp-table-row-height/,
       BzTag: /var\(--bz-comp-tag-height/,
-      ErpStatus: /var\(--bz-comp-status-/,
-      ErpDictTag: /var\(--bz-comp-tag-gap/,
+      BzTimeline: /var\(--bz-comp-timeline-gap/,
+      BzTimelineItem: /var\(--bz-comp-timeline-node-size/,
+      BzTooltip: /var\(--bz-comp-tooltip-/,
+      BzTree: /var\(--bz-comp-tree-/,
+      BzTreeSelect: /var\(--bz-comp-control-height/,
       ErpDataTable: /var\(--bz-comp-table-row-height/,
+      ErpDictTag: /var\(--bz-comp-tag-gap/,
       ErpQueryPanel: /var\(--bz-comp-control-gap/,
+      ErpStatus: /var\(--bz-comp-status-/,
     }
     for (const [name, pattern] of Object.entries(densityRequirements)) {
       const component = components.find((c) => c.name === name)
@@ -292,16 +332,24 @@ describe('BZ 控件尺寸体系 · Button/Input 单一权威（EP-10-05A-04-03�
   })
 
   it('disabled / readonly 不改变尺寸规则（只动颜色与光标）', () => {
-    const style = byName('BzInput').style
-    for (const sel of ['.bz-input--disabled {', '.bz-input--readonly {']) {
-      const blk = blockOf(style, sel)
-      assert.ok(blk, `缺少 ${sel}`)
-      for (const bad of ['height', 'padding', 'font-size', 'border-radius']) {
-        assert.equal(
-          new RegExp(`(^|[;{\\s])${bad}\\s*:`).test(blk!),
-          false,
-          `${sel} 覆盖了 ${bad}，会破坏统一尺寸规则`,
-        )
+    const cases: Array<[string, string[]]> = [
+      ['BzInput', ['.bz-input--disabled {', '.bz-input--readonly {']],
+      ['BzSlider', ['.bz-slider--disabled {']],
+      ['BzColorPicker', ['.bz-color-picker--disabled .bz-color-picker__trigger {']],
+      ['BzCheckTag', ['.bz-check-tag--disabled {']],
+    ]
+    for (const [name, sels] of cases) {
+      const style = byName(name).style
+      for (const sel of sels) {
+        const blk = blockOf(style, sel)
+        assert.ok(blk, `${name} 缺少 ${sel}`)
+        for (const bad of ['height', 'padding', 'font-size', 'border-radius']) {
+          assert.equal(
+            new RegExp(`(^|[;{\\s])${bad}\\s*:`).test(blk!),
+            false,
+            `${name} ${sel} 覆盖了 ${bad}，会破坏统一尺寸规则`,
+          )
+        }
       }
     }
   })

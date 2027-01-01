@@ -6,12 +6,21 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, reactive, ref } from 'vue'
 import {
+  BzAlert,
   BzBadge,
   BzButton,
   BzButtonGroup,
+  BzCard,
+  BzCheckTag,
   BzCheckbox,
   BzCheckboxGroup,
+  BzColorPicker,
+  BzDescriptions,
+  BzDescriptionsItem,
   BzDialog,
+  BzDivider,
+  BzDrawer,
+  BzDropdown,
   BzEmpty,
   BzForm,
   BzFormItem,
@@ -19,15 +28,44 @@ import {
   BzIconButton,
   BzInput,
   BzInputNumber,
+  BzLink,
+  BzLoading,
+  BzMessage,
+  BzMessageBox,
+  BzNotification,
   BzPopover,
+  BzProgress,
   BzRadio,
   BzRadioGroup,
+  BzResult,
   BzSelect,
+  BzSkeleton,
+  BzSlider,
+  BzSpace,
+  BzStep,
+  BzSteps,
   BzSwitch,
+  BzTabPane,
+  BzTable,
+  BzTableColumn,
+  BzTabs,
   BzTag,
+  BzText,
   BzTextarea,
+  BzTimeline,
+  BzTimelineItem,
   BzTooltip,
+  BzTree,
   BzTreeSelect,
+  // 命令式服务（BZ-COMP/message）：工厂 + 展示件同出口
+  closeAllBzMessages,
+  getBzMessageCount,
+  openBzConfirm,
+  openBzLoading,
+  openBzMessageBox,
+  openBzPrompt,
+  showBzMessage,
+  showBzNotification,
 } from '../src/components/Bz/index.ts'
 import {
   ErpDataTable,
@@ -40,12 +78,18 @@ import {
 } from '../src/components/BzErp/index.ts'
 import type {
   BzCheckboxGroupValue,
+  BzDropdownOption,
   BzFormRules,
   BzRadioGroupValue,
   BzSelectOption,
   BzSelectValue,
+  BzTableSortState,
+  BzTableRow,
   BzTagTone,
+  BzTreeCheckInfo,
+  BzTreeData,
   BzTreeNode,
+  BzTreeNodeView,
 } from '../src/components/Bz/index.ts'
 import type {
   ErpDictOption,
@@ -85,6 +129,130 @@ const popoverLog = ref('待交互')
 const emptyActionLog = ref('待操作')
 const treeValue = ref<string | number | null>('line-2')
 const treeMulti = ref<Array<string | number>>(['line-1', 'line-3'])
+
+/* ---------- 17. wave-2 输入件：BzSlider / BzColorPicker / BzCheckTag ---------- */
+const spanValue = ref(12)
+const rangeValue = ref<[number, number]>([20, 60])
+const sliderDisabled = ref(40)
+const colorTheme = ref<string | null>('#1d4ed8')
+const colorEmpty = ref<string | null>(null)
+const colorLog = ref('待确认')
+const filterChecked = ref(true)
+
+/* ---------- 19. 数据展示：BzTable / BzTabs / BzDescriptions ---------- */
+const bzTableRows = ref<BzTableRow[]>([
+  { code: 'MAT-0001', name: '不锈钢板 2.0mm', qty: 120, status: '合格' },
+  { code: 'MAT-0002', name: '铝合金型材 40×40', qty: 36, status: '待检' },
+  { code: 'MAT-0003', name: '深沟球轴承 6204', qty: 8, status: '不合格' },
+])
+const tableSelection = ref<BzTableRow[]>([])
+const tableSortLog = ref('未排序')
+const currentRowLog = ref('未选中行')
+const currentTab = ref<string | number>('base')
+const tabRemoveLog = ref('未移除')
+function rowTone(row: BzTableRow): BzTagTone {
+  if (row.status === '合格') return 'success'
+  if (row.status === '待检') return 'warning'
+  return 'danger'
+}
+
+/* ---------- 20. 流程与时间线 ---------- */
+const stepActive = ref(1)
+
+/* ---------- 21. 反馈：BzAlert / BzProgress / BzSkeleton ---------- */
+const alertLog = ref('待关闭')
+const alertVisible = ref(true)
+const progressValue = ref(62)
+const skeletonLoading = ref(true)
+
+/* ---------- 22. 浮层：BzDrawer / BzDropdown / BzTree ---------- */
+const drawerOpen = ref(false)
+const drawerLog = ref('待交互')
+const dropdownLog = ref('待选择')
+const dropdownOptions: BzDropdownOption[] = [
+  { command: 'print', label: '打印标签' },
+  { command: 'copy', label: '复制编码' },
+  { command: 'disable', label: '停用物料', divided: true },
+  { command: 'delete', label: '删除物料', disabled: true },
+]
+const treeNodes: BzTreeData[] = [
+  {
+    key: 'w1',
+    label: '一号车间',
+    children: [
+      { key: 'l1', label: 'SMT 产线' },
+      {
+        key: 'l2',
+        label: '组装产线',
+        children: [
+          { key: 's1', label: '工位 A' },
+          { key: 's2', label: '工位 B', disabled: true },
+        ],
+      },
+    ],
+  },
+  { key: 'w2', label: '二号车间' },
+]
+const treeCheckLog = ref('待勾选')
+function onSortChange(state: BzTableSortState): void {
+  tableSortLog.value = `${state.prop ?? '无'}:${state.order ?? '默认'}`
+}
+function onRowCurrent(row: BzTableRow | null): void {
+  currentRowLog.value = row ? String(row.code) : '已取消'
+}
+function onTreeCheck(_data: BzTreeData, info: BzTreeCheckInfo): void {
+  treeCheckLog.value = `勾选 ${info.checkedKeys.length} 项 · 半选 ${info.halfCheckedKeys.length} 项`
+}
+function onTreeNodeClick(_data: BzTreeData, node: BzTreeNodeView): void {
+  treeCheckLog.value = `点击 ${node.label}（第 ${node.level} 级）`
+}
+
+/* ---------- 23. 命令式服务：Message / Notification / MessageBox / Loading ---------- */
+const serviceLog = ref('待触发')
+const overlayPreview = ref(false)
+function demoMessage(type: 'info' | 'success' | 'warning' | 'error'): void {
+  showBzMessage({ message: `物料 MAT-0001 ${type === 'success' ? '已保存' : '校验未通过'}`, type })
+  serviceLog.value = `showBzMessage(${type}) · 在屏 ${getBzMessageCount() + 1} 条`
+}
+function demoNotification(): void {
+  showBzNotification({ title: '库存预警', message: '成品 FG-102 低于安全库存 20', type: 'warning' })
+  serviceLog.value = 'showBzNotification(warning)'
+}
+async function demoConfirm(): Promise<void> {
+  try {
+    await openBzConfirm({ title: '删除确认', message: '该物料被 3 张工单引用，确认删除？', type: 'warning' })
+    serviceLog.value = 'openBzConfirm → 确认'
+  } catch (error) {
+    serviceLog.value = `openBzConfirm → ${(error as Error).message}`
+  }
+}
+async function demoMessageBox(): Promise<void> {
+  const ok = await openBzMessageBox({ title: '批量过账', message: '共 12 张单据待过账，是否继续？' })
+  serviceLog.value = `openBzMessageBox → ${String(ok)}`
+}
+async function demoPrompt(): Promise<void> {
+  try {
+    const { value } = await openBzPrompt({
+      title: '调整安全库存',
+      message: '请输入新的安全库存数量',
+      inputPlaceholder: '例如 20',
+      inputPattern: /^[1-9]\d*$/,
+      inputErrorMessage: '请输入正整数',
+    })
+    serviceLog.value = `openBzPrompt → ${value}`
+  } catch (error) {
+    serviceLog.value = `openBzPrompt → ${(error as Error).message}`
+  }
+}
+function demoLoading(): void {
+  const handle = openBzLoading('提交中…')
+  setTimeout(() => handle.setText('校验中…'), 600)
+  setTimeout(() => {
+    handle.close()
+    serviceLog.value = 'openBzLoading → 1.5s 后关闭'
+  }, 1500)
+}
+
 const treeData: BzTreeNode[] = [
   {
     value: 'line-1',
@@ -1449,6 +1617,386 @@ function abortAllUploads(): void {
         无业务 API、无浏览器全局依赖、无 IO；容器 role=status，插图 aria-hidden，操作区只在给了 action-text 或 action 插槽时渲染。
       </p>
     </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">17. wave-2 输入件：BzSlider / BzColorPicker / BzCheckTag</h2>
+      <p class="sc__hint">
+        替代 EP 实测用量的三个输入件：el-slider（构建器 span 配置）、el-color-picker（主题色 / 开关色 / 打印元素色）、
+        el-check-tag（ESOP 异常筛选片）。均为零第三方依赖、纯令牌驱动，键盘与读屏语义见各组件头注释。
+      </p>
+
+      <h3 class="sc__h3">BzSlider（role=slider，方向键 ±step、PgUp/PgDn ±10%、Home/End 直达极值）</h3>
+      <div class="sc__row">
+        <span class="sc__hint" style="width: 6em">栅格 span {{ spanValue }}</span>
+        <BzSlider v-model="spanValue" :min="1" :max="24" :marks="[12]" aria-label="布局跨度" style="flex: 1" />
+      </div>
+      <div class="sc__row">
+        <span class="sc__hint" style="width: 6em">区间 {{ rangeValue }}</span>
+        <BzSlider v-model="rangeValue" range :aria-label="['区间下限', '区间上限']" style="flex: 1" />
+      </div>
+      <div class="sc__row">
+        <span class="sc__hint" style="width: 6em">禁用</span>
+        <BzSlider v-model="sliderDisabled" disabled aria-label="禁用滑块" style="flex: 1" />
+      </div>
+
+      <h3 class="sc__h3">BzColorPicker（原生取色 + 预设板；change 仅确认时触发）</h3>
+      <div class="sc__row">
+        <BzColorPicker v-model="colorTheme" :predefine="['#1D4ED8', '#1E40AF', '#3B82F6', '#059669', '#D97706', '#DC2626']" @change="colorLog = 'change: ' + String($event)" />
+        <BzColorPicker v-model="colorEmpty" aria-label="主题强调色" />
+        <BzColorPicker model-value="#3b82f6" disabled />
+        <span class="sc__hint">最近确认：{{ colorLog }}</span>
+      </div>
+
+      <h3 class="sc__h3">BzCheckTag（button[aria-pressed] 筛选片；选中态 = 勾选图标 + 字重 + 主色边框，不只靠颜色）</h3>
+      <div class="sc__row">
+        <BzCheckTag v-model:checked="filterChecked">仅看异常</BzCheckTag>
+        <BzCheckTag :checked="true">已选中标签</BzCheckTag>
+        <BzCheckTag>未选中</BzCheckTag>
+        <BzCheckTag :checked="true" disabled>禁用选中</BzCheckTag>
+      </div>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">18. 布局与文本：BzSpace / BzDivider / BzCard / BzText / BzLink</h2>
+      <p class="sc__hint">
+        间距一律来自 --bz-space-* 档位（size 三档），不允许业务页写 margin/padding 字面值；文本件只表达语义色调，
+        业务状态色仍走 --bz-biz-status-*。
+      </p>
+
+      <h3 class="sc__h3">BzSpace（size=tight / normal / loose，wrap + separator）</h3>
+      <BzSpace wrap size="normal" separator="/">
+        <BzButton variant="primary">查询</BzButton>
+        <BzButton variant="secondary">重置</BzButton>
+        <BzButton variant="text">高级</BzButton>
+      </BzSpace>
+      <div class="sc__row">
+        <BzSpace direction="vertical" alignment="start" size="tight">
+          <BzText tone="info">纵向紧凑档：表单右侧辅助说明</BzText>
+          <BzText tone="info">第二行仍保持 tight 间距</BzText>
+        </BzSpace>
+      </div>
+
+      <h3 class="sc__h3">BzDivider（横向带文案 / 竖向分隔行内元素）</h3>
+      <BzDivider content-position="left">基础信息</BzDivider>
+      <div class="sc__row">
+        <BzText>编辑</BzText>
+        <BzDivider direction="vertical" />
+        <BzText>复制</BzText>
+        <BzDivider direction="vertical" />
+        <BzText tone="danger">删除</BzText>
+      </div>
+      <BzDivider dashed />
+
+      <h3 class="sc__h3">BzCard（header / footer 插槽；shadow=always / hover / never）</h3>
+      <div class="sc__row">
+        <BzCard header="物料概览" shadow="always" style="flex: 1; min-width: 16em">
+          <BzText>MAT-0001 · 不锈钢板 2.0mm</BzText>
+          <template #footer>
+            <BzSpace size="tight">
+              <BzButton variant="text">查看库存</BzButton>
+              <BzButton variant="text">编辑</BzButton>
+            </BzSpace>
+          </template>
+        </BzCard>
+        <BzCard header="悬停才投影" shadow="hover" style="flex: 1; min-width: 16em">
+          <BzText tone="info">hover 投影适合卡片列表，never 适合嵌套在表格单元格内。</BzText>
+        </BzCard>
+      </div>
+
+      <h3 class="sc__h3">BzText / BzLink（语义色 + 截断 + 外链可达语义）</h3>
+      <div class="sc__row">
+        <BzText tone="normal">正文</BzText>
+        <BzText tone="primary">主色</BzText>
+        <BzText tone="success">成功</BzText>
+        <BzText tone="warning">警告</BzText>
+        <BzText tone="danger">危险</BzText>
+        <BzText tone="info">次要</BzText>
+        <BzText bold size="lg">大号加粗</BzText>
+      </div>
+      <div class="sc__row">
+        <BzText truncated style="max-width: 18em">
+          超长物料名称：不锈钢板 2.0×1220×2440 表面 2B 处理 分条料 附材质证明书与炉号追溯码
+        </BzText>
+      </div>
+      <div class="sc__row">
+        <BzText :line-clamp="2" style="max-width: 24em">
+          多行截断演示：工艺路线说明会在两行后折叠，避免出现半行文字被裁切。工艺路线说明会在两行后折叠。
+        </BzText>
+      </div>
+      <div class="sc__row">
+        <BzLink href="#bz-link-target" @click="popoverLog = 'BzLink 点击'">站内锚点</BzLink>
+        <BzLink tone="primary" href="https://vuejs.org" external>外部文档（新标签 + rel 安全）</BzLink>
+        <BzLink tone="danger" underline="never" disabled>禁用链接</BzLink>
+      </div>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">19. 数据展示：BzTable / BzTableColumn / BzTabs / BzDescriptions</h2>
+      <p class="sc__hint">
+        BzTable 覆盖 el-table 实测高频属性（data / border / stripe / loading / empty-text / row-key / height /
+        highlight-current-row / show-summary）与 el-table-column 的 type=selection|index|expand；
+        刻意不做 size（D17：尺寸单轴由 data-bz-density 提供）。
+      </p>
+
+      <h3 class="sc__h3">BzTable（选择列 + 排序 + 单元格插槽 + 当前行高亮）</h3>
+      <BzTable
+        :data="bzTableRows"
+        row-key="code"
+        border
+        stripe
+        highlight-current-row
+        max-height="260"
+        @selection-change="tableSelection = $event"
+        @current-change="onRowCurrent"
+        @sort-change="onSortChange"
+      >
+        <BzTableColumn type="selection" width="46" />
+        <BzTableColumn prop="code" label="物料编码" min-width="130" />
+        <BzTableColumn prop="name" label="物料名称" min-width="180" show-overflow-tooltip />
+        <BzTableColumn prop="qty" label="库存" width="100" align="right" sortable />
+        <BzTableColumn label="质检状态" width="110">
+          <template #default="{ row }">
+            <BzTag :tone="rowTone(row)">{{ String(row.status) }}</BzTag>
+          </template>
+        </BzTableColumn>
+      </BzTable>
+      <p class="sc__hint">
+        选中 {{ tableSelection.length }} 行 · 排序 {{ tableSortLog }} · 当前行 {{ currentRowLog }}
+      </p>
+
+      <h3 class="sc__h3">BzTabs（variant=line / card / border-card，closable + lazy）</h3>
+      <BzTabs v-model="currentTab" variant="border-card" closable @tab-remove="tabRemoveLog = String($event)">
+        <BzTabPane label="基本信息" name="base">
+          <BzText>名称、编码、单位等主档字段。</BzText>
+        </BzTabPane>
+        <BzTabPane label="工艺参数" name="craft">
+          <BzText>工序、工时、BOM 快照。</BzText>
+        </BzTabPane>
+        <BzTabPane label="质检记录" name="qc" lazy>
+          <BzText>懒挂载：首次激活才渲染。</BzText>
+        </BzTabPane>
+        <BzTabPane label="禁用页" name="off" disabled>
+          <BzText>不可达</BzText>
+        </BzTabPane>
+      </BzTabs>
+      <p class="sc__hint">当前页 {{ currentTab }} · 最近移除 {{ tabRemoveLog }}</p>
+
+      <h3 class="sc__h3">BzDescriptions（border / 垂直方向 / span 跨列 / 空值占位）</h3>
+      <BzDescriptions title="物料主档" :column="3" border label-width="7em">
+        <BzDescriptionsItem label="物料编码">MAT-0001</BzDescriptionsItem>
+        <BzDescriptionsItem label="规格">2.0×1220×2440</BzDescriptionsItem>
+        <BzDescriptionsItem label="单位">张</BzDescriptionsItem>
+        <BzDescriptionsItem label="供应商" :span="2">宁波材料集团有限公司</BzDescriptionsItem>
+        <BzDescriptionsItem label="备注" />
+      </BzDescriptions>
+      <div style="height: var(--bz-space-gap-base)"></div>
+      <BzDescriptions :column="2" direction="vertical">
+        <BzDescriptionsItem label="创建人">张伟</BzDescriptionsItem>
+        <BzDescriptionsItem label="最后更新">2026-12-30 14:22</BzDescriptionsItem>
+      </BzDescriptions>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">20. 流程与时间线：BzSteps / BzStep / BzTimeline / BzTimelineItem</h2>
+      <p class="sc__hint">
+        步骤状态由 BzSteps 的 active 推导（finish / process / wait），也允许单项显式 status 覆盖（error / success）；
+        时间线节点色走 --bz-biz-status-* 语义轴，不引入新色值。
+      </p>
+
+      <h3 class="sc__h3">BzSteps（横向，active 可控）</h3>
+      <BzSteps :active="stepActive" align-center>
+        <BzStep title="创建" description="提交申请" />
+        <BzStep title="审核" description="部门主管" />
+        <BzStep title="过账" description="财务凭证" />
+        <BzStep title="完成" />
+      </BzSteps>
+      <div class="sc__row">
+        <BzButton variant="secondary" @click="stepActive = Math.max(0, stepActive - 1)">上一步</BzButton>
+        <BzButton variant="primary" @click="stepActive = Math.min(4, stepActive + 1)">下一步</BzButton>
+        <span class="sc__hint">active = {{ stepActive }}</span>
+      </div>
+
+      <h3 class="sc__h3">BzSteps（垂直 + 异常态）</h3>
+      <BzSteps direction="vertical" :active="1" finish-status="success">
+        <BzStep title="拣货完成" description="库位 A-03" />
+        <BzStep title="质检未通过" status="error" description="尺寸超差 0.12mm" />
+        <BzStep title="入库过账" />
+      </BzSteps>
+
+      <h3 class="sc__h3">BzTimeline（timestamp 位置 + 空心节点 + 大节点）</h3>
+      <BzTimeline aria-label="单据流转记录">
+        <BzTimelineItem timestamp="2026-12-30 09:10" placement="top" tone="primary">创建采购申请 PR-2026-0142</BzTimelineItem>
+        <BzTimelineItem timestamp="2026-12-30 10:05" tone="success">部门主管审批通过</BzTimelineItem>
+        <BzTimelineItem timestamp="2026-12-30 11:30" hollow>供应商确认交期</BzTimelineItem>
+        <BzTimelineItem timestamp="2026-12-31 08:40" tone="warning" size="large">到货验收：待检 36 件</BzTimelineItem>
+      </BzTimeline>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">21. 反馈：BzAlert / BzProgress / BzResult / BzSkeleton</h2>
+      <p class="sc__hint">
+        BzAlert 词汇沿用 info / success / warning / error（与 BzMessage 同轴，不引入 danger 别名）；
+        BzProgress 的 percentage 越界由 progressMath 收敛，避免出现负值或超 100 的宽度计算。
+      </p>
+
+      <h3 class="sc__h3">BzAlert（四型 + 可关闭 + 无图标 + 居中）</h3>
+      <BzSpace direction="vertical" alignment="stretch" size="tight" style="width: 100%">
+        <BzAlert type="info" title="提示" description="该物料启用批次追溯，收货时须录入炉号。" />
+        <BzAlert type="success" title="保存成功" :closable="false" />
+        <BzAlert type="warning" title="库存低于安全线" close-label="知道了" @close="alertVisible = false; alertLog = 'warning 已关闭'">
+          当前 8 张，安全库存 20 张。
+        </BzAlert>
+        <BzAlert type="error" title="过账失败" show-icon center :closable="false" />
+      </BzSpace>
+      <p class="sc__hint">
+        {{ alertVisible ? '警告条在屏' : '警告条已关闭' }} · {{ alertLog }}
+      </p>
+
+      <h3 class="sc__h3">BzProgress（线形 / 内嵌文案 / 状态 / 条纹 / 不定长）</h3>
+      <BzSpace direction="vertical" alignment="stretch" size="tight" style="width: 100%">
+        <BzProgress :percentage="progressValue" label="导入进度" />
+        <BzProgress :percentage="45" text-inside :stroke-width="16" />
+        <BzProgress :percentage="100" status="success" label="完成" />
+        <BzProgress :percentage="72" status="warning" :format="(p) => `${p}%（部分失败）`" />
+        <BzProgress :percentage="30" status="exception" striped striped-flow />
+        <BzProgress :percentage="60" indeterminate :show-text="false" />
+      </BzSpace>
+      <div class="sc__row">
+        <BzButton variant="secondary" @click="progressValue = Math.min(100, progressValue + 10)">推进 +10</BzButton>
+        <span class="sc__hint">percentage = {{ progressValue }}</span>
+      </div>
+
+      <h3 class="sc__h3">BzResult（四态 + extra 操作区）</h3>
+      <div class="sc__row">
+        <BzResult icon="success" title="提交成功" sub-title="单据号 PO-2026-0087，已进入审核队列">
+          <template #extra>
+            <BzSpace size="tight">
+              <BzButton variant="primary">查看单据</BzButton>
+              <BzButton variant="secondary">继续新建</BzButton>
+            </BzSpace>
+          </template>
+        </BzResult>
+        <BzResult icon="warning" title="部分行校验未通过" sub-title="3 行需要修正后重新提交" />
+      </div>
+
+      <h3 class="sc__h3">BzSkeleton（loading 切换，默认插槽为真实内容）</h3>
+      <div class="sc__row">
+        <BzButton variant="secondary" @click="skeletonLoading = !skeletonLoading">
+          {{ skeletonLoading ? '加载完成' : '重新加载' }}
+        </BzButton>
+        <span class="sc__hint">animated + count=2 适合卡片列表首屏</span>
+      </div>
+      <BzSkeleton :loading="skeletonLoading" :rows="3" :count="1">
+        <BzCard header="批次追溯">
+          <BzText>炉号 H-20391 · 批次 B-2612-0043 · 质检结论 合格</BzText>
+        </BzCard>
+      </BzSkeleton>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">22. 浮层：BzDrawer / BzDropdown / BzTree</h2>
+      <p class="sc__hint">
+        BzDrawer 复用 BzDialog 的栈基建（滚动锁、背景 inert、焦点陷阱、Esc 归栈顶），因此嵌套与页脚按钮顺序一致；
+        BzTree 是层级数据契约底座，BzTreeSelect 的第二批改造就是「选择器壳 + BzTree 面板」。
+      </p>
+
+      <h3 class="sc__h3">BzDrawer（四向 + 遮罩/Esc 开关 + beforeClose）</h3>
+      <div class="sc__row">
+        <BzButton variant="primary" @click="drawerOpen = true">打开明细抽屉</BzButton>
+        <span class="sc__hint">{{ drawerLog }}</span>
+      </div>
+      <BzDrawer v-model="drawerOpen" title="物料明细 · MAT-0001" direction="rtl" size="32em" @close="drawerLog = `关闭：${$event}`">
+        <BzDescriptions :column="1" border>
+          <BzDescriptionsItem label="规格">2.0×1220×2440</BzDescriptionsItem>
+          <BzDescriptionsItem label="单位">张</BzDescriptionsItem>
+          <BzDescriptionsItem label="安全库存">20</BzDescriptionsItem>
+        </BzDescriptions>
+        <template #footer>
+          <BzSpace size="tight">
+            <BzButton variant="secondary" @click="drawerOpen = false">取消</BzButton>
+            <BzButton variant="primary" @click="drawerOpen = false; drawerLog = '已保存'">保存</BzButton>
+          </BzSpace>
+        </template>
+      </BzDrawer>
+
+      <h3 class="sc__h3">BzDropdown（options 数据驱动 / hover 触发 / split-button）</h3>
+      <div class="sc__row">
+        <BzDropdown :options="dropdownOptions" @command="dropdownLog = `command: ${$event}`">
+          <BzButton variant="secondary">行操作 ▾</BzButton>
+        </BzDropdown>
+        <BzDropdown :options="dropdownOptions" trigger="hover" placement="bottom" aria-label="悬停操作菜单">
+          <BzButton variant="text">悬停展开</BzButton>
+        </BzDropdown>
+        <BzDropdown :options="dropdownOptions" split-button aria-label="批量操作" @command="dropdownLog = `split: ${$event}`" @click="dropdownLog = '主按钮点击'">
+          <BzButton variant="primary">批量导出</BzButton>
+        </BzDropdown>
+        <span class="sc__hint">{{ dropdownLog }}</span>
+      </div>
+
+      <h3 class="sc__h3">BzTree（三态勾选 + 手风琴 + 禁用节点 + 自定义插槽）</h3>
+      <div class="sc__row">
+        <BzTree
+          :data="treeNodes"
+          node-key="key"
+          show-checkbox
+          highlight-current
+          default-expand-all
+          aria-label="组织架构树"
+          @check="onTreeCheck"
+          @node-click="onTreeNodeClick"
+          style="flex: 1; min-width: 18em"
+        />
+        <BzTree :data="treeNodes" node-key="key" accordion :default-expanded-keys="['w1']" aria-label="手风琴树" style="flex: 1; min-width: 18em" />
+      </div>
+      <p class="sc__hint">{{ treeCheckLog }}</p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">23. 命令式服务：BzMessage / BzNotification / BzMessageBox / BzLoading</h2>
+      <p class="sc__hint">
+        门面 bz-service-bridge 默认仍走 EP 适配，切到 BZ 原生适配器需要主会话在集成验绿后执行（已批准的三个动作之一）。
+        两套结算语义互不顶替：openBzMessageBox 取消 → resolve(false)；openBzConfirm / openBzPrompt 取消 → reject('cancel:原因')。
+      </p>
+
+      <h3 class="sc__h3">服务触发</h3>
+      <div class="sc__row">
+        <BzButton variant="secondary" @click="demoMessage('info')">info 提示</BzButton>
+        <BzButton variant="secondary" @click="demoMessage('success')">success 提示</BzButton>
+        <BzButton variant="secondary" @click="demoMessage('warning')">warning 提示</BzButton>
+        <BzButton variant="secondary" @click="demoMessage('error')">error 提示</BzButton>
+        <BzButton variant="text" @click="closeAllBzMessages()">closeAll</BzButton>
+      </div>
+      <div class="sc__row">
+        <BzButton variant="secondary" @click="demoNotification()">通知</BzButton>
+        <BzButton variant="secondary" @click="demoConfirm()">confirm（取消 reject）</BzButton>
+        <BzButton variant="secondary" @click="demoMessageBox()">messageBox（取消 resolve(false)）</BzButton>
+        <BzButton variant="secondary" @click="demoPrompt()">prompt（带校验）</BzButton>
+        <BzButton variant="secondary" @click="demoLoading()">遮罩 1.5s</BzButton>
+      </div>
+      <p class="sc__hint">{{ serviceLog }}</p>
+
+      <h3 class="sc__h3">展示件静态预览（真实渲染，可脱离服务单独评审视觉）</h3>
+      <div class="sc__row">
+        <BzMessage message="物料 MAT-0001 已保存" type="success" />
+        <BzMessage message="退场中的提示" type="warning" closing />
+      </div>
+      <div class="sc__row">
+        <BzNotification title="库存预警" message="成品 FG-102 低于安全库存 20" type="warning" />
+      </div>
+      <div class="sc__row">
+        <BzCheckbox v-model="overlayPreview">钉入浮层预览（脱层渲染，仅用于视觉比对）</BzCheckbox>
+      </div>
+      <div v-if="overlayPreview" class="sc__overlay-preview">
+        <BzMessageBox
+          title="删除确认"
+          message="该物料被 3 张工单引用，确认删除？"
+          type="warning"
+          @confirm="overlayPreview = false"
+          @dismiss="overlayPreview = false"
+        />
+        <BzLoading text="提交中…" />
+      </div>
+    </section>
 </template>
 
 <style scoped>
@@ -1676,5 +2224,12 @@ function abortAllUploads(): void {
   width: 240px;
   border: var(--bz-border-width) dashed var(--bz-color-border-subtle);
   border-radius: var(--bz-radius-panel);
+}
+
+/* 浮层展示件默认 fixed 铺满视口，此处脱离层让评审者看到真实边框与间距 */
+.sc__overlay-preview :deep(.bz-loading-layer),
+.sc__overlay-preview :deep(.bz-message-box-layer) {
+  position: static;
+  inset: auto;
 }
 </style>

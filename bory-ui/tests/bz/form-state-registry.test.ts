@@ -79,18 +79,30 @@ const DIMENSIONS: Dimension[] = [
       BzRadio: '单选项：禁用时不得改变选中值',
       BzRadioGroup: '单选组：组禁用必须下发到每个单选项',
       ErpUpload: '上传件：禁用时选择/拖拽/上传/移除全部失效，否则表单禁用仍可改附件',
+      BzSlider: '数值输入件：<BzForm disabled> 必须让滑块不可拖拽、不可键盘调值（wave-2）',
+      BzColorPicker: '颜色输入件：表单禁用时不得打开取色面板改色（wave-2）',
     },
     exempt: {
       BzButton:
         '动作件而非输入件：禁用表单内仍可能存在"取消/关闭/返回"等应当可用的按钮，整表禁用不应连带禁按钮',
       BzIconButton: 'BzIconButton 是纯图标动作件，理由同 BzButton',
+      BzDropdown:
+        '操作菜单浮层（同 BzPopover 口径）：不承载表单值；禁用表单内"取消/导出/更多操作"入口仍需可用，组件自身 disabled prop 负责显式禁用',
+      BzTree:
+        '树浏览件：业务中表单值路径走 BzTreeSelect，BzTree 现无 BzForm 内直接调用点；自身 disabled prop 已阻断全部交互，formItem 继承随 BzTreeSelect 重建批一并裁决',
       BzForm: 'BzForm 本身是禁用的下发方，不消费自己下发的上下文',
       BzPopover: '浮层触发件：查看型浮层不承载数值，表单禁用不应阻断查看',
       BzTag: '展示件：disabled 只表达视觉弱化，不承载交互语义',
+      BzCheckTag:
+        '筛选片（button[aria-pressed]）：用于列表/看板过滤而非表单字段，整表禁用不应禁掉筛选本身（wave-2 普查结论）',
       BzTooltip: '展示件：提示不承载数值，理由同 BzTag',
+      BzLink:
+        '导航/动作件（同 BzButton 口径）：整表禁用后「查看帮助/下载模板/关联单据」等链接仍应可点，组件自身 disabled prop 负责显式禁用（wave-2 普查结论）',
+      BzTabPane:
+        '页签容器：disabled 表达「该页暂不可进入」的作者意图，不是表单值状态。禁用表单仍需浏览各页字段，禁切页会把只读内容藏起来（同 BzDrawer 浮层不连带的口径）',
       ErpPagination: '分页导航不是表单控件，其 disabled 只控制翻页可用性',
     },
-    minConsumers: 11,
+    minConsumers: 13,
   },
   {
     label: 'invalid（校验失败标红）',
@@ -145,6 +157,8 @@ const CONTEXT_ONLY_DIMENSIONS: ContextOnlyDimension[] = [
       BzCheckboxGroup: '勾选组：组级错误/提示必须关联到 role=group 容器（既有实现）',
       BzRadio: '单选项：既有实现，与 BzCheckbox 同族保持一致',
       BzRadioGroup: '单选组：组级错误/提示必须关联到 role=radiogroup 容器（既有实现）',
+      BzSlider: '滑块件：校验失败/提示文案必须关联到 role=slider 本体，否则读屏不知错在哪（wave-2）',
+      BzColorPicker: '颜色件：触发器是 button，错误/提示文案只能靠 aria-describedby 关联（wave-2）',
       ErpUpload: '上传件：上传失败/校验失败文案必须关联到 role=button 投放区（本轮修复）',
     },
     /**
@@ -152,7 +166,7 @@ const CONTEXT_ONLY_DIMENSIONS: ContextOnlyDimension[] = [
      * 若将来出现纯展示件也接上下文，必须在此写明理由（A 判据会要求登记）。
      */
     exempt: {},
-    minConsumers: 11,
+    minConsumers: 13,
   },
 ]
 

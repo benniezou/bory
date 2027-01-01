@@ -1,4 +1,18 @@
 {
+  "BzAlert": {
+    "props": [
+      "center",
+      "closable",
+      "closeLabel",
+      "description",
+      "showIcon",
+      "title",
+      "type"
+    ],
+    "emits": [
+      "close"
+    ]
+  },
   "BzBadge": {
     "props": [
       "hidden",
@@ -31,6 +45,24 @@
     ],
     "emits": []
   },
+  "BzCard": {
+    "props": [
+      "bodyStyle",
+      "header",
+      "shadow"
+    ],
+    "emits": []
+  },
+  "BzCheckTag": {
+    "props": [
+      "checked",
+      "disabled"
+    ],
+    "emits": [
+      "change",
+      "update:checked"
+    ]
+  },
   "BzCheckbox": {
     "props": [
       "ariaLabel",
@@ -58,6 +90,40 @@
       "update:modelValue"
     ]
   },
+  "BzColorPicker": {
+    "props": [
+      "ariaLabel",
+      "disabled",
+      "modelValue",
+      "name",
+      "predefine"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
+    ]
+  },
+  "BzDescriptions": {
+    "props": [
+      "border",
+      "column",
+      "direction",
+      "emptyText",
+      "labelAlign",
+      "labelWidth",
+      "title"
+    ],
+    "emits": []
+  },
+  "BzDescriptionsItem": {
+    "props": [
+      "align",
+      "emptyText",
+      "label",
+      "span"
+    ],
+    "emits": []
+  },
   "BzDialog": {
     "props": [
       "beforeClose",
@@ -76,6 +142,14 @@
       "update:modelValue"
     ]
   },
+  "BzDivider": {
+    "props": [
+      "contentPosition",
+      "dashed",
+      "direction"
+    ],
+    "emits": []
+  },
   "BzDrawer": {
     "props": [
       "beforeClose",
@@ -93,6 +167,25 @@
       "closed",
       "open",
       "update:modelValue"
+    ]
+  },
+  "BzDropdown": {
+    "props": [
+      "ariaLabel",
+      "disabled",
+      "hideOnClick",
+      "matchTriggerWidth",
+      "offset",
+      "options",
+      "placement",
+      "splitButton",
+      "splitButtonDisabled",
+      "trigger"
+    ],
+    "emits": [
+      "click",
+      "command",
+      "visible-change"
     ]
   },
   "BzEmpty": {
@@ -200,6 +293,71 @@
       "update:modelValue"
     ]
   },
+  "BzLink": {
+    "props": [
+      "disabled",
+      "external",
+      "href",
+      "tone",
+      "underline"
+    ],
+    "emits": [
+      "click"
+    ]
+  },
+  "BzLoading": {
+    "props": [
+      "order",
+      "text"
+    ],
+    "emits": []
+  },
+  "BzMessage": {
+    "props": [
+      "closing",
+      "message",
+      "type"
+    ],
+    "emits": []
+  },
+  "BzMessageBox": {
+    "props": [
+      "cancelText",
+      "closeOnEsc",
+      "closeOnMask",
+      "closing",
+      "confirmText",
+      "dangerouslyUseHTMLString",
+      "dialogId",
+      "inputErrorMessage",
+      "inputPattern",
+      "inputPlaceholder",
+      "inputType",
+      "inputValidator",
+      "inputValue",
+      "message",
+      "order",
+      "showClose",
+      "title",
+      "type",
+      "variant"
+    ],
+    "emits": [
+      "confirm",
+      "dismiss"
+    ]
+  },
+  "BzNotification": {
+    "props": [
+      "closing",
+      "message",
+      "title",
+      "type"
+    ],
+    "emits": [
+      "close"
+    ]
+  },
   "BzPopover": {
     "props": [
       "ariaLabel",
@@ -214,6 +372,23 @@
       "open",
       "update:modelValue"
     ]
+  },
+  "BzProgress": {
+    "props": [
+      "color",
+      "duration",
+      "format",
+      "indeterminate",
+      "label",
+      "percentage",
+      "showText",
+      "status",
+      "striped",
+      "stripedFlow",
+      "strokeWidth",
+      "textInside"
+    ],
+    "emits": []
   },
   "BzRadio": {
     "props": [
@@ -241,6 +416,14 @@
       "change",
       "update:modelValue"
     ]
+  },
+  "BzResult": {
+    "props": [
+      "icon",
+      "subTitle",
+      "title"
+    ],
+    "emits": []
   },
   "BzSelect": {
     "props": [
@@ -270,6 +453,60 @@
       "update:modelValue"
     ]
   },
+  "BzSkeleton": {
+    "props": [
+      "animated",
+      "count",
+      "loading",
+      "rows"
+    ],
+    "emits": []
+  },
+  "BzSlider": {
+    "props": [
+      "ariaLabel",
+      "disabled",
+      "marks",
+      "max",
+      "min",
+      "modelValue",
+      "range",
+      "step"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
+    ]
+  },
+  "BzSpace": {
+    "props": [
+      "alignment",
+      "direction",
+      "separator",
+      "separatorLabel",
+      "size",
+      "wrap"
+    ],
+    "emits": []
+  },
+  "BzStep": {
+    "props": [
+      "description",
+      "status",
+      "title"
+    ],
+    "emits": []
+  },
+  "BzSteps": {
+    "props": [
+      "active",
+      "alignCenter",
+      "direction",
+      "finishStatus",
+      "space"
+    ],
+    "emits": []
+  },
   "BzSwitch": {
     "props": [
       "activeValue",
@@ -285,6 +522,79 @@
       "update:modelValue"
     ]
   },
+  "BzTabPane": {
+    "props": [
+      "closable",
+      "disabled",
+      "label",
+      "lazy",
+      "name"
+    ],
+    "emits": []
+  },
+  "BzTable": {
+    "props": [
+      "border",
+      "data",
+      "defaultExpandAll",
+      "defaultSort",
+      "emptyText",
+      "height",
+      "highlightCurrentRow",
+      "loading",
+      "loadingText",
+      "maxHeight",
+      "rowClassName",
+      "rowKey",
+      "showSummary",
+      "stripe",
+      "summaryMethod",
+      "treeProps"
+    ],
+    "emits": [
+      "current-change",
+      "expand-change",
+      "row-click",
+      "row-dblclick",
+      "selection-change",
+      "sort-change"
+    ]
+  },
+  "BzTableColumn": {
+    "props": [
+      "align",
+      "className",
+      "fixed",
+      "formatter",
+      "headerAlign",
+      "index",
+      "label",
+      "labelClassName",
+      "minWidth",
+      "prop",
+      "reserveSelection",
+      "selectable",
+      "showOverflowTooltip",
+      "sortOrders",
+      "sortable",
+      "type",
+      "width"
+    ],
+    "emits": []
+  },
+  "BzTabs": {
+    "props": [
+      "closable",
+      "modelValue",
+      "stretch",
+      "variant"
+    ],
+    "emits": [
+      "tabChange",
+      "tabRemove",
+      "update:modelValue"
+    ]
+  },
   "BzTag": {
     "props": [
       "closable",
@@ -295,6 +605,17 @@
     "emits": [
       "close"
     ]
+  },
+  "BzText": {
+    "props": [
+      "bold",
+      "lineClamp",
+      "size",
+      "tag",
+      "tone",
+      "truncated"
+    ],
+    "emits": []
   },
   "BzTextarea": {
     "props": [
@@ -315,6 +636,22 @@
       "update:modelValue"
     ]
   },
+  "BzTimeline": {
+    "props": [
+      "ariaLabel"
+    ],
+    "emits": []
+  },
+  "BzTimelineItem": {
+    "props": [
+      "hollow",
+      "placement",
+      "size",
+      "timestamp",
+      "tone"
+    ],
+    "emits": []
+  },
   "BzTooltip": {
     "props": [
       "content",
@@ -328,6 +665,34 @@
       "close",
       "open",
       "update:open"
+    ]
+  },
+  "BzTree": {
+    "props": [
+      "accordion",
+      "ariaLabel",
+      "checkStrictly",
+      "currentNodeKey",
+      "data",
+      "defaultExpandAll",
+      "defaultExpandedKeys",
+      "disabled",
+      "emptyText",
+      "expandOnClickNode",
+      "fields",
+      "filterNodeMethod",
+      "highlightCurrent",
+      "lazy",
+      "load",
+      "nodeKey",
+      "showCheckbox"
+    ],
+    "emits": [
+      "check",
+      "current-change",
+      "node-click",
+      "node-collapse",
+      "node-expand"
     ]
   },
   "BzTreeSelect": {

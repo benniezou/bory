@@ -1,0 +1,62 @@
+// =============================================================
+// BZ Design System · bz-scroll-area 滚动容器工具类（路线 A · CSS-only）
+// ---------------------------------------------------------------------
+// 裁决背景（9 处 el-scrollbar 普查，见 BZ-COMP/scrollbar.md）：
+//  · 全部用法 = 「固定/受限高度内滚 + 统一滚动条外观」；
+//  · 未使用 always / native / noresize / view-class / height 等 EP 高级 API；
+//  · 唯一可编程滚动点（TagsView ScrollPane）操作的是原生 wrapRef.scrollLeft，
+//    普通 overflow 容器即可承接，不需要 JS 轨道。
+// 因此不建 BzScrollbar JS 组件：宿主元素自身即滚动容器，滚轮 / 触摸 / 键盘
+// 原生滚动路径零改动，也不存在 wheel 劫持。
+//
+// 使用契约：
+//  · .bz-scroll-area            双向 auto（默认）
+//    .bz-scroll-area--y         仅纵向（普查中 8/9 的诉求：隐藏横向条）
+//    .bz-scroll-area--x         仅横向（TagsView 场景）
+//  · 高度 / max-height 由调用方布局给出（不内置数字型 prop，避免 EP 式隐式 px 口径）；
+//  · 无障碍：滚动区内部没有任何可聚焦元素时，宿主必须补
+//    tabindex="0" + role="region" + aria-label="…"，键盘用户聚焦后可用方向键滚到底；
+//    内部本就有链接 / 按钮 / 选项等可聚焦元素时，浏览器原生「Tab 进入即滚动跟随」，
+//    无需再加 tabindex；
+//  · prefers-reduced-motion：本工具类不含任何 transition / animation，天然免疫，
+//    无需额外降级声明。
+// 尺寸与颜色仅引用 --bz-comp-scrollbar-*（tokens/components.scss 末尾块），
+// 本文件内禁止 px 字面值与 --bz-ref-*。
+// =============================================================
+
+.bz-scroll-area {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bz-comp-scrollbar-thumb) var(--bz-comp-scrollbar-track);
+}
+
+.bz-scroll-area--y {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.bz-scroll-area--x {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.bz-scroll-area::-webkit-scrollbar {
+  width: var(--bz-comp-scrollbar-width);
+  height: var(--bz-comp-scrollbar-width);
+}
+
+.bz-scroll-area::-webkit-scrollbar-track {
+  background: var(--bz-comp-scrollbar-track);
+}
+
+.bz-scroll-area::-webkit-scrollbar-thumb {
+  background: var(--bz-comp-scrollbar-thumb);
+  background-clip: padding-box;
+  border: var(--bz-comp-scrollbar-thumb-border) solid transparent;
+  border-radius: var(--bz-comp-scrollbar-radius);
+}
+
+.bz-scroll-area::-webkit-scrollbar-thumb:hover {
+  background: var(--bz-comp-scrollbar-thumb-hover);
+  background-clip: padding-box;
+}

@@ -49,6 +49,13 @@ export type BzDiagnosticCode =
   | 'before-close-error'
   | 'icon-only-missing-name'
   | 'icon-missing-name'
+  | 'slider-missing-name'
+  | 'text-invalid-tag'
+  | 'progress-invalid-percentage'
+  | 'progress-missing-name'
+  | 'skeleton-invalid-rows'
+  | 'steps-active-out-of-range'
+  | 'timeline-item-attr-unknown'
 
 /** 一条初始化诊断 */
 export interface BzDiagnostic {

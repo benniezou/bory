@@ -115,9 +115,9 @@ export const BZ_EP_MIGRATION_BASELINE: readonly BzMigrationMetric[] = [
     instances: 400,
     files: 315,
     target: 'BzDrawer',
-    targetKind: 'component-deferred',
+    targetKind: 'component',
     batch: 3,
-    note: 'size carve-out 待裁定（D17）',
+    note: 'BzDrawer 已落盘（2027-01-01 集成树实测 400/315 与登记一致）；size carve-out 仍待裁定（D17），放行不等于批准执行',
   },
   {
     epTag: 'el-row',

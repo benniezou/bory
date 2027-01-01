@@ -105,9 +105,10 @@ describe('迁移基线 · 批次闸门', () => {
     assert.deepEqual(decision, { ok: true })
   })
 
-  it('batch 3 因栅格与 BzDrawer 未就绪被拒', () => {
+  it('batch 3 因栅格无组件目标被拒（BzDrawer 落盘后仍拒，理由变为 LAYOUT_TOKEN_ONLY）', () => {
     const decision = canMigrateBatch(3, EXISTING)
     assert.equal(decision.ok, false)
+    assert.match(decision.reason ?? '', /^el-row → LAYOUT_TOKEN_ONLY$/)
   })
 
   it('注入完整目标集后 batch 1 除挂起项外均可放行', () => {

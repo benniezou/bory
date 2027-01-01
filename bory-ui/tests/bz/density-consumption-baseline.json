@@ -35,17 +35,26 @@
         "src/components/Bz/BzBadge/BzBadge.types.ts",
         "src/components/Bz/BzBadge/BzBadge.vue",
         "src/components/Bz/BzButton/BzButton.vue",
+        "src/components/Bz/BzCheckTag/BzCheckTag.vue",
         "src/components/Bz/BzCheckbox/BzCheckbox.vue",
+        "src/components/Bz/BzColorPicker/BzColorPicker.vue",
+        "src/components/Bz/BzDivider/BzDivider.vue",
+        "src/components/Bz/BzDropdown/BzDropdown.vue",
         "src/components/Bz/BzFormItem/BzFormItem.vue",
         "src/components/Bz/BzInput/BzInput.vue",
         "src/components/Bz/BzInputNumber/BzInputNumber.types.ts",
         "src/components/Bz/BzInputNumber/BzInputNumber.vue",
+        "src/components/Bz/BzMessageBox/BzMessageBox.vue",
         "src/components/Bz/BzRadio/BzRadio.vue",
         "src/components/Bz/BzRadioGroup/BzRadioGroup.vue",
         "src/components/Bz/BzSelect/BzSelect.vue",
+        "src/components/Bz/BzSlider/BzSlider.vue",
+        "src/components/Bz/BzStep/BzStep.vue",
         "src/components/Bz/BzSwitch/BzSwitch.types.ts",
         "src/components/Bz/BzSwitch/BzSwitch.vue",
+        "src/components/Bz/BzTabs/BzTabs.vue",
         "src/components/Bz/BzTag/BzTag.vue",
+        "src/components/Bz/BzTree/BzTree.vue",
         "src/components/Bz/BzTreeSelect/BzTreeSelect.vue",
         "src/components/BzErp/ErpPagination/ErpPagination.vue",
         "src/components/BzErp/ErpUpload/ErpUpload.vue"
@@ -75,8 +84,13 @@
       ],
       "consumers": [
         "src/components/Bz/BzCheckboxGroup/BzCheckboxGroup.vue",
+        "src/components/Bz/BzDescriptions/BzDescriptions.vue",
+        "src/components/Bz/BzDescriptionsItem/BzDescriptionsItem.vue",
+        "src/components/Bz/BzDivider/BzDivider.vue",
+        "src/components/Bz/BzDropdown/BzDropdown.vue",
         "src/components/Bz/BzForm/BzForm.vue",
-        "src/components/Bz/BzRadioGroup/BzRadioGroup.vue"
+        "src/components/Bz/BzRadioGroup/BzRadioGroup.vue",
+        "src/components/Bz/BzTabs/BzTabs.vue"
       ]
     },
     "--bz-density-state": {
@@ -103,12 +117,18 @@
       ],
       "consumers": [
         "src/components/Bz/BzButton/BzButton.vue",
+        "src/components/Bz/BzColorPicker/BzColorPicker.vue",
+        "src/components/Bz/BzDropdown/BzDropdown.vue",
         "src/components/Bz/BzInput/BzInput.vue",
         "src/components/Bz/BzInputNumber/BzInputNumber.types.ts",
         "src/components/Bz/BzInputNumber/BzInputNumber.vue",
+        "src/components/Bz/BzMessageBox/BzMessageBox.vue",
         "src/components/Bz/BzRadioGroup/BzRadioGroup.vue",
         "src/components/Bz/BzSelect/BzSelect.vue",
+        "src/components/Bz/BzTabs/BzTabs.vue",
         "src/components/Bz/BzTextarea/BzTextarea.vue",
+        "src/components/Bz/BzTree/BzTree.types.ts",
+        "src/components/Bz/BzTree/BzTree.vue",
         "src/components/Bz/BzTreeSelect/BzTreeSelect.vue",
         "src/components/BzErp/ErpPagination/ErpPagination.vue",
         "src/components/BzErp/ErpUpload/ErpUpload.vue"
@@ -121,6 +141,12 @@
         "14px"
       ],
       "consumers": [
+        "src/components/Bz/BzDescriptions/BzDescriptions.vue",
+        "src/components/Bz/BzDescriptionsItem/BzDescriptionsItem.vue",
+        "src/components/Bz/BzDivider/BzDivider.vue",
+        "src/components/Bz/BzTable/BzTable.vue",
+        "src/components/Bz/BzTabs/BzTabs.vue",
+        "src/components/Bz/BzTree/BzTree.vue",
         "src/components/BzErp/ErpDataTable/ErpDataTable.vue"
       ]
     },
@@ -131,6 +157,7 @@
         "48px"
       ],
       "consumers": [
+        "src/components/Bz/BzTable/BzTable.vue",
         "src/components/BzErp/ErpDataTable/ErpDataTable.vue"
       ]
     }

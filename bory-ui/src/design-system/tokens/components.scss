@@ -118,6 +118,42 @@
   // ---------- Upload ----------
   --bz-comp-upload-dropzone-padding: var(--bz-space-stack-base);
   --bz-comp-upload-progress-height: 4px;
+
+  // ---------- Slider（wave-2 · BzSlider）----------
+  // 轨道按压热区高度 = 控件高度（密度驱动，下方密度作用域按档重声明）
+  --bz-comp-slider-hit-height: var(--bz-comp-control-height);
+  --bz-comp-slider-gutter: var(--bz-space-inline-sm);
+  --bz-comp-slider-rail-height: 4px;
+  --bz-comp-slider-handle-size: 16px;
+  --bz-comp-slider-mark-size: 2px;
+  --bz-comp-slider-rail-bg: var(--bz-color-surface-subtle);
+  --bz-comp-slider-fill-bg: var(--bz-color-action-primary);
+  --bz-comp-slider-handle-bg: var(--bz-color-surface-card);
+  --bz-comp-slider-handle-border: var(--bz-color-border-strong);
+  --bz-comp-slider-mark-bg: var(--bz-color-border-default);
+
+  // ---------- CheckTag（wave-2 · BzCheckTag，复用 Tag 结构令牌）----------
+  --bz-comp-check-tag-font-weight: 500;
+  --bz-comp-check-tag-icon-size: 12px;
+
+  // ---------- ColorPicker（wave-2 · BzColorPicker）----------
+  --bz-comp-color-picker-trigger-height: var(--bz-comp-control-height);
+  --bz-comp-color-picker-trigger-min-width: 120px;
+  --bz-comp-color-picker-trigger-padding-x: var(--bz-comp-control-padding-x);
+  --bz-comp-color-picker-gap: var(--bz-space-inline-xs);
+  --bz-comp-color-picker-swatch-size: var(--bz-comp-icon-size);
+  --bz-comp-color-picker-swatch-border: var(--bz-color-border-strong);
+  --bz-comp-color-picker-bg: var(--bz-color-surface-card);
+  --bz-comp-color-picker-border: var(--bz-color-border-default);
+  --bz-comp-color-picker-text: var(--bz-color-text-primary);
+  --bz-comp-color-picker-radius: var(--bz-radius-control);
+  --bz-comp-color-picker-empty-bg: var(--bz-color-surface-subtle);
+  --bz-comp-color-picker-panel-width: 220px;
+  --bz-comp-color-picker-panel-padding: var(--bz-space-stack-sm);
+  --bz-comp-color-picker-panel-gap: var(--bz-space-inline-sm);
+  --bz-comp-color-picker-native-height: var(--bz-comp-control-height-sm);
+  --bz-comp-color-picker-preset-size: var(--bz-comp-icon-size);
+  --bz-comp-color-picker-preset-gap: var(--bz-space-inline-xs);
 }
 
 // -------------------------------------------------------------
@@ -141,6 +177,10 @@
   --bz-comp-form-item-gap: var(--bz-density-gap);
   --bz-comp-control-padding-x: var(--bz-layout-gap);
   --bz-comp-input-padding-x: var(--bz-comp-control-padding-x);
+  // wave-2：依赖控件高度的组件令牌必须随作用域密度重算（var() 在声明元素求值）
+  --bz-comp-slider-hit-height: var(--bz-control-height);
+  --bz-comp-color-picker-trigger-height: var(--bz-control-height);
+  --bz-comp-color-picker-native-height: calc(var(--bz-control-height) - 4px);
 }
 
 [data-bz-density='compact'] {
@@ -162,4 +202,467 @@
   --bz-comp-drawer-size-default: 30%;
   --bz-comp-drawer-min-width: 240px;
   --bz-comp-drawer-viewport-gutter: 32px;
+}
+
+// -------------------------------------------------------------
+/* ==== BzTabs ==== */
+// 页签高度/内距/字号/内容留白三档随 data-bz-density（底部按档重声明，容器可覆盖）
+:root {
+  --bz-comp-tab-height: var(--bz-control-height, 40px);
+  --bz-comp-tab-padding-x: var(--bz-layout-gap, 12px);
+  --bz-comp-tab-font-size: var(--bz-table-font-size, 13px);
+  --bz-comp-tab-content-padding: var(--bz-density-gap, 12px);
+  --bz-comp-tab-ink-height: 2px;
+  --bz-comp-tab-close-size: var(--bz-comp-icon-size);
+  --bz-comp-tab-text: var(--bz-color-text-secondary);
+  --bz-comp-tab-active-text: var(--bz-color-action-primary);
+  --bz-comp-tab-hover-text: var(--bz-color-text-primary);
+  --bz-comp-tab-disabled-text: var(--bz-color-text-tertiary);
+  --bz-comp-tab-border: var(--bz-color-border-default);
+  --bz-comp-tab-card-bg: var(--bz-color-surface-subtle);
+  --bz-comp-tab-header-bg: var(--bz-color-surface-header);
+}
+
+/* ==== BzDivider ==== */
+// 上下留白与行内间距由密度档派生（standard 档≈ EP 默认观感）
+:root {
+  --bz-comp-divider-spacing-block: calc(var(--bz-space-stack-base, 16px) + var(--bz-density-gap, 12px));
+  --bz-comp-divider-spacing-inline: calc(var(--bz-density-gap, 12px) - var(--bz-space-inline-xs, 4px));
+  --bz-comp-divider-text-gap: var(--bz-space-inline-sm, 8px);
+  --bz-comp-divider-lead-basis: var(--bz-space-inline-sm, 8px);
+  --bz-comp-divider-vertical-height: calc(var(--bz-control-height, 40px) * 0.7);
+  --bz-comp-divider-line-color: var(--bz-color-border-default);
+  --bz-comp-divider-text-color: var(--bz-color-text-primary);
+  --bz-comp-divider-font-size: var(--bz-table-font-size, 13px);
+}
+
+// 局部密度覆盖：var() 在声明元素求值一次，容器上重设密度时必须在这里重声明
+[data-bz-density='compact'],
+[data-bz-density='standard'],
+[data-bz-density='comfortable'] {
+  --bz-comp-tab-height: var(--bz-control-height);
+  --bz-comp-tab-padding-x: var(--bz-layout-gap);
+  --bz-comp-tab-font-size: var(--bz-table-font-size);
+  --bz-comp-tab-content-padding: var(--bz-density-gap);
+  --bz-comp-divider-spacing-block: calc(var(--bz-space-stack-base) + var(--bz-density-gap));
+  --bz-comp-divider-spacing-inline: calc(var(--bz-density-gap) - var(--bz-space-inline-xs));
+  --bz-comp-divider-vertical-height: calc(var(--bz-control-height) * 0.7);
+  --bz-comp-divider-font-size: var(--bz-table-font-size);
+}
+
+/* ==== BzLink ==== */
+:root {
+  /* 图标与文字间隙（与 button 同用行内最小间距档） */
+  --bz-comp-link-gap: var(--bz-space-inline-xs);
+  /* 下划线偏移：em 单位随字号缩放，不用 px 字面值 */
+  --bz-comp-link-underline-offset: 0.15em;
+  /* 已访问色：复用主色按压档，避免自造色 */
+  --bz-comp-link-visited: var(--bz-color-action-primary-active);
+}
+
+/* ==== BzText ==== */
+:root {
+  /* bold 档字重（数值字重不涉 px/色值门禁） */
+  --bz-comp-text-font-weight-bold: 600;
+  /* 截断行间距：多行 clamp 用紧行高，避免裁切半行 */
+  --bz-comp-text-clamp-line-height: var(--bz-line-height-base);
+}
+
+/* ==== BzAlert ==== */
+/* 对标 el-alert（主仓 728 处）。内边距与字号属密度敏感量：
+   :root 给出「未初始化也可用」的缺省值，三档块按 compact/standard/comfortable 重声明。
+   档位值刻意写成字面值而非 var(--bz-density-gap)：--bz-density-gap 的量纲是「布局间距」
+   （8/12/16），alert 的内边距需要的是「文本块呼吸」，混用会让 alert 随布局间距一起跳档；
+   取值本身与密度刻度同序（递增且不超过布局档），不引入第二套密度事实。 */
+:root {
+  --bz-comp-alert-padding-block: 6px;
+  --bz-comp-alert-padding-inline: 12px;
+  --bz-comp-alert-font-size: 13px;
+  --bz-comp-alert-gap: var(--bz-space-inline-sm);
+  --bz-comp-alert-content-gap: var(--bz-space-inline-xs);
+  --bz-comp-alert-radius: var(--bz-radius-control);
+  --bz-comp-alert-title-font-weight: 600;
+  --bz-comp-alert-close-size: 22px;
+}
+
+[data-bz-density='compact'] {
+  --bz-comp-alert-padding-block: 4px;
+  --bz-comp-alert-padding-inline: 8px;
+  --bz-comp-alert-font-size: 12px;
+}
+
+[data-bz-density='standard'] {
+  --bz-comp-alert-padding-block: 6px;
+  --bz-comp-alert-padding-inline: 12px;
+  --bz-comp-alert-font-size: 13px;
+}
+
+[data-bz-density='comfortable'] {
+  --bz-comp-alert-padding-block: 8px;
+  --bz-comp-alert-padding-inline: 16px;
+  --bz-comp-alert-font-size: 14px;
+}
+
+/* ==== BzCard ==== */
+/* 对标 el-card（主仓 582 处）。头部高度与三处内距属密度敏感量，同样「:root 缺省 + 三档重声明」。
+   头部高度是 min-height（内容可撑高），不参与控件高度档位，因此不与 --bz-comp-control-height 同轴。 */
+:root {
+  --bz-comp-card-radius: var(--bz-radius-panel);
+  --bz-comp-card-header-height: 48px;
+  --bz-comp-card-header-padding-inline: 16px;
+  --bz-comp-card-header-gap: var(--bz-space-inline-sm);
+  --bz-comp-card-padding: 16px;
+  --bz-comp-card-title-font-size: var(--bz-font-size-lg);
+  --bz-comp-card-title-font-weight: 600;
+}
+
+[data-bz-density='compact'] {
+  --bz-comp-card-header-height: 40px;
+  --bz-comp-card-header-padding-inline: 12px;
+  --bz-comp-card-padding: 12px;
+}
+
+[data-bz-density='standard'] {
+  --bz-comp-card-header-height: 48px;
+  --bz-comp-card-header-padding-inline: 16px;
+  --bz-comp-card-padding: 16px;
+}
+
+[data-bz-density='comfortable'] {
+  --bz-comp-card-header-height: 56px;
+  --bz-comp-card-header-padding-inline: 20px;
+  --bz-comp-card-padding: 20px;
+}
+
+/* ==== BzProgress ==== */
+// 条厚缺省档随密度三档重声明（文件末尾按档覆盖）；
+// stroke-width 数字 API 由组件换算为 em 注入 --bz-progress-stroke，优先级高于本默认。
+// 条纹叠色用 text-inverse（亮色主题=近白），渐变透明段由组件内 transparent 关键字承担，
+// 不引入 rgba 字面（rgba 收敛门禁）。
+:root {
+  --bz-comp-progress-height: 6px;
+  --bz-comp-progress-track-bg: var(--bz-color-tone-mute-bg);
+  --bz-comp-progress-bar-bg: var(--bz-color-action-primary);
+  --bz-comp-progress-bar-success: var(--bz-color-status-success);
+  --bz-comp-progress-bar-warning: var(--bz-color-status-warning);
+  --bz-comp-progress-bar-exception: var(--bz-color-status-danger);
+  --bz-comp-progress-text-color: var(--bz-color-text-primary);
+  --bz-comp-progress-text-color-inside: var(--bz-color-text-inverse);
+  --bz-comp-progress-text-inside-font-size: var(--bz-font-size-xs);
+  --bz-comp-progress-text-gap: var(--bz-space-inline-sm);
+  --bz-comp-progress-radius: var(--bz-radius-pill);
+  --bz-comp-progress-stripe-color: var(--bz-color-surface-card);
+  --bz-comp-progress-stripe-size: 8px;
+  // 8px × 2√2：45° 条纹无缝流动一个周期的位移
+  --bz-comp-progress-stripe-distance: 22.63px;
+  --bz-comp-progress-indeterminate-width: 33%;
+  --bz-comp-progress-duration: 3s;
+}
+
+/* ==== BzSkeleton ==== */
+// 线条/标题高度是展示尺寸（非控件盒），按密度三档重声明见下。
+:root {
+  --bz-comp-skeleton-line-height: 16px;
+  --bz-comp-skeleton-title-height: 20px;
+  --bz-comp-skeleton-title-width: 45%;
+  --bz-comp-skeleton-line-tail-width: 61%;
+  --bz-comp-skeleton-gap: var(--bz-space-inline-sm);
+  --bz-comp-skeleton-radius: var(--bz-radius-control);
+  --bz-comp-skeleton-base: var(--bz-color-tone-mute-bg);
+  --bz-comp-skeleton-shine: var(--bz-color-surface-card);
+  --bz-comp-skeleton-duration: 1.4s;
+}
+
+/* ==== BzResult ==== */
+// 图标边长是展示尺寸（同 empty-image-size 口径），按密度三档重声明见下。
+:root {
+  --bz-comp-result-icon-size: 56px;
+  --bz-comp-result-gap: var(--bz-space-stack-sm);
+  --bz-comp-result-extra-gap: var(--bz-space-gap-base);
+  --bz-comp-result-padding-x: var(--bz-space-gap-base);
+  --bz-comp-result-padding-y: var(--bz-space-stack-base);
+  --bz-comp-result-title-font-size: var(--bz-font-size-lg);
+  --bz-comp-result-title-color: var(--bz-color-text-primary);
+  --bz-comp-result-sub-title-font-size: var(--bz-font-size-sm);
+  --bz-comp-result-sub-title-color: var(--bz-color-text-secondary);
+  --bz-comp-result-success-color: var(--bz-color-status-success);
+  --bz-comp-result-warning-color: var(--bz-color-status-warning);
+  --bz-comp-result-error-color: var(--bz-color-status-danger);
+  --bz-comp-result-info-color: var(--bz-color-status-info);
+}
+
+/* ==== BzProgress / BzSkeleton / BzResult 密度三档局部覆盖（Scoped Density）==== */
+[data-bz-density='compact'] {
+  --bz-comp-progress-height: 4px;
+  --bz-comp-skeleton-line-height: 12px;
+  --bz-comp-skeleton-title-height: 16px;
+  --bz-comp-result-icon-size: 44px;
+}
+
+[data-bz-density='standard'] {
+  --bz-comp-progress-height: 6px;
+  --bz-comp-skeleton-line-height: 16px;
+  --bz-comp-skeleton-title-height: 20px;
+  --bz-comp-result-icon-size: 56px;
+}
+
+[data-bz-density='comfortable'] {
+  --bz-comp-progress-height: 8px;
+  --bz-comp-skeleton-line-height: 18px;
+  --bz-comp-skeleton-title-height: 22px;
+  --bz-comp-result-icon-size: 64px;
+}
+
+/* ==== BzScrollArea ==== */
+/* el-scrollbar 路线 A 裁决（BZ-COMP/scrollbar.md）：CSS 原生滚动条工具类。
+ * 宽度 9px / 滑块透明描边 2px 与 element-overrides.scss §10 的全局 webkit 口径对齐，
+ * 保证 BZ 滚动区与旧页面观感一致；颜色全部收口到语义层，暗色主题自动跟随。 */
+:root {
+  --bz-comp-scrollbar-width: 9px;
+  --bz-comp-scrollbar-thumb-border: 2px;
+  --bz-comp-scrollbar-thumb: var(--bz-color-border-strong);
+  --bz-comp-scrollbar-thumb-hover: var(--bz-color-text-tertiary);
+  --bz-comp-scrollbar-track: transparent;
+  --bz-comp-scrollbar-radius: var(--bz-radius-pill);
+}
+
+// -------------------------------------------------------------
+// BzTree 组件令牌（2027-01-01 追加；契约证据见 docs/11-前端工程治理/BZ-COMP/tree-dropdown.md）
+// 行高取小号控件档、缩进取布局 gap、字号取表格档（与 BzTreeSelect / el-tree 实测密度一致）
+// -------------------------------------------------------------
+:root {
+  --bz-comp-tree-row-height: var(--bz-comp-control-height-sm, 28px);
+  --bz-comp-tree-indent: var(--bz-layout-gap, 12px);
+  --bz-comp-tree-font-size: var(--bz-comp-table-font-size, 13px);
+}
+
+// -------------------------------------------------------------
+// BzDropdown 组件令牌（同批追加）
+// 项高/横向内距与 BzInput 控件档同源（--bz-comp-control-height / -padding-x），
+// 面板留白取密度 gap 的一半（分隔线在项间用负偏移挂出）
+// -------------------------------------------------------------
+:root {
+  --bz-comp-dropdown-item-height: var(--bz-comp-control-height, 40px);
+  --bz-comp-dropdown-item-padding-x: var(--bz-comp-control-padding-x, 12px);
+  --bz-comp-dropdown-panel-padding: calc(var(--bz-density-gap, 12px) / 2);
+}
+
+// Scoped Density 重声明（同上方口径：依赖密度的组件令牌必须在密度作用域内再求值一次）
+[data-bz-density='compact'],
+[data-bz-density='standard'],
+[data-bz-density='comfortable'] {
+  --bz-comp-tree-row-height: var(--bz-comp-control-height-sm);
+  --bz-comp-tree-indent: var(--bz-layout-gap);
+  --bz-comp-tree-font-size: var(--bz-comp-table-font-size);
+  --bz-comp-dropdown-item-height: var(--bz-comp-control-height);
+  --bz-comp-dropdown-item-padding-x: var(--bz-comp-control-padding-x);
+  --bz-comp-dropdown-panel-padding: calc(var(--bz-density-gap) / 2);
+}
+
+/* ==== BzSteps / BzStep / BzTimeline / BzTimelineItem ==== */
+/* 与密度作用域并列声明：节点尺寸依赖 --bz-comp-control-height-sm，
+   局部 data-bz-density 容器内需要重新求值（见上方 Scoped Density 说明）。 */
+:root,
+[data-bz-density='compact'],
+[data-bz-density='standard'],
+[data-bz-density='comfortable'] {
+  --bz-comp-steps-node-size: var(--bz-comp-control-height-sm);
+  --bz-comp-steps-line-width: var(--bz-border-width);
+  --bz-comp-steps-gap: var(--bz-space-stack-sm);
+  --bz-comp-steps-title-gap: var(--bz-space-inline-xs);
+  --bz-comp-steps-desc-font-size: var(--bz-font-size-sm);
+  --bz-comp-timeline-node-size: var(--bz-comp-icon-size);
+  --bz-comp-timeline-node-size-large: calc(var(--bz-comp-icon-size) + 8px);
+  --bz-comp-timeline-line-width: var(--bz-border-width);
+  --bz-comp-timeline-gap: var(--bz-space-stack-sm);
+  --bz-comp-timeline-inline-gap: var(--bz-space-inline-sm);
+  --bz-comp-timeline-timestamp-font-size: var(--bz-font-size-sm);
+}
+
+/* ==== BzDescriptions ==== */
+// 描述列表的尺寸全部由密度档派生（不接受 size prop，同 BzButton D17 去尺寸口径）：
+//  · 字号 / 行高跟随 --bz-table-font-size，三档为 12 / 13 / 14；
+//  · 单元格内距跟随 --bz-density-gap，三档为 8 / 12 / 16（纵向取其一半，避免行高被撑爆）。
+:root {
+  --bz-comp-descriptions-gap: var(--bz-density-gap, 12px);
+  --bz-comp-descriptions-cell-padding-x: var(--bz-density-gap, 12px);
+  --bz-comp-descriptions-cell-padding-y: calc(var(--bz-density-gap, 12px) / 2);
+  --bz-comp-descriptions-font-size: var(--bz-table-font-size, 13px);
+  --bz-comp-descriptions-label-font-size: var(--bz-table-font-size, 13px);
+  --bz-comp-descriptions-line-height: calc(var(--bz-table-font-size, 13px) * 1.5);
+  --bz-comp-descriptions-empty-color: var(--bz-color-text-tertiary);
+  // 屏幕阅读器专用文本的尺寸（不是排版尺寸，故不做成三档）
+  --bz-comp-descriptions-sr-size: 1px;
+}
+
+// Scoped Density：以上除 sr-size / empty-color 外都随密度变化，
+// 必须在密度作用域内重声明，否则局部 [data-bz-density] 容器拿到的还是根上算好的字面值。
+[data-bz-density='compact'],
+[data-bz-density='standard'],
+[data-bz-density='comfortable'] {
+  --bz-comp-descriptions-gap: var(--bz-density-gap);
+  --bz-comp-descriptions-cell-padding-x: var(--bz-density-gap);
+  --bz-comp-descriptions-cell-padding-y: calc(var(--bz-density-gap) / 2);
+  --bz-comp-descriptions-font-size: var(--bz-table-font-size);
+  --bz-comp-descriptions-label-font-size: var(--bz-table-font-size);
+  --bz-comp-descriptions-line-height: calc(var(--bz-table-font-size) * 1.5);
+}
+
+// -------------------------------------------------------------
+// BZ-COMP/message 覆盖层组件（BzMessage / BzNotification / BzMessageBox / BzLoading）
+// 追加于文件末尾（不回插中部）；组件层只引用语义/主题/组件层令牌，无颜色字面量（BZ-R01）。
+// 尺寸轴（内距/字号/图标/spinner）在下方三个密度属性选择器上按档重声明，
+// 原因同「局部密度覆盖」注释：var() 在声明元素求值后按字面继承。
+// -------------------------------------------------------------
+:root {
+  /* ==== BzMessage ==== */
+  --bz-comp-message-z: calc(var(--bz-comp-overlay-z) + var(--bz-comp-overlay-z-step));
+  --bz-comp-message-list-offset: var(--bz-space-stack-base);
+  --bz-comp-message-list-gap: var(--bz-space-inline-xs);
+  --bz-comp-message-gap: var(--bz-space-inline-sm);
+  --bz-comp-message-max-width: 420px;
+  --bz-comp-message-radius: var(--bz-radius-panel);
+  --bz-comp-message-elevation: var(--bz-elevation-2);
+  --bz-comp-message-bg: var(--bz-color-surface-card);
+  --bz-comp-message-fg: var(--bz-color-text-primary);
+  --bz-comp-message-border: var(--bz-color-border-default);
+  --bz-comp-message-padding-y: 8px;
+  --bz-comp-message-padding-x: 12px;
+  --bz-comp-message-font-size: 13px;
+  --bz-comp-message-icon-size: 16px;
+  --bz-comp-message-info-fg: var(--bz-color-status-info);
+  --bz-comp-message-info-bg: var(--bz-color-tone-info-bg);
+  --bz-comp-message-info-border: var(--bz-color-tone-info-border);
+  --bz-comp-message-success-fg: var(--bz-color-status-success);
+  --bz-comp-message-success-bg: var(--bz-color-tone-ok-bg);
+  --bz-comp-message-success-border: var(--bz-color-tone-ok-border);
+  --bz-comp-message-warning-fg: var(--bz-color-status-warning);
+  --bz-comp-message-warning-bg: var(--bz-color-tone-warn-bg);
+  --bz-comp-message-warning-border: var(--bz-color-tone-warn-border);
+  --bz-comp-message-error-fg: var(--bz-color-status-danger);
+  --bz-comp-message-error-bg: var(--bz-color-tone-bad-bg);
+  --bz-comp-message-error-border: var(--bz-color-tone-bad-border);
+
+  /* ==== BzNotification ==== */
+  --bz-comp-notification-z: calc(var(--bz-comp-overlay-z) + var(--bz-comp-overlay-z-step) * 2);
+  --bz-comp-notification-list-offset: var(--bz-space-stack-base);
+  --bz-comp-notification-list-gap: var(--bz-space-inline-sm);
+  --bz-comp-notification-width: 360px;
+  --bz-comp-notification-radius: var(--bz-radius-panel);
+  --bz-comp-notification-elevation: var(--bz-elevation-2);
+  --bz-comp-notification-bg: var(--bz-color-surface-card);
+  --bz-comp-notification-fg: var(--bz-color-text-primary);
+  --bz-comp-notification-sub-fg: var(--bz-color-text-secondary);
+  --bz-comp-notification-border: var(--bz-color-border-subtle);
+  --bz-comp-notification-gap: var(--bz-space-inline-sm);
+  --bz-comp-notification-padding-y: 10px;
+  --bz-comp-notification-padding-x: 14px;
+  --bz-comp-notification-title-font-size: 14px;
+  --bz-comp-notification-body-font-size: 13px;
+  --bz-comp-notification-icon-size: 18px;
+  --bz-comp-notification-close-size: 20px;
+  --bz-comp-notification-rail-width: 3px;
+  --bz-comp-notification-info-fg: var(--bz-color-status-info);
+  --bz-comp-notification-info-bg: var(--bz-color-tone-info-bg);
+  --bz-comp-notification-success-fg: var(--bz-color-status-success);
+  --bz-comp-notification-success-bg: var(--bz-color-tone-ok-bg);
+  --bz-comp-notification-warning-fg: var(--bz-color-status-warning);
+  --bz-comp-notification-warning-bg: var(--bz-color-tone-warn-bg);
+  --bz-comp-notification-error-fg: var(--bz-color-status-danger);
+  --bz-comp-notification-error-bg: var(--bz-color-tone-bad-bg);
+
+  /* ==== BzMessageBox ==== */
+  --bz-comp-message-box-width: var(--bz-comp-dialog-width-sm);
+  --bz-comp-message-box-max-width: calc(100% - var(--bz-space-stack-base) * 2);
+  --bz-comp-message-box-radius: var(--bz-radius-overlay);
+  --bz-comp-message-box-elevation: var(--bz-comp-panel-elevation);
+  --bz-comp-message-box-bg: var(--bz-color-surface-card);
+  --bz-comp-message-box-fg: var(--bz-color-text-primary);
+  --bz-comp-message-box-sub-fg: var(--bz-color-text-secondary);
+  --bz-comp-message-box-border: var(--bz-color-border-default);
+  --bz-comp-message-box-gap: var(--bz-space-stack-sm);
+  --bz-comp-message-box-padding-y: 16px;
+  --bz-comp-message-box-padding-x: 20px;
+  --bz-comp-message-box-title-font-size: 16px;
+  --bz-comp-message-box-body-font-size: 14px;
+  --bz-comp-message-box-error-font-size: var(--bz-font-size-xs);
+  --bz-comp-message-box-icon-size: 22px;
+  --bz-comp-message-box-close-size: 24px;
+  --bz-comp-message-box-error-fg: var(--bz-color-status-danger);
+  --bz-comp-message-box-info-fg: var(--bz-color-status-info);
+  --bz-comp-message-box-success-fg: var(--bz-color-status-success);
+  --bz-comp-message-box-warning-fg: var(--bz-color-status-warning);
+  --bz-comp-message-box-error-bg: var(--bz-color-surface-subtle);
+  --bz-comp-message-box-input-border: var(--bz-color-border-default);
+
+  /* ==== BzLoading ==== */
+  --bz-comp-loading-z: calc(var(--bz-comp-overlay-z) + var(--bz-comp-overlay-z-step) * 3);
+  --bz-comp-loading-mask: var(--bz-comp-mask-color);
+  --bz-comp-loading-fg: var(--bz-color-text-inverse);
+  --bz-comp-loading-gap: var(--bz-space-inline-sm);
+  --bz-comp-loading-padding: var(--bz-space-stack-sm);
+  --bz-comp-loading-radius: var(--bz-radius-panel);
+  --bz-comp-loading-spinner-size: 28px;
+  --bz-comp-loading-ring-width: var(--bz-comp-spinner-ring-width);
+  --bz-comp-loading-text-font-size: 13px;
+}
+
+[data-bz-density='compact'] {
+  --bz-comp-message-padding-y: 6px;
+  --bz-comp-message-padding-x: 10px;
+  --bz-comp-message-font-size: 12px;
+  --bz-comp-message-icon-size: 14px;
+  --bz-comp-notification-padding-y: 8px;
+  --bz-comp-notification-padding-x: 12px;
+  --bz-comp-notification-title-font-size: 13px;
+  --bz-comp-notification-body-font-size: 12px;
+  --bz-comp-notification-icon-size: 16px;
+  --bz-comp-notification-close-size: 18px;
+  --bz-comp-message-box-padding-y: 12px;
+  --bz-comp-message-box-padding-x: 16px;
+  --bz-comp-message-box-title-font-size: 15px;
+  --bz-comp-message-box-body-font-size: 13px;
+  --bz-comp-message-box-icon-size: 18px;
+  --bz-comp-loading-spinner-size: 24px;
+  --bz-comp-loading-text-font-size: 12px;
+}
+
+[data-bz-density='standard'] {
+  --bz-comp-message-padding-y: 8px;
+  --bz-comp-message-padding-x: 12px;
+  --bz-comp-message-font-size: 13px;
+  --bz-comp-message-icon-size: 16px;
+  --bz-comp-notification-padding-y: 10px;
+  --bz-comp-notification-padding-x: 14px;
+  --bz-comp-notification-title-font-size: 14px;
+  --bz-comp-notification-body-font-size: 13px;
+  --bz-comp-notification-icon-size: 18px;
+  --bz-comp-notification-close-size: 20px;
+  --bz-comp-message-box-padding-y: 16px;
+  --bz-comp-message-box-padding-x: 20px;
+  --bz-comp-message-box-title-font-size: 16px;
+  --bz-comp-message-box-body-font-size: 14px;
+  --bz-comp-message-box-icon-size: 22px;
+  --bz-comp-loading-spinner-size: 28px;
+  --bz-comp-loading-text-font-size: 13px;
+}
+
+[data-bz-density='comfortable'] {
+  --bz-comp-message-padding-y: 10px;
+  --bz-comp-message-padding-x: 14px;
+  --bz-comp-message-font-size: 14px;
+  --bz-comp-message-icon-size: 18px;
+  --bz-comp-notification-padding-y: 12px;
+  --bz-comp-notification-padding-x: 16px;
+  --bz-comp-notification-title-font-size: 15px;
+  --bz-comp-notification-body-font-size: 14px;
+  --bz-comp-notification-icon-size: 20px;
+  --bz-comp-notification-close-size: 22px;
+  --bz-comp-message-box-padding-y: 20px;
+  --bz-comp-message-box-padding-x: 24px;
+  --bz-comp-message-box-title-font-size: 17px;
+  --bz-comp-message-box-body-font-size: 15px;
+  --bz-comp-message-box-icon-size: 26px;
+  --bz-comp-loading-spinner-size: 32px;
+  --bz-comp-loading-text-font-size: 14px;
 }
