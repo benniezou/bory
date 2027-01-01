@@ -108,7 +108,7 @@ export const BZ_EP_MIGRATION_BASELINE: readonly BzMigrationMetric[] = [
     target: 'BzTreeSelect',
     targetKind: 'component',
     batch: 2,
-    note: '目标件未落盘；依赖 el-tree 数据契约',
+    note: '批准动作③ 已落盘为「选择器壳 + BzTree 面板」（2027-01-01 集成树实测 49/40 与登记一致）：`:props` 49、`:data` 49、v-model 48、`node-key` 36、`value-key` 15 全部接线，取值键优先级与 EP tree.ts 同序；`show-checkbox`/`check-strictly`/`default-expand-all`/`filterable`/`lazy`/`accordion` 实测均 0 处，由 BzTree 底座承载但不作迁移前置；`filterable` 语义（EP filterNodeMethod 默认大小写不敏感）未移植，留待有调用点时另批裁决',
   },
   {
     epTag: 'el-drawer',

@@ -150,8 +150,9 @@ const CASES: Case[] = [
     activate: async () => {
       fireClick(document.body.querySelector('.bz-tree-select__trigger')!)
       await flushUi()
-      // 面板 Teleport 到 body
-      const item = document.body.querySelector('.bz-tree-select__item')
+      // 面板 Teleport 到 body。批准动作③ 后面板是 BzTree，行元素为 `.bz-tree__node`
+      //（旧 `__item` 类随重构删除）；数据 `[{ value:'a' }]` 无子级即叶子，点击必须入值。
+      const item = document.body.querySelector('.bz-tree__node')
       if (item) fireClick(item)
       await flushUi()
     },

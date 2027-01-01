@@ -287,6 +287,19 @@ const treeData: BzTreeNode[] = [
 ]
 const treeEmpty: BzTreeNode[] = []
 
+/** 真实业务形态（el-tree-select 49 处调用点全部这样写）：字段名与 value/label 不同名，靠 fields 映射 */
+const orgTreeData: BzTreeData[] = [
+  {
+    id: 'east',
+    orgName: '华东大区',
+    children: [{ id: 'east-sh', orgName: '上海公司' }, { id: 'east-sz', orgName: '苏州公司', off: true }],
+  },
+  { id: 'north', orgName: '华北大区', children: [{ id: 'north-bj', orgName: '北京公司' }] },
+]
+const orgTreeFields = { label: 'orgName', value: 'id', children: 'children', disabled: 'off' }
+const orgTreeValue = ref<string | number | null>('east-sh')
+const orgTreeStrict = ref<string | number | null>('east')
+
 function refresh(): void {
   snapshot.value = getBzSnapshot()
 }
@@ -1590,15 +1603,27 @@ function onDemoDpChange(value: BzDatePickerModelValue): void {
         Esc 关闭并把焦点还给触发器。
       </p>
 
-      <h3 class="sc__h3">BzTreeSelect（层级数据，panel role=tree，children 常显按 depth 缩进）</h3>
+      <h3 class="sc__h3">BzTreeSelect（选择器壳 + BzTree 面板：逐层展开渲染，取值键 fields.value &gt; node-key &gt; value-key）</h3>
       <div class="sc__row">
         <BzTreeSelect v-model="treeValue" :data="treeData" placeholder="选择产线 / 工位" />
         <BzTreeSelect v-model="treeMulti" :data="treeData" multiple placeholder="多选工位" />
         <BzTreeSelect :data="treeEmpty" empty-text="该车间暂无工位" placeholder="空数据" />
-        <span class="sc__hint">单选：{{ String(treeValue ?? 'null') }} · 多选：{{ treeMulti.join(', ') || '（空）' }}</span>
+        <BzTreeSelect v-model="orgTreeValue" :data="orgTreeData" :fields="orgTreeFields" placeholder="字段重映射（EP :props 同形）" />
+        <BzTreeSelect
+          v-model="orgTreeStrict"
+          :data="orgTreeData"
+          :fields="orgTreeFields"
+          check-strictly
+          placeholder="check-strictly：父节点可独立入值"
+        />
+        <span class="sc__hint">
+          单选：{{ String(treeValue ?? 'null') }} · 多选：{{ treeMulti.join(', ') || '（空）' }} · 映射：{{ String(orgTreeValue ?? 'null') }} · 严格：{{ String(orgTreeStrict ?? 'null') }}
+        </span>
       </div>
       <p class="sc__hint">
-        键盘：↑↓ 移动、→ / ← 展开收拢、Home / End 到首尾、Space 选中；父节点自身可选（children 常显，不做虚拟滚动与展开动画）。
+        键盘：↑↓ 移动、→ / ← 展开收拢、Home / End 到首尾、Enter 取当前行、Esc 关闭并把焦点还给触发框。
+        未开复选框时只有叶子可入值，点父节点行只展开（EP onNodeClick 同口径）；check-strictly 下父节点可独立入值且行点击不再展开。
+        打开面板会自动展开「已选值的父链」，折叠层级里的选中项照样回显标签。
       </p>
     </section>
 

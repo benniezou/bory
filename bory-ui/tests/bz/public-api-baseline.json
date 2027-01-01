@@ -813,13 +813,25 @@
   },
   "BzTreeSelect": {
     "props": [
+      "accordion",
+      "ariaLabel",
+      "checkStrictly",
       "clearable",
       "data",
+      "defaultExpandAll",
+      "defaultExpandedKeys",
       "disabled",
       "emptyText",
+      "expandOnClickNode",
+      "fields",
+      "lazy",
+      "load",
       "modelValue",
       "multiple",
-      "placeholder"
+      "nodeKey",
+      "placeholder",
+      "showCheckbox",
+      "valueKey"
     ],
     "emits": [
       "change",

@@ -330,11 +330,6 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
   BzTreeSelect: [
     'bz-tree-select',
     'bz-tree-select__clear',
-    'bz-tree-select__empty',
-    'bz-tree-select__item',
-    'bz-tree-select__item--active',
-    'bz-tree-select__item--disabled',
-    'bz-tree-select__item--selected',
     'bz-tree-select__panel',
     'bz-tree-select__placeholder',
     'bz-tree-select__trigger',
