@@ -57,6 +57,7 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
       'BzCheckbox',
       'BzCheckboxGroup',
       'BzDialog',
+      'BzDrawer',
       'BzEmpty',
       'BzForm',
       'BzFormItem',

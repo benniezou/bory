@@ -21,6 +21,7 @@ export type BzSelectorOwner =
   | 'BzButtonGroup'
   | 'BzInput'
   | 'BzDialog'
+  | 'BzDrawer'
   | 'BzSelect'
   | 'BzCheckbox'
   | 'BzCheckboxGroup'
@@ -107,6 +108,24 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
     'bz-dialog__footer',
     'bz-dialog__header',
     'bz-dialog__title',
+  ],
+  BzDrawer: [
+    'bz-drawer',
+    'bz-drawer--bttb',
+    'bz-drawer--ltr',
+    'bz-drawer--rtl',
+    'bz-drawer--ttb',
+    'bz-drawer-enter-active',
+    'bz-drawer-enter-from',
+    'bz-drawer-layer',
+    'bz-drawer-leave-active',
+    'bz-drawer-leave-to',
+    'bz-drawer-mask',
+    'bz-drawer__body',
+    'bz-drawer__close',
+    'bz-drawer__footer',
+    'bz-drawer__header',
+    'bz-drawer__title',
   ],
   BzSelect: [
     'bz-popper',

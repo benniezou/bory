@@ -154,3 +154,12 @@
 [data-bz-density='comfortable'] {
   --bz-comp-empty-image-size: 80px;
 }
+
+/* ==== BzDrawer ==== */
+// 抽屉沿弹出轴的尺寸属「尺寸轴」而非密度轴：默认尺寸用比例值，
+// 业务侧显式传 CSS 长度（实测 400 例全部显式：329 px / 70 % / 1 动态）。
+:root {
+  --bz-comp-drawer-size-default: 30%;
+  --bz-comp-drawer-min-width: 240px;
+  --bz-comp-drawer-viewport-gutter: 32px;
+}

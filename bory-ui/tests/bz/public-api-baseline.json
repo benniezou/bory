@@ -10,12 +10,6 @@
     ],
     "emits": []
   },
-  "BzButtonGroup": {
-    "props": [
-      "block"
-    ],
-    "emits": []
-  },
   "BzButton": {
     "props": [
       "appearance",
@@ -30,6 +24,12 @@
     "emits": [
       "click"
     ]
+  },
+  "BzButtonGroup": {
+    "props": [
+      "block"
+    ],
+    "emits": []
   },
   "BzCheckbox": {
     "props": [
@@ -64,6 +64,25 @@
       "closeOnEsc",
       "closeOnMask",
       "destroyOnClose",
+      "modelValue",
+      "showClose",
+      "size",
+      "title"
+    ],
+    "emits": [
+      "close",
+      "closed",
+      "open",
+      "update:modelValue"
+    ]
+  },
+  "BzDrawer": {
+    "props": [
+      "beforeClose",
+      "closeOnEsc",
+      "closeOnMask",
+      "destroyOnClose",
+      "direction",
       "modelValue",
       "showClose",
       "size",
