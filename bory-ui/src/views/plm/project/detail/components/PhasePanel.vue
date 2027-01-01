@@ -177,12 +177,14 @@ load()
       </el-table-column>
       <el-table-column label="操作" width="280" fixed="right" align="center">
         <template #default="{ row }">
-          <BzButton v-if="canEdit(row)" variant="primary" appearance="link" @click="phaseDialog?.open(row)">编辑</BzButton>
-          <BzButton v-if="row.status === 'NOT_STARTED'" variant="primary" appearance="link" @click="handleStart(row)">开始</BzButton>
-          <BzButton v-if="row.status === 'IN_PROGRESS'" variant="primary" appearance="link" @click="handleComplete(row)">完成</BzButton>
-          <BzButton v-if="row.gateRequired === 1" variant="primary" appearance="link" @click="openGate(row)">评审登记</BzButton>
-          <BzButton variant="primary" appearance="link" @click="openHistory(row)">履历</BzButton>
-          <BzButton v-if="canDelete(row)" variant="danger" appearance="link" @click="handleDelete(row)">删除</BzButton>
+          <div class="erp-table-actions">
+            <BzButton v-if="canEdit(row)" variant="primary" appearance="link" @click="phaseDialog?.open(row)">编辑</BzButton>
+            <BzButton v-if="row.status === 'NOT_STARTED'" variant="primary" appearance="link" @click="handleStart(row)">开始</BzButton>
+            <BzButton v-if="row.status === 'IN_PROGRESS'" variant="primary" appearance="link" @click="handleComplete(row)">完成</BzButton>
+            <BzButton v-if="row.gateRequired === 1" variant="primary" appearance="link" @click="openGate(row)">评审登记</BzButton>
+            <BzButton variant="primary" appearance="link" @click="openHistory(row)">履历</BzButton>
+            <BzButton v-if="canDelete(row)" variant="danger" appearance="link" @click="handleDelete(row)">删除</BzButton>
+          </div>
         </template>
       </el-table-column>
     </el-table>

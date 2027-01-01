@@ -1140,34 +1140,36 @@ onMounted(() => {
       </el-table-column>
       <el-table-column label="操作" width="250" align="center" fixed="right">
         <template #default="scope">
-          <BzButton v-hasPermi="['pm:project:query']" variant="primary" appearance="link" @click="openDetailById(scope.row.id)">详情</BzButton>
-          <BzButton
-            v-if="canEditProject(scope.row)"
-            v-hasPermi="['pm:project:edit']"
-            variant="primary" appearance="link"
-            @click="openForm(scope.row)"
-          >编辑</BzButton>
-          <BzButton
-            v-if="canDeleteProject(scope.row)"
-            v-hasPermi="['pm:project:remove']"
-            variant="danger" appearance="link"
-            @click="handleDelete(scope.row)"
-          >删除</BzButton>
-          <el-dropdown
-            v-if="statusActions(scope.row.status).length"
-            v-hasPermi="['pm:project:status']"
-            trigger="click"
-            @command="(command: string) => handleStatusCommand(scope.row, command)"
-          >
-            <el-button link type="primary" icon="ArrowDown">状态</el-button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item v-for="action in statusActions(scope.row.status)" :key="action.value" :command="action.value">
-                  {{ action.label }}
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+          <div class="erp-table-actions">
+            <BzButton v-hasPermi="['pm:project:query']" variant="primary" appearance="link" @click="openDetailById(scope.row.id)">详情</BzButton>
+            <BzButton
+              v-if="canEditProject(scope.row)"
+              v-hasPermi="['pm:project:edit']"
+              variant="primary" appearance="link"
+              @click="openForm(scope.row)"
+            >编辑</BzButton>
+            <BzButton
+              v-if="canDeleteProject(scope.row)"
+              v-hasPermi="['pm:project:remove']"
+              variant="danger" appearance="link"
+              @click="handleDelete(scope.row)"
+            >删除</BzButton>
+            <el-dropdown
+              v-if="statusActions(scope.row.status).length"
+              v-hasPermi="['pm:project:status']"
+              trigger="click"
+              @command="(command: string) => handleStatusCommand(scope.row, command)"
+            >
+              <el-button link type="primary" icon="ArrowDown">状态</el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item v-for="action in statusActions(scope.row.status)" :key="action.value" :command="action.value">
+                    {{ action.label }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -1395,40 +1397,42 @@ onMounted(() => {
               </el-table-column>
               <el-table-column label="操作" width="400" align="center" fixed="right">
                 <template #default="scope">
-                  <BzButton
-                    v-if="canEditPhase(scope.row)"
-                    v-hasPermi="['pm:project:edit']"
-                    variant="primary" appearance="link"
-                    @click="openPhase(scope.row)"
-                  >编辑</BzButton>
-                  <el-button
-                    v-if="scope.row.status === 'NOT_STARTED'"
-                    v-hasPermi="['pm:project:edit']"
-                    link
-                    type="success"
-                    @click="handleStartPhase(scope.row)"
-                  >开始</el-button>
-                  <el-button
-                    v-if="scope.row.status === 'IN_PROGRESS'"
-                    v-hasPermi="['pm:project:edit']"
-                    link
-                    type="success"
-                    @click="handleCompletePhase(scope.row)"
-                  >完成</el-button>
-                  <el-button
-                    v-if="scope.row.status !== 'CANCELLED'"
-                    v-hasPermi="['pm:project:edit']"
-                    link
-                    type="warning"
-                    @click="openGate(scope.row)"
-                  >评审结果</el-button>
-                  <BzButton v-hasPermi="['pm:project:edit']" variant="primary" appearance="link" @click="openReview(scope.row)">提交评审</BzButton>
-                  <BzButton
-                    v-if="canDeletePhase(scope.row)"
-                    v-hasPermi="['pm:project:edit']"
-                    variant="danger" appearance="link"
-                    @click="handleDeletePhase(scope.row)"
-                  >删除</BzButton>
+                  <div class="erp-table-actions">
+                    <BzButton
+                      v-if="canEditPhase(scope.row)"
+                      v-hasPermi="['pm:project:edit']"
+                      variant="primary" appearance="link"
+                      @click="openPhase(scope.row)"
+                    >编辑</BzButton>
+                    <el-button
+                      v-if="scope.row.status === 'NOT_STARTED'"
+                      v-hasPermi="['pm:project:edit']"
+                      link
+                      type="success"
+                      @click="handleStartPhase(scope.row)"
+                    >开始</el-button>
+                    <el-button
+                      v-if="scope.row.status === 'IN_PROGRESS'"
+                      v-hasPermi="['pm:project:edit']"
+                      link
+                      type="success"
+                      @click="handleCompletePhase(scope.row)"
+                    >完成</el-button>
+                    <el-button
+                      v-if="scope.row.status !== 'CANCELLED'"
+                      v-hasPermi="['pm:project:edit']"
+                      link
+                      type="warning"
+                      @click="openGate(scope.row)"
+                    >评审结果</el-button>
+                    <BzButton v-hasPermi="['pm:project:edit']" variant="primary" appearance="link" @click="openReview(scope.row)">提交评审</BzButton>
+                    <BzButton
+                      v-if="canDeletePhase(scope.row)"
+                      v-hasPermi="['pm:project:edit']"
+                      variant="danger" appearance="link"
+                      @click="handleDeletePhase(scope.row)"
+                    >删除</BzButton>
+                  </div>
                 </template>
               </el-table-column>
             </el-table>

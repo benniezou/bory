@@ -341,8 +341,10 @@ load()
         </el-table-column>
         <el-table-column label="操作" width="190" fixed="right" align="center">
           <template #default="{ row }">
-            <BzButton variant="primary" appearance="link" @click="openDialog(row)">登记评审</BzButton>
-            <BzButton variant="primary" appearance="link" @click="openHistory(row)">评审履历</BzButton>
+            <div class="erp-table-actions">
+              <BzButton variant="primary" appearance="link" @click="openDialog(row)">登记评审</BzButton>
+              <BzButton variant="primary" appearance="link" @click="openHistory(row)">评审履历</BzButton>
+            </div>
           </template>
         </el-table-column>
       </el-table>

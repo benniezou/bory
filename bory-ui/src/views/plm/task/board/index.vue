@@ -395,24 +395,26 @@ loadAll()
         </el-table-column>
         <el-table-column label="操作" width="160" fixed="right" align="center">
           <template #default="{ row }">
-            <BzButton variant="primary" appearance="link" @click="openDetail(row)">详情</BzButton>
-            <BzButton v-if="row.status !== 'COMPLETED' && row.status !== 'CANCELLED'" variant="primary" appearance="link" @click="taskDialog?.open(row)">
-              编辑
-            </BzButton>
-            <el-dropdown
-              v-if="taskActionDefs(row.status).length > 0"
-              trigger="click"
-              @command="(cmd: string) => handleRowAction(row, cmd)"
-            >
-              <BzButton variant="primary" appearance="link">动作</BzButton>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item v-for="item in taskActionDefs(row.status)" :key="item.value" :command="item.value">
-                    {{ item.label }}
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
+            <div class="erp-table-actions">
+              <BzButton variant="primary" appearance="link" @click="openDetail(row)">详情</BzButton>
+              <BzButton v-if="row.status !== 'COMPLETED' && row.status !== 'CANCELLED'" variant="primary" appearance="link" @click="taskDialog?.open(row)">
+                编辑
+              </BzButton>
+              <el-dropdown
+                v-if="taskActionDefs(row.status).length > 0"
+                trigger="click"
+                @command="(cmd: string) => handleRowAction(row, cmd)"
+              >
+                <BzButton variant="primary" appearance="link">动作</BzButton>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item v-for="item in taskActionDefs(row.status)" :key="item.value" :command="item.value">
+                      {{ item.label }}
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -515,8 +517,10 @@ loadAll()
             <el-table-column label="操作" width="110" align="center">
               <template #default="{ row }">
                 <template v-if="memberCanChange(row)">
-                  <BzButton variant="primary" appearance="link" @click="handleMemberAction(row, 'COMPLETED')">完成</BzButton>
-                  <BzButton variant="danger" appearance="link" @click="handleMemberAction(row, 'WITHDRAWN')">退出</BzButton>
+                  <div class="erp-table-actions">
+                    <BzButton variant="primary" appearance="link" @click="handleMemberAction(row, 'COMPLETED')">完成</BzButton>
+                    <BzButton variant="danger" appearance="link" @click="handleMemberAction(row, 'WITHDRAWN')">退出</BzButton>
+                  </div>
                 </template>
                 <span v-else class="muted">-</span>
               </template>

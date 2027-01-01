@@ -359,23 +359,25 @@ if (route.query.create === '1') {
       </el-table-column>
       <el-table-column label="操作" width="150" fixed="right" align="center">
         <template #default="{ row }">
-          <BzButton variant="primary" appearance="link" @click="openWorkbench(row)">工作台</BzButton>
-          <BzButton variant="primary" appearance="link" @click="openEdit(row)">编辑</BzButton>
-          <el-dropdown
-            v-if="statusActions(row.status).length > 0"
-            trigger="click"
-            @command="(cmd: string) => handleStatusCommand(cmd, row)"
-          >
-            <BzButton variant="primary" appearance="link">状态</BzButton>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item v-for="item in statusActions(row.status)" :key="item.value" :command="item.value">
-                  {{ item.label }}
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-          <BzButton v-if="canDelete(row)" variant="danger" appearance="link" @click="handleDelete(row)">删除</BzButton>
+          <div class="erp-table-actions">
+            <BzButton variant="primary" appearance="link" @click="openWorkbench(row)">工作台</BzButton>
+            <BzButton variant="primary" appearance="link" @click="openEdit(row)">编辑</BzButton>
+            <el-dropdown
+              v-if="statusActions(row.status).length > 0"
+              trigger="click"
+              @command="(cmd: string) => handleStatusCommand(cmd, row)"
+            >
+              <BzButton variant="primary" appearance="link">状态</BzButton>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item v-for="item in statusActions(row.status)" :key="item.value" :command="item.value">
+                    {{ item.label }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+            <BzButton v-if="canDelete(row)" variant="danger" appearance="link" @click="handleDelete(row)">删除</BzButton>
+          </div>
         </template>
       </el-table-column>
     </el-table>

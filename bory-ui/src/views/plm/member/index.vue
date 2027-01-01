@@ -158,8 +158,10 @@ load()
         <el-table-column label="操作" width="130" fixed="right" align="center">
           <template #default="{ row }">
             <template v-if="row.memberStatus !== 'LEFT'">
-              <BzButton variant="primary" appearance="link" @click="openDialog(row)">编辑</BzButton>
-              <BzButton variant="danger" appearance="link" @click="handleLeave(row)">退出</BzButton>
+              <div class="erp-table-actions">
+                <BzButton variant="primary" appearance="link" @click="openDialog(row)">编辑</BzButton>
+                <BzButton variant="danger" appearance="link" @click="handleLeave(row)">退出</BzButton>
+              </div>
             </template>
             <span v-else class="muted">-</span>
           </template>

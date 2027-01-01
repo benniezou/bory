@@ -797,68 +797,70 @@ getList()
       </el-table-column>
       <el-table-column label="操作" width="280" align="center" fixed="right">
         <template #default="{ row }">
-          <BzButton v-hasPermi="['pm:budget:query']" variant="primary" appearance="link" @click="handleDetail(row)">
-            详情
-          </BzButton>
-          <BzButton
-            v-if="isDraft(row)"
-            v-hasPermi="['pm:budget:edit']"
-            variant="primary" appearance="link"
-            @click="openEdit(row)"
-          >
-            编辑
-          </BzButton>
-          <el-button
-            v-if="isDraft(row)"
-            v-hasPermi="['pm:budget:edit']"
-            link
-            type="success"
-            @click="handleActivate(row)"
-          >
-            生效
-          </el-button>
-          <el-button
-            v-if="canAllocate(row)"
-            v-hasPermi="['pm:budget:allocation']"
-            link
-            type="warning"
-            @click="openAllocation(row)"
-          >
-            分配
-          </el-button>
-          <el-button
-            v-if="isActive(row)"
-            v-hasPermi="['pm:budget:change']"
-            link
-            type="warning"
-            @click="openChange(row)"
-          >
-            调整
-          </el-button>
-          <BzButton
-            v-if="isActive(row)"
-            v-hasPermi="['pm:budget:edit']"
-            variant="danger" appearance="link"
-            @click="handleFreeze(row)"
-          >
-            冻结
-          </BzButton>
-          <BzButton
-            v-if="canShowHistory(row)"
-            v-hasPermi="['pm:budget:query']"
-            variant="primary" appearance="link"
-            @click="openHistory(row)"
-          >
-            履历
-          </BzButton>
-          <BzButton
-            v-if="isDraft(row)"
-            v-hasPermi="['pm:budget:remove']"
-            variant="danger" appearance="link"
-            @click="handleDelete(row)"
-          >
-            删除
-          </BzButton>
+          <div class="erp-table-actions">
+            <BzButton v-hasPermi="['pm:budget:query']" variant="primary" appearance="link" @click="handleDetail(row)">
+              详情
+            </BzButton>
+            <BzButton
+              v-if="isDraft(row)"
+              v-hasPermi="['pm:budget:edit']"
+              variant="primary" appearance="link"
+              @click="openEdit(row)"
+            >
+              编辑
+            </BzButton>
+            <el-button
+              v-if="isDraft(row)"
+              v-hasPermi="['pm:budget:edit']"
+              link
+              type="success"
+              @click="handleActivate(row)"
+            >
+              生效
+            </el-button>
+            <el-button
+              v-if="canAllocate(row)"
+              v-hasPermi="['pm:budget:allocation']"
+              link
+              type="warning"
+              @click="openAllocation(row)"
+            >
+              分配
+            </el-button>
+            <el-button
+              v-if="isActive(row)"
+              v-hasPermi="['pm:budget:change']"
+              link
+              type="warning"
+              @click="openChange(row)"
+            >
+              调整
+            </el-button>
+            <BzButton
+              v-if="isActive(row)"
+              v-hasPermi="['pm:budget:edit']"
+              variant="danger" appearance="link"
+              @click="handleFreeze(row)"
+            >
+              冻结
+            </BzButton>
+            <BzButton
+              v-if="canShowHistory(row)"
+              v-hasPermi="['pm:budget:query']"
+              variant="primary" appearance="link"
+              @click="openHistory(row)"
+            >
+              履历
+            </BzButton>
+            <BzButton
+              v-if="isDraft(row)"
+              v-hasPermi="['pm:budget:remove']"
+              variant="danger" appearance="link"
+              @click="handleDelete(row)"
+            >
+              删除
+            </BzButton>
+          </div>
         </template>
       </el-table-column>
     </el-table>

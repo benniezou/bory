@@ -1103,24 +1103,26 @@ getTaskList()
           </el-table-column>
           <el-table-column label="操作" width="235" align="center" fixed="right">
             <template #default="scope">
-              <BzButton v-hasPermi="['pm:task:query']" variant="primary" appearance="link" @click="openTaskDetail(scope.row)">详情</BzButton>
-              <BzButton v-hasPermi="['pm:task:edit']" variant="primary" appearance="link" @click="handleEditTask(scope.row)">编辑</BzButton>
-              <BzButton v-hasPermi="['pm:task:remove']" variant="danger" appearance="link" @click="handleDeleteTask(scope.row)">删除</BzButton>
-              <el-dropdown
-                v-hasPermi="['pm:task:progress']"
-                trigger="click"
-                :disabled="availableActions(scope.row.status).length === 0"
-                @command="(cmd: string) => handleActionCommand(scope.row, cmd)"
-              >
-                <BzButton variant="primary" appearance="link" :disabled="availableActions(scope.row.status).length === 0">动作</BzButton>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item v-for="action in availableActions(scope.row.status)" :key="action" :command="action">
-                      {{ TASK_ACTION_LABEL[action] }}
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
+              <div class="erp-table-actions">
+                <BzButton v-hasPermi="['pm:task:query']" variant="primary" appearance="link" @click="openTaskDetail(scope.row)">详情</BzButton>
+                <BzButton v-hasPermi="['pm:task:edit']" variant="primary" appearance="link" @click="handleEditTask(scope.row)">编辑</BzButton>
+                <BzButton v-hasPermi="['pm:task:remove']" variant="danger" appearance="link" @click="handleDeleteTask(scope.row)">删除</BzButton>
+                <el-dropdown
+                  v-hasPermi="['pm:task:progress']"
+                  trigger="click"
+                  :disabled="availableActions(scope.row.status).length === 0"
+                  @command="(cmd: string) => handleActionCommand(scope.row, cmd)"
+                >
+                  <BzButton variant="primary" appearance="link" :disabled="availableActions(scope.row.status).length === 0">动作</BzButton>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item v-for="action in availableActions(scope.row.status)" :key="action" :command="action">
+                        {{ TASK_ACTION_LABEL[action] }}
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
             </template>
           </el-table-column>
         </el-table>

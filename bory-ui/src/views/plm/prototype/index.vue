@@ -444,10 +444,12 @@ getList()
       </el-table-column>
       <el-table-column label="操作" width="260" align="center" fixed="right">
         <template #default="scope">
-          <BzButton v-hasPermi="['pm:prototype:edit']" variant="primary" appearance="link" @click="handleUpdate(scope.row)">编辑</BzButton>
-          <BzButton v-hasPermi="['pm:prototype:edit']" variant="primary" appearance="link" @click="handleTestStatus(scope.row)">测试状态</BzButton>
-          <el-button v-hasPermi="['pm:prototype:query']" link type="warning" @click="handleQa(scope.row)">品质关联</el-button>
-          <BzButton v-hasPermi="['pm:prototype:remove']" variant="danger" appearance="link" @click="handleDelete(scope.row)">删除</BzButton>
+          <div class="erp-table-actions">
+            <BzButton v-hasPermi="['pm:prototype:edit']" variant="primary" appearance="link" @click="handleUpdate(scope.row)">编辑</BzButton>
+            <BzButton v-hasPermi="['pm:prototype:edit']" variant="primary" appearance="link" @click="handleTestStatus(scope.row)">测试状态</BzButton>
+            <el-button v-hasPermi="['pm:prototype:query']" link type="warning" @click="handleQa(scope.row)">品质关联</el-button>
+            <BzButton v-hasPermi="['pm:prototype:remove']" variant="danger" appearance="link" @click="handleDelete(scope.row)">删除</BzButton>
+          </div>
         </template>
       </el-table-column>
     </el-table>

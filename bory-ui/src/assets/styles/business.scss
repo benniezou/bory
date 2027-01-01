@@ -247,6 +247,28 @@ tr:hover .erp-code .copy { opacity: 1; }
   border-top: 1px solid t.$border-light;
 }
 
+// 表格操作列按钮组：D8 方案 B —— 相邻按钮间距由容器 gap 提供，
+// 与 EP `.el-button + .el-button` 的 12px 等值（零视觉差），不写死像素值。
+// 仅用于单元格外壳，不产出任何控件样式；BzButton 自身不加兄弟外边距。
+.erp-table-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--bz-space-gap-base);
+}
+
+// 下拉触发器与相邻按钮同属一行，保持垂直居中对齐
+.erp-table-actions .el-dropdown {
+  display: inline-flex;
+  align-items: center;
+}
+
+// 容器已接管间距：抵消 EP 的 .el-button + .el-button 兄弟外边距，
+// 避免「gap 12 + margin 12 = 24」的叠加；仅在本容器内生效。
+.erp-table-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
 // ---------- 表单分区 ----------
 .erp-section {
   padding: 10px 0 2px;

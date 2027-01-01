@@ -414,21 +414,23 @@ getList()
       </el-table-column>
       <el-table-column label="操作" width="230" align="center" fixed="right">
         <template #default="scope">
-          <BzButton v-hasPermi="['pm:requirement:query']" variant="primary" appearance="link" @click="openDetail(scope.row.id)">详情</BzButton>
-          <BzButton
-            v-if="!isHistory(scope.row.status)"
-            v-hasPermi="['pm:requirement:edit']"
-            variant="primary" appearance="link"
-            @click="handleUpdate(scope.row)"
-          >编辑</BzButton>
-          <el-button
-            v-if="!isHistory(scope.row.status)"
-            v-hasPermi="['pm:requirement:add']"
-            link
-            type="warning"
-            @click="handleRevise(scope.row)"
-          >修订</el-button>
-          <BzButton v-hasPermi="['pm:requirement:remove']" variant="danger" appearance="link" @click="handleDelete(scope.row)">删除</BzButton>
+          <div class="erp-table-actions">
+            <BzButton v-hasPermi="['pm:requirement:query']" variant="primary" appearance="link" @click="openDetail(scope.row.id)">详情</BzButton>
+            <BzButton
+              v-if="!isHistory(scope.row.status)"
+              v-hasPermi="['pm:requirement:edit']"
+              variant="primary" appearance="link"
+              @click="handleUpdate(scope.row)"
+            >编辑</BzButton>
+            <el-button
+              v-if="!isHistory(scope.row.status)"
+              v-hasPermi="['pm:requirement:add']"
+              link
+              type="warning"
+              @click="handleRevise(scope.row)"
+            >修订</el-button>
+            <BzButton v-hasPermi="['pm:requirement:remove']" variant="danger" appearance="link" @click="handleDelete(scope.row)">删除</BzButton>
+          </div>
         </template>
       </el-table-column>
     </el-table>
