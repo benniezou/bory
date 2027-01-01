@@ -79,6 +79,7 @@ export type BzSelectorOwner =
   | 'BzMenu'
   | 'BzMenuItem'
   | 'BzSubMenu'
+  | 'BzUpload'
 
 /** 类名前缀（唯一允许的命名空间） */
 export const BZ_SELECTOR_PREFIX = 'bz-'
@@ -779,6 +780,32 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
     'bz-submenu--collapse',
     'bz-submenu--disabled',
     'bz-submenu--open',
+  ],
+  BzUpload: [
+    'bz-upload',
+    'bz-upload--disabled',
+    'bz-upload__dragger',
+    'bz-upload__dragger--dragover',
+    'bz-upload__input',
+    'bz-upload__item',
+    'bz-upload__item--fail',
+    'bz-upload__item--ready',
+    'bz-upload__item--success',
+    'bz-upload__item--uploading',
+    'bz-upload__item-info',
+    'bz-upload__item-name',
+    'bz-upload__item-progress',
+    'bz-upload__item-progress-bar',
+    'bz-upload__item-remove',
+    'bz-upload__item-state',
+    'bz-upload__item-status',
+    'bz-upload__item-thumbnail',
+    'bz-upload__list',
+    'bz-upload__list--picture',
+    'bz-upload__list--picture-card',
+    'bz-upload__tip',
+    'bz-upload__trigger',
+    'bz-upload__trigger--drag',
   ],
 }
 

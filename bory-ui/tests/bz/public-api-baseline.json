@@ -838,6 +838,38 @@
       "update:modelValue"
     ]
   },
+  "BzUpload": {
+    "props": [
+      "accept",
+      "action",
+      "autoUpload",
+      "beforeRemove",
+      "beforeUpload",
+      "data",
+      "disabled",
+      "drag",
+      "fileList",
+      "headers",
+      "httpRequest",
+      "limit",
+      "listType",
+      "method",
+      "multiple",
+      "name",
+      "onChange",
+      "onError",
+      "onExceed",
+      "onPreview",
+      "onProgress",
+      "onRemove",
+      "onSuccess",
+      "showFileList",
+      "withCredentials"
+    ],
+    "emits": [
+      "update:fileList"
+    ]
+  },
   "ErpDataTable": {
     "props": [
       "ariaLabel",

@@ -68,6 +68,19 @@ export type {
   BzFormTrigger,
 } from '../components/Bz/BzForm/BzForm.types.ts'
 export type { BzFormItemProps } from '../components/Bz/BzFormItem/BzFormItem.types.ts'
+export type {
+  BzUploadData,
+  BzUploadEmits,
+  BzUploadExpose,
+  BzUploadFile,
+  BzUploadListType,
+  BzUploadProgressEvent,
+  BzUploadProps,
+  BzUploadRequest,
+  BzUploadRequestHandle,
+  BzUploadRequestOptions,
+  BzUploadStatus,
+} from '../components/Bz/BzUpload/BzUpload.types.ts'
 
 /* ------------------------------------------------------------------------------------------------
  * Layer 2 · BzErp 业务件契约 —— @experimental（未放行业务引用）

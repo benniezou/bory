@@ -70,3 +70,6 @@ export * from './BzCollapseItem/index.ts'
 export * from './BzMenu/index.ts'
 export * from './BzMenuItem/index.ts'
 export * from './BzSubMenu/index.ts'
+
+// ---- 上传（波次三 · comp3-upload，零 EP / 零新增依赖，传输层 httpRequest 注入解耦） ----
+export * from './BzUpload/index.ts'

@@ -64,6 +64,7 @@ import {
   BzTooltip,
   BzTree,
   BzTreeSelect,
+  BzUpload,
   // 命令式服务（BZ-COMP/message）：工厂 + 展示件同出口
   closeAllBzMessages,
   getBzMessageCount,
@@ -103,6 +104,8 @@ import type {
   BzTreeData,
   BzTreeNode,
   BzTreeNodeView,
+  BzUploadFile,
+  BzUploadRequestOptions,
 } from '../src/components/Bz/index.ts'
 import type {
   ErpDictOption,
@@ -819,6 +822,61 @@ function onDemoDpChange(value: BzDatePickerModelValue): void {
     ? `change → ${value.map(show).join(' → ')}`
     : `change → ${show(value)}`
 }
+
+/* ---------- 26. 上传：BzUpload（全本地 Mock，零真实网络） ---------- */
+const bzFilesText = ref<BzUploadFile[]>([])
+const bzFilesPicture = ref<BzUploadFile[]>([])
+const bzFilesCard = ref<BzUploadFile[]>([])
+const bzFilesDrag = ref<BzUploadFile[]>([])
+const bzFilesLimit = ref<BzUploadFile[]>([])
+const bzFilesManual = ref<BzUploadFile[]>([])
+const bzFilesBig = ref<BzUploadFile[]>([])
+const bzUploadLog = ref('待交互：选择/拖入文件观察状态机')
+const bzManualUploadRef = ref<InstanceType<typeof BzUpload> | null>(null)
+
+/** 本地 Mock 传输：注入 httpRequest 后组件不发真实请求，进度/成功/失败全部定时器模拟 */
+function bzUploadMockRequest(options: BzUploadRequestOptions): { abort: () => void } {
+  let percent = 0
+  const shouldFail = options.filename.toLowerCase().includes('fail')
+  const timer = window.setInterval(() => {
+    percent = Math.min(100, percent + 25)
+    options.onProgress({ percent })
+    if (shouldFail && percent >= 50) {
+      window.clearInterval(timer)
+      options.onError(new Error('模拟上传失败：服务端 500'))
+      return
+    }
+    if (percent >= 100) {
+      window.clearInterval(timer)
+      options.onSuccess({ code: 200, data: { url: `mock://${options.filename}` } })
+    }
+  }, 240)
+  return { abort: () => window.clearInterval(timer) }
+}
+
+function bzUploadOnChange(file: BzUploadFile): void {
+  bzUploadLog.value = `change → ${file.name}（${file.status} · ${file.percentage}%）`
+}
+
+function bzUploadOnExceed(files: File[], fileList: BzUploadFile[]): void {
+  bzUploadLog.value = `exceed → 本批 ${files.length} 个被整批拒绝（上限 2，当前 ${fileList.length} 个），未入列`
+}
+
+/** before-upload：拒绝超过 2MB 的文件（EP 语义：false/reject 直接除名，不进列表） */
+function bzUploadBeforeUpload(file: File): boolean {
+  if (file.size > 2 * 1024 * 1024) {
+    bzUploadLog.value = `before-upload 拒绝 → ${file.name}（${Math.round(file.size / 1024)}KB > 2MB）`
+    return false
+  }
+  return true
+}
+
+/** 手动模式：file-list 摘要打印（文件名 · 状态 · 进度） */
+const bzManualSummary = computed(() =>
+  bzFilesManual.value.length
+    ? bzFilesManual.value.map((f) => `${f.name} · ${f.status} · ${f.percentage}%`).join('　|　')
+    : '（列表为空：选择文件后点「提交 ready 文件」）',
+)
 </script>
 
 <template>
@@ -2199,6 +2257,59 @@ function onDemoDpChange(value: BzDatePickerModelValue): void {
       </div>
 
       <p class="sc__log">{{ demoDpLog }}</p>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">26. 上传：BzUpload（原生件 · 零 Element Plus）</h2>
+      <p class="sc__hint">
+        状态机与 props/回调逐条对齐 Element Plus el-upload（迁移时 on-* 回调一字之差可切换）；
+        传输层经 http-request 注入完全解耦，本节全部走本地 Mock，不发真实网络请求。
+        不声明 size prop，尺寸随三档密度（data-bz-density）自动切换；accept 仅前端提示，服务端必须再校验。
+      </p>
+
+      <h3 class="sc__h3">list-type 三形态：text / picture / picture-card</h3>
+      <div class="sc__row">
+        <BzUpload v-model:file-list="bzFilesText" :http-request="bzUploadMockRequest" multiple :on-change="bzUploadOnChange">
+          <BzButton>text 列表上传</BzButton>
+        </BzUpload>
+        <BzUpload v-model:file-list="bzFilesPicture" list-type="picture" :http-request="bzUploadMockRequest" :on-change="bzUploadOnChange">
+          <BzButton>picture 缩略图</BzButton>
+        </BzUpload>
+        <BzUpload v-model:file-list="bzFilesCard" list-type="picture-card" :http-request="bzUploadMockRequest" :on-change="bzUploadOnChange">
+          <BzButton>+ 卡片</BzButton>
+        </BzUpload>
+      </div>
+
+      <h3 class="sc__h3">拖拽区（drag，支持键盘 Enter/Space 打开选择器）</h3>
+      <div class="sc__row">
+        <BzUpload v-model:file-list="bzFilesDrag" drag accept=".png,.jpg,.jpeg,.pdf" :http-request="bzUploadMockRequest" :on-change="bzUploadOnChange">
+          <div>将文件拖到此处，或点击选择（accept 仅提示 .png/.jpg/.pdf）</div>
+        </BzUpload>
+      </div>
+
+      <h3 class="sc__h3">数量上限 limit=2 + on-exceed（超限整批拒绝，一个不入列）</h3>
+      <div class="sc__row">
+        <BzUpload v-model:file-list="bzFilesLimit" :limit="2" :http-request="bzUploadMockRequest" multiple :on-change="bzUploadOnChange" :on-exceed="bzUploadOnExceed">
+          <BzButton>最多 2 个</BzButton>
+        </BzUpload>
+      </div>
+
+      <h3 class="sc__h3">手动模式：auto-upload=false，选完文件点 submit()</h3>
+      <div class="sc__row">
+        <BzUpload ref="bzManualUploadRef" v-model:file-list="bzFilesManual" :auto-upload="false" :http-request="bzUploadMockRequest" multiple :on-change="bzUploadOnChange" />
+        <BzButton @click="bzManualUploadRef?.submit()">提交 ready 文件</BzButton>
+        <BzButton @click="bzManualUploadRef?.clearFiles()">清空列表</BzButton>
+      </div>
+      <p class="sc__hint">file-list 摘要：{{ bzManualSummary }}</p>
+
+      <h3 class="sc__h3">before-upload 拒绝超大文件（&gt;2MB 直接除名不进列表；文件名含 fail 可模拟失败态）</h3>
+      <div class="sc__row">
+        <BzUpload v-model:file-list="bzFilesBig" :before-upload="bzUploadBeforeUpload" :http-request="bzUploadMockRequest" multiple :on-change="bzUploadOnChange">
+          <BzButton>限 2MB 以内</BzButton>
+        </BzUpload>
+      </div>
+
+      <p class="sc__log">{{ bzUploadLog }}</p>
     </section>
 </template>
 

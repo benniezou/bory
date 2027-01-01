@@ -58,6 +58,8 @@ export type BzDiagnosticCode =
   | 'skeleton-invalid-rows'
   | 'steps-active-out-of-range'
   | 'timeline-item-attr-unknown'
+  | 'upload-object-url-failed'
+  | 'upload-missing-transport'
 
 /** 一条初始化诊断 */
 export interface BzDiagnostic {

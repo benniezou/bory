@@ -61,6 +61,7 @@
         "src/components/Bz/BzTimePicker/BzTimePicker.vue",
         "src/components/Bz/BzTree/BzTree.vue",
         "src/components/Bz/BzTreeSelect/BzTreeSelect.vue",
+        "src/components/Bz/BzUpload/BzUpload.vue",
         "src/components/BzErp/ErpPagination/ErpPagination.vue",
         "src/components/BzErp/ErpUpload/ErpUpload.vue"
       ]

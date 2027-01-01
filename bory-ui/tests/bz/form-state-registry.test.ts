@@ -83,6 +83,7 @@ const DIMENSIONS: Dimension[] = [
       ErpUpload: '上传件：禁用时选择/拖拽/上传/移除全部失效，否则表单禁用仍可改附件',
       BzSlider: '数值输入件：<BzForm disabled> 必须让滑块不可拖拽、不可键盘调值（wave-2）',
       BzColorPicker: '颜色输入件：表单禁用时不得打开取色面板改色（wave-2）',
+      BzUpload: '上传件：禁用时选择/拖拽/移除/提交全部失效，否则表单禁用仍可改附件（comp3-upload）',
     },
     exempt: {
       BzButton:
@@ -170,6 +171,7 @@ const CONTEXT_ONLY_DIMENSIONS: ContextOnlyDimension[] = [
       BzSlider: '滑块件：校验失败/提示文案必须关联到 role=slider 本体，否则读屏不知错在哪（wave-2）',
       BzColorPicker: '颜色件：触发器是 button，错误/提示文案只能靠 aria-describedby 关联（wave-2）',
       ErpUpload: '上传件：上传失败/校验失败文案必须关联到 role=button 投放区（本轮修复）',
+      BzUpload: '上传件：校验失败/提示文案必须关联到 role=button 触发区，否则读屏只知字段错了不知错在哪（comp3-upload）',
     },
     /**
      * 这一维度没有豁免：凡接了 formItem 上下文的组件都是「用户要读文案的字段」。
