@@ -388,9 +388,9 @@ getList()
       </el-table-column>
       <el-table-column label="操作" width="290" align="center" fixed="right">
         <template #default="scope">
-          <el-button v-hasPermi="['pm:closure:check']" link type="primary" @click="handleCheck(scope.row)">
+          <BzButton v-hasPermi="['pm:closure:check']" variant="primary" appearance="link" @click="handleCheck(scope.row)">
             结项检查
-          </el-button>
+          </BzButton>
           <el-button
             v-if="scope.row.closureStatus !== 'CLOSED'"
             v-hasPermi="['pm:closure:close']"

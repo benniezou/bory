@@ -268,7 +268,7 @@ load()
         <BzButton @click="resetQuery">重置</BzButton>
       </div>
       <div class="toolbar-right">
-        <el-button type="primary" plain @click="openDialog()">登记工时</el-button>
+        <BzButton variant="primary" appearance="plain" @click="openDialog()">登记工时</BzButton>
       </div>
     </div>
 
@@ -303,13 +303,13 @@ load()
       <el-table-column label="操作" width="140" fixed="right" align="center">
         <template #default="{ row }">
           <template v-if="row.recordStatus === 'DRAFT'">
-            <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
+            <BzButton variant="primary" appearance="link" @click="openDialog(row)">编辑</BzButton>
             <el-button link type="success" @click="handleConfirm(row)">确认</el-button>
-            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+            <BzButton variant="danger" appearance="link" @click="handleDelete(row)">删除</BzButton>
           </template>
-          <el-button v-else-if="row.recordStatus === 'CONFIRMED'" link type="danger" @click="handleVoid(row)">
+          <BzButton v-else-if="row.recordStatus === 'CONFIRMED'" variant="danger" appearance="link" @click="handleVoid(row)">
             冲销
-          </el-button>
+          </BzButton>
           <span v-else class="muted">-</span>
         </template>
       </el-table-column>

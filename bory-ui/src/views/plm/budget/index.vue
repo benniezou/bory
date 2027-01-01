@@ -797,18 +797,17 @@ getList()
       </el-table-column>
       <el-table-column label="操作" width="280" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button v-hasPermi="['pm:budget:query']" link type="primary" @click="handleDetail(row)">
+          <BzButton v-hasPermi="['pm:budget:query']" variant="primary" appearance="link" @click="handleDetail(row)">
             详情
-          </el-button>
-          <el-button
+          </BzButton>
+          <BzButton
             v-if="isDraft(row)"
             v-hasPermi="['pm:budget:edit']"
-            link
-            type="primary"
+            variant="primary" appearance="link"
             @click="openEdit(row)"
           >
             编辑
-          </el-button>
+          </BzButton>
           <el-button
             v-if="isDraft(row)"
             v-hasPermi="['pm:budget:edit']"
@@ -836,33 +835,30 @@ getList()
           >
             调整
           </el-button>
-          <el-button
+          <BzButton
             v-if="isActive(row)"
             v-hasPermi="['pm:budget:edit']"
-            link
-            type="danger"
+            variant="danger" appearance="link"
             @click="handleFreeze(row)"
           >
             冻结
-          </el-button>
-          <el-button
+          </BzButton>
+          <BzButton
             v-if="canShowHistory(row)"
             v-hasPermi="['pm:budget:query']"
-            link
-            type="primary"
+            variant="primary" appearance="link"
             @click="openHistory(row)"
           >
             履历
-          </el-button>
-          <el-button
+          </BzButton>
+          <BzButton
             v-if="isDraft(row)"
             v-hasPermi="['pm:budget:remove']"
-            link
-            type="danger"
+            variant="danger" appearance="link"
             @click="handleDelete(row)"
           >
             删除
-          </el-button>
+          </BzButton>
         </template>
       </el-table-column>
     </el-table>
@@ -1022,9 +1018,9 @@ getList()
           </el-table-column>
           <el-table-column label="操作" width="60" align="center">
             <template #default="{ $index }">
-              <el-button link type="danger" :disabled="rows.length <= 1" @click="removeItemRow($index)">
+              <BzButton variant="danger" appearance="link" :disabled="rows.length <= 1" @click="removeItemRow($index)">
                 删除
-              </el-button>
+              </BzButton>
             </template>
           </el-table-column>
           <template #empty>请添加预算明细行</template>
@@ -1217,7 +1213,7 @@ getList()
           </el-table-column>
           <el-table-column label="操作" width="60" align="center">
             <template #default="{ $index }">
-              <el-button link type="danger" @click="removeAllocLine($index)">删除</el-button>
+              <BzButton variant="danger" appearance="link" @click="removeAllocLine($index)">删除</BzButton>
             </template>
           </el-table-column>
           <template #empty>暂无分配行，保存空列表将清空该明细的分配</template>

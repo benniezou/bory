@@ -64,7 +64,7 @@ load()
 <template>
   <div v-loading="loading">
     <div class="panel-toolbar">
-      <el-button type="primary" plain @click="openBudget">预算维护</el-button>
+      <BzButton variant="primary" appearance="plain" @click="openBudget">预算维护</BzButton>
       <BzButton @click="openAnalysis">预算执行分析</BzButton>
       <span class="toolbar-tip">一个项目一份预算，阶段/月度分配在预算中心维护</span>
     </div>

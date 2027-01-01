@@ -1140,21 +1140,19 @@ onMounted(() => {
       </el-table-column>
       <el-table-column label="操作" width="250" align="center" fixed="right">
         <template #default="scope">
-          <el-button v-hasPermi="['pm:project:query']" link type="primary" @click="openDetailById(scope.row.id)">详情</el-button>
-          <el-button
+          <BzButton v-hasPermi="['pm:project:query']" variant="primary" appearance="link" @click="openDetailById(scope.row.id)">详情</BzButton>
+          <BzButton
             v-if="canEditProject(scope.row)"
             v-hasPermi="['pm:project:edit']"
-            link
-            type="primary"
+            variant="primary" appearance="link"
             @click="openForm(scope.row)"
-          >编辑</el-button>
-          <el-button
+          >编辑</BzButton>
+          <BzButton
             v-if="canDeleteProject(scope.row)"
             v-hasPermi="['pm:project:remove']"
-            link
-            type="danger"
+            variant="danger" appearance="link"
             @click="handleDelete(scope.row)"
-          >删除</el-button>
+          >删除</BzButton>
           <el-dropdown
             v-if="statusActions(scope.row.status).length"
             v-hasPermi="['pm:project:status']"
@@ -1397,13 +1395,12 @@ onMounted(() => {
               </el-table-column>
               <el-table-column label="操作" width="400" align="center" fixed="right">
                 <template #default="scope">
-                  <el-button
+                  <BzButton
                     v-if="canEditPhase(scope.row)"
                     v-hasPermi="['pm:project:edit']"
-                    link
-                    type="primary"
+                    variant="primary" appearance="link"
                     @click="openPhase(scope.row)"
-                  >编辑</el-button>
+                  >编辑</BzButton>
                   <el-button
                     v-if="scope.row.status === 'NOT_STARTED'"
                     v-hasPermi="['pm:project:edit']"
@@ -1425,14 +1422,13 @@ onMounted(() => {
                     type="warning"
                     @click="openGate(scope.row)"
                   >评审结果</el-button>
-                  <el-button v-hasPermi="['pm:project:edit']" link type="primary" @click="openReview(scope.row)">提交评审</el-button>
-                  <el-button
+                  <BzButton v-hasPermi="['pm:project:edit']" variant="primary" appearance="link" @click="openReview(scope.row)">提交评审</BzButton>
+                  <BzButton
                     v-if="canDeletePhase(scope.row)"
                     v-hasPermi="['pm:project:edit']"
-                    link
-                    type="danger"
+                    variant="danger" appearance="link"
                     @click="handleDeletePhase(scope.row)"
-                  >删除</el-button>
+                  >删除</BzButton>
                 </template>
               </el-table-column>
             </el-table>
@@ -1492,13 +1488,12 @@ onMounted(() => {
               <el-table-column label="验收说明" prop="acceptanceDesc" min-width="160" show-overflow-tooltip />
               <el-table-column label="操作" width="190" align="center" fixed="right">
                 <template #default="scope">
-                  <el-button
+                  <BzButton
                     v-if="canEditMilestone(scope.row)"
                     v-hasPermi="['pm:project:edit']"
-                    link
-                    type="primary"
+                    variant="primary" appearance="link"
                     @click="openMilestone(scope.row)"
-                  >编辑</el-button>
+                  >编辑</BzButton>
                   <el-button
                     v-if="canChangeMilestone(scope.row)"
                     v-hasPermi="['pm:project:edit']"
@@ -1506,13 +1501,12 @@ onMounted(() => {
                     type="success"
                     @click="openMilestoneStatus(scope.row)"
                   >状态</el-button>
-                  <el-button
+                  <BzButton
                     v-if="canDeleteMilestone(scope.row)"
                     v-hasPermi="['pm:project:edit']"
-                    link
-                    type="danger"
+                    variant="danger" appearance="link"
                     @click="handleDeleteMilestone(scope.row)"
-                  >删除</el-button>
+                  >删除</BzButton>
                 </template>
               </el-table-column>
             </el-table>
@@ -1546,13 +1540,12 @@ onMounted(() => {
               <el-table-column label="职责" prop="responsibility" min-width="160" show-overflow-tooltip />
               <el-table-column label="操作" width="150" align="center" fixed="right">
                 <template #default="scope">
-                  <el-button
+                  <BzButton
                     v-if="canOperateMember(scope.row)"
                     v-hasPermi="['pm:project:edit']"
-                    link
-                    type="primary"
+                    variant="primary" appearance="link"
                     @click="openMember(scope.row)"
-                  >编辑</el-button>
+                  >编辑</BzButton>
                   <el-button
                     v-if="canOperateMember(scope.row)"
                     v-hasPermi="['pm:project:edit']"

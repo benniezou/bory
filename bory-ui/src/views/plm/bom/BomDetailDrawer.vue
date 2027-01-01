@@ -204,15 +204,14 @@ defineExpose({ open })
         <el-table-column label="行号" align="center" prop="lineNo" width="80" />
         <el-table-column label="子件料号" align="left" min-width="150" :show-overflow-tooltip="true">
           <template #default="scope">
-            <el-button
+            <BzButton
               v-if="scope.row.childMaterialCode"
-              link
-              type="primary"
+              variant="primary" appearance="link"
               @click="handleWhereUsed(scope.row)"
               v-hasPermi="['material:bom:query']"
             >
               {{ scope.row.childMaterialCode }}
-            </el-button>
+            </BzButton>
             <span v-else>-</span>
           </template>
         </el-table-column>

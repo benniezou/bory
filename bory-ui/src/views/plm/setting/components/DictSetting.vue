@@ -125,7 +125,7 @@ load()
         </el-select>
         <BzButton variant="primary" @click="handleQuery">查询</BzButton>
       </div>
-      <el-button type="primary" plain @click="openDialog()">新增{{ title }}</el-button>
+      <BzButton variant="primary" appearance="plain" @click="openDialog()">新增{{ title }}</BzButton>
     </div>
 
     <el-table v-loading="loading" :data="list" size="small" border>
@@ -149,8 +149,8 @@ load()
       </el-table-column>
       <el-table-column label="操作" width="130" fixed="right" align="center">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
-          <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+          <BzButton variant="primary" appearance="link" @click="openDialog(row)">编辑</BzButton>
+          <BzButton variant="danger" appearance="link" @click="handleDelete(row)">删除</BzButton>
         </template>
       </el-table-column>
     </el-table>

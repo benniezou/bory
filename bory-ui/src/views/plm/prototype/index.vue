@@ -444,10 +444,10 @@ getList()
       </el-table-column>
       <el-table-column label="操作" width="260" align="center" fixed="right">
         <template #default="scope">
-          <el-button v-hasPermi="['pm:prototype:edit']" link type="primary" @click="handleUpdate(scope.row)">编辑</el-button>
-          <el-button v-hasPermi="['pm:prototype:edit']" link type="primary" @click="handleTestStatus(scope.row)">测试状态</el-button>
+          <BzButton v-hasPermi="['pm:prototype:edit']" variant="primary" appearance="link" @click="handleUpdate(scope.row)">编辑</BzButton>
+          <BzButton v-hasPermi="['pm:prototype:edit']" variant="primary" appearance="link" @click="handleTestStatus(scope.row)">测试状态</BzButton>
           <el-button v-hasPermi="['pm:prototype:query']" link type="warning" @click="handleQa(scope.row)">品质关联</el-button>
-          <el-button v-hasPermi="['pm:prototype:remove']" link type="danger" @click="handleDelete(scope.row)">删除</el-button>
+          <BzButton v-hasPermi="['pm:prototype:remove']" variant="danger" appearance="link" @click="handleDelete(scope.row)">删除</BzButton>
         </template>
       </el-table-column>
     </el-table>
@@ -591,7 +591,7 @@ getList()
         </el-table-column>
         <el-table-column label="操作" width="90" align="center">
           <template #default="scope">
-            <el-button v-hasPermi="['pm:prototype:remove']" link type="danger" @click="handleQaRemove(scope.row)">解除</el-button>
+            <BzButton v-hasPermi="['pm:prototype:remove']" variant="danger" appearance="link" @click="handleQaRemove(scope.row)">解除</BzButton>
           </template>
         </el-table-column>
       </el-table>

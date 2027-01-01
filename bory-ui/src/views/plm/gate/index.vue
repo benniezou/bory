@@ -341,8 +341,8 @@ load()
         </el-table-column>
         <el-table-column label="操作" width="190" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openDialog(row)">登记评审</el-button>
-            <el-button link type="primary" @click="openHistory(row)">评审履历</el-button>
+            <BzButton variant="primary" appearance="link" @click="openDialog(row)">登记评审</BzButton>
+            <BzButton variant="primary" appearance="link" @click="openHistory(row)">评审履历</BzButton>
           </template>
         </el-table-column>
       </el-table>
@@ -463,7 +463,7 @@ load()
               </el-table-column>
               <el-table-column label="操作" width="65" align="center">
                 <template #default="{ $index }">
-                  <el-button link type="danger" @click="removeConditionRow($index)">移除</el-button>
+                  <BzButton variant="danger" appearance="link" @click="removeConditionRow($index)">移除</BzButton>
                 </template>
               </el-table-column>
             </el-table>

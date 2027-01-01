@@ -137,7 +137,7 @@ loadAll()
           <template #header>
             <div class="panel-head">
               <span>进行中项目进度</span>
-              <el-button link type="primary" @click="router.push('/project/archive/list')">全部项目</el-button>
+              <BzButton variant="primary" appearance="link" @click="router.push('/project/archive/list')">全部项目</BzButton>
             </div>
           </template>
           <el-table :data="progressProjects" size="small" border>
@@ -170,7 +170,7 @@ loadAll()
           <template #header>
             <div class="panel-head">
               <span>我的待办任务</span>
-              <el-button link type="primary" @click="router.push('/project/plan/my')">进入我的任务</el-button>
+              <BzButton variant="primary" appearance="link" @click="router.push('/project/plan/my')">进入我的任务</BzButton>
             </div>
           </template>
           <el-table :data="todoTasks" size="small" border>

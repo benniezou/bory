@@ -117,7 +117,7 @@ load()
       </div>
       <div class="toolbar-right">
         <BzButton :disabled="!projectId" @click="openGantt">甘特图</BzButton>
-        <el-button type="primary" plain @click="openCenter">任务中心</el-button>
+        <BzButton variant="primary" appearance="plain" @click="openCenter">任务中心</BzButton>
       </div>
     </div>
 
@@ -146,15 +146,15 @@ load()
       </el-table-column>
       <el-table-column label="操作" width="120" fixed="right" align="center">
         <template #default="{ row }">
-          <el-button link type="primary" @click="router.push({ path: '/project/plan/task', query: { projectId: row.projectId } })">
+          <BzButton variant="primary" appearance="link" @click="router.push({ path: '/project/plan/task', query: { projectId: row.projectId } })">
             查看
-          </el-button>
+          </BzButton>
           <el-dropdown
             v-if="taskActionDefs(row.status).length > 0"
             trigger="click"
             @command="(cmd: string) => handleAction(row, cmd)"
           >
-            <el-button link type="primary">动作</el-button>
+            <BzButton variant="primary" appearance="link">动作</BzButton>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item v-for="item in taskActionDefs(row.status)" :key="item.value" :command="item.value">

@@ -440,10 +440,10 @@ getList()
       </el-table-column>
       <el-table-column label="操作" width="230" align="center" fixed="right">
         <template #default="scope">
-          <el-button v-hasPermi="['pm:rd:query']" link type="primary" @click="openDetail(scope.row)">详情</el-button>
-          <el-button v-hasPermi="['pm:rd:edit']" link type="primary" @click="handleUpdate(scope.row)">编辑</el-button>
+          <BzButton v-hasPermi="['pm:rd:query']" variant="primary" appearance="link" @click="openDetail(scope.row)">详情</BzButton>
+          <BzButton v-hasPermi="['pm:rd:edit']" variant="primary" appearance="link" @click="handleUpdate(scope.row)">编辑</BzButton>
           <el-button v-hasPermi="['pm:rd:bom']" link type="warning" @click="openBomLink(scope.row)">BOM维护</el-button>
-          <el-button v-hasPermi="['pm:rd:remove']" link type="danger" @click="handleDelete(scope.row)">删除</el-button>
+          <BzButton v-hasPermi="['pm:rd:remove']" variant="danger" appearance="link" @click="handleDelete(scope.row)">删除</BzButton>
         </template>
       </el-table-column>
     </el-table>

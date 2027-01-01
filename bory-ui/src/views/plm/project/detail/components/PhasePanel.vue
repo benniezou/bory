@@ -143,7 +143,7 @@ load()
 <template>
   <div v-loading="loading">
     <div class="panel-toolbar">
-      <el-button type="primary" plain @click="phaseDialog?.open()">新增阶段</el-button>
+      <BzButton variant="primary" appearance="plain" @click="phaseDialog?.open()">新增阶段</BzButton>
       <span class="toolbar-tip">阶段按顺序执行；开启评审的阶段需登记 PASS / CONDITIONAL_PASS 后才能完成。</span>
     </div>
 
@@ -177,12 +177,12 @@ load()
       </el-table-column>
       <el-table-column label="操作" width="280" fixed="right" align="center">
         <template #default="{ row }">
-          <el-button v-if="canEdit(row)" link type="primary" @click="phaseDialog?.open(row)">编辑</el-button>
-          <el-button v-if="row.status === 'NOT_STARTED'" link type="primary" @click="handleStart(row)">开始</el-button>
-          <el-button v-if="row.status === 'IN_PROGRESS'" link type="primary" @click="handleComplete(row)">完成</el-button>
-          <el-button v-if="row.gateRequired === 1" link type="primary" @click="openGate(row)">评审登记</el-button>
-          <el-button link type="primary" @click="openHistory(row)">履历</el-button>
-          <el-button v-if="canDelete(row)" link type="danger" @click="handleDelete(row)">删除</el-button>
+          <BzButton v-if="canEdit(row)" variant="primary" appearance="link" @click="phaseDialog?.open(row)">编辑</BzButton>
+          <BzButton v-if="row.status === 'NOT_STARTED'" variant="primary" appearance="link" @click="handleStart(row)">开始</BzButton>
+          <BzButton v-if="row.status === 'IN_PROGRESS'" variant="primary" appearance="link" @click="handleComplete(row)">完成</BzButton>
+          <BzButton v-if="row.gateRequired === 1" variant="primary" appearance="link" @click="openGate(row)">评审登记</BzButton>
+          <BzButton variant="primary" appearance="link" @click="openHistory(row)">履历</BzButton>
+          <BzButton v-if="canDelete(row)" variant="danger" appearance="link" @click="handleDelete(row)">删除</BzButton>
         </template>
       </el-table-column>
     </el-table>

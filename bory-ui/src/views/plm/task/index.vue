@@ -1103,16 +1103,16 @@ getTaskList()
           </el-table-column>
           <el-table-column label="操作" width="235" align="center" fixed="right">
             <template #default="scope">
-              <el-button v-hasPermi="['pm:task:query']" link type="primary" @click="openTaskDetail(scope.row)">详情</el-button>
-              <el-button v-hasPermi="['pm:task:edit']" link type="primary" @click="handleEditTask(scope.row)">编辑</el-button>
-              <el-button v-hasPermi="['pm:task:remove']" link type="danger" @click="handleDeleteTask(scope.row)">删除</el-button>
+              <BzButton v-hasPermi="['pm:task:query']" variant="primary" appearance="link" @click="openTaskDetail(scope.row)">详情</BzButton>
+              <BzButton v-hasPermi="['pm:task:edit']" variant="primary" appearance="link" @click="handleEditTask(scope.row)">编辑</BzButton>
+              <BzButton v-hasPermi="['pm:task:remove']" variant="danger" appearance="link" @click="handleDeleteTask(scope.row)">删除</BzButton>
               <el-dropdown
                 v-hasPermi="['pm:task:progress']"
                 trigger="click"
                 :disabled="availableActions(scope.row.status).length === 0"
                 @command="(cmd: string) => handleActionCommand(scope.row, cmd)"
               >
-                <el-button link type="primary" :disabled="availableActions(scope.row.status).length === 0">动作</el-button>
+                <BzButton variant="primary" appearance="link" :disabled="availableActions(scope.row.status).length === 0">动作</BzButton>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item v-for="action in availableActions(scope.row.status)" :key="action" :command="action">
@@ -1219,13 +1219,12 @@ getTaskList()
             </el-table-column>
             <el-table-column label="操作" width="220" align="center" fixed="right">
               <template #default="scope">
-                <el-button
+                <BzButton
                   v-if="scope.row.recordStatus === 'DRAFT'"
                   v-hasPermi="['pm:task:worklog']"
-                  link
-                  type="primary"
+                  variant="primary" appearance="link"
                   @click="handleEditWorklog(scope.row)"
-                >编辑</el-button>
+                >编辑</BzButton>
                 <el-button
                   v-if="scope.row.recordStatus === 'DRAFT'"
                   v-hasPermi="['pm:task:worklog']"
@@ -1240,13 +1239,12 @@ getTaskList()
                   type="warning"
                   @click="handleVoidWorklog(scope.row)"
                 >冲销</el-button>
-                <el-button
+                <BzButton
                   v-if="scope.row.recordStatus === 'DRAFT'"
                   v-hasPermi="['pm:task:worklog']"
-                  link
-                  type="danger"
+                  variant="danger" appearance="link"
                   @click="handleDeleteWorklog(scope.row)"
-                >删除</el-button>
+                >删除</BzButton>
               </template>
             </el-table-column>
           </el-table>
@@ -1379,7 +1377,7 @@ getTaskList()
           </el-table-column>
           <el-table-column label="操作" width="80" align="center">
             <template #default="scope">
-              <el-button link type="danger" @click="removeMemberRow(scope.$index)">移除</el-button>
+              <BzButton variant="danger" appearance="link" @click="removeMemberRow(scope.$index)">移除</BzButton>
             </template>
           </el-table-column>
         </el-table>
@@ -1577,9 +1575,9 @@ getTaskList()
             </el-table-column>
             <el-table-column label="操作" width="90" align="center">
               <template #default="scope">
-                <el-button v-hasPermi="['pm:task:dependency']" link type="danger" @click="handleRemoveDependency(scope.row)">
+                <BzButton v-hasPermi="['pm:task:dependency']" variant="danger" appearance="link" @click="handleRemoveDependency(scope.row)">
                   删除
-                </el-button>
+                </BzButton>
               </template>
             </el-table-column>
           </el-table>

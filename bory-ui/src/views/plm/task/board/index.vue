@@ -357,7 +357,7 @@ loadAll()
           <el-radio-button value="list">列表</el-radio-button>
           <el-radio-button value="kanban">看板</el-radio-button>
         </el-radio-group>
-        <el-button type="primary" plain :disabled="!projectId" @click="taskDialog?.open()">新增任务</el-button>
+        <BzButton variant="primary" appearance="plain" :disabled="!projectId" @click="taskDialog?.open()">新增任务</BzButton>
         <BzButton :disabled="!projectId" @click="openGantt">甘特图</BzButton>
       </div>
     </div>
@@ -395,16 +395,16 @@ loadAll()
         </el-table-column>
         <el-table-column label="操作" width="160" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openDetail(row)">详情</el-button>
-            <el-button v-if="row.status !== 'COMPLETED' && row.status !== 'CANCELLED'" link type="primary" @click="taskDialog?.open(row)">
+            <BzButton variant="primary" appearance="link" @click="openDetail(row)">详情</BzButton>
+            <BzButton v-if="row.status !== 'COMPLETED' && row.status !== 'CANCELLED'" variant="primary" appearance="link" @click="taskDialog?.open(row)">
               编辑
-            </el-button>
+            </BzButton>
             <el-dropdown
               v-if="taskActionDefs(row.status).length > 0"
               trigger="click"
               @command="(cmd: string) => handleRowAction(row, cmd)"
             >
-              <el-button link type="primary">动作</el-button>
+              <BzButton variant="primary" appearance="link">动作</BzButton>
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item v-for="item in taskActionDefs(row.status)" :key="item.value" :command="item.value">
@@ -515,8 +515,8 @@ loadAll()
             <el-table-column label="操作" width="110" align="center">
               <template #default="{ row }">
                 <template v-if="memberCanChange(row)">
-                  <el-button link type="primary" @click="handleMemberAction(row, 'COMPLETED')">完成</el-button>
-                  <el-button link type="danger" @click="handleMemberAction(row, 'WITHDRAWN')">退出</el-button>
+                  <BzButton variant="primary" appearance="link" @click="handleMemberAction(row, 'COMPLETED')">完成</BzButton>
+                  <BzButton variant="danger" appearance="link" @click="handleMemberAction(row, 'WITHDRAWN')">退出</BzButton>
                 </template>
                 <span v-else class="muted">-</span>
               </template>
@@ -525,7 +525,7 @@ loadAll()
 
           <div class="panel-title" style="margin-top: 14px">
             任务依赖
-            <el-button link type="primary" @click="openDependency">新增依赖</el-button>
+            <BzButton variant="primary" appearance="link" @click="openDependency">新增依赖</BzButton>
           </div>
           <el-table :data="detail.dependencies || []" size="small" border>
             <el-table-column label="前置任务" min-width="140" show-overflow-tooltip>
@@ -540,7 +540,7 @@ loadAll()
             <el-table-column label="延时(天)" prop="lagDays" width="80" align="center" />
             <el-table-column label="操作" width="70" align="center">
               <template #default="{ row }">
-                <el-button link type="danger" @click="handleDeleteDependency(row.id!)">删除</el-button>
+                <BzButton variant="danger" appearance="link" @click="handleDeleteDependency(row.id!)">删除</BzButton>
               </template>
             </el-table-column>
           </el-table>

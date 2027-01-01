@@ -311,7 +311,7 @@ if (route.query.create === '1') {
       <el-form-item>
         <BzButton variant="primary" @click="handleQuery">查询</BzButton>
         <BzButton @click="resetQuery">重置</BzButton>
-        <el-button type="primary" plain @click="openCreate">新建项目</el-button>
+        <BzButton variant="primary" appearance="plain" @click="openCreate">新建项目</BzButton>
       </el-form-item>
     </el-form>
 
@@ -359,14 +359,14 @@ if (route.query.create === '1') {
       </el-table-column>
       <el-table-column label="操作" width="150" fixed="right" align="center">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openWorkbench(row)">工作台</el-button>
-          <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+          <BzButton variant="primary" appearance="link" @click="openWorkbench(row)">工作台</BzButton>
+          <BzButton variant="primary" appearance="link" @click="openEdit(row)">编辑</BzButton>
           <el-dropdown
             v-if="statusActions(row.status).length > 0"
             trigger="click"
             @command="(cmd: string) => handleStatusCommand(cmd, row)"
           >
-            <el-button link type="primary">状态</el-button>
+            <BzButton variant="primary" appearance="link">状态</BzButton>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item v-for="item in statusActions(row.status)" :key="item.value" :command="item.value">
@@ -375,7 +375,7 @@ if (route.query.create === '1') {
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-button v-if="canDelete(row)" link type="danger" @click="handleDelete(row)">删除</el-button>
+          <BzButton v-if="canDelete(row)" variant="danger" appearance="link" @click="handleDelete(row)">删除</BzButton>
         </template>
       </el-table-column>
     </el-table>

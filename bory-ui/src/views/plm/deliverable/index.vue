@@ -624,14 +624,13 @@ getList()
       </el-table-column>
       <el-table-column label="操作" width="320" align="center" fixed="right">
         <template #default="scope">
-          <el-button v-hasPermi="['pm:deliverable:query']" link type="primary" @click="handleDetail(scope.row)">详情</el-button>
-          <el-button
+          <BzButton v-hasPermi="['pm:deliverable:query']" variant="primary" appearance="link" @click="handleDetail(scope.row)">详情</BzButton>
+          <BzButton
             v-if="!isDeliveryFinal(scope.row.deliveryStatus)"
             v-hasPermi="['pm:deliverable:review']"
-            link
-            type="primary"
+            variant="primary" appearance="link"
             @click="handleReview(scope.row)"
-          >审核</el-button>
+          >审核</BzButton>
           <el-button
             v-if="scope.row.reviewStatus === 'APPROVED' && !isDeliveryFinal(scope.row.deliveryStatus)"
             v-hasPermi="['pm:deliverable:deliver']"
@@ -653,14 +652,13 @@ getList()
             type="success"
             @click="handleHandover(scope.row)"
           >移交</el-button>
-          <el-button v-hasPermi="['pm:deliverable:edit']" link type="primary" @click="handleUpdate(scope.row)">编辑</el-button>
-          <el-button
+          <BzButton v-hasPermi="['pm:deliverable:edit']" variant="primary" appearance="link" @click="handleUpdate(scope.row)">编辑</BzButton>
+          <BzButton
             v-if="!isDeliveryFinal(scope.row.deliveryStatus)"
             v-hasPermi="['pm:deliverable:remove']"
-            link
-            type="danger"
+            variant="danger" appearance="link"
             @click="handleDelete(scope.row)"
-          >删除</el-button>
+          >删除</BzButton>
         </template>
       </el-table-column>
     </el-table>

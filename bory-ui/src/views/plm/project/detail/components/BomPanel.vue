@@ -99,10 +99,10 @@ load()
 <template>
   <div v-loading="loading">
     <div class="panel-toolbar">
-      <el-button type="primary" plain @click="openLink">
+      <BzButton variant="primary" appearance="plain" @click="openLink">
         {{ detail.bomLink ? '替换 BOM' : '关联 BOM' }}
-      </el-button>
-      <el-button v-if="detail.bomLink" type="danger" plain @click="handleUnlink">解除关联</el-button>
+      </BzButton>
+      <BzButton v-if="detail.bomLink" variant="danger" appearance="plain" @click="handleUnlink">解除关联</BzButton>
       <span class="toolbar-tip">一个项目只允许一条生效 BOM；替换必须填写原因并留履历；V1 不关联采购订单</span>
     </div>
 

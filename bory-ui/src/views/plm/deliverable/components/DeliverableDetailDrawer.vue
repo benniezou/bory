@@ -464,7 +464,7 @@ function close() {
               </el-table-column>
               <el-table-column label="操作" width="170" fixed="right" align="center">
                 <template #default="scope">
-                  <el-button v-if="scope.row.submitStatus === 'DRAFT' && canSubmit" link type="primary" @click="handleSubmitVersion(scope.row)">提交</el-button>
+                  <BzButton v-if="scope.row.submitStatus === 'DRAFT' && canSubmit" variant="primary" appearance="link" @click="handleSubmitVersion(scope.row)">提交</BzButton>
                   <el-button v-if="canReviewRow(scope.row) && canAccept" link type="success" @click="openReview(scope.row)">评审</el-button>
                   <el-button v-if="canWithdrawRow(scope.row) && canWithdraw" link type="warning" @click="handleWithdrawVersion(scope.row)">撤回</el-button>
                 </template>
@@ -528,7 +528,7 @@ function close() {
               </el-table-column>
               <el-table-column label="操作" width="90" align="center">
                 <template #default="scope">
-                  <el-button v-if="canLinkTask" link type="danger" @click="handleUnlinkTask(scope.row)">解除</el-button>
+                  <BzButton v-if="canLinkTask" variant="danger" appearance="link" @click="handleUnlinkTask(scope.row)">解除</BzButton>
                 </template>
               </el-table-column>
             </el-table>

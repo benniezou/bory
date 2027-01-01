@@ -414,14 +414,13 @@ getList()
       </el-table-column>
       <el-table-column label="操作" width="230" align="center" fixed="right">
         <template #default="scope">
-          <el-button v-hasPermi="['pm:requirement:query']" link type="primary" @click="openDetail(scope.row.id)">详情</el-button>
-          <el-button
+          <BzButton v-hasPermi="['pm:requirement:query']" variant="primary" appearance="link" @click="openDetail(scope.row.id)">详情</BzButton>
+          <BzButton
             v-if="!isHistory(scope.row.status)"
             v-hasPermi="['pm:requirement:edit']"
-            link
-            type="primary"
+            variant="primary" appearance="link"
             @click="handleUpdate(scope.row)"
-          >编辑</el-button>
+          >编辑</BzButton>
           <el-button
             v-if="!isHistory(scope.row.status)"
             v-hasPermi="['pm:requirement:add']"
@@ -429,7 +428,7 @@ getList()
             type="warning"
             @click="handleRevise(scope.row)"
           >修订</el-button>
-          <el-button v-hasPermi="['pm:requirement:remove']" link type="danger" @click="handleDelete(scope.row)">删除</el-button>
+          <BzButton v-hasPermi="['pm:requirement:remove']" variant="danger" appearance="link" @click="handleDelete(scope.row)">删除</BzButton>
         </template>
       </el-table-column>
     </el-table>
@@ -618,7 +617,7 @@ getList()
           </el-table-column>
           <el-table-column label="操作" width="80" align="center">
             <template #default="scope">
-              <el-button link type="primary" @click="pickVersion(scope.row)">查看</el-button>
+              <BzButton variant="primary" appearance="link" @click="pickVersion(scope.row)">查看</BzButton>
             </template>
           </el-table-column>
         </el-table>

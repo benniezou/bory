@@ -174,7 +174,7 @@ if (projectId.value) loadPhases()
         <ProjectSelect v-model="projectId" style="width: 320px" />
       </div>
       <div class="toolbar-right">
-        <el-button type="primary" plain :disabled="!projectId" @click="phaseDialog?.open()">新增阶段</el-button>
+        <BzButton variant="primary" appearance="plain" :disabled="!projectId" @click="phaseDialog?.open()">新增阶段</BzButton>
       </div>
     </div>
 
@@ -213,11 +213,11 @@ if (projectId.value) loadPhases()
             <div class="panel-head">
               <span>阶段详情 - {{ selected.phaseName }}</span>
               <div class="detail-actions">
-                <el-button v-if="canEdit(selected)" link type="primary" @click="phaseDialog?.open(selected)">编辑</el-button>
-                <el-button v-if="selected.status === 'NOT_STARTED'" link type="primary" @click="handleStart(selected)">开始</el-button>
-                <el-button v-if="selected.status === 'IN_PROGRESS'" link type="primary" @click="handleComplete(selected)">完成</el-button>
-                <el-button v-if="selected.gateRequired === 1" link type="primary" @click="openGate(selected)">评审登记</el-button>
-                <el-button v-if="canDelete(selected)" link type="danger" @click="handleDelete(selected)">删除</el-button>
+                <BzButton v-if="canEdit(selected)" variant="primary" appearance="link" @click="phaseDialog?.open(selected)">编辑</BzButton>
+                <BzButton v-if="selected.status === 'NOT_STARTED'" variant="primary" appearance="link" @click="handleStart(selected)">开始</BzButton>
+                <BzButton v-if="selected.status === 'IN_PROGRESS'" variant="primary" appearance="link" @click="handleComplete(selected)">完成</BzButton>
+                <BzButton v-if="selected.gateRequired === 1" variant="primary" appearance="link" @click="openGate(selected)">评审登记</BzButton>
+                <BzButton v-if="canDelete(selected)" variant="danger" appearance="link" @click="handleDelete(selected)">删除</BzButton>
               </div>
             </div>
           </template>

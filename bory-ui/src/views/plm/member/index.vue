@@ -123,7 +123,7 @@ load()
           <el-option v-for="item in erp_pm_project_member_status" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </div>
-      <el-button type="primary" plain :disabled="!projectId" @click="openDialog()">新增成员</el-button>
+      <BzButton variant="primary" appearance="plain" :disabled="!projectId" @click="openDialog()">新增成员</BzButton>
     </div>
 
     <el-empty v-if="!projectId" description="请选择项目查看成员" :image-size="80" />
@@ -158,8 +158,8 @@ load()
         <el-table-column label="操作" width="130" fixed="right" align="center">
           <template #default="{ row }">
             <template v-if="row.memberStatus !== 'LEFT'">
-              <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
-              <el-button link type="danger" @click="handleLeave(row)">退出</el-button>
+              <BzButton variant="primary" appearance="link" @click="openDialog(row)">编辑</BzButton>
+              <BzButton variant="danger" appearance="link" @click="handleLeave(row)">退出</BzButton>
             </template>
             <span v-else class="muted">-</span>
           </template>

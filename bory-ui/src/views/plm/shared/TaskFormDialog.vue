@@ -199,7 +199,7 @@ defineExpose({ open })
 
       <div class="member-head">
         <span>共同负责人 / 协作人</span>
-        <el-button link type="primary" @click="addMember">添加成员</el-button>
+        <BzButton variant="primary" appearance="link" @click="addMember">添加成员</BzButton>
       </div>
       <el-table :data="members" size="small" border>
         <el-table-column label="用户" min-width="170">
@@ -236,7 +236,7 @@ defineExpose({ open })
         </el-table-column>
         <el-table-column label="操作" width="70" align="center">
           <template #default="{ $index }">
-            <el-button link type="danger" @click="removeMember($index)">移除</el-button>
+            <BzButton variant="danger" appearance="link" @click="removeMember($index)">移除</BzButton>
           </template>
         </el-table-column>
       </el-table>

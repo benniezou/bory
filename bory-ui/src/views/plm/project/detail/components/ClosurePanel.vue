@@ -100,7 +100,7 @@ load()
     <div class="panel-toolbar">
       <BzButton :loading="checking" @click="runCheck">重新检查</BzButton>
       <BzButton v-if="!isClosed" variant="primary" :disabled="!passed" @click="openClose">执行结项</BzButton>
-      <el-button v-if="isClosed" type="danger" plain @click="handleReopen">重开项目</el-button>
+      <BzButton v-if="isClosed" variant="danger" appearance="plain" @click="handleReopen">重开项目</BzButton>
       <span class="toolbar-tip">
         结项后项目锁定；任何检查项不通过都无法结项（后端强制校验并留痕）
       </span>

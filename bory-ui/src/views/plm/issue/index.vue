@@ -428,13 +428,12 @@ getList()
       </el-table-column>
       <el-table-column label="操作" width="290" align="center" fixed="right">
         <template #default="scope">
-          <el-button
+          <BzButton
             v-if="canEdit(scope.row)"
             v-hasPermi="['pm:issue:edit']"
-            link
-            type="primary"
+            variant="primary" appearance="link"
             @click="handleUpdate(scope.row)"
-          >编辑</el-button>
+          >编辑</BzButton>
           <el-button
             v-for="target in actionsOf(scope.row.status)"
             :key="target"
@@ -444,13 +443,12 @@ getList()
             :icon="issueActions[target].icon"
             @click="openStatus(scope.row, target)"
           >{{ issueActions[target].label }}</el-button>
-          <el-button
+          <BzButton
             v-if="canDelete(scope.row)"
             v-hasPermi="['pm:issue:remove']"
-            link
-            type="danger"
+            variant="danger" appearance="link"
             @click="handleDelete(scope.row)"
-          >删除</el-button>
+          >删除</BzButton>
         </template>
       </el-table-column>
     </el-table>

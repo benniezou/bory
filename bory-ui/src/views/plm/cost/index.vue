@@ -381,13 +381,12 @@ getList()
       <el-table-column label="备注" prop="remark" min-width="140" show-overflow-tooltip />
       <el-table-column label="操作" width="210" align="center" fixed="right">
         <template #default="scope">
-          <el-button
+          <BzButton
             v-if="scope.row.approvalStatus === 'DRAFT'"
             v-hasPermi="['pm:cost:edit']"
-            link
-            type="primary"
+            variant="primary" appearance="link"
             @click="handleEdit(scope.row)"
-          >编辑</el-button>
+          >编辑</BzButton>
           <el-button
             v-if="scope.row.approvalStatus === 'DRAFT'"
             v-hasPermi="['pm:cost:confirm']"
@@ -402,13 +401,12 @@ getList()
             type="warning"
             @click="handleVoid(scope.row)"
           >作废</el-button>
-          <el-button
+          <BzButton
             v-if="scope.row.approvalStatus === 'DRAFT'"
             v-hasPermi="['pm:cost:remove']"
-            link
-            type="danger"
+            variant="danger" appearance="link"
             @click="handleDelete(scope.row)"
-          >删除</el-button>
+          >删除</BzButton>
         </template>
       </el-table-column>
     </el-table>

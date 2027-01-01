@@ -289,9 +289,9 @@ defineExpose({ open })
       </el-table-column>
       <el-table-column label="替代料" align="center" width="100">
         <template #default="scope">
-          <el-button link type="primary" @click="openSubstitutes(scope.$index)">
+          <BzButton variant="primary" appearance="link" @click="openSubstitutes(scope.$index)">
             维护({{ scope.row.substitutes?.length || 0 }})
-          </el-button>
+          </BzButton>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="80" fixed="right">
