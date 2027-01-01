@@ -7,6 +7,8 @@
  */
 import type { WorkbenchOverview } from '@/types/api/qms'
 import { getWorkbenchOverview } from '@/api/qms/dashboard/workbench'
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
+import BzButtonGroup from '@/components/Bz/BzButtonGroup/BzButtonGroup.vue'
 
 const router = useRouter()
 const { proxy } = getCurrentInstance()
@@ -69,11 +71,11 @@ load()
         <div class="qm-hero-title">质量工作台</div>
         <div class="qm-hero-sub">检验任务、不合格处置、质量冻结与 CAPA 的实时工作队列</div>
       </div>
-      <el-button-group>
-        <el-button type="primary" @click="go('/qms/inspection/task')">检验任务</el-button>
-        <el-button @click="go('/qms/nonconformance/ncr')">不合格品</el-button>
-        <el-button @click="go('/qms/analysis/trace')">批次追溯</el-button>
-      </el-button-group>
+      <BzButtonGroup aria-label="质量工作台快捷入口">
+        <BzButton variant="primary" @click="go('/qms/inspection/task')">检验任务</BzButton>
+        <BzButton @click="go('/qms/nonconformance/ncr')">不合格品</BzButton>
+        <BzButton @click="go('/qms/analysis/trace')">批次追溯</BzButton>
+      </BzButtonGroup>
     </div>
 
     <el-row :gutter="14" class="qm-stat-grid">

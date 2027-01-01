@@ -1,4 +1,6 @@
 <script setup lang="ts" name="EsopStepExecutionPanel">
+import BzButton from '@/components/Bz/BzButton/BzButton.vue'
+import BzButtonGroup from '@/components/Bz/BzButtonGroup/BzButtonGroup.vue'
 /**
  * 区域五：作业步骤执行流（FE-05）
  *
@@ -412,26 +414,26 @@ defineExpose({ currentExecId })
                 <el-checkbox v-model="submitForm.confirmFlag">已阅读并确认本步骤警告（confirm_required 步骤提交须勾选）</el-checkbox>
               </el-form-item>
               <el-form-item label="动作">
-                <el-button-group>
-                  <el-button v-hasPermi="['mes:esop:execution:submit']" :loading="submitting"
+                <BzButtonGroup aria-label="步骤动作">
+                  <BzButton v-hasPermi="['mes:esop:execution:submit']" :loading="submitting"
                     :disabled="stepOf(activeStepId)?.progressStatus !== 'PENDING'" @click="handleSubmit(undefined)">
                     START
-                  </el-button>
-                  <el-button v-hasPermi="['mes:esop:execution:submit']" type="success" :loading="submitting"
-                    @click="handleSubmit('PASS')">PASS</el-button>
-                  <el-button v-hasPermi="['mes:esop:execution:submit']" type="warning" plain :loading="submitting"
-                    @click="handleSubmit('PARTIAL')">PARTIAL</el-button>
-                  <el-button v-hasPermi="['mes:esop:execution:submit']" type="danger" plain :loading="submitting"
-                    @click="handleSubmit('FAIL')">FAIL</el-button>
-                </el-button-group>
+                  </BzButton>
+                  <BzButton v-hasPermi="['mes:esop:execution:submit']" variant="success" :loading="submitting"
+                    @click="handleSubmit('PASS')">PASS</BzButton>
+                  <BzButton v-hasPermi="['mes:esop:execution:submit']" variant="warning" appearance="plain" :loading="submitting"
+                    @click="handleSubmit('PARTIAL')">PARTIAL</BzButton>
+                  <BzButton v-hasPermi="['mes:esop:execution:submit']" variant="danger" appearance="plain" :loading="submitting"
+                    @click="handleSubmit('FAIL')">FAIL</BzButton>
+                </BzButtonGroup>
               </el-form-item>
               <el-form-item label="授权通道">
-                <el-button-group>
-                  <el-button v-hasPermi="['mes:esop:execution:ack-authorize']" type="danger" plain
-                    @click="openAuthorize('WARN_ACK')">授权放行 WARN_ACK</el-button>
-                  <el-button v-hasPermi="['mes:esop:execution:ack-authorize']" type="info" plain
-                    @click="openAuthorize('SKIP')">授权跳过 SKIP</el-button>
-                </el-button-group>
+                <BzButtonGroup aria-label="授权通道">
+                  <BzButton v-hasPermi="['mes:esop:execution:ack-authorize']" variant="danger" appearance="plain"
+                    @click="openAuthorize('WARN_ACK')">授权放行 WARN_ACK</BzButton>
+                  <BzButton v-hasPermi="['mes:esop:execution:ack-authorize']" variant="info" appearance="plain"
+                    @click="openAuthorize('SKIP')">授权跳过 SKIP</BzButton>
+                </BzButtonGroup>
                 <div class="range-hint">WARN_ACK/SKIP 与常规提交分权；安全关键步骤服务端二次拒绝跳过</div>
               </el-form-item>
             </el-form>
