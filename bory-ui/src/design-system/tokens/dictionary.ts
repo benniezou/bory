@@ -2,7 +2,7 @@
  * BZ Design System · Token 字典（自动生成，勿手改）
  * 生成命令：node scripts/gen-bz-token-dictionary.mjs
  * 来源：src/design-system/tokens/*.scss + src/design-system/themes/light.scss
- * 条目数：473
+ * 条目数：495
  */
 import type { BzTokenDefinition } from '../types/design-system.ts'
 
@@ -93,6 +93,14 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-comp-check-tag-font-weight', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-check-tag-icon-size', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-checkbox-size', layer: 'component', themeScoped: false, references: ['--bz-comp-icon-size'] },
+  { name: '--bz-comp-collapse-arrow-size', layer: 'component', themeScoped: false, references: ['--bz-comp-icon-size'] },
+  { name: '--bz-comp-collapse-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-card'] },
+  { name: '--bz-comp-collapse-border', layer: 'component', themeScoped: false, references: ['--bz-color-border-default'] },
+  { name: '--bz-comp-collapse-header-hover-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-hover'] },
+  { name: '--bz-comp-collapse-header-text', layer: 'component', themeScoped: false, references: ['--bz-color-text-primary'] },
+  { name: '--bz-comp-collapse-panel-padding-y', layer: 'component', themeScoped: false, references: ['--bz-space-stack-sm'] },
+  { name: '--bz-comp-collapse-panel-text', layer: 'component', themeScoped: false, references: ['--bz-color-text-secondary'] },
+  { name: '--bz-comp-collapse-radius', layer: 'component', themeScoped: false, references: ['--bz-radius-control'] },
   { name: '--bz-comp-color-picker-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-card'] },
   { name: '--bz-comp-color-picker-border', layer: 'component', themeScoped: false, references: ['--bz-color-border-default'] },
   { name: '--bz-comp-color-picker-empty-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-subtle'] },
@@ -176,6 +184,20 @@ export const BZ_TOKEN_DICTIONARY: readonly BzTokenDefinition[] = [
   { name: '--bz-comp-loading-text-font-size', layer: 'component', themeScoped: false, references: [] },
   { name: '--bz-comp-loading-z', layer: 'component', themeScoped: false, references: ['--bz-comp-overlay-z', '--bz-comp-overlay-z-step'] },
   { name: '--bz-comp-mask-color', layer: 'component', themeScoped: false, references: ['--bz-color-overlay'] },
+  { name: '--bz-comp-menu-active-bar-width', layer: 'component', themeScoped: false, references: [] },
+  { name: '--bz-comp-menu-active-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-subtle'] },
+  { name: '--bz-comp-menu-active-text', layer: 'component', themeScoped: false, references: ['--bz-color-action-primary'] },
+  { name: '--bz-comp-menu-arrow-size', layer: 'component', themeScoped: false, references: ['--bz-comp-icon-size'] },
+  { name: '--bz-comp-menu-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-card'] },
+  { name: '--bz-comp-menu-border', layer: 'component', themeScoped: false, references: ['--bz-color-border-default'] },
+  { name: '--bz-comp-menu-disabled-text', layer: 'component', themeScoped: false, references: ['--bz-color-text-tertiary'] },
+  { name: '--bz-comp-menu-group-padding-inline', layer: 'component', themeScoped: false, references: ['--bz-space-inline-sm'] },
+  { name: '--bz-comp-menu-hover-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-hover'] },
+  { name: '--bz-comp-menu-item-gap', layer: 'component', themeScoped: false, references: ['--bz-space-inline-xs'] },
+  { name: '--bz-comp-menu-popup-elevation', layer: 'component', themeScoped: false, references: ['--bz-elevation-2'] },
+  { name: '--bz-comp-menu-popup-min-width', layer: 'component', themeScoped: false, references: [] },
+  { name: '--bz-comp-menu-popup-radius', layer: 'component', themeScoped: false, references: ['--bz-radius-panel'] },
+  { name: '--bz-comp-menu-text', layer: 'component', themeScoped: false, references: ['--bz-color-text-primary'] },
   { name: '--bz-comp-message-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-card'] },
   { name: '--bz-comp-message-border', layer: 'component', themeScoped: false, references: ['--bz-color-border-default'] },
   { name: '--bz-comp-message-box-bg', layer: 'component', themeScoped: false, references: ['--bz-color-surface-card'] },

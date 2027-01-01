@@ -72,6 +72,11 @@ export type BzSelectorOwner =
   | 'BzMessage'
   | 'BzMessageBox'
   | 'BzNotification'
+  | 'BzCollapse'
+  | 'BzCollapseItem'
+  | 'BzMenu'
+  | 'BzMenuItem'
+  | 'BzSubMenu'
 
 /** 类名前缀（唯一允许的命名空间） */
 export const BZ_SELECTOR_PREFIX = 'bz-'
@@ -681,6 +686,43 @@ export const BZ_SELECTOR_REGISTRY: Readonly<Record<BzSelectorOwner, readonly str
     'bz-notification__content',
     'bz-notification__icon',
     'bz-notification__title',
+  ],
+  BzCollapse: ['bz-collapse'],
+  BzCollapseItem: [
+    'bz-collapse-item',
+    'bz-collapse-item--disabled',
+    'bz-collapse-item--open',
+    'bz-collapse-item__arrow',
+    'bz-collapse-item__header',
+    'bz-collapse-item__heading',
+    'bz-collapse-item__panel',
+    'bz-collapse-item__title',
+    'bz-collapse-item__wrap',
+  ],
+  BzMenu: ['bz-menu', 'bz-menu--collapse', 'bz-menu--horizontal', 'bz-menu--vertical'],
+  BzMenuItem: [
+    'bz-menu-item',
+    'bz-menu-item__body',
+    'bz-menu-item__icon',
+    'bz-menu-item__title',
+    'bz-menu-item--active',
+    'bz-menu-item--collapse',
+    'bz-menu-item--disabled',
+  ],
+  BzSubMenu: [
+    'bz-submenu',
+    'bz-submenu__arrow',
+    'bz-submenu__icon',
+    'bz-submenu__panel',
+    'bz-submenu__title',
+    'bz-submenu__trigger',
+    'bz-submenu__wrap',
+    'bz-submenu__wrap--inline',
+    'bz-submenu__wrap--popup',
+    'bz-submenu--active-path',
+    'bz-submenu--collapse',
+    'bz-submenu--disabled',
+    'bz-submenu--open',
   ],
 }
 

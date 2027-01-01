@@ -14,6 +14,8 @@ import {
   BzCheckTag,
   BzCheckbox,
   BzCheckboxGroup,
+  BzCollapse,
+  BzCollapseItem,
   BzColorPicker,
   BzDescriptions,
   BzDescriptionsItem,
@@ -30,6 +32,8 @@ import {
   BzInputNumber,
   BzLink,
   BzLoading,
+  BzMenu,
+  BzMenuItem,
   BzMessage,
   BzMessageBox,
   BzNotification,
@@ -44,6 +48,7 @@ import {
   BzSpace,
   BzStep,
   BzSteps,
+  BzSubMenu,
   BzSwitch,
   BzTabPane,
   BzTable,
@@ -78,7 +83,9 @@ import {
 } from '../src/components/BzErp/index.ts'
 import type {
   BzCheckboxGroupValue,
+  BzCollapseModelValue,
   BzDropdownOption,
+  BzMenuIndex,
   BzFormRules,
   BzRadioGroupValue,
   BzSelectOption,
@@ -756,6 +763,17 @@ function abortAllUploads(): void {
   mainUploadRef.value?.abort()
   manualUploadRef.value?.abort()
   logUpload('abort(): 已请求取消全部上传中文件')
+}
+
+/* ---------- 24. 折叠与导航：BzCollapse / BzMenu 家族 ---------- */
+const demoCollapseActive = ref<BzCollapseModelValue>(['base'])
+const demoMenuActive = ref<BzMenuIndex>('dashboard')
+const demoMenuCollapse = ref(false)
+const demoUniqueOpened = ref(true)
+const demoMenuLog = ref('待触发：点击菜单条目')
+function onDemoMenuSelect(index: BzMenuIndex, keyPath: BzMenuIndex[]): void {
+  demoMenuActive.value = index
+  demoMenuLog.value = `select → ${index} · 路径 ${keyPath.join(' / ')}`
 }
 </script>
 
@@ -1996,6 +2014,97 @@ function abortAllUploads(): void {
         />
         <BzLoading text="提交中…" />
       </div>
+    </section>
+
+    <section class="sc__panel">
+      <h2 class="sc__h2">24. 折叠与导航：BzCollapse / BzCollapseItem / BzMenu / BzMenuItem / BzSubMenu</h2>
+      <p class="sc__hint">
+        折叠动画走 grid-template-rows 0fr→1fr（不用 EP 的 scrollHeight + max-height hack），因此动态子项与容器 Resize 都不会失准。
+        菜单不支持 EP 的 background-color / text-color / active-text-color 三个传色值 API，换肤统一覆写 --bz-comp-menu-* 令牌。
+      </p>
+
+      <h3 class="sc__h3">折叠 · 多选受控</h3>
+      <div class="sc__panel">
+        <BzCollapse v-model="demoCollapseActive" @change="demoMenuLog = `折叠 change → ${String(demoCollapseActive)}`">
+          <BzCollapseItem name="base" title="基础信息与计量单位">
+            物料编码、名称、规格型号、默认计量单位与含税单价口径。
+          </BzCollapseItem>
+          <BzCollapseItem name="stock">
+            <template #title>
+              <BzIcon name="box" />
+              库存与安全水位
+            </template>
+            安全库存、最低库存补起点、批次追溯与库存五态映射。
+          </BzCollapseItem>
+          <BzCollapseItem name="locked" title="扩展属性（当前不可编辑）" disabled>
+            禁用条目即使被点名在 v-model 里也不会展开。
+          </BzCollapseItem>
+        </BzCollapse>
+      </div>
+
+      <h3 class="sc__h3">折叠 · 手风琴（同时最多一项）</h3>
+      <div class="sc__panel">
+        <BzCollapse accordion :model-value="'one'">
+          <BzCollapseItem name="one" title="工艺路线">受控示例：父组件不改值，点击只抛事件。</BzCollapseItem>
+          <BzCollapseItem name="two" title="质检方案">未展开项保持收起。</BzCollapseItem>
+        </BzCollapse>
+      </div>
+
+      <h3 class="sc__h3">纵向菜单 · 可折叠为图标条</h3>
+      <div class="sc__row">
+        <BzCheckbox v-model="demoMenuCollapse">折叠菜单（collapse）</BzCheckbox>
+        <BzCheckbox v-model="demoUniqueOpened">同层只展开一个（unique-opened）</BzCheckbox>
+      </div>
+      <div class="sc__panel">
+        <BzMenu
+          mode="vertical"
+          :active-index="demoMenuActive"
+          :collapse="demoMenuCollapse"
+          :unique-opened="demoUniqueOpened"
+          @select="onDemoMenuSelect"
+        >
+          <BzMenuItem index="dashboard">
+            <template #icon><BzIcon name="home" /></template>
+            经营看板
+          </BzMenuItem>
+          <BzSubMenu index="erp" title="供应链">
+            <BzMenuItem index="purchase">
+              <template #icon><BzIcon name="cart" /></template>
+              采购订单
+            </BzMenuItem>
+            <BzMenuItem index="inventory">库存事务</BzMenuItem>
+            <BzSubMenu index="mes" title="制造">
+              <BzMenuItem index="workorder">生产工单</BzMenuItem>
+              <BzMenuItem index="esop">电子作业指导</BzMenuItem>
+            </BzSubMenu>
+          </BzSubMenu>
+          <BzMenuItem index="help" href="https://help.example.com" target="_blank">
+            <template #icon><BzIcon name="question" /></template>
+            外部帮助（真实 a 标签）
+          </BzMenuItem>
+          <BzMenuItem index="archived" disabled>归档单据（禁用不可达）</BzMenuItem>
+        </BzMenu>
+      </div>
+
+      <h3 class="sc__h3">横向菜单（role=menubar）</h3>
+      <div class="sc__panel">
+        <BzMenu mode="horizontal" :active-index="demoMenuActive" @select="onDemoMenuSelect">
+          <BzMenuItem index="dashboard">概览</BzMenuItem>
+          <BzSubMenu index="erp">
+            <template #title>
+              <BzIcon name="layers" />
+              业务模块
+            </template>
+            <BzMenuItem index="purchase">采购</BzMenuItem>
+            <BzMenuItem index="inventory">库存</BzMenuItem>
+          </BzSubMenu>
+          <BzSubMenu index="system" title="系统管理">
+            <BzMenuItem index="user">用户</BzMenuItem>
+            <BzMenuItem index="role">角色</BzMenuItem>
+          </BzSubMenu>
+        </BzMenu>
+      </div>
+      <p class="sc__hint">{{ demoMenuLog }}</p>
     </section>
 </template>
 

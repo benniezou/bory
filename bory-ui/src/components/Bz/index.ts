@@ -59,3 +59,10 @@ export * from './BzMessage/index.ts'
 export * from './BzNotification/index.ts'
 export * from './BzMessageBox/index.ts'
 export * from './BzLoading/index.ts'
+
+// ---- 折叠与导航（波次二 · collapse-menu） ----
+export * from './BzCollapse/index.ts'
+export * from './BzCollapseItem/index.ts'
+export * from './BzMenu/index.ts'
+export * from './BzMenuItem/index.ts'
+export * from './BzSubMenu/index.ts'

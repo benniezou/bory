@@ -59,6 +59,8 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
       'BzCheckTag',
       'BzCheckbox',
       'BzCheckboxGroup',
+      'BzCollapse',
+      'BzCollapseItem',
       'BzColorPicker',
       'BzDescriptions',
       'BzDescriptionsItem',
@@ -75,6 +77,8 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
       'BzInputNumber',
       'BzLink',
       'BzLoading',
+      'BzMenu',
+      'BzMenuItem',
       'BzMessage',
       'BzMessageBox',
       'BzNotification',
@@ -89,6 +93,7 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
       'BzSpace',
       'BzStep',
       'BzSteps',
+      'BzSubMenu',
       'BzSwitch',
       'BzTabPane',
       'BzTable',
@@ -178,11 +183,15 @@ describe('BZ 组件 · 令牌使用与字面值审计', () => {
     const densityRequirements: Record<string, RegExp> = {
       BzCheckTag: /var\(--bz-comp-tag-/,
       BzCheckboxGroup: /var\(--bz-comp-control-font-size/,
+      BzCollapse: /var\(--bz-comp-collapse-/,
+      BzCollapseItem: /var\(--bz-comp-collapse-/,
       BzColorPicker: /var\(--bz-comp-color-picker-/,
       BzDescriptions: /var\(--bz-comp-descriptions-cell-padding-y/,
       BzDescriptionsItem: /var\(--bz-comp-descriptions-font-size/,
       BzDropdown: /var\(--bz-comp-dropdown-/,
       BzForm: /var\(--bz-comp-form-item-gap/,
+      BzMenu: /var\(--bz-comp-menu-/,
+      BzMenuItem: /var\(--bz-comp-menu-/,
       BzPopover: /var\(--bz-comp-panel-/,
       BzRadioGroup: /var\(--bz-comp-control-font-size/,
       BzSlider: /var\(--bz-comp-slider-/,
@@ -373,5 +382,110 @@ describe('BZ 控件尺寸体系 · Button/Input 单一权威（EP-10-05A-04-03�
     assert.match(focus, /--bz-comp-focus-ring-width/)
     assert.match(focus, /--bz-comp-focus-ring-color/)
     assert.match(focus, /--bz-comp-focus-border-color/)
+  })
+})
+
+/**
+ * BzCollapse / BzMenu 家族（折叠与导航件）的静态契约
+ * ---------------------------------------------------------------------------
+ * 这三条断言的存在理由：折叠动画与导航换肤是 EP 最容易「带病移植」的两处——
+ *  1. EP 折叠靠 JS 测 scrollHeight 写 max-height，Resize / 动态子项一律失准；
+ *     BZ 侧改用 grid-template-rows: 0fr → 1fr，一旦有人退回 max-height 就红；
+ *  2. EP 菜单提供 background-color / text-color / active-text-color 三个「传色值字符串」API
+ *     （实测 src/layout/components/Sidebar/index.vue:8-11 三处全用），
+ *     BZ 侧颜色必须收进 --bz-comp-menu-* 令牌，禁止组件样式直连语义色，
+ *     否则整站换肤会出现「只有菜单不跟随」的破口。
+ */
+describe('BZ 折叠 / 导航件 · 动画与换肤静态契约', () => {
+  const components = readComponents()
+  const byName = (name: string) => components.find((c) => c.name === name)!
+
+  function blockOf(src: string, sel: string): string | undefined {
+    const target = sel.trim()
+    const re = new RegExp('(^|\\n)[ \\t]*' + target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')
+    const m = re.exec(src)
+    if (!m) return undefined
+    let depth = 0
+    const begin = m.index + m[0].length
+    for (let j = begin; j < src.length; j++) {
+      if (src[j] === '{') depth++
+      else if (src[j] === '}') {
+        if (depth === 0) return src.slice(begin, j)
+        depth--
+      }
+    }
+    return undefined
+  }
+
+  // 注释里会讨论「为什么不用 max-height」，断言前必须先去注释，否则自打脸。
+  const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '')
+
+  it('折叠动画走 grid-template-rows 0fr→1fr，禁止 max-height hack 与写死高度', () => {
+    for (const name of ['BzCollapseItem', 'BzSubMenu']) {
+      const style = stripComments(byName(name).style)
+      assert.match(style, /grid-template-rows:\s*0fr/, `${name} 未使用 0fr 折叠基态`)
+      assert.match(style, /grid-template-rows:\s*1fr/, `${name} 未使用 1fr 展开态`)
+      assert.match(style, /transition:\s*grid-template-rows\s+var\(--bz-duration/, `${name} 折叠过渡未走时长令牌`)
+      assert.equal(/max-height|min-height:\s*\d/.test(style), false, `${name} 退回 max-height / 写死高度 hack`)
+      assert.match(style, /prefers-reduced-motion:\s*reduce/, `${name} 缺少动效降级`)
+    }
+  })
+
+  it('折叠 / 菜单的可聚焦行高度走密度控件令牌（三档跟随的结构证据）', () => {
+    const cases: Array<[string, string, RegExp]> = [
+      ['BzCollapseItem', '.bz-collapse-item__header {', /var\(--bz-comp-control-height\)/],
+      ['BzMenuItem', '.bz-menu-item__body {', /var\(--bz-comp-control-height\)/],
+      ['BzSubMenu', '.bz-submenu__trigger {', /var\(--bz-comp-control-height\)/],
+    ]
+    for (const [name, sel, pattern] of cases) {
+      const blk = blockOf(byName(name).style, sel)
+      assert.ok(blk, `${name} 缺少基础块 ${sel}`)
+      assert.match(blk!, pattern, `${name} 行高未直接引用 --bz-comp-control-height（经令牌中转会脱离局部密度容器）`)
+      assert.match(blk!, /var\(--bz-comp-control-padding-x\)/, `${name} 内距未直接引用 --bz-comp-control-padding-x`)
+      assert.match(blk!, /var\(--bz-comp-control-font-size\)/, `${name} 字号未直接引用 --bz-comp-control-font-size`)
+    }
+  })
+
+  it('禁用态只改颜色与光标，不改尺寸（折叠 / 菜单同规则）', () => {
+    const cases: Array<[string, string]> = [
+      ['BzCollapseItem', '.bz-collapse-item__header:disabled {'],
+      ['BzMenuItem', '.bz-menu-item--disabled .bz-menu-item__body {'],
+      ['BzSubMenu', '.bz-submenu--disabled > .bz-submenu__trigger {'],
+    ]
+    for (const [name, sel] of cases) {
+      const blk = blockOf(byName(name).style, sel)
+      assert.ok(blk, `${name} 缺少 ${sel}`)
+      for (const bad of ['height', 'min-block-size', 'padding', 'font-size', 'border-radius']) {
+        assert.equal(
+          new RegExp(`(^|[;{\\s])${bad}\\s*:`).test(blk!),
+          false,
+          `${name} 的 ${sel} 覆盖了 ${bad}，破坏统一尺寸规则`,
+        )
+      }
+    }
+  })
+
+  it('导航件颜色只能经 --bz-comp-menu-* 中转，禁止直连语义色（换肤单一入口）', () => {
+    const menuFamily = ['BzMenu', 'BzMenuItem', 'BzSubMenu']
+    const offenders: string[] = []
+    for (const name of menuFamily) {
+      const style = byName(name).style.replace(/\/\*[\s\S]*?\*\//g, '')
+      for (const m of style.matchAll(/(?:^|[;{\s])(color|background|background-color|border-color)\s*:\s*([^;}]+)/g)) {
+        if (/var\(--bz-color-/.test(m[2])) offenders.push(`${name}: ${m[1]}: ${m[2].trim()}`)
+      }
+    }
+    assert.deepEqual(offenders, [], `出现绕过 --bz-comp-menu-* 的直连语义色：\n${offenders.join('\n')}`)
+  })
+
+  it('可聚焦行焦点环走 ring 令牌，且 z-index 不写死数字', () => {
+    for (const name of ['BzCollapseItem', 'BzMenuItem', 'BzSubMenu', 'BzMenu']) {
+      const style = byName(name).style
+      assert.equal(/z-index:\s*-?\d/.test(style), false, `${name} 写死了数字 z-index`)
+    }
+    const focus = blockOf(byName('BzMenuItem').style, '.bz-menu-item__body:focus-visible {')
+    assert.ok(focus, 'BzMenuItem 缺少 :focus-visible 规则')
+    assert.match(focus!, /--bz-comp-focus-ring-width/)
+    // 与 focus-visible 门禁 A 同口径：这类「无边框变化」的行，外圈是唯一线索，必须用高对比令牌
+    assert.match(focus!, /--bz-comp-focus-border-color/)
   })
 })

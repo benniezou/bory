@@ -100,6 +100,10 @@ const DIMENSIONS: Dimension[] = [
         '导航/动作件（同 BzButton 口径）：整表禁用后「查看帮助/下载模板/关联单据」等链接仍应可点，组件自身 disabled prop 负责显式禁用（wave-2 普查结论）',
       BzTabPane:
         '页签容器：disabled 表达「该页暂不可进入」的作者意图，不是表单值状态。禁用表单仍需浏览各页字段，禁切页会把只读内容藏起来（同 BzDrawer 浮层不连带的口径）',
+      BzCollapseItem:
+        '内容分组件而非输入件：整表禁用时用户仍需展开阅读面板内容，禁用只用于「该分组当前不可用」的调用方语义（自身 prop 即可）',
+      BzMenuItem: '导航条目：表单禁用不该让导航瘫痪，disabled 只表达「此入口当前不可进入」',
+      BzSubMenu: '导航分组：理由同 BzMenuItem，禁用只关掉本组展开与子项进入',
       ErpPagination: '分页导航不是表单控件，其 disabled 只控制翻页可用性',
     },
     minConsumers: 13,

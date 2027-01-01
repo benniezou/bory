@@ -90,6 +90,24 @@
       "update:modelValue"
     ]
   },
+  "BzCollapse": {
+    "props": [
+      "accordion",
+      "modelValue"
+    ],
+    "emits": [
+      "change",
+      "update:modelValue"
+    ]
+  },
+  "BzCollapseItem": {
+    "props": [
+      "disabled",
+      "name",
+      "title"
+    ],
+    "emits": []
+  },
   "BzColorPicker": {
     "props": [
       "ariaLabel",
@@ -324,6 +342,26 @@
     ],
     "emits": []
   },
+  "BzMenu": {
+    "props": [
+      "activeIndex",
+      "collapse",
+      "mode",
+      "uniqueOpened"
+    ],
+    "emits": [
+      "select"
+    ]
+  },
+  "BzMenuItem": {
+    "props": [
+      "disabled",
+      "href",
+      "index",
+      "target"
+    ],
+    "emits": []
+  },
   "BzMessage": {
     "props": [
       "closing",
@@ -516,6 +554,14 @@
       "direction",
       "finishStatus",
       "space"
+    ],
+    "emits": []
+  },
+  "BzSubMenu": {
+    "props": [
+      "disabled",
+      "index",
+      "title"
     ],
     "emits": []
   },

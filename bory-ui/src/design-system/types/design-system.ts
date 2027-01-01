@@ -50,6 +50,8 @@ export type BzDiagnosticCode =
   | 'icon-only-missing-name'
   | 'icon-missing-name'
   | 'slider-missing-name'
+  | 'collapse-accordion-multi'
+  | 'menu-collapsed-item-unlabeled'
   | 'text-invalid-tag'
   | 'progress-invalid-percentage'
   | 'progress-missing-name'

@@ -666,3 +666,44 @@
   --bz-comp-loading-spinner-size: 32px;
   --bz-comp-loading-text-font-size: 14px;
 }
+
+/* ==== BzCollapse ==== */
+/*
+ * 只收「与密度无关」的颜色 / 圆角 / 装饰尺寸。
+ * 高度、内距、字号三个轴不在这里另开副本：组件样式直接引用
+ * --bz-comp-control-height / -padding-x / -font-size，
+ * 这样局部 [data-bz-density] 容器覆盖密度时不会因 var() 在 :root 早求值而失配。
+ */
+:root {
+  --bz-comp-collapse-border: var(--bz-color-border-default);
+  --bz-comp-collapse-radius: var(--bz-radius-control);
+  --bz-comp-collapse-bg: var(--bz-color-surface-card);
+  --bz-comp-collapse-header-text: var(--bz-color-text-primary);
+  --bz-comp-collapse-header-hover-bg: var(--bz-color-surface-hover);
+  --bz-comp-collapse-panel-text: var(--bz-color-text-secondary);
+  --bz-comp-collapse-panel-padding-y: var(--bz-space-stack-sm);
+  --bz-comp-collapse-arrow-size: var(--bz-comp-icon-size);
+}
+
+/* ==== BzMenu ==== */
+/*
+ * 同 BzCollapse：条目盒高 / 内距 / 字号沿用控件令牌，这里只补导航特有的量。
+ * EP 的 background-color / text-color / active-text-color 三个「传色值字符串」API
+ * 在此被替换为可覆写令牌：整站换肤只需在外层容器上重声明 --bz-comp-menu-*。
+ */
+:root {
+  --bz-comp-menu-bg: var(--bz-color-surface-card);
+  --bz-comp-menu-text: var(--bz-color-text-primary);
+  --bz-comp-menu-hover-bg: var(--bz-color-surface-hover);
+  --bz-comp-menu-active-bg: var(--bz-color-surface-subtle);
+  --bz-comp-menu-active-text: var(--bz-color-action-primary);
+  --bz-comp-menu-disabled-text: var(--bz-color-text-tertiary);
+  --bz-comp-menu-border: var(--bz-color-border-default);
+  --bz-comp-menu-active-bar-width: 3px;
+  --bz-comp-menu-item-gap: var(--bz-space-inline-xs);
+  --bz-comp-menu-group-padding-inline: var(--bz-space-inline-sm);
+  --bz-comp-menu-arrow-size: var(--bz-comp-icon-size);
+  --bz-comp-menu-popup-radius: var(--bz-radius-panel);
+  --bz-comp-menu-popup-elevation: var(--bz-elevation-2);
+  --bz-comp-menu-popup-min-width: 8em;
+}
